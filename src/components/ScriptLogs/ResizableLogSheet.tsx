@@ -14,7 +14,14 @@ interface Props {
   children: React.ReactNode;
 }
 
-const DEFAULT_WIDTH = 768;
+const MIN_WIDTH = 420;
+const DEFAULT_WIDTH = 768; // respaldo (SSR / sin ventana)
+
+// Ancho inicial: 55% de la pantalla, entre 768 y 1100 px (en pantallas chicas no pasa de la ventana).
+const initialWidth = () =>
+  typeof window === "undefined"
+    ? DEFAULT_WIDTH
+    : Math.min(window.innerWidth, Math.min(1100, Math.max(DEFAULT_WIDTH, Math.round(window.innerWidth * 0.55))));
 
 // Panel lateral sin overlay: la tabla sigue clicable, un clic afuera lo cierra
 // (salvo sobre el ojito de otra fila, que solo cambia el contenido). El ancho
@@ -22,12 +29,19 @@ const DEFAULT_WIDTH = 768;
 export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector, children }: Props) {
   const [width, setWidth] = React.useState(DEFAULT_WIDTH);
   const [maximized, setMaximized] = React.useState(false);
+  const resizedByUser = React.useRef(false);
+
+  // Cada vez que se abre toma el ancho inicial, salvo que el usuario ya lo haya arrastrado.
+  React.useEffect(() => {
+    if (open && !resizedByUser.current) setWidth(initialWidth());
+  }, [open]);
 
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     setMaximized(false);
+    resizedByUser.current = true;
     const onMove = (ev: PointerEvent) =>
-      setWidth(Math.min(window.innerWidth, Math.max(420, window.innerWidth - ev.clientX)));
+      setWidth(Math.min(window.innerWidth, Math.max(MIN_WIDTH, window.innerWidth - ev.clientX)));
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
