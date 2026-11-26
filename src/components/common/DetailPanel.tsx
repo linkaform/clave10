@@ -48,19 +48,27 @@ interface HeaderProps {
   /** Badges de estado (burbujas), en una fila bajo el titulo/ids. */
   badges?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Acciones a la derecha, en la misma fila que los badges (ahorra la fila de `actions`). */
+  badgeActions?: React.ReactNode;
   /** Tabs (DetailTabs) dentro del header, sobre fondo blanco y pegadas al borde inferior. */
   tabs?: React.ReactNode;
 }
 
-export function DetailPanelHeader({ title, subtitle, ids, badges, actions, tabs }: HeaderProps) {
+export function DetailPanelHeader({ title, subtitle, ids, badges, actions, badgeActions, tabs }: HeaderProps) {
   return (
     <div className={cn("p-5 bg-white space-y-3", tabs ? "pb-0 border-b-0" : "border-b")}>
       <div className="min-w-0 pr-20">
         <h2 className="text-lg font-semibold text-slate-800">{title}</h2>
         {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
         {ids}
-        {badges && <div className="mt-2 flex items-center gap-2 flex-wrap">{badges}</div>}
+        {badges && !badgeActions && <div className="mt-2 flex items-center gap-2 flex-wrap">{badges}</div>}
       </div>
+      {badgeActions && (
+        <div className="-mt-1 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">{badges}</div>
+          <div className="flex items-center gap-2 shrink-0">{badgeActions}</div>
+        </div>
+      )}
       {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
       {tabs && <div className="-mx-5 px-5 pt-1">{tabs}</div>}
     </div>

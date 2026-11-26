@@ -4,14 +4,15 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { ChevronRight, Search } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import GaleriaFotosModal, { type FotoGaleria } from "@/components/modals/galeria-fotos-modal";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { ResizableLogSheet } from "@/components/ScriptLogs/ResizableLogSheet";
 import { CopyableId } from "@/components/ScriptLogs/CopyableId";
 import { ChipList, DetailField, DetailPanelHeader, DetailSection, DetailTabs } from "@/components/common/DetailPanel";
-import { NO_IMAGE, PANEL_KEEP_OPEN_SELECTOR, SlideCarousel, toSlides } from "@/components/common/SlideCarousel";
+import { NO_IMAGE, PANEL_KEEP_OPEN_SELECTOR } from "@/components/common/SlideCarousel";
 import { MapItem } from "@/components/table/rondines/recorridos/table";
+import { useCrearIncidenciaDesdeRondin } from "@/hooks/Rondines/useCrearIncidenciaDesdeRondin";
 import {
   AreaDetailPanel,
   ComentarioDetailPanel,
@@ -102,18 +103,24 @@ function RondinPanelContent({
   const [selectedIncidencia, setSelectedIncidencia] = useState<any>(null);
   const [selectedComentario, setSelectedComentario] = useState<any>(null);
   // Evidencias que se abren en el visor (lightbox); vacio = cerrado.
-  const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [slideIndex, setSlideIndex] = useState(0);
+  const [gallery, setGallery] = useState<{ fotos: FotoGaleria[]; index: number } | null>(null);
 
   const raw = record.rawData ?? {};
   const detailsList: any[] = record.modalDetailsList || [];
-  const incidencias = asList(raw.incidencias, record.incidencias);
+  // Url de la incidencia creada desde este panel, por posicion en el rondin (hasta que se refresque el detalle).
+  const [vinculadas, setVinculadas] = useState<Record<number, string>>({});
+  const crearIncidencia = useCrearIncidenciaDesdeRondin();
+  const incidencias = asList(raw.incidencias, record.incidencias).map((it: any, i: number) => ({
+    ...it,
+    __index: i,
+    url_incidencia_bitacora: vinculadas[i] ?? it?.url_incidencia_bitacora,
+  }));
   const comentarios = asList(raw.comentarios_generales, record.comentarios_generales);
 
   const areas = (raw.areas || record.areas || []).map((a: any) => ({
     nombre: a?.area || a?.detalle?.area || a?.rondin_area || "",
     hora: a?.detalle?.hora_de_check || "",
-    img: a?.foto_default_area?.file_url || a?.detalle?.fotos?.[0]?.file_url || a?.foto_area?.[0]?.file_url || "/placeholder.svg",
+    img: a?.foto_default_area?.file_url || a?.detalle?.fotos?.[0]?.file_url || a?.foto_area?.[0]?.file_url || "/sin_imagen.png",
     fotos: a?.detalle?.fotos || a?.foto_area || [],
     foto_default_area: a?.foto_default_area || null,
     incidencias: a?.detalle?.incidencias || [],
@@ -138,13 +145,20 @@ function RondinPanelContent({
 
   // Mapa 1: recorrido diseñado (todas las areas con coordenadas).
   const designedMap = useMemo(() => mapData, [mapData]);
-  // Mapa 2: recorrido realizado = areas inspeccionadas, en el orden en que se inspeccionaron.
+  // Mapa 2: recorrido realizado = donde se hizo cada check (geolocalizacion del
+  // registro del check, tomada del dispositivo), en el orden en que se inspeccionaron.
+  // Si el check no guardo ubicacion, no se pinta (no se usa la del area).
   const executedMap = useMemo(() => {
-    const geoByName = new Map(mapData.map((m: any) => [m.nombre_area, m]));
+    const byName = new Map(mapData.map((m: any) => [m.nombre_area, m]));
     return areas
-      .filter((a: any) => a.hora && geoByName.has(a.nombre))
+      .filter((a: any) => a.hora && a.raw?.geolocation_check)
       .sort((x: any, y: any) => String(x.hora).localeCompare(String(y.hora)))
-      .map((a: any) => ({ ...(geoByName.get(a.nombre) as any), foto_area: [{ file_name: "", file_url: a.img }] }));
+      .map((a: any) => ({
+        ...((byName.get(a.nombre) as any) ?? { id: a.nombre, nombre_area: a.nombre }),
+        id: a.nombre,
+        geolocation_area: a.raw.geolocation_check,
+        foto_area: [{ file_name: "", file_url: a.fotos?.[0]?.file_url || NO_IMAGE }],
+      }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapData, record]);
 
@@ -164,9 +178,44 @@ function RondinPanelContent({
     setMainTab("areas");
     resetDetail();
   };
+  // Clic en un punto del mapa realizado: galeria con las fotos de esa area; sin fotos, la va a su pestaña.
+  const openAreaFromMap = (id: string | number) => {
+    const idx = areas.findIndex((a: any) => a.nombre === id);
+    if (idx < 0) return;
+    const urls = (areas[idx].fotos || []).map((f: any) => f.file_url).filter(Boolean);
+    if (urls.length > 0) showImages(urls);
+    else goToArea(idx);
+  };
+  // Cualquier foto abre la galeria con TODAS las fotos del recorrido (cada una con su area
+  // de marca de agua), posicionada en la que se pidio. Las evidencias que no son fotos de
+  // area (p. ej. de incidencias) se agregan al final.
   const showImages = (urls: string[], index = 0) => {
-    setSelectedImages(urls);
-    setSlideIndex(index);
+    const target = urls[index];
+    const base: FotoGaleria[] = allPhotos.map((p: any) => {
+      const a = areas[p.idx];
+      return {
+        file_url: p.url,
+        file_name: p.name,
+        grupo: p.area,
+        info: a && {
+          campos: [
+            { label: "Área", value: a.nombre },
+            { label: "Hora del check", value: a.hora },
+            { label: "Tiempo de traslado", value: a.tiempo_traslado !== "" ? `${a.tiempo_traslado} min` : "" },
+            { label: "Realizado por", value: raw.asignado_a || "Guardia en turno" },
+          ],
+          comentarios: a.comentarios,
+          incidencias: (a.incidencias || []).length,
+        },
+      };
+    });
+    const known = new Set(base.map((f) => f.file_url));
+    const extras: FotoGaleria[] = urls
+      .filter((u) => u && !known.has(u))
+      .map((u, i) => ({ file_url: u, file_name: `Evidencia ${i + 1}`, grupo: "Incidencias" }));
+    const fotos = [...base, ...extras];
+    const start = fotos.findIndex((f) => f.file_url === target);
+    setGallery({ fotos, index: Math.max(start, 0) });
   };
   const areaForPanel = currentArea && {
     ...currentArea,
@@ -174,8 +223,6 @@ function RondinPanelContent({
     estatus_recorrido: raw.estatus_recorrido || "",
     folio_rondin: folio,
   };
-  const evidenceUrls = (item: any): string[] =>
-    (item.evidencias || item.incidente_evidencia || []).map((e: any) => e.file_url).filter(Boolean);
 
   return (
     <div className="flex flex-col h-full">
@@ -199,7 +246,7 @@ function RondinPanelContent({
             </Badge>
           </>
         }
-        actions={action}
+        badgeActions={action}
         tabs={
       <DetailTabs
         tabs={[
@@ -247,14 +294,14 @@ function RondinPanelContent({
             <DetailSection title="Mapas del recorrido">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <MapCard title="Recorrido diseñado" count={designedMap.length}>
-                  <MapView map_data={designedMap} areas={record.areas || []} />
+                  <MapView map_data={designedMap} areas={record.areas || []} spread numbered />
                 </MapCard>
                 <MapCard
                   title="Rondín realizado"
                   count={executedMap.length}
                   empty="Aún no hay áreas inspeccionadas con ubicación"
                 >
-                  <MapView map_data={executedMap} areas={record.areas || []} />
+                  <MapView map_data={executedMap} areas={record.areas || []} spread numbered onMarkerClick={openAreaFromMap} />
                 </MapCard>
               </div>
               <MissingGeoNotice mapData={mapData} />
@@ -320,7 +367,7 @@ function RondinPanelContent({
             ) : (
               <PhotoGrid
                 photos={allPhotos.map((p: any) => ({ url: p.url, name: p.name, caption: p.area }))}
-                onClick={(_, i) => goToArea(allPhotos[i].idx)}
+                onClick={(_, i) => showImages(allPhotos.map((p: any) => p.url), i)}
               />
             )}
           </DetailSection>
@@ -329,7 +376,22 @@ function RondinPanelContent({
         {selectedIncidencia ? (
           <DetailBlock>
             <IncidenciaDetailPanel
-              item={selectedIncidencia}
+              item={incidencias[selectedIncidencia.__index] ?? selectedIncidencia}
+              creando={crearIncidencia.isPending}
+              onCrear={
+                record.id
+                  ? () =>
+                      crearIncidencia.mutate(
+                        {
+                          recordId: String(record.id),
+                          index: selectedIncidencia.__index,
+                          fecha: selectedIncidencia.fecha_hora_incidente_bitacora ?? "",
+                          comentario: selectedIncidencia.comentario_incidente_bitacora ?? "",
+                        },
+                        { onSuccess: (url) => setVinculadas((v) => ({ ...v, [selectedIncidencia.__index]: url })) },
+                      )
+                  : undefined
+              }
               onBack={() => resetDetail()}
               onSetImage={(url) => showImages([url])}
             />
@@ -357,15 +419,7 @@ function RondinPanelContent({
                     <IncidenciaListItem
                       key={item.id || i}
                       item={item}
-                      onClick={() => {
-                        setSelectedIncidencia(item);
-                        const urls = evidenceUrls(item);
-                        if (urls.length > 0) showImages(urls);
-                      }}
-                      onImageClick={(url) => {
-                        const urls = evidenceUrls(item);
-                        showImages(urls, Math.max(urls.indexOf(url), 0));
-                      }}
+                      onClick={() => setSelectedIncidencia(item)}
                     />
                   ))
                 )
@@ -373,7 +427,7 @@ function RondinPanelContent({
                 <EmptyText>Sin comentarios registrados</EmptyText>
               ) : (
                 comentarios.map((item: any, i: number) => (
-                  <button key={i} type="button" className="block w-full text-left" onClick={() => setSelectedComentario(item)}>
+                  <button key={i} type="button" className="block w-full text-left mb-3 last:mb-0" onClick={() => setSelectedComentario(item)}>
                     <ComentarioListItem item={item} />
                   </button>
                 ))
@@ -383,19 +437,12 @@ function RondinPanelContent({
         )}
       </div>
 
-      <Dialog open={selectedImages.length > 0} onOpenChange={(o) => !o && setSelectedImages([])}>
-        <DialogContent data-panel-keep className="max-w-3xl p-4 bg-white">
-          <DialogTitle className="sr-only">Evidencia</DialogTitle>
-          {selectedImages.length > 0 && (
-            <SlideCarousel
-              slides={toSlides(selectedImages, "Evidencia")}
-              index={slideIndex}
-              onIndexChange={setSlideIndex}
-              className="h-[60vh]"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <GaleriaFotosModal
+        open={!!gallery}
+        onClose={() => setGallery(null)}
+        fotos={gallery?.fotos ?? []}
+        initialIndex={gallery?.index}
+      />
     </div>
   );
 }

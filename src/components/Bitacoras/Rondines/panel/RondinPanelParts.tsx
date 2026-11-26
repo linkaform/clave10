@@ -2,15 +2,29 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { ArrowLeft, Calendar, Camera, ChevronRight, FileText } from "lucide-react";
+import { ArrowLeft, Calendar, Camera, ChevronRight, ExternalLink, FilePlus2, FileText, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/** Boton "Volver" de los detalles del panel: pill azul, bien visible. */
+export function BackButton({ onClick, label = "Volver", className }: { onClick: () => void; label?: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 shadow-sm transition-colors ${className ?? ""}`}
+    >
+      <ArrowLeft className="w-4 h-4" />
+      {label}
+    </button>
+  );
+}
 
 export function IncidenciaListItem({ item, onClick, onImageClick }: { 
   item: any; 
   onClick: () => void;
   onImageClick?: (url: string) => void;
 }) {
-  const img = item.evidencias?.[0]?.file_url || item.incidente_evidencia?.[0]?.file_url || "/sin_imagen_rondines.png";
+  const img = item.evidencias?.[0]?.file_url || item.incidente_evidencia?.[0]?.file_url || "/sin_imagen.png";
   const incidente = item.incidente || item.incidente_open || "Sin incidente";
   const fecha = item.fecha_hora_incidente || item.fecha_hora_incidente_bitacora || "";  
 
@@ -21,18 +35,21 @@ export function IncidenciaListItem({ item, onClick, onImageClick }: {
     >
       <div 
         className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-slate-200 relative"
-        onClick={(e) => { e.stopPropagation(); onImageClick?.(img); }}
+        onClick={onImageClick ? (e) => { e.stopPropagation(); onImageClick(img); } : undefined}
       >
         <Image 
           src={img} 
           alt={incidente} 
           fill 
           className="object-cover"
-          onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen_rondines.png"; }}
+          onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }}
         />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-800 leading-tight">{incidente}</p>
+        {(Array.isArray(item.url_incidencia_bitacora) ? item.url_incidencia_bitacora[0] : item.url_incidencia_bitacora) && (
+          <p className="text-[11px] font-semibold text-emerald-600 mt-0.5">Incidencia vinculada</p>
+        )}
         {fecha && (  
           <p className="text-xs text-slate-400 mt-0.5">{fecha}</p>
         )}
@@ -41,11 +58,15 @@ export function IncidenciaListItem({ item, onClick, onImageClick }: {
     </div>
   );
 }
-export function IncidenciaDetailPanel({ item, onBack, onSetImage }: { 
+export function IncidenciaDetailPanel({ item, onBack, onSetImage, onCrear, creando }: { 
   item: any; 
   onBack: () => void;
   onSetImage?: (url: string) => void;
+  /** Crea en Bitacora de Incidencias la incidencia (cuando el recorrido no las crea en automatico) y la vincula. */
+  onCrear?: () => void;
+  creando?: boolean;
 }) {
+  const urlIncidencia: string = (Array.isArray(item.url_incidencia_bitacora) ? item.url_incidencia_bitacora[0] : item.url_incidencia_bitacora) || "";
   const evidencias: any[] = item.evidencias || item.incidente_evidencia || [];
   const documentos: any[] = item.documentos || item.incidente_documento || [];
   const subcategoria = item.subcategoria || item.sub_categoria || "-";
@@ -59,18 +80,12 @@ export function IncidenciaDetailPanel({ item, onBack, onSetImage }: {
   return (
     <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-background animate-in fade-in slide-in-from-right-4 duration-200">
       <div className="px-6 pt-4 pb-0 shrink-0">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-slate-500 hover:text-slate-700 text-xs font-medium mb-4 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Volver
-        </button>
+        <BackButton onClick={onBack} className="mb-4" />
 
         <div className="flex items-start justify-between gap-3 mb-5">
           <h3 className="text-2xl font-extrabold text-slate-800 leading-tight">{incidente}</h3>
           <div className="flex gap-2 shrink-0 flex-wrap justify-end">
-            {subcategoria && (
+            {subcategoria && subcategoria !== "-" && (
               <span className="text-[13px] font-bold px-3 py-1 rounded-full bg-red-100 text-red-600 border border-red-200">
                 {subcategoria}
               </span>
@@ -82,6 +97,29 @@ export function IncidenciaDetailPanel({ item, onBack, onSetImage }: {
             )}
           </div>
         </div>
+
+        {urlIncidencia ? (
+          <a
+            href={urlIncidencia}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 shadow-sm transition-colors"
+          >
+            <Link2 className="w-4 h-4" />
+            Ver incidencia creada
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        ) : onCrear ? (
+          <button
+            type="button"
+            onClick={onCrear}
+            disabled={creando}
+            className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition-colors"
+          >
+            <FilePlus2 className="w-4 h-4" />
+            {creando ? "Creando incidencia..." : "Crear incidencia"}
+          </button>
+        ) : null}
 
         <div className="border-b border-slate-100 mb-4" />
       </div>
@@ -131,7 +169,7 @@ export function IncidenciaDetailPanel({ item, onBack, onSetImage }: {
                       alt={`Evidencia ${i + 1}`}
                       fill
                       className="object-cover"
-                      onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen_rondines.png"; }}
+                      onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }}
                     />
                   </div>
                 );
@@ -204,12 +242,7 @@ export function ComentarioDetailPanel({ item, onBack }: { item: any; onBack: () 
   return (
     <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-background animate-in fade-in slide-in-from-right-4 duration-200">
       <div className="px-6 pt-5 pb-4 shrink-0 border-b border-slate-100 flex items-center gap-3">
-        <button
-          onClick={onBack}
-          className="h-8 w-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 transition-colors shrink-0"
-        >
-          <ArrowLeft className="w-4 h-4 text-slate-600" />
-        </button>
+        <BackButton onClick={onBack} className="shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Detalle de comentario</p>
           <h3 className="text-base font-extrabold text-blue-600 leading-tight truncate">Comentario general</h3>
@@ -265,13 +298,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
     return (
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-background animate-in fade-in slide-in-from-right-4 duration-200">
         <div className="px-6 pt-4 pb-0 shrink-0">
-          <button
-            onClick={() => setSelectedCheck(null)}
-            className="flex items-center gap-1.5 text-slate-500 hover:text-slate-700 text-xs font-medium mb-4 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Volver
-          </button>
+          <BackButton onClick={() => setSelectedCheck(null)} className="mb-4" />
           <h3 className="text-2xl font-extrabold text-slate-800 leading-tight mb-0.5">Detalle del check</h3>
           <div className="border-b border-slate-100 mb-4 mt-4" />
         </div>
@@ -305,7 +332,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
                       alt={`Evidencia ${i + 1}`}
                       fill
                       className="object-cover"
-                      onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen_rondines.png"; }}
+                      onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }}
                     />
                   </div>
                 ))}
@@ -354,13 +381,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
       </div>
        {/* Volver */}
         {onBack && (
-          <button
-            onClick={onBack}
-            className="flex items-center gap-1.5 text-slate-500 hover:text-slate-700 text-xs font-medium mb-4 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Volver al rondín
-          </button>
+          <BackButton onClick={onBack} label="Volver al rondín" className="mb-4" />
         )}
 
         {/* Título */}
@@ -445,7 +466,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
                 const fecha = check.fecha_check || "";
                 const evidencia =
                   check.evidencias_check?.[0]?.file_url ||
-                  "/sin_imagen_rondines.png";
+                  "/sin_imagen.png";
 
                 // Valor del checklist
                 const respuesta = check.respuesta_check; // "SI" | "NO" | "N/A"
@@ -471,7 +492,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
                           className="object-cover"
                           onError={(e) => {
                             (e.target as HTMLImageElement).src =
-                              "/sin_imagen_rondines.png";
+                              "/sin_imagen.png";
                           }}
                         />
                       ) : (
@@ -521,7 +542,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
           ) : (
             <div className="space-y-0">
               {incidenciasArea.map((inc: any, i: number) => {
-                const img = inc.evidencias?.[0]?.file_url || inc.incidente_evidencia?.[0]?.file_url || "/sin_imagen_rondines.png";
+                const img = inc.evidencias?.[0]?.file_url || inc.incidente_evidencia?.[0]?.file_url || "/sin_imagen.png";
                 const fecha = inc.fecha_hora_incidente || inc.fecha_hora || "";
                 const subcategoria = inc.subcategoria || inc.sub_categoria || "";
                 const incidente = inc.incidente || "Sin incidente";
@@ -537,7 +558,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
                           alt={incidente}
                           fill
                           className="object-cover"
-                          onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen_rondines.png"; }}
+                          onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }}
                         />
                       </div>
                       <div className="min-w-0 flex-1">
