@@ -3,10 +3,10 @@
 import Image from "next/image";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import GaleriaFotosModal from "@/components/modals/galeria-fotos-modal";
 import { cn } from "@/lib/utils";
 
-export const NO_IMAGE = "/sin_imagen_rondines.png";
+export const NO_IMAGE = "/sin_imagen.png";
 
 export interface Slide {
   src: string;
@@ -30,6 +30,9 @@ export function SlideCarousel({ slides, index, onIndexChange, caption, className
   const [zoomOpen, setZoomOpen] = useState(false);
   const safeIndex = Math.min(index, slides.length - 1);
   const slide = slides[safeIndex];
+  // Las diapositivas sin foto real (placeholder) no abren la galeria.
+  const galeria = slides.filter((sl) => sl.src !== NO_IMAGE).map((sl) => ({ file_url: sl.src, file_name: sl.label }));
+  const galeriaIndex = galeria.findIndex((sl) => sl.file_url === slide.src);
   const move = (step: number) => onIndexChange((safeIndex + step + slides.length) % slides.length);
 
   return (
@@ -41,7 +44,7 @@ export function SlideCarousel({ slides, index, onIndexChange, caption, className
           alt={slide.label}
           fill
           className="object-contain cursor-pointer"
-          onClick={() => setZoomOpen(true)}
+          onClick={() => galeria.length > 0 && setZoomOpen(true)}
           onError={(e) => ((e.target as HTMLImageElement).src = NO_IMAGE)}
         />
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors pointer-events-none flex items-center justify-center">
@@ -62,17 +65,12 @@ export function SlideCarousel({ slides, index, onIndexChange, caption, className
         </div>
       </div>
 
-      <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
-        <DialogContent
-          data-panel-keep
-          className="p-0 max-w-5xl w-full bg-white overflow-hidden rounded-2xl shadow-2xl border-0"
-        >
-          <DialogTitle className="sr-only">Imagen</DialogTitle>
-          <div className="relative w-full bg-slate-50" style={{ height: "80vh" }}>
-            <Image src={slide.src} alt={slide.label} fill className="object-contain p-4" />
-          </div>
-        </DialogContent>
-      </Dialog>
+      <GaleriaFotosModal
+        open={zoomOpen}
+        onClose={() => setZoomOpen(false)}
+        fotos={galeria}
+        initialIndex={Math.max(galeriaIndex, 0)}
+      />
     </>
   );
 }

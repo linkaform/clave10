@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Images, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Images, MapPin, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
@@ -12,6 +12,16 @@ export interface FotoGaleria {
   file_name?: string;
   tipo?: string;
   comentario?: string;
+  /** Grupo de la foto (p. ej. el area): va de marca de agua y separa la tira de miniaturas. */
+  grupo?: string;
+  /** Datos del check del area de la foto: se muestran en el espacio libre a la izquierda del visor. */
+  info?: InfoCheckFoto;
+}
+
+export interface InfoCheckFoto {
+  campos: { label: string; value?: string | number | null }[];
+  comentarios?: string;
+  incidencias?: number;
 }
 
 const humanizeTipo = (tipo?: string) =>
@@ -24,14 +34,39 @@ const IMAGE_EXTENSION_REGEX = /\.(jpg|jpeg|png|gif|webp)$/i;
 // visor sí usa el archivo original para verse con detalle.
 export const toThumbnailUrl = (url: string) => url.replace(IMAGE_EXTENSION_REGEX, ".thumbnail");
 
+const NO_IMAGE = "/sin_imagen.png";
+
+// Miniatura con respaldo: si el .thumbnail no existe carga el original y, si
+// tampoco carga, la imagen de "sin imagen".
+function Thumb({ url, alt, className }: { url: string; alt: string; className?: string }) {
+  const [src, setSrc] = useState(toThumbnailUrl(url));
+  const [step, setStep] = useState(0);
+  return (
+    <Image
+      src={src}
+      fill
+      className={className ?? "object-cover"}
+      alt={alt}
+      unoptimized
+      onError={() => {
+        if (step === 0 && src !== url) { setSrc(url); setStep(1); }
+        else if (src !== NO_IMAGE) { setSrc(NO_IMAGE); setStep(2); }
+      }}
+    />
+  );
+}
+
 export function GaleriaFotosModal({
   open,
   onClose,
   fotos,
+  initialIndex,
 }: {
   open: boolean;
   onClose: () => void;
   fotos: FotoGaleria[];
+  /** Si se indica, abre directo el visor en esa foto (la flecha de atras vuelve a la cuadricula). */
+  initialIndex?: number;
 }) {
   const [mode, setMode] = useState<"grid" | "viewer">("grid");
   const [current, setCurrent] = useState(0);
@@ -39,7 +74,55 @@ export function GaleriaFotosModal({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0 });
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   useBodyScrollLock(open);
+
+  // Tamaño del visor, para ubicar la marca de agua sobre la imagen (object-contain).
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || mode !== "viewer") return;
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setBox({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, [mode, open]);
+  useEffect(() => { setNatural(null); }, [current, open]);
+
+  // Al abrir: directo al visor si hay foto inicial; si no, cuadricula.
+  useEffect(() => {
+    if (!open) return;
+    setZoom(1);
+    setPosition({ x: 0, y: 0 });
+    if (initialIndex !== undefined && fotos.length > 0) {
+      setCurrent(Math.min(Math.max(initialIndex, 0), fotos.length - 1));
+      setMode("viewer");
+    } else {
+      setMode("grid");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialIndex]);
+
+  // Teclado: ← → cambian de foto, Esc cierra. Va en captura para que Esc no cierre
+  // tambien el panel/dialogo que esta debajo.
+  const total = fotos.length;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      } else if (total > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.stopPropagation();
+        setCurrent((c) => (c + (e.key === "ArrowRight" ? 1 : -1) + total) % total);
+        setZoom(1);
+        setPosition({ x: 0, y: 0 });
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, total, onClose]);
 
   if (!open) return null;
 
@@ -64,6 +147,24 @@ export function GaleriaFotosModal({
   };
   const handleMouseUp = () => setDragging(false);
 
+  const marca = fotos[current]?.grupo;
+  const infoActual = fotos[current]?.info;
+  // Tira de miniaturas: bloques consecutivos por grupo (area).
+  const hayGrupos = fotos.some((f) => f.grupo);
+  const thumbGroups = fotos.reduce<{ nombre?: string; items: { foto: FotoGaleria; i: number }[] }[]>((acc, foto, i) => {
+    const last = acc[acc.length - 1];
+    if (last && (!hayGrupos || last.nombre === foto.grupo)) last.items.push({ foto, i });
+    else acc.push({ nombre: foto.grupo, items: [{ foto, i }] });
+    return acc;
+  }, []);
+  const fitted = (() => {
+    if (!natural || !box.w || !box.h) return null;
+    const k = Math.min(box.w / natural.w, box.h / natural.h);
+    const w = natural.w * k;
+    const h = natural.h * k;
+    return { left: (box.w - w) / 2, top: (box.h - h) / 2, w, h };
+  })();
+
   const handleClose = () => {
     onClose();
     setMode("grid");
@@ -71,7 +172,7 @@ export function GaleriaFotosModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+    <div data-panel-keep className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={handleClose} />
       <div
         className={cn(
@@ -143,10 +244,10 @@ export function GaleriaFotosModal({
                   type="button"
                   onClick={() => openViewer(i)}
                   className="relative aspect-square rounded-xl overflow-hidden border border-gray-100 hover:border-blue-300 hover:opacity-90 transition-all">
-                  <Image src={toThumbnailUrl(foto.file_url)} fill className="object-cover" alt={foto.file_name ?? `foto-${i}`} unoptimized />
-                  {foto.tipo && (
+                  <Thumb url={foto.file_url} alt={foto.file_name ?? `foto-${i}`} />
+                  {(foto.tipo || foto.grupo) && (
                     <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] font-semibold text-center py-1 truncate px-1.5">
-                      {humanizeTipo(foto.tipo)}
+                      {foto.grupo ?? humanizeTipo(foto.tipo)}
                     </span>
                   )}
                 </button>
@@ -155,8 +256,41 @@ export function GaleriaFotosModal({
           </div>
         ) : (
           <>
+            <div className="flex flex-1 min-h-0">
+            {infoActual && (
+              <aside className="hidden lg:flex flex-col gap-3 w-72 xl:w-80 shrink-0 overflow-y-auto p-4 bg-gray-50 border-r border-gray-100">
+                <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Datos del check</p>
+                  <dl className="space-y-2.5">
+                    {infoActual.campos
+                      .filter((c) => c.value !== undefined && c.value !== null && c.value !== "")
+                      .map((c) => (
+                        <div key={c.label}>
+                          <dt className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{c.label}</dt>
+                          <dd className="text-sm font-medium text-gray-800 break-words">{c.value}</dd>
+                        </div>
+                      ))}
+                    {infoActual.incidencias !== undefined && (
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Incidencias</dt>
+                        <dd className={cn("text-sm font-semibold", infoActual.incidencias > 0 ? "text-red-600" : "text-green-600")}>
+                          {infoActual.incidencias > 0 ? infoActual.incidencias : "Sin incidencias"}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </section>
+                <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Comentarios</p>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                    {infoActual.comentarios || <span className="text-gray-300">Sin comentarios</span>}
+                  </p>
+                </section>
+              </aside>
+            )}
             <div
-              className="relative flex-1 overflow-hidden bg-gray-50"
+              ref={boxRef}
+              className="relative flex-1 min-w-0 overflow-hidden bg-gray-50"
               style={{ cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "default" }}
               onWheel={handleWheel}
               onMouseDown={handleMouseDown}
@@ -178,7 +312,19 @@ export function GaleriaFotosModal({
                   className="object-contain"
                   draggable={false}
                   unoptimized
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth) setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+                  }}
                 />
+                {marca && fitted && (
+                  <div
+                    className="absolute pointer-events-none select-none flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-white/90 backdrop-blur-[1px]"
+                    style={{ left: fitted.left + 12, top: fitted.top + fitted.h - 12, transform: "translateY(-100%)", maxWidth: fitted.w - 24 }}>
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-xs font-semibold truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">{marca}</span>
+                  </div>
+                )}
               </div>
 
               {fotos.length > 1 && (
@@ -202,6 +348,7 @@ export function GaleriaFotosModal({
                 </span>
               )}
             </div>
+            </div>
 
             {fotos[current]?.comentario && (
               <div className="px-5 py-3 border-t border-gray-100 shrink-0 bg-gray-50">
@@ -211,17 +358,32 @@ export function GaleriaFotosModal({
             )}
 
             {fotos.length > 1 && (
-              <div className="flex gap-2 px-5 py-3 overflow-x-auto border-t border-gray-100 shrink-0">
-                {fotos.map((foto, i) => (
-                  <button
-                    key={i}
-                    onClick={() => { setCurrent(i); resetZoom(); }}
-                    className={cn(
-                      "relative shrink-0 w-16 h-16 rounded-xl overflow-hidden transition-all",
-                      i === current ? "ring-2 ring-blue-500" : "opacity-50 hover:opacity-100",
-                    )}>
-                    <Image src={toThumbnailUrl(foto.file_url)} fill className="object-cover" alt={`thumb-${i}`} unoptimized />
-                  </button>
+              <div className="flex items-end gap-3 px-5 py-3 overflow-x-auto border-t border-gray-100 shrink-0">
+                {thumbGroups.map((g, gi) => (
+                  <div key={gi} className={cn("flex flex-col gap-1 shrink-0", gi > 0 && "pl-3 border-l-2 border-gray-200")}>
+                    {hayGrupos && (
+                      <span
+                        className={cn(
+                          "text-[10px] font-bold uppercase tracking-wide truncate max-w-[16rem]",
+                          g.items.some((it) => it.i === current) ? "text-blue-600" : "text-gray-400",
+                        )}>
+                        {g.nombre || "Sin área"} · {g.items.length}
+                      </span>
+                    )}
+                    <div className="flex gap-2">
+                      {g.items.map(({ foto, i }) => (
+                        <button
+                          key={i}
+                          onClick={() => { setCurrent(i); resetZoom(); }}
+                          className={cn(
+                            "relative shrink-0 w-16 h-16 rounded-xl overflow-hidden transition-all",
+                            i === current ? "ring-2 ring-blue-500" : "opacity-50 hover:opacity-100",
+                          )}>
+                          <Thumb url={foto.file_url} alt={`thumb-${i}`} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
