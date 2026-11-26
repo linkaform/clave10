@@ -29,7 +29,7 @@ export function mapRondinBitacoraList(raw: any, base: any) {
   
   const images = fotos.length > 0 
     ? fotos 
-    : ["/sin_imagen_rondines.png"];
+    : ["/sin_imagen.png"];
     
     const areaNames = areas.map((a: any) => a?.area).filter(Boolean);
   

@@ -3,7 +3,7 @@ import { CalendarDays, User, MessageSquare, FileText } from "lucide-react";
 export function mapNotaGrid(raw: any, base: any) {
   const images = Array.isArray(raw?.note_pic) && raw.note_pic.length > 0
     ? raw.note_pic.map((f: any) => f.file_url).filter(Boolean)
-    : ["/sin_imagen_rondines.png"];
+    : ["/sin_imagen.png"];
 
   const isCerrado = raw?.note_status?.toLowerCase() === "cerrado";
 

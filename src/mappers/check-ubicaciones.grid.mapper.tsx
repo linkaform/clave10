@@ -12,7 +12,7 @@ export function mapCheckUbicacionGrid(raw: any, base: any) {
         ? raw.foto_evidencia_area.map((f: any) => f.file_url).filter(Boolean)
         : [];
       
-      return fotos.length > 0 ? fotos : ["/sin_imagen_rondines.png"];
+      return fotos.length > 0 ? fotos : ["/sin_imagen.png"];
     })();
 
   const rondinArea = Array.isArray(raw?.rondin_area)

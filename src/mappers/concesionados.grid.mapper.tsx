@@ -26,7 +26,7 @@ export function mapArticuloConcesionadoGrid(raw: any, base: any) {
         .filter((f: { url: string }) => Boolean(f.url) && isValidImageUrl(f.url)),
     );
   const fotos = [...fotosDe("imagen_equipo_concesion"), ...fotosDe("evidencia_prestamo")];
-  const finalImages = fotos.length > 0 ? fotos.map((f) => f.url) : ["/sin_imagen_rondines.png"];
+  const finalImages = fotos.length > 0 ? fotos.map((f) => f.url) : ["/sin_imagen.png"];
 
   const statusConfig = getStatusConfig(raw?.status_concesion);
   const persona = raw?.persona_nombre_concesion || raw?.persona_nombre_otro || "Sin nombre";

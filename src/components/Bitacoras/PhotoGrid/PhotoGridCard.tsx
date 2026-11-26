@@ -106,7 +106,7 @@ export function PhotoGridCard({
         onMouseLeave={handleMouseLeave}>
         {record.images.length > 0 ? (
           <Image
-            src={/^https?:\/\//.test(record.images[currentImageIndex] || "") ? record.images[currentImageIndex] : "/sin_imagen_rondines.png"}
+            src={/^https?:\/\//.test(record.images[currentImageIndex] || "") ? record.images[currentImageIndex] : "/sin_imagen.png"}
             alt={record.title}
             fill={true}
             className={`object-cover transition-all duration-500 ${

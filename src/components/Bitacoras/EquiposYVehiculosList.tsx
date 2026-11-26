@@ -56,7 +56,7 @@ const CardItem = ({
   <div className="flex gap-4 mb-6 last:mb-0 group cursor-default">
     <div className="relative h-[90px] w-[110px] shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/20 shadow-sm">
       <Image
-        src={image || "/placeholder.svg"}
+        src={image || "/sin_imagen.png"}
         alt={title}
         fill
         className="object-cover transition-transform duration-500 group-hover:scale-105"

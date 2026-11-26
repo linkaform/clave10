@@ -60,7 +60,7 @@ export function ViewIncidenciaModal({
 
   const slides = evidencias.length > 0
     ? evidencias.map((e, i) => ({ src: e.file_url, label: `Imagen ${i + 1}` }))
-    : [{ src: "/sin_imagen_rondines.png", label: "Sin imagen" }];
+    : [{ src: "/sin_imagen.png", label: "Sin imagen" }];
 
   const prevSlide = () => setSlideIndex((i) => (i - 1 + slides.length) % slides.length);
   const nextSlide = () => setSlideIndex((i) => (i + 1) % slides.length);
@@ -88,7 +88,7 @@ export function ViewIncidenciaModal({
                 fill
                 className="object-contain transition-all duration-700"
                 priority
-                onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen_rondines.png"; }}
+                onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }}
               />
               {slides.length > 1 && (
                 <>

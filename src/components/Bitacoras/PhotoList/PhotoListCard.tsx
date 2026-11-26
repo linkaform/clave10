@@ -27,7 +27,7 @@ export function PhotoListCard({
     (img: string) => img && img !== "/mountain.svg" && img.trim() !== "" && /^https?:\/\//.test(img)
   );
   
-  const fallback = "/sin_imagen_rondines.png";
+  const fallback = "/sin_imagen.png";
   const [activeImage, setActiveImage] = useState(allImages[0] || fallback);
   const showMap = mapData && mapData.length > 0;
   
@@ -74,7 +74,7 @@ console.log("gafeteItem:", gafeteItem);
         <div className="flex-shrink-0 w-[22%] flex flex-col gap-3">
         <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative w-full aspect-[4/3]">
           <Image
-            src={activeImage || "/sin_imagen_rondines.png"}
+            src={activeImage || "/sin_imagen.png"}
             alt={`Fotografía de ${titleCard}`}
             fill
             loading="eager"
@@ -101,7 +101,7 @@ console.log("gafeteItem:", gafeteItem);
                       : "border-slate-200 hover:border-blue-400 hover:scale-105 opacity-60 hover:opacity-100",
                   )}>
                   <Image
-                    src={img||"/sin_imagen_rondines.png"}
+                    src={img||"/sin_imagen.png"}
                     alt=""
                     fill
                     className="object-cover object-top"
@@ -188,7 +188,7 @@ console.log("gafeteItem:", gafeteItem);
                   <div className="flex items-center gap-2">
                     <div className="relative w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
                       <Image
-                        src="/sin_imagen_rondines.png"
+                        src="/sin_imagen.png"
                         alt="Gafete"
                         fill
                         className="object-cover"
@@ -252,7 +252,7 @@ console.log("gafeteItem:", gafeteItem);
                               ...item,
                               foto_area: primeraFoto
                                 ? [{ file_name: "evidencia", file_url: primeraFoto }]
-                                : [{ file_name: "sin imagen", file_url: "/sin_imagen_rondines.png" }],
+                                : [{ file_name: "sin imagen", file_url: "/sin_imagen.png" }],
                             };
                           })
                           .filter(Boolean) as MapItem[];

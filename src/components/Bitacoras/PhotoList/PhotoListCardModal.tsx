@@ -34,7 +34,7 @@ function ListItem({ label, value }: ListItemProps) {
           {isGafete ? (
             <div className="flex items-center gap-2">
               <div className="relative w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
-                <Image src="/sin_imagen_rondines.png" alt="Gafete" fill className="object-cover" />
+                <Image src="/sin_imagen.png" alt="Gafete" fill className="object-cover" />
               </div>
               <span className={`text-[15px] font-medium ${value && value !== "No asignado" ? "text-slate-800" : "text-slate-400"}`}>
                 {value || "No asignado"}
@@ -68,7 +68,7 @@ export function PhotoListCardModal({
   const slides =
     record.images && record.images.length > 0
       ? record.images.map((img, i) => ({ src: img, label: `Imagen ${i + 1}` }))
-      : [{ src: "/placeholder.svg", label: "Sin imagen" }];
+      : [{ src: "/sin_imagen.png", label: "Sin imagen" }];
 
   const prevSlide = () =>
     setSlideIndex((i) => (i - 1 + slides.length) % slides.length);
