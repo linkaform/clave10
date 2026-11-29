@@ -718,6 +718,23 @@ const handleActualizar = () => {
           {/* Semanal */}
           {recurrenciaSeleccionada === "semana" && (
             <div>
+              <div className="mb-3">
+                <span className="text-xs font-medium text-gray-600">Se repite los días:</span>
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {diasSemana.map((dia) => {
+                    const activo = que_dias_de_la_semana.map((d) => String(d).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")).includes(dia);
+                    return (
+                      <span key={dia}
+                        className={`px-2.5 py-1 text-xs rounded-md ${activo ? "bg-blue-600 text-white" : "border border-slate-200 bg-white text-slate-400"}`}>
+                        {capitalizeFirstLetter(dia)}
+                      </span>
+                    );
+                  })}
+                </div>
+                {que_dias_de_la_semana.length === 0 && (
+                  <p className="text-[11px] text-slate-400 mt-1">Este recorrido no tiene días guardados.</p>
+                )}
+              </div>
               <div className="flex justify-between mb-2">
                 <span className="text-xs font-medium text-gray-600">Semana del mes:</span>
                 <div className="flex items-center gap-1.5">
