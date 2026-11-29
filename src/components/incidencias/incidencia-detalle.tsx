@@ -32,6 +32,9 @@ interface IncidenciaDetalleProps {
   /** Vista tabla: sin fondo gris y el ojito de otra fila cambia de incidencia
    *  sin cerrar el panel. En grid/lista se comporta como modal normal. */
   modoTabla?: boolean;
+  /** Panel lateral junto a otro (p. ej. el del rondin, que se recorre a la izquierda): ancho fijo
+   *  (px), separado `rightOffset` del borde derecho y sin oscurecer la pantalla. */
+  lateral?: { rightOffset: number; width: number; onResize?: (width: number) => void; onDraggingChange?: (dragging: boolean) => void };
 }
 
 type Tab = "datos" | "afectacion" | "acciones" | "seguimiento" | "historial";
@@ -251,15 +254,20 @@ export const IncidenciaDetalle = ({
   onImprimir,
   onEliminar,
   modoTabla = false,
+  lateral,
 }: IncidenciaDetalleProps) => {
   const [tab, setTab] = useState<Tab>("datos");
   // Ancho del panel: se arrastra desde el borde izquierdo (igual que Script Logs).
   const [ancho, setAncho] = useState(1024);
   const empezarRedimension = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    lateral?.onDraggingChange?.(true);
     const mover = (ev: PointerEvent) =>
-      setAncho(Math.min(window.innerWidth, Math.max(480, window.innerWidth - ev.clientX)));
+      lateral
+        ? lateral.onResize?.(Math.min(window.innerWidth - lateral.rightOffset - 120, Math.max(360, window.innerWidth - lateral.rightOffset - ev.clientX)))
+        : setAncho(Math.min(window.innerWidth, Math.max(480, window.innerWidth - ev.clientX)));
     const soltar = () => {
+      lateral?.onDraggingChange?.(false);
       window.removeEventListener("pointermove", mover);
       window.removeEventListener("pointerup", soltar);
     };
@@ -439,23 +447,27 @@ export const IncidenciaDetalle = ({
     // igual, pero sin bloquear clics. En grid/lista, modal normal.
     <>
     {modoTabla &&
+      !lateral &&
       open &&
       typeof document !== "undefined" &&
       createPortal(
         <div className="pointer-events-none fixed inset-0 z-[49] bg-black/50 animate-in fade-in-0" aria-hidden />,
         document.body,
       )}
-    <Sheet open={open} onOpenChange={onOpenChange} modal={!modoTabla}>
+    <Sheet open={open} onOpenChange={onOpenChange} modal={!modoTabla && !lateral}>
       <SheetContent
         side="right"
-        overlayClassName={modoTabla ? "hidden" : undefined}
+        overlayClassName={modoTabla || lateral ? "hidden" : undefined}
+        {...(lateral ? { "data-incidencia-panel": "" } : {})}
         onInteractOutside={(e) => {
-          if (!modoTabla) return;
           const target = e.target as HTMLElement | null;
+          // Junto al panel del rondin, clicar en el rondin no cierra la incidencia.
+          if (lateral && target?.closest("[data-panel-lateral]")) e.preventDefault();
+          if (!modoTabla) return;
           if (target?.closest("[data-ver-incidencia]")) e.preventDefault();
         }}
-        className="flex w-full flex-col gap-0 p-0 sm:max-w-none [&>button.absolute]:hidden"
-        style={{ width: ancho, maxWidth: "100vw" }}
+        className={`flex w-full flex-col gap-0 p-0 sm:max-w-none [&>button.absolute]:hidden${lateral ? " data-[state=open]:duration-300 data-[state=closed]:duration-300" : ""}`}
+        style={lateral ? { width: lateral.width, right: lateral.rightOffset, maxWidth: "100vw" } : { width: ancho, maxWidth: "100vw" }}
         aria-describedby={undefined}>
         {/* Borde izquierdo: se arrastra para cambiar el ancho del panel */}
         <div

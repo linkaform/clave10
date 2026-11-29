@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IncidenciaDetalle } from "@/components/incidencias/incidencia-detalle";
+import { useIncidenciaById } from "@/hooks/Rondines/useIncidenciaById";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { ChevronRight, Search } from "lucide-react";
@@ -67,19 +69,45 @@ interface Props {
 
 // Panel lateral con el detalle de una bitacora de rondin. Igual que el de usuarios:
 // ResizableLogSheet + DetailPanelHeader + secciones; el contenido se remonta por registro.
+const tercioPantalla = () => (typeof window === "undefined" ? 0 : Math.max(420, Math.round(window.innerWidth / 3)));
+
 export function RondinPanel({ record, open, onOpenChange, mapData, action }: Props) {
+  // Con la incidencia abierta al lado la pantalla se divide: tabla | rondin | incidencia.
+  // Cada panel arranca en 1/3 y se redimensiona arrastrando su borde izquierdo.
+  const [dividido, setDividido] = useState(false);
+  const [anchoRondin, setAnchoRondin] = useState(0);
+  const [anchoInc, setAnchoInc] = useState(0);
+  const [arrastrando, setArrastrando] = useState(false);
+  // Estable: el efecto del contenido depende de esta funcion y, si cambiara en cada render,
+  // reiniciaria los anchos a 1/3 en cada movimiento del arrastre (no dejaba redimensionar).
+  const alDividir = useCallback((d: boolean) => {
+    if (d) {
+      setAnchoRondin(tercioPantalla());
+      setAnchoInc(tercioPantalla());
+    }
+    setDividido(d);
+  }, []);
   return (
     <ResizableLogSheet
       open={open && !!record}
-      onOpenChange={onOpenChange}
+      onOpenChange={(o) => { if (!o) setDividido(false); onOpenChange(o); }}
       title="Detalle del rondín"
       keepOpenSelector={KEEP_OPEN_SELECTOR}
+      forcedWidth={dividido ? anchoRondin : null}
+      rightOffset={dividido ? anchoInc : 0}
+      onForcedResize={setAnchoRondin}
+      onDraggingChange={setArrastrando}
+      suspendTransition={arrastrando}
     >
       {record && (
         <RondinPanelContent
           key={record.id ?? record.folio}
           record={record}
           mapData={mapData ?? EMPTY_MAP}
+          onDividido={alDividir}
+          anchoInc={anchoInc}
+          onAnchoInc={setAnchoInc}
+          onArrastrando={setArrastrando}
           action={typeof action === "function" ? action(record) : action}
         />
       )}
@@ -91,12 +119,54 @@ function RondinPanelContent({
   record,
   mapData,
   action,
+  onDividido,
+  anchoInc,
+  onAnchoInc,
+  onArrastrando,
 }: {
   record: any;
   mapData: MapItem[];
   action?: React.ReactNode;
+  anchoInc: number;
+  onAnchoInc: (w: number) => void;
+  onArrastrando: (d: boolean) => void;
+  /** Avisa al contenedor que la incidencia esta abierta al lado (pantalla en 3). */
+  onDividido: (dividido: boolean) => void;
 }) {
+  // Una sola pagina larga: los tabs son anclas. mainTab solo marca la seccion visible.
   const [mainTab, setMainTab] = useState<MainTab>("generales");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const secRefs = useRef<Record<MainTab, HTMLElement | null>>({ generales: null, areas: null, imagenes: null });
+  const areaDetailRef = useRef<HTMLDivElement>(null);
+  // Alto visible del scroll: la ultima seccion (corta) lo usa como altura minima para que su
+  // ancla pueda llegar al borde superior.
+  const [viewH, setViewH] = useState(0);
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const measure = () => setViewH(Math.max(0, box.clientHeight - 32));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+  const scrollToSection = (t: MainTab) => {
+    setMainTab(t);
+    secRefs.current[t]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const onScrollSections = () => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const top = box.getBoundingClientRect().top + 24;
+    let current: MainTab = "generales";
+    (["generales", "areas", "imagenes"] as MainTab[]).forEach((t) => {
+      const el = secRefs.current[t];
+      if (el && el.getBoundingClientRect().top <= top) current = t;
+    });
+    // Al llegar al fondo, la ultima seccion cuenta aunque sea corta.
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) current = "imagenes";
+    setMainTab((prev) => (prev === current ? prev : current));
+  };
   const [activeTab, setActiveTab] = useState<"incidencias" | "comentarios">("comentarios");
   const [areaSearch, setAreaSearch] = useState("");
   const [selectedAreaIdx, setSelectedAreaIdx] = useState(0);
@@ -110,12 +180,32 @@ function RondinPanelContent({
   // Url de la incidencia creada desde este panel, por posicion en el rondin (hasta que se refresque el detalle).
   const [vinculadas, setVinculadas] = useState<Record<number, string>>({});
   const crearIncidencia = useCrearIncidenciaDesdeRondin();
+  // Panel de la incidencia creada (la misma vista del listado de Incidencias).
+  const [incidenciaVerId, setIncidenciaVerId] = useState("");
+  const incidenciaVer = useIncidenciaById(incidenciaVerId);
+  // Con la incidencia abierta la pantalla se divide en 3: tabla | incidencia | rondin.
+  const incidenciaAbierta = !!incidenciaVerId && !!incidenciaVer.data;
+  const tercio = tercioPantalla();
+  useEffect(() => { onDividido(incidenciaAbierta); }, [incidenciaAbierta, onDividido]);
+  const abrirIncidenciaCreada = (url: string) => setIncidenciaVerId(url.split("/").filter(Boolean).pop() || "");
   const incidencias = asList(raw.incidencias, record.incidencias).map((it: any, i: number) => ({
     ...it,
     __index: i,
     url_incidencia_bitacora: vinculadas[i] ?? it?.url_incidencia_bitacora,
   }));
   const comentarios = asList(raw.comentarios_generales, record.comentarios_generales);
+  const areaDeIncidencia = (it: any): string =>
+    String(
+      (Array.isArray(it?.area_incidente) ? it.area_incidente[0] : it?.area_incidente) ||
+        (Array.isArray(it?.nombre_area_salida) ? it.nombre_area_salida[0] : it?.nombre_area_salida) ||
+        "",
+    ).trim();
+  // Incidencias agrupadas por area; las que no traen area son de nivel rondin.
+  const incidenciasPorArea = incidencias.reduce((acc: Record<string, any[]>, it: any) => {
+    const key = areaDeIncidencia(it);
+    (acc[key] = acc[key] || []).push(it);
+    return acc;
+  }, {});
 
   const areas = (raw.areas || record.areas || []).map((a: any) => ({
     nombre: a?.area || a?.detalle?.area || a?.rondin_area || "",
@@ -123,8 +213,15 @@ function RondinPanelContent({
     img: a?.foto_default_area?.file_url || a?.detalle?.fotos?.[0]?.file_url || a?.foto_area?.[0]?.file_url || "/sin_imagen.png",
     fotos: a?.detalle?.fotos || a?.foto_area || [],
     foto_default_area: a?.foto_default_area || null,
-    incidencias: a?.detalle?.incidencias || [],
-    comentarios: a?.detalle?.comentarios || "",
+    // Las incidencias del rondin que son de esta area tienen prioridad (traen el boton de crear/ver);
+    // si no hay, las del detalle del check.
+    incidencias: (() => {
+      const nombre = String(a?.area || a?.detalle?.area || a?.rondin_area || "").trim();
+      const delRondin = nombre ? incidenciasPorArea[nombre] || [] : [];
+      return delRondin.length ? delRondin : a?.detalle?.incidencias || [];
+    })(),
+    comentarios: a?.detalle?.comentarios || a?.comentario_check || "",
+    url_inspeccion: a?.detalle?.url_inspeccion || "",
     tiempo_traslado: a?.detalle?.tiempo_traslado ?? "",
     checks_data: a?.checks_data ?? [],
     raw: a,
@@ -175,8 +272,9 @@ function RondinPanelContent({
   };
   const goToArea = (idx: number) => {
     setSelectedAreaIdx(idx);
-    setMainTab("areas");
     resetDetail();
+    // Lleva al detalle del area elegida (se monta tras el cambio de estado).
+    setTimeout(() => areaDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
   // Clic en un punto del mapa realizado: galeria con las fotos de esa area; sin fotos, la va a su pestaña.
   const openAreaFromMap = (id: string | number) => {
@@ -255,18 +353,15 @@ function RondinPanelContent({
           { key: "imagenes", label: "Imágenes", count: allPhotos.length },
         ]}
         value={mainTab}
-        onChange={(t) => {
-          setMainTab(t);
-          resetDetail();
-        }}
+        onChange={scrollToSection}
       />
         }
       />
 
-      <div className="flex-1 overflow-auto p-4 space-y-4 bg-slate-100">
+      <div ref={scrollRef} onScroll={onScrollSections} className="flex-1 overflow-auto p-4 space-y-4 bg-slate-100">
 
-        {mainTab === "generales" && (
-          <>
+        {/* Generales */}
+        <section ref={(el) => { secRefs.current.generales = el; }} className="space-y-4 scroll-mt-2">
             <DetailSection title="Datos del rondín">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {DETAIL_FIELDS.map(({ label, match }) => (
@@ -306,78 +401,13 @@ function RondinPanelContent({
               </div>
               <MissingGeoNotice mapData={mapData} />
             </DetailSection>
-          </>
-        )}
-
-        {mainTab === "areas" && (
-          <>
-            <DetailSection title={`Áreas inspeccionadas ${inspected}/${areas.length}`}>
-              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden mb-3">
-                <div className="h-full bg-blue-500 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} />
-              </div>
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 mb-3">
-                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <input
-                  type="text"
-                  placeholder="Buscar área..."
-                  value={areaSearch}
-                  onChange={(e) => setAreaSearch(e.target.value)}
-                  className="text-xs bg-transparent outline-none text-slate-700 placeholder:text-slate-400 w-full"
-                />
-              </div>
-              {filteredAreas.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-3">Sin áreas registradas</p>
-              ) : (
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {filteredAreas.map(({ a, idx }: any) => (
-                    <AreaItem key={idx} area={a} selected={idx === selectedAreaIdx} onClick={() => goToArea(idx)} />
-                  ))}
-                </ul>
-              )}
-            </DetailSection>
-
-            {areaForPanel && (
-              <>
-                <DetailBlock>
-                  <AreaDetailPanel
-                    key={`${selectedAreaIdx}-${areaForPanel.nombre}`}
-                    area={areaForPanel}
-                    onSetImage={(url) => showImages([url])}
-                  />
-                </DetailBlock>
-                <DetailSection title={`Fotos de la inspección (${currentArea.fotos.length})`}>
-                  {currentArea.fotos.length === 0 ? (
-                    <EmptyText>Esta área no tiene fotos</EmptyText>
-                  ) : (
-                    <PhotoGrid
-                      photos={currentArea.fotos.map((f: any) => ({ url: f.file_url, name: f.file_name || "Foto" }))}
-                      onClick={(_, i) => showImages(currentArea.fotos.map((f: any) => f.file_url), i)}
-                    />
-                  )}
-                </DetailSection>
-              </>
-            )}
-          </>
-        )}
-
-        {mainTab === "imagenes" && (
-          <DetailSection title={`Imágenes del recorrido (${allPhotos.length})`}>
-            {allPhotos.length === 0 ? (
-              <EmptyText>Este rondín no tiene imágenes</EmptyText>
-            ) : (
-              <PhotoGrid
-                photos={allPhotos.map((p: any) => ({ url: p.url, name: p.name, caption: p.area }))}
-                onClick={(_, i) => showImages(allPhotos.map((p: any) => p.url), i)}
-              />
-            )}
-          </DetailSection>
-        )}
 
         {selectedIncidencia ? (
           <DetailBlock>
             <IncidenciaDetailPanel
               item={incidencias[selectedIncidencia.__index] ?? selectedIncidencia}
               creando={crearIncidencia.isPending}
+              onVerIncidencia={abrirIncidenciaCreada}
               onCrear={
                 record.id
                   ? () =>
@@ -385,8 +415,8 @@ function RondinPanelContent({
                         {
                           recordId: String(record.id),
                           index: selectedIncidencia.__index,
-                          fecha: selectedIncidencia.fecha_hora_incidente_bitacora ?? "",
-                          comentario: selectedIncidencia.comentario_incidente_bitacora ?? "",
+                          fecha: selectedIncidencia.fecha_hora_incidente ?? selectedIncidencia.fecha_hora_incidente_bitacora ?? "",
+                          comentario: selectedIncidencia.comentarios ?? selectedIncidencia.comentario_incidente_bitacora ?? "",
                         },
                         { onSuccess: (url) => setVinculadas((v) => ({ ...v, [selectedIncidencia.__index]: url })) },
                       )
@@ -415,12 +445,26 @@ function RondinPanelContent({
                 incidencias.length === 0 ? (
                   <EmptyText>Sin incidencias registradas</EmptyText>
                 ) : (
-                  incidencias.map((item: any, i: number) => (
-                    <IncidenciaListItem
-                      key={item.id || i}
-                      item={item}
-                      onClick={() => setSelectedIncidencia(item)}
-                    />
+                  [
+                    ...(incidenciasPorArea[""]?.length ? [""] : []),
+                    ...areas.map((a: any) => a.nombre).filter((n: string) => incidenciasPorArea[n]?.length),
+                    ...Object.keys(incidenciasPorArea).filter(
+                      (n) => n && !areas.some((a: any) => a.nombre === n),
+                    ),
+                  ].map((nombreArea: string) => (
+                    <div key={nombreArea || "__rondin"} className="mb-4 last:mb-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-2">
+                        {nombreArea || "Nivel rondín"}
+                        <span className="ml-1 text-slate-400">({incidenciasPorArea[nombreArea].length})</span>
+                      </p>
+                      {incidenciasPorArea[nombreArea].map((item: any, i: number) => (
+                        <IncidenciaListItem
+                          key={item.id || `${nombreArea}-${i}`}
+                          item={item}
+                          onClick={() => setSelectedIncidencia(item)}
+                        />
+                      ))}
+                    </div>
                   ))
                 )
               ) : comentarios.length === 0 ? (
@@ -435,7 +479,100 @@ function RondinPanelContent({
             </div>
           </DetailSection>
         )}
+        </section>
+
+        {/* Áreas inspeccionadas */}
+        <section ref={(el) => { secRefs.current.areas = el; }} className="space-y-4 scroll-mt-2">
+            <DetailSection title={`Áreas inspeccionadas ${inspected}/${areas.length}`}>
+              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden mb-3">
+                <div className="h-full bg-blue-500 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} />
+              </div>
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 mb-3">
+                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Buscar área..."
+                  value={areaSearch}
+                  onChange={(e) => setAreaSearch(e.target.value)}
+                  className="text-xs bg-transparent outline-none text-slate-700 placeholder:text-slate-400 w-full"
+                />
+              </div>
+              {filteredAreas.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-3">Sin áreas registradas</p>
+              ) : (
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {filteredAreas.map(({ a, idx }: any) => (
+                    <AreaItem key={idx} area={a} selected={idx === selectedAreaIdx} onClick={() => goToArea(idx)} />
+                  ))}
+                </ul>
+              )}
+            </DetailSection>
+
+            {areaForPanel && (
+              <>
+                <div ref={areaDetailRef} className="scroll-mt-2">
+                <DetailBlock>
+                  <AreaDetailPanel
+                    key={`${selectedAreaIdx}-${areaForPanel.nombre}`}
+                    area={areaForPanel}
+                    onSetImage={(url) => showImages([url])}
+                    onSelectIncidencia={(inc) => setSelectedIncidencia(inc)}
+                    rondinId={record.id ? String(record.id) : undefined}
+                    onVerIncidencia={abrirIncidenciaCreada}
+                    onCrearIncidencia={
+                      record.id
+                        ? (inc: any) =>
+                            crearIncidencia.mutate(
+                              {
+                                recordId: String(record.id),
+                                index: inc.__index,
+                                fecha: inc.fecha_hora_incidente ?? inc.fecha_hora_incidente_bitacora ?? "",
+                                comentario: inc.comentarios ?? inc.comentario_incidente_bitacora ?? "",
+                              },
+                              { onSuccess: (url) => setVinculadas((v) => ({ ...v, [inc.__index]: url })) },
+                            )
+                        : undefined
+                    }
+                    creandoIncidencia={crearIncidencia.isPending ? (crearIncidencia.variables?.index ?? null) : null}
+                  />
+                </DetailBlock>
+                </div>
+                <DetailSection title={`Fotos de la inspección (${currentArea.fotos.length})`}>
+                  {currentArea.fotos.length === 0 ? (
+                    <EmptyText>Esta área no tiene fotos</EmptyText>
+                  ) : (
+                    <PhotoGrid
+                      photos={currentArea.fotos.map((f: any) => ({ url: f.file_url, name: f.file_name || "Foto" }))}
+                      onClick={(_, i) => showImages(currentArea.fotos.map((f: any) => f.file_url), i)}
+                    />
+                  )}
+                </DetailSection>
+              </>
+            )}
+        </section>
+
+        {/* Imágenes */}
+        <section ref={(el) => { secRefs.current.imagenes = el; }} className="space-y-4 scroll-mt-2 pt-2" style={{ minHeight: viewH }}>
+          <DetailSection title={`Imágenes del recorrido (${allPhotos.length})`}>
+            {allPhotos.length === 0 ? (
+              <EmptyText>Este rondín no tiene imágenes</EmptyText>
+            ) : (
+              <PhotoGrid
+                photos={allPhotos.map((p: any) => ({ url: p.url, name: p.name, caption: p.area }))}
+                onClick={(_, i) => showImages(allPhotos.map((p: any) => p.url), i)}
+              />
+            )}
+          </DetailSection>
+        </section>
       </div>
+
+      <IncidenciaDetalle
+        incidencia={incidenciaVer.data ?? null}
+        open={incidenciaAbierta}
+        onOpenChange={(o) => { if (!o) setIncidenciaVerId(""); }}
+        modoTabla
+        lateral={{ rightOffset: 0, width: anchoInc || tercio, onResize: onAnchoInc, onDraggingChange: onArrastrando }}
+      />
 
       <GaleriaFotosModal
         open={!!gallery}

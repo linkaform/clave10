@@ -22,6 +22,31 @@ export const crearIncidenciaRondin = async (rondin_data: any)=> {
     return res;
   };
     
+  /** Crea en Bitacora de Incidencias la incidencia que quedo solo en el rondin y la vincula. */
+  export const crearIncidenciaDesdeRondin = async (record_id: string, index: number, fecha?: string, comentario?: string)=> {
+    const payload = {
+        record_id,
+        index,
+        fecha,
+        comentario,
+        option: "crear_incidencia_desde_rondin",
+        script_name: "rondines_sdk.py",
+    };
+
+    const userJwt = await getValidToken();
+    const response = await fetch(API_ENDPOINTS.runScript, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${userJwt}`,
+        },
+        body: JSON.stringify(payload),
+    });
+
+    const res = await response.json();
+    return res;
+  };
+
   /** Buscador avanzado: con esto el back pagina por incidencia y aplica los filtros. */
   export interface IncidenciasRondinSearch {
     facets: { key: string; values: string[]; exact?: boolean }[];
@@ -138,4 +163,48 @@ export const crearIncidenciaRondin = async (rondin_data: any)=> {
   
     const data = await response.json();
     return data;
+  };
+  /** Respuestas de una inspeccion (checklist de un check de area): preguntas, respuesta, comentarios y fotos. */
+  export const getInspeccion = async (record_id: string, rondin_id?: string)=> {
+    const payload = {
+        record_id,
+        rondin_id,
+        option: "get_inspeccion",
+        script_name: "rondines_sdk.py",
+    };
+
+    const userJwt = await getValidToken();
+    const response = await fetch(API_ENDPOINTS.runScript, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${userJwt}`,
+        },
+        body: JSON.stringify(payload),
+    });
+
+    const res = await response.json();
+    return res;
+  };
+
+  /** Una incidencia (mismo formato que el listado de Incidencias) por su _id. */
+  export const getIncidenciaById = async (record_id: string)=> {
+    const payload = {
+        record_id,
+        option: "get_incidence_by_id",
+        script_name: "rondines_sdk.py",
+    };
+
+    const userJwt = await getValidToken();
+    const response = await fetch(API_ENDPOINTS.runScript, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${userJwt}`,
+        },
+        body: JSON.stringify(payload),
+    });
+
+    const res = await response.json();
+    return res;
   };

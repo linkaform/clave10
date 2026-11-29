@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { ArrowLeft, Calendar, Camera, ChevronRight, ExternalLink, FilePlus2, FileText, Link2 } from "lucide-react";
+import { useInspeccion } from "@/hooks/Rondines/useInspeccion";
+import { ArrowLeft, Calendar, Camera, ChevronRight, ExternalLink, FilePlus2, FileText, Link2, Loader2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Boton "Volver" de los detalles del panel: pill azul, bien visible. */
@@ -58,13 +59,15 @@ export function IncidenciaListItem({ item, onClick, onImageClick }: {
     </div>
   );
 }
-export function IncidenciaDetailPanel({ item, onBack, onSetImage, onCrear, creando }: { 
+export function IncidenciaDetailPanel({ item, onBack, onSetImage, onCrear, creando, onVerIncidencia }: { 
   item: any; 
   onBack: () => void;
   onSetImage?: (url: string) => void;
   /** Crea en Bitacora de Incidencias la incidencia (cuando el recorrido no las crea en automatico) y la vincula. */
   onCrear?: () => void;
   creando?: boolean;
+  /** Abre el panel de la incidencia creada (recibe la url del registro). Sin esto se abre el registro en otra pestaña. */
+  onVerIncidencia?: (url: string) => void;
 }) {
   const urlIncidencia: string = (Array.isArray(item.url_incidencia_bitacora) ? item.url_incidencia_bitacora[0] : item.url_incidencia_bitacora) || "";
   const evidencias: any[] = item.evidencias || item.incidente_evidencia || [];
@@ -103,6 +106,7 @@ export function IncidenciaDetailPanel({ item, onBack, onSetImage, onCrear, crean
             href={urlIncidencia}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={onVerIncidencia ? (e) => { e.preventDefault(); onVerIncidencia(urlIncidencia); } : undefined}
             className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 shadow-sm transition-colors"
           >
             <Link2 className="w-4 h-4" />
@@ -193,6 +197,21 @@ export function IncidenciaDetailPanel({ item, onBack, onSetImage, onCrear, crean
                 const name = typeof doc === "string"
                   ? `Documento ${i + 1}`
                   : (doc.file_name || `Documento ${i + 1}`);
+                const kind = fileKind({ file_name: typeof doc === "string" ? url : doc.file_name, file_url: url });
+                if (kind === "audio" || kind === "video") {
+                  return (
+                    <div key={i} className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+                      {kind === "audio" ? (
+                        <audio controls src={url} className="w-full" />
+                      ) : (
+                        <video controls src={url} className="w-full rounded-lg max-h-64" />
+                      )}
+                      <a href={url} target="_blank" rel="noreferrer" className="block text-xs text-blue-600 mt-1 truncate">
+                        {name}
+                      </a>
+                    </div>
+                  );
+                }
                 return (
                   <a
                     key={i}
@@ -235,9 +254,22 @@ export function ComentarioListItem({ item }: { item: any }) {
   );
 }
 
+const asFiles = (v: any): { file_name?: string; file_url: string }[] =>
+  (Array.isArray(v) ? v : []).filter((f) => f && typeof f === "object" && f.file_url);
+
+const fileKind = (f: { file_name?: string; file_url: string }) => {
+  const name = (f.file_name || f.file_url || "").split("?")[0].toLowerCase();
+  if (/\.(m4a|mp3|wav|aac|ogg|opus|amr)$/.test(name)) return "audio";
+  if (/\.(mp4|mov|webm|m4v|3gp)$/.test(name)) return "video";
+  if (/\.(jpe?g|png|gif|webp|heic)$/.test(name)) return "image";
+  return "file";
+};
+
 export function ComentarioDetailPanel({ item, onBack }: { item: any; onBack: () => void }) {
   const texto = item.grupo_comentarios_generales_texto || "";
   const fecha = item.grupo_comentarios_generales_fecha || "";
+  const evidencia = asFiles(item.grupo_comentarios_generales_evidencia);
+  const documentos = asFiles(item.grupo_comentarios_generales_documento);
 
   return (
     <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-background animate-in fade-in slide-in-from-right-4 duration-200">
@@ -271,16 +303,65 @@ export function ComentarioDetailPanel({ item, onBack }: { item: any; onBack: () 
             </div>
           </div>
         )}
+
+        {evidencia.length > 0 && (
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Evidencia ({evidencia.length})</p>
+            <div className="flex flex-wrap gap-2">
+              {evidencia.map((f, i) => (
+                <a key={i} href={f.file_url} target="_blank" rel="noreferrer" className="block w-28 h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={f.file_url} alt={f.file_name || "Evidencia"} className="w-full h-full object-cover"
+                    onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }} />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {documentos.length > 0 && (
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Documentos ({documentos.length})</p>
+            <div className="space-y-3">
+              {documentos.map((f, i) => {
+                const kind = fileKind(f);
+                return (
+                  <div key={i} className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+                    {kind === "audio" && <audio controls src={f.file_url} className="w-full" />}
+                    {kind === "video" && <video controls src={f.file_url} className="w-full rounded-lg max-h-64" />}
+                    {kind === "image" && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={f.file_url} alt={f.file_name || "Documento"} className="max-h-48 rounded-lg" />
+                    )}
+                    <a href={f.file_url} target="_blank" rel="noreferrer" className="block text-xs text-blue-600 mt-1 truncate">
+                      {f.file_name || f.file_url}
+                    </a>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function AreaDetailPanel({ area, onBack, onSetImage }: { 
+export function AreaDetailPanel({ area, onBack, onSetImage, onSelectIncidencia, rondinId, onCrearIncidencia, creandoIncidencia, onVerIncidencia }: { 
   area: any; 
   /** Sin onBack no se pinta "Volver" (ej. dentro de la pestaña Áreas, que navega por la lista). */
   onBack?: () => void;
   onSetImage?: (url: string) => void;
+  /** Abre el detalle de una incidencia (con evidencias y boton Crear/Ver incidencia). */
+  onSelectIncidencia?: (inc: any) => void;
+  /** _id del rondin (bitacora): respaldo para armar las preguntas de la inspeccion. */
+  rondinId?: string;
+  /** Crea y vincula la incidencia (mismo flujo que el detalle de la incidencia del rondin). */
+  onCrearIncidencia?: (inc: any) => void;
+  /** __index de la incidencia que se esta creando (para el spinner). */
+  creandoIncidencia?: number | null;
+  /** Abre el panel de la incidencia creada (recibe la url del registro). */
+  onVerIncidencia?: (url: string) => void;
 }) {
   const [areaTab, setAreaTab] = useState<"generales" | "checklist" | "incidencias">("generales");
   const [selectedCheck, setSelectedCheck] = useState<any>(null);  
@@ -290,6 +371,11 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
   const incidenciasArea: any[] = area.incidencias || [];
   const comentarios: string = area.comentarios || "";
   const tiempoTraslado = area.tiempo_traslado !== "" ? area.tiempo_traslado : null;
+  const urlInspeccion: string = (Array.isArray(area.url_inspeccion) ? area.url_inspeccion[0] : area.url_inspeccion) || "";
+  const inspeccionId = urlInspeccion.split("/").filter(Boolean).pop() || "";
+  const [soloNo, setSoloNo] = useState(false);
+  const [preguntaSearch, setPreguntaSearch] = useState("");
+  const inspeccion = useInspeccion(inspeccionId, areaTab === "checklist", rondinId);
   const horaCheck = area.hora || "";
   // const ubicacion = area.ubicacion || area.ubicacion_rondin || "-";
   // const recorrido = area.nombre_recorrido || "-";
@@ -396,7 +482,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
 
         {/* Tabs */}
         <div className="flex gap-0 border-b border-slate-200">
-          {(["generales", "checklist", "incidencias"] as const).map((tab) => (
+          {(["generales", "checklist", "incidencias"] as const).filter((tab) => tab !== "checklist" || !!urlInspeccion).map((tab) => (
             <button
               key={tab}
               onClick={() => setAreaTab(tab)}
@@ -408,6 +494,14 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
               )}
             >
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {(() => {
+                const n = tab === "incidencias" ? incidenciasArea.length : 0;
+                return n > 0 ? (
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-slate-100 text-slate-500 text-[9px] font-bold">
+                    {n}
+                  </span>
+                ) : null;
+              })()}
             </button>
           ))}
         </div>
@@ -444,21 +538,138 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
             )}
           </div>
 
-          {comentarios && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Comentarios</p>
-              <p className="text-sm text-slate-700 leading-relaxed">{comentarios}</p>
-            </div>
+          {urlInspeccion && (
+            <a
+              href={urlInspeccion}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:underline"
+            >
+              <ExternalLink className="w-4 h-4" />
+              Ver inspección
+            </a>
           )}
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Comentarios</p>
+            {comentarios ? (
+              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{comentarios}</p>
+            ) : (
+              <p className="text-sm text-slate-400 italic">Sin comentarios</p>
+            )}
+          </div>
         </div>
       )}
       {/* TAB: CHECKLIST */}
       {areaTab === "checklist" && (
         <div>
-          {checksData.length === 0 ? (
-            <p className="text-sm text-slate-400 italic text-center py-6">
-              Sin checklist registrado
-            </p>
+          {urlInspeccion && checksData.length === 0 ? (
+            inspeccion.isLoading ? (
+              <p className="text-sm text-slate-400 italic text-center py-6">Cargando inspección…</p>
+            ) : inspeccion.isError || !inspeccion.data?.items?.length ? (
+              <div className="text-center py-6">
+                <p className="text-sm text-slate-400 italic">No se pudo cargar el checklist</p>
+                <a href={urlInspeccion} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-2 text-sm font-semibold text-blue-600 hover:underline">
+                  <ExternalLink className="w-4 h-4" />
+                  Ver inspección
+                </a>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {(() => {
+                  const isNo = (r: any) => (Array.isArray(r) ? r : [r]).some((x) => String(x ?? "").trim().toLowerCase() === "no");
+                  const totalNo = inspeccion.data.items.filter((it) => isNo(it.respuesta)).length;
+                  return (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 flex-1 min-w-[180px]">
+                        <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          type="text"
+                          placeholder="Buscar pregunta..."
+                          value={preguntaSearch}
+                          onChange={(e) => setPreguntaSearch(e.target.value)}
+                          className="text-xs bg-transparent outline-none text-slate-700 placeholder:text-slate-400 w-full"
+                        />
+                      </div>
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                        {([["Todos", false], [`Solo NO (${totalNo})`, true]] as const).map(([label, val]) => (
+                          <button
+                            key={label}
+                            type="button"
+                            onClick={() => setSoloNo(val)}
+                            className={cn(
+                              "text-xs font-semibold px-3 py-1 rounded-md transition-colors",
+                              soloNo === val ? (val ? "bg-red-500 text-white" : "bg-blue-600 text-white") : "text-slate-500 hover:bg-slate-100",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+                {(() => {
+                  const q = preguntaSearch.trim().toLowerCase();
+                  const lista = inspeccion.data.items.filter((it) => {
+                    const r = Array.isArray(it.respuesta) ? it.respuesta : [it.respuesta];
+                    if (soloNo && !r.some((x) => String(x ?? "").trim().toLowerCase() === "no")) return false;
+                    return !q || it.pregunta.toLowerCase().includes(q);
+                  });
+                  return lista.length === 0 ? (
+                    <p className="text-sm text-slate-400 italic text-center py-6">Sin preguntas para este filtro</p>
+                  ) : null;
+                })()}
+                {inspeccion.data.items.filter((it) => {
+                  const r = Array.isArray(it.respuesta) ? it.respuesta : [it.respuesta];
+                  if (soloNo && !r.some((x) => String(x ?? "").trim().toLowerCase() === "no")) return false;
+                  const q = preguntaSearch.trim().toLowerCase();
+                  return !q || it.pregunta.toLowerCase().includes(q);
+                }).map((it, i) => {
+                  const resp = Array.isArray(it.respuesta) ? it.respuesta.join(", ") : it.respuesta;
+                  return (
+                    <div key={i} className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm font-semibold text-slate-800 leading-tight">{it.pregunta}</p>
+                        {resp !== "" && resp != null && (
+                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full border bg-white text-slate-700 border-slate-200 whitespace-nowrap">
+                            {String(resp)}
+                          </span>
+                        )}
+                      </div>
+                      {it.comentarios.map((c, j) => (
+                        <p key={j} className="text-xs text-slate-600 mt-2 bg-white border border-slate-100 rounded-lg px-2.5 py-1.5">{c}</p>
+                      ))}
+                      {it.fotos.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          {it.fotos.map((f, j) => (
+                            <button key={j} type="button" onClick={() => onSetImage?.(f.file_url)} className="w-20 h-20 rounded-lg overflow-hidden bg-slate-200 border border-slate-100">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={f.file_url} alt={f.file_name || "Foto"} className="w-full h-full object-cover"
+                                onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <a href={urlInspeccion} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:underline">
+                  <ExternalLink className="w-4 h-4" />
+                  Ver inspección
+                </a>
+              </div>
+            )
+          ) : checksData.length === 0 ? (
+            <div className="text-center py-6">
+              <p className="text-sm text-slate-400 italic">Sin checklist registrado</p>
+              {urlInspeccion && (
+                <a href={urlInspeccion} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-2 text-sm font-semibold text-blue-600 hover:underline">
+                  <ExternalLink className="w-4 h-4" />
+                  Ver inspección
+                </a>
+              )}
+            </div>
           ) : (
             <div>
               {checksData.map((check: any, i: number) => {
@@ -550,7 +761,11 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
                 const comentarioInc = inc.comentarios || inc.comentario_incidente_bitacora || "";
 
                 return (
-                  <div key={i} className="py-3 border-b border-slate-100 last:border-0">
+                  <div
+                    key={i}
+                    onClick={onSelectIncidencia ? () => onSelectIncidencia(inc) : undefined}
+                    className={cn("py-3 border-b border-slate-100 last:border-0", onSelectIncidencia && "cursor-pointer hover:bg-slate-50 rounded-lg px-1")}
+                  >
                     <div className="flex items-start gap-3">
                       <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-100 relative">
                         <Image
@@ -584,6 +799,56 @@ export function AreaDetailPanel({ area, onBack, onSetImage }: {
                         <p className="text-xs text-green-700">{accion}</p>
                       </div>
                     )}
+                    {(inc.evidencias || inc.incidente_evidencia || []).filter((f: any) => f?.file_url).length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {(inc.evidencias || inc.incidente_evidencia || []).filter((f: any) => f?.file_url).map((f: any, j: number) => (
+                          <button
+                            key={j}
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onSetImage?.(f.file_url); }}
+                            className="w-24 h-24 rounded-lg overflow-hidden bg-slate-200 border border-slate-100"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={f.file_url} alt={f.file_name || "Evidencia"} className="w-full h-full object-cover"
+                              onError={(e) => { (e.target as HTMLImageElement).src = "/sin_imagen.png"; }} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {(() => {
+                      const urlInc = (Array.isArray(inc.url_incidencia_bitacora) ? inc.url_incidencia_bitacora[0] : inc.url_incidencia_bitacora) || "";
+                      if (urlInc) {
+                        return (
+                          <a
+                            href={urlInc}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (onVerIncidencia) { e.preventDefault(); onVerIncidencia(urlInc); }
+                            }}
+                            className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            Ver incidencia creada
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        );
+                      }
+                      if (!onCrearIncidencia || inc.__index == null) return null;
+                      const creando = creandoIncidencia === inc.__index;
+                      return (
+                        <button
+                          type="button"
+                          disabled={creando || creandoIncidencia != null}
+                          onClick={(e) => { e.stopPropagation(); onCrearIncidencia(inc); }}
+                          className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          {creando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FilePlus2 className="w-3.5 h-3.5" />}
+                          Crear incidencia
+                        </button>
+                      );
+                    })()}
                   </div>
                 );
               })}
