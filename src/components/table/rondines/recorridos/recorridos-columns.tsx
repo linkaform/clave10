@@ -209,21 +209,20 @@
       enableSorting: true,
     },
     {
-      accessorKey: "sucede_recurrencia",
+      // Es la misma recurrencia que se ve en el detalle (se_repite_cada).
+      // "sucede_recurrencia" es solo el detalle interno (dia_de_la_semana, dia_del_mes).
+      accessorKey: "se_repite_cada",
       header: "Recurrencia",
       cell: ({ row }) => {
-        const valor = row.getValue("sucede_recurrencia");
-        const arr = Array.isArray(valor) ? valor : valor ? [valor] : [];
+        const valor = row.original.se_repite_cada;
         return (
           <div className="flex flex-wrap gap-1">
-            {arr.length === 0 ? (
+            {!valor ? (
               <span className="text-slate-400">—</span>
             ) : (
-              arr.map((item: string, i: number) => (
-                <span key={i} className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-medium border border-blue-100 capitalize">
-                  {item?.replace(/_/g, " ")}
-                </span>
-              ))
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-medium border border-blue-100">
+                {RECURRENCIA_LABEL[valor] ?? valor.replace(/_/g, " ")}
+              </span>
             )}
           </div>
         );
