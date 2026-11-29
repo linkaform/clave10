@@ -23,7 +23,9 @@ import {
 import { getRecorridosColumns, Recorrido } from "./recorridos-columns";
 import { AddRondinModal } from "@/components/modals/add-rondin";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { EliminarRondinModal } from "@/components/modals/delete-rondin-modal";
+import { EliminarRondinModal, EliminarRondinesLoteModal } from "@/components/modals/delete-rondin-modal";
+import { SelectionBar } from "@/components/Bitacoras/SelectionBar";
+import { MAX_BORRADO_LOTE } from "@/hooks/Rondines/useEliminarRondinesLote";
 import { useGetRondinById } from "@/hooks/Rondines/useGetRondinById";
 import dynamic from "next/dynamic";
 import { usePlayOrPauseRondin } from "@/hooks/Rondines/usePlayOrPauseROndin";
@@ -133,6 +135,10 @@ const RecorridosTable: React.FC<ListProps> = ({
   useEffect(() => {
     setPaginaServidor(0);
   }, [facetsKey]);
+  // La selección es de la página visible: al cambiar de página o filtros se limpia.
+  useEffect(() => {
+    setRowSelection({});
+  }, [facetsKey, paginaServidor]);
   const { playOrPauseRondinMutation, isLoading: isLoadingPlayOrPause } = usePlayOrPauseRondin();
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -202,6 +208,7 @@ const RecorridosTable: React.FC<ListProps> = ({
 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
+  const [modalLoteAbierto, setModalLoteAbierto] = useState(false);
 
   const handlePlay = () => {
     playOrPauseRondinMutation.mutate({
@@ -351,6 +358,15 @@ const RecorridosTable: React.FC<ListProps> = ({
           filtersConfig={filtersConfig}
         />
       )} */}
+
+      {modalLoteAbierto && (
+        <EliminarRondinesLoteModal
+          folios={table.getSelectedRowModel().rows.map((r) => r.original.folio)}
+          open={modalLoteAbierto}
+          onOpenChange={setModalLoteAbierto}
+          onDone={() => setRowSelection({})}
+        />
+      )}
 
       {modalEliminarAbierto && rondinSeleccionado && (
         <EliminarRondinModal
@@ -705,6 +721,30 @@ const RecorridosTable: React.FC<ListProps> = ({
           </>
         )}
       </>
+
+      {viewMode === "table" && !verRondin && (
+        <SelectionBar
+          selectedCount={table.getSelectedRowModel().rows.length}
+          totalVisible={Math.min(table.getRowModel().rows.length, MAX_BORRADO_LOTE)}
+          singularLabel="recorrido seleccionado"
+          pluralLabel={`recorridos seleccionados (máx. ${MAX_BORRADO_LOTE})`}
+          selectedItems={[]}
+          onClear={() => setRowSelection({})}
+          onSelectAll={() => {
+            const tope = table.getRowModel().rows.slice(0, MAX_BORRADO_LOTE);
+            const todas = table.getSelectedRowModel().rows.length === tope.length;
+            setRowSelection(todas ? {} : Object.fromEntries(tope.map((r) => [r.id, true])));
+          }}
+          selectionActions={
+            <button
+              type="button"
+              onClick={() => setModalLoteAbierto(true)}
+              className="inline-flex items-center gap-2 h-9 rounded-lg bg-red-500 px-4 text-sm font-bold text-white shadow-lg hover:bg-red-600">
+              <Trash className="w-4 h-4" /> Eliminar
+            </button>
+          }
+        />
+      )}
 
       {viewMode === "table" && !verRondin && (
         <div className="flex items-center justify-end space-x-2 py-4">
