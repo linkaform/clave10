@@ -9,6 +9,7 @@ import { useGetListRondines } from "@/hooks/Rondines/useGetListRecorridos";
 import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 import { mapRondinBitacoraList } from "@/mappers/rondin.bitacora.list.mapper";
 import { RondinPanel } from "./RondinPanel";
+import { ImprimirRondinButton } from "./ImprimirRondinButton";
 import { BackButton } from "./RondinPanelParts";
 
 /** Cuantos rondines recientes se piden al abrir el panel. */
@@ -161,7 +162,12 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
           setAnchoLista(Math.max(420, window.innerWidth - w));
         }}
         onSplitChange={setIncidenciaAbierta}
-        action={<BackButton onClick={cerrarDetalle} label="Volver a la lista" />}
+        action={
+          <>
+            <ImprimirRondinButton rondin={seleccionado} />
+            <BackButton onClick={cerrarDetalle} label="Volver a la lista" />
+          </>
+        }
         mapData={
           seleccionado?.rawData?.map_data ??
           seleccionado?.areas?.flatMap((a: any) =>
