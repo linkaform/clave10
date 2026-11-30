@@ -262,6 +262,27 @@ export interface EventoContrato {
   fecha: string;
 }
 
+/* ---------- Incidencias y fallas del contrato (ME-11, solo lectura) ---------- */
+
+export type TipoIncidenciaContrato = "Incidencia" | "Falla";
+export type PrioridadIncidencia = "Alta" | "Media" | "Baja";
+export type EstatusIncidencia = "Abierto" | "En proceso" | "Cerrado";
+
+/** Una incidencia (folio I-) o falla (F-) reportada en el contrato. */
+export interface IncidenciaContrato {
+  id: Id;
+  /** "I-0012" / "F-0004" */
+  folio: string;
+  tipo: TipoIncidenciaContrato;
+  descripcion: string;
+  ubicacion?: string;
+  prioridad: PrioridadIncidencia;
+  /** YYYY-MM-DD HH:mm:ss */
+  fecha: string;
+  reporto: string;
+  estatus: EstatusIncidencia;
+}
+
 /* ---------- Documentos ---------- */
 
 export type EstatusDocumento = "Por revisar" | "Aceptado" | "Rechazado" | "Vencido";

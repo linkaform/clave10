@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ContratoEmpleados } from "@/components/contratistas/contratos/ContratoEmpleados";
 import { ContratoGenerales } from "@/components/contratistas/contratos/ContratoGenerales";
+import { ContratoIncidencias } from "@/components/contratistas/contratos/ContratoIncidencias";
+import { ContratoRequerimientos } from "@/components/contratistas/contratos/ContratoRequerimientos";
 import { ContratosLista } from "@/components/contratistas/contratos/ContratosLista";
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
@@ -152,8 +155,21 @@ function Pestana() {
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
-  if (modo === "contrato" && key === "generales") return <ContratoGenerales />;
+  if (modo === "contrato") {
+    if (key === "generales") return <ContratoGenerales />;
+    if (key === "empleados") return <ContratoEmpleados />;
+    if (key === "documentos") return <ContratoDocumentos />;
+    if (key === "requerimientos") return <ContratoRequerimientos />;
+    if (key === "incidencias") return <ContratoIncidencias />;
+  }
   return <PestanaPendiente />;
+}
+
+/** ME-11 · Documentos del contrato: la lista de ME-06 con los del contratista ligados al contrato. */
+function ContratoDocumentos() {
+  const { contrato, perspectiva } = useContratistasContexto();
+  if (!contrato || !perspectiva) return null;
+  return <DocumentosEmpresa contratoId={contrato.id} dueno={contrato.contratista} soloLectura={perspectiva.somosCliente} />;
 }
 
 /** Lo que se ve en una pestaña que todavía no se construye. */

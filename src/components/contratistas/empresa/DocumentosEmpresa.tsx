@@ -3,7 +3,8 @@
 // versiones, compartido con y comentarios (F0-13), subida con IA y duplicados
 // (F0-10) y carga masiva. Ficha: lkf-claude, contratistas_me06_documentos.md.
 // Diseño: plataforma.dc.html, dcTab (~2699–2767) y docVals (~7871–8008).
-// Con `contratoId` es la misma lista dentro de un contrato: sin columna Contratos.
+// Con `contratoId` es la misma lista dentro de un contrato: sin columna Contratos. Ahí los
+// documentos son del contratista (`dueno`); el cliente los ve en solo lectura (ME-11).
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -31,10 +32,11 @@ const vigencia = (d: Documento) => (d.vigencia_fin ? fmtFecha(d.vigencia_fin) : 
 const esImagen = (d: Documento) => /\.(png|jpe?g|webp|gif)$/i.test(d.archivo.name);
 const descargar = (d: Documento) => window.open(d.archivo.file_url, "_blank", "noopener");
 
-export function DocumentosEmpresa({ contratoId }: { contratoId?: Id }) {
-  const { empresa: miEmpresa, editable } = useContratistasContexto();
+export function DocumentosEmpresa({ contratoId, dueno, soloLectura }: { contratoId?: Id; dueno?: EmpresaRef; soloLectura?: boolean }) {
+  const { empresa: miEmpresa, editable: editableCtx } = useContratistasContexto();
+  const editable = editableCtx && !soloLectura;
   const qc = useQueryClient();
-  const empresa: EmpresaRef | null = miEmpresa && { id: miEmpresa.id, razon_social: miEmpresa.razon_social, rfc: miEmpresa.rfc };
+  const empresa: EmpresaRef | null = dueno ?? (miEmpresa && { id: miEmpresa.id, razon_social: miEmpresa.razon_social, rfc: miEmpresa.rfc });
   const clave = ["contratistas", "documentos", empresa?.id, contratoId];
 
   const docsQ = useQuery({

@@ -5,6 +5,7 @@
 // cumplimiento simplificado. Solo para desarrollo del front.
 import type {
   FilaMapeoInput,
+  IncidenciaContrato,
   Ref,
   Sancion,
   Activo,
@@ -63,6 +64,7 @@ const db = {
   mantenimientos: clone(seed.MANTENIMIENTOS) as Mantenimiento[],
   sanciones: clone(seed.SANCIONES) as Sancion[],
   mapeos: {} as Record<string, FilaMapeoInput[]>,
+  incidencias: clone(seed.INCIDENCIAS) as Record<string, IncidenciaContrato[]>,
   sesiones: clone(seed.SESIONES) as Sesion[],
   /** Estados fijados a mano (ccOv): id de fila -> estado y motivo. */
   manual: {} as Record<string, { estado: EstadoCumplimiento; motivo: string }>,
@@ -1995,6 +1997,12 @@ const handlers: Record<string, Handler> = {
     if (s.registra?.id !== EMPRESA_ACTIVA) throw new MockError("Solo quien registró la sanción imprime el acta.");
     s.acta = { name: `acta_${s.folio}.pdf`, file_url: "https://example.com/mock/acta.pdf" };
     return { acta: s.acta, sancion: sancionOut(s) };
+  },
+
+  /* Incidencias & Fallas del contrato (ME-11), más recientes primero */
+  list_incidencias_contrato: ({ contrato_id }) => {
+    buscar(db.contratos, contrato_id, "Contrato");
+    return [...(db.incidencias[contrato_id] ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
   },
 
   /* Mapeo (ME-13) */

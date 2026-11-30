@@ -7,6 +7,7 @@ import type {
   EventoContrato,
   FilaMapeoInput,
   Id,
+  IncidenciaContrato,
   ListParams,
   MapeoContrato,
   Pagina,
@@ -44,6 +45,13 @@ export const changeStatusContrato = (contrato_id: Id, cambio: CambioEstatusContr
 
 export const getHistorialContrato = (contrato_id: Id) =>
   callContratistas<EventoContrato[]>("get_historial_contrato", { contrato_id }, SCRIPT);
+
+/**
+ * ME-11 · Incidencias & Fallas del contrato (solo lectura). La opción todavía no
+ * existe en contratos_sdk.py: por ahora responde el mock.
+ */
+export const listIncidenciasContrato = (contrato_id: Id) =>
+  callContratistas<IncidenciaContrato[]>("list_incidencias_contrato", { contrato_id }, SCRIPT);
 
 /**
  * ME-12 · Centros de trabajo para "Ubicaciones de trabajo": el catálogo de
