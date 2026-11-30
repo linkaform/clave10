@@ -42,11 +42,14 @@ export type TransportistaExternalFilters = {
 
 // Los filtros del panel ya no se aplican en cliente: la página los manda al
 // back como facets (useFacetSection), también en el Kanban.
-export function useTransportistaFilters() {
+// `initial` restaura el filtro de fecha del panel (p. ej. al volver del detalle).
+export function useTransportistaFilters(
+  initial?: { dateFilter?: string; date1?: Date | ""; date2?: Date | "" },
+) {
   const [dynamicFilters, setDynamicFilters] = useState<Record<string, any>>({});
-  const [date1, setDate1] = useState<Date | "">("");
-  const [date2, setDate2] = useState<Date | "">("");
-  const [dateFilter, setDateFilter] = useState<string>("");
+  const [date1, setDate1] = useState<Date | "">(() => initial?.date1 ?? "");
+  const [date2, setDate2] = useState<Date | "">(() => initial?.date2 ?? "");
+  const [dateFilter, setDateFilter] = useState<string>(() => initial?.dateFilter ?? "");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const { filters: apiFiltersConfig, loadingFilters } = useFilters({
