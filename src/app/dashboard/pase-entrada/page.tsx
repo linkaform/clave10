@@ -893,7 +893,13 @@ const PaseEntradaPage = () => {
       acompanantes_grupo:miembrosAcompanantes|| []
     };
 
-    if (tipoVisita == "fecha_fija" && !date) {
+    // El back rechaza el pase sin "Visita a" (Faltan campos requeridos: visita_a).
+    if (!formattedData.visita_a.some((v: string) => v !== "")) {
+      form.setError("visita_a", {
+        type: "manual",
+        message: "Selecciona a quién visita o deja \"Usuario Actual\".",
+      });
+    } else if (tipoVisita == "fecha_fija" && !date) {
       form.setError("fechaFija", {
         type: "manual",
         message:
@@ -1119,6 +1125,7 @@ const PaseEntradaPage = () => {
                               setVisitaASeleccionadas(
                                 nombre.trim() ? [{ id: nombre, name: nombre }] : [],
                               );
+                              if (nombre.trim()) form.clearErrors("visita_a");
                             }}
                             placeholder="Escribe el nombre..."
                             className="h-9 text-sm"
@@ -1127,7 +1134,10 @@ const PaseEntradaPage = () => {
                           <Multiselect
                             options={visitas ?? []}
                             selectedValues={visitaASeleccionadas}
-                            onSelect={setVisitaASeleccionadas}
+                            onSelect={(seleccion: any[]) => {
+                              setVisitaASeleccionadas(seleccion);
+                              form.clearErrors("visita_a");
+                            }}
                             onRemove={setVisitaASeleccionadas}
                             displayValue="name"
                             style={{
