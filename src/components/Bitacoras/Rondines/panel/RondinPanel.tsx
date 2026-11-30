@@ -34,6 +34,7 @@ const ESTATUS_BADGE: Record<string, { label: string; className: string }> = {
   realizado: { label: "Realizado", className: "bg-green-100 text-green-700 border-green-200 hover:bg-green-100" },
   en_proceso: { label: "En proceso", className: "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100" },
   programado: { label: "Programado", className: "bg-purple-100 text-purple-700 border-purple-200 hover:bg-purple-100" },
+  cerrado: { label: "Cerrado", className: "bg-slate-50 text-slate-500 border-slate-200 ring-1 ring-slate-300/50 hover:bg-slate-50" },
   cancelado: { label: "Cancelado", className: "bg-red-100 text-red-700 border-red-200 hover:bg-red-100" },
 };
 
@@ -65,13 +66,18 @@ interface Props {
   mapData?: MapItem[];
   /** Acciones extra del encabezado (ej. imprimir); recibe el registro si es funcion. */
   action?: React.ReactNode | ((record: any) => React.ReactNode);
+  /** Panel al lado (p. ej. lista de rondines a la izquierda): ancho fijo de este panel y su callback de arrastre. */
+  sideWidth?: number | null;
+  onSideResize?: (width: number) => void;
+  /** Avisa cuando la incidencia se abre al lado (pantalla en 3), para que el panel de la izquierda se aparte. */
+  onSplitChange?: (dividido: boolean) => void;
 }
 
 // Panel lateral con el detalle de una bitacora de rondin. Igual que el de usuarios:
 // ResizableLogSheet + DetailPanelHeader + secciones; el contenido se remonta por registro.
 const tercioPantalla = () => (typeof window === "undefined" ? 0 : Math.max(420, Math.round(window.innerWidth / 3)));
 
-export function RondinPanel({ record, open, onOpenChange, mapData, action }: Props) {
+export function RondinPanel({ record, open, onOpenChange, mapData, action, sideWidth = null, onSideResize, onSplitChange }: Props) {
   // Con la incidencia abierta al lado la pantalla se divide: tabla | rondin | incidencia.
   // Cada panel arranca en 1/3 y se redimensiona arrastrando su borde izquierdo.
   const [dividido, setDividido] = useState(false);
@@ -86,16 +92,17 @@ export function RondinPanel({ record, open, onOpenChange, mapData, action }: Pro
       setAnchoInc(tercioPantalla());
     }
     setDividido(d);
-  }, []);
+    onSplitChange?.(d);
+  }, [onSplitChange]);
   return (
     <ResizableLogSheet
       open={open && !!record}
-      onOpenChange={(o) => { if (!o) setDividido(false); onOpenChange(o); }}
+      onOpenChange={(o) => { if (!o) { setDividido(false); onSplitChange?.(false); } onOpenChange(o); }}
       title="Detalle del rondín"
       keepOpenSelector={KEEP_OPEN_SELECTOR}
-      forcedWidth={dividido ? anchoRondin : null}
+      forcedWidth={dividido ? anchoRondin : sideWidth}
       rightOffset={dividido ? anchoInc : 0}
-      onForcedResize={setAnchoRondin}
+      onForcedResize={dividido ? setAnchoRondin : (onSideResize ?? setAnchoRondin)}
       onDraggingChange={setArrastrando}
       suspendTransition={arrastrando}
     >

@@ -27,6 +27,7 @@ import { useAreasLocationStore } from "@/store/useGetAreaLocationByUser";
 import DateTimePicker from "@/components/dateTimerPicker";
 import { format } from "date-fns";
 import { useEjecutarRecorrido } from "@/hooks/Rondines/recorridos/useEjecutarRecorrido";
+import { RondinesRecorridoPanel } from "@/components/Bitacoras/Rondines/panel/RondinesRecorridoPanel";
 import { useCatalogoGrupos } from "@/hooks/Rondines/useCatalogoGrupos";
 import Select from "react-select";
 import { useCatalogoInspeccionesRecorridos } from "@/hooks/Rondines/recorridos/useCatalogoInspecciones";
@@ -125,6 +126,7 @@ const RondinDetalle = ({ id }: { id: string }) => {
   const [que_dia_del_mes, set_que_dia_del_mes] = useState("");
   const [cron_conf, set_cron_conf] = useState("");
   const [isLoadingPause, setIsLoadingPause] = useState(false);
+  const [panelRondinesAbierto, setPanelRondinesAbierto] = useState(false);
   const [isLoadingPlay, setIsLoadingPlay] = useState(false);
   const diasSemana = ["domingo","lunes","martes","miercoles","jueves","viernes","sabado"];
   const mesesDelAño = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -384,6 +386,11 @@ const handleActualizar = () => {
 
   return (
     <div className="flex flex-col h-full bg-gray-50 min-h-screen px-4 pt-2">
+      <RondinesRecorridoPanel
+        open={panelRondinesAbierto}
+        onOpenChange={setPanelRondinesAbierto}
+        recorrido={rondin.nombre_del_rondin ?? ""}
+      />
       {modalEliminarAbierto && (
         <EliminarRondinModal
           title="Eliminar Rondin"
@@ -447,9 +454,8 @@ const handleActualizar = () => {
 
             <button
               type="button"
-              onClick={() => router.push(
-                `/dashboard/rondines?tab=rondines&recorrido=${encodeURIComponent(rondin.nombre_del_rondin ?? "")}`
-              )}
+              data-rondines-opener
+              onClick={() => setPanelRondinesAbierto(true)}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-all shadow-sm">
               <ListChecks className="w-4 h-4" />
               Ver Rondines

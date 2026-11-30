@@ -91,6 +91,8 @@ export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector,
           if (target?.closest(keepOpenSelector)) e.preventDefault();
           // El panel de incidencia que se abre al lado no debe cerrar este.
           if (target?.closest("[data-incidencia-panel]")) e.preventDefault();
+          // Otro panel lateral abierto al lado (p. ej. lista de rondines + detalle) tampoco cierra este.
+          if (target?.closest("[data-panel-lateral]")) e.preventDefault();
           // Un SweetAlert abierto (p. ej. "Preparando documento" al imprimir) toma el foco
           // y el clic fuera del panel; eso no debe cerrarlo.
           if (target?.closest(".swal2-container") || document.querySelector(".swal2-container")) e.preventDefault();
