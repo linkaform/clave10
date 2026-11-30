@@ -78,4 +78,17 @@ test.describe("pase-entrada · formulario", () => {
     await page.waitForTimeout(1_000);
     await expect(page.getByText("Confirma los detalles del pase")).toBeHidden();
   });
+
+  // TF-038
+  test("con un teléfono incompleto no deja confirmar el pase", async ({ page }) => {
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByPlaceholder("Teléfono").fill("81123");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+
+    // El back exige 10 dígitos después de la lada (+52XXXXXXXXXX).
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Confirma los detalles del pase")).toBeHidden();
+  });
 });
