@@ -10,6 +10,29 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Access_pass, Areas, Comentarios, enviar_pre_sms } from "@/hooks/useCreateAccessPass";
 
+// Nombres en pantalla de los campos que valida create_access_pass en el back
+// (accesos/app.py: campos_requeridos).
+const CAMPOS_PASE: Record<string, string> = {
+  ubicaciones: "Ubicaciones de la visita",
+  perfil_pase: "Tipo de visita",
+  visita_a: "Responsable (Visita a)",
+};
+
+// El back responde "Faltan campos requeridos: visita_a." Se traduce a los
+// nombres que ve el usuario; cualquier otro error queda con el mensaje genérico.
+function mensajeErrorCrearPase(data: unknown): string {
+  const faltantes = JSON.stringify(data ?? "").match(/Faltan campos requeridos: ([a-z_, ]+)/);
+  if (faltantes) {
+    const campos = faltantes[1]
+      .split(",")
+      .map((c) => c.trim())
+      .filter(Boolean)
+      .map((c) => CAMPOS_PASE[c] ?? c);
+    return `No se pudo crear el pase. Falta llenar: ${campos.join(", ")}.`;
+  }
+  return "Error al crear pase, solicita ayuda a soporte.";
+}
+
 export type Update_full_pass = {
       created_from:string,
       nombre_pase: string,
@@ -77,7 +100,7 @@ export const usePaseEntrada = (locationConfSeguridad:string[]) => {
             console.log('02232332', status_code)
 
             if(!status_code || (status_code == 400 || status_code == 401 || status_code == 404)){
-              throw new Error(`Error al crear pase, solicita ayuda a soporte.`);
+              throw new Error(mensajeErrorCrearPase(data));
             }else{
                 setResponseCreatePase(data?.response?.data)
                 return data?.response?.data

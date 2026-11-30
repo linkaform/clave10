@@ -1,19 +1,37 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownAZ, ArrowUpAZ, PanelRightOpen, Search, X } from "lucide-react";
-import { useMenuUsers, useAllUsersMenuItems } from "@/hooks/menus-admin/useUserMenuAssignment";
+import {
+  ArrowDownAZ,
+  ArrowUpAZ,
+  PanelRightOpen,
+  Search,
+  X,
+} from "lucide-react";
+import {
+  useMenuUsers,
+  useAllUsersMenuItems,
+} from "@/hooks/menus-admin/useUserMenuAssignment";
 import { groupByModule } from "@/lib/menus-admin-tree";
-import { MenuItemAdmin, MenuUser } from "@/services/menus-admin";
+import {
+  MenuItemAdmin,
+  MenuItemPlatform,
+  MenuUser,
+} from "@/services/menus-admin";
 import { cn } from "@/lib/utils";
 import { AssignCheckbox, CheckState, checkState } from "./assign-checkbox";
 import { MenuAssignmentDrawer } from "./menu-assignment-drawer";
+import { buildPlatformGroups } from "./menu-keys-columns";
 import { DiagEmpty } from "./diag-ui";
 import { PendingChangesFooter } from "@/components/common/PendingChangesFooter";
 
 interface MenuAssignmentGridProps {
   /** Items del catálogo de la plataforma que se está viendo (web o móvil). */
   items: MenuItemAdmin[];
+  /** Catálogo completo (web y móvil): el panel lateral muestra las dos plataformas. */
+  allItems: MenuItemAdmin[];
+  /** Plataforma que se está viendo en la tabla; va primero en el panel. */
+  platform: MenuItemPlatform;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
@@ -28,16 +46,28 @@ const sameKeys = (a: string[], b: string[]) => {
  * el módulo completo; el detalle por sección/menú está en el panel lateral.
  * Nada se guarda hasta "Guardar cambios".
  */
-export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridProps) {
+export function MenuAssignmentGrid({
+  items,
+  allItems,
+  platform,
+  onDirtyChange,
+}: MenuAssignmentGridProps) {
   const { users, isLoadingUsers } = useMenuUsers();
-  const { keysByUser, isLoading, error, saveManyMutation, progress } = useAllUsersMenuItems();
+  const { keysByUser, isLoading, error, saveManyMutation, progress } =
+    useAllUsersMenuItems();
 
   const modules = useMemo(() => groupByModule(items), [items]);
   const moduleKeys = useMemo(
-    () => modules.map((m) => m.sections.flatMap((s) => s.items.map((i) => i.key))),
+    () =>
+      modules.map((m) => m.sections.flatMap((s) => s.items.map((i) => i.key))),
     [modules],
   );
   const platformKeys = useMemo(() => new Set(items.map((i) => i.key)), [items]);
+  // Panel lateral: las dos plataformas, primero la que se está viendo.
+  const drawerGroups = useMemo(
+    () => buildPlatformGroups(allItems, platform),
+    [allItems, platform],
+  );
 
   // Cambios sin guardar: lista completa de keys por usuario.
   const [pending, setPending] = useState<Record<number, string[]>>({});
@@ -63,12 +93,16 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
     const q = query.trim().toLowerCase();
     const list = q
       ? users.filter((u) =>
-          [u.nombre, u.username, u.email].some((v) => (v || "").toLowerCase().includes(q)),
+          [u.nombre, u.username, u.email].some((v) =>
+            (v || "").toLowerCase().includes(q),
+          ),
         )
       : users;
     const name = (u: MenuUser) => (u.nombre || u.username || "").toLowerCase();
     return [...list].sort((a, b) =>
-      sortDesc ? name(b).localeCompare(name(a)) : name(a).localeCompare(name(b)),
+      sortDesc
+        ? name(b).localeCompare(name(a))
+        : name(a).localeCompare(name(b)),
     );
   }, [users, query, sortDesc]);
 
@@ -95,26 +129,37 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
 
   // Las acciones de columna aplican a los seleccionados; si no hay, a los visibles.
   const targetIds = (() => {
-    const sel = visibleUsers.filter((u) => selected.has(u.user_id)).map((u) => u.user_id);
+    const sel = visibleUsers
+      .filter((u) => selected.has(u.user_id))
+      .map((u) => u.user_id);
     return sel.length ? sel : visibleUsers.map((u) => u.user_id);
   })();
 
-  const columnState = (mKeys: string[]): CheckState => {
-    if (!targetIds.length) return "none";
-    const states = targetIds.map((id) => checkState(mKeys, new Set(keysOf(id))));
+  // Celdas y panel lateral: si el usuario es parte de una selección de varios,
+  // el cambio aplica a todos los seleccionados; si no, solo a ese usuario.
+  const rowTargets = (userId: number) =>
+    selected.has(userId) && selected.size > 1 ? Array.from(selected) : [userId];
+
+  const groupState = (ids: number[], keys: string[]): CheckState => {
+    if (!ids.length) return "none";
+    const states = ids.map((id) => checkState(keys, new Set(keysOf(id))));
     if (states.every((s) => s === "all")) return "all";
     if (states.every((s) => s === "none")) return "none";
     return "some";
   };
 
+  const columnState = (mKeys: string[]) => groupState(targetIds, mKeys);
+
   const allVisibleSelected =
-    visibleUsers.length > 0 && visibleUsers.every((u) => selected.has(u.user_id));
+    visibleUsers.length > 0 &&
+    visibleUsers.every((u) => selected.has(u.user_id));
   const someVisibleSelected = visibleUsers.some((u) => selected.has(u.user_id));
 
   const toggleSelectAll = () => {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (allVisibleSelected) visibleUsers.forEach((u) => next.delete(u.user_id));
+      if (allVisibleSelected)
+        visibleUsers.forEach((u) => next.delete(u.user_id));
       else visibleUsers.forEach((u) => next.add(u.user_id));
       return next;
     });
@@ -137,13 +182,17 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
 
   const gridCols = `minmax(280px, 1fr) repeat(${modules.length}, 120px)`;
   const detailUser = users.find((u) => u.user_id === detailUserId) ?? null;
+  const detailTargets = detailUser ? rowTargets(detailUser.user_id) : [];
   const isSaving = saveManyMutation.isPending;
 
   if (isLoading || isLoadingUsers) {
     return (
       <div className="flex flex-col gap-2" aria-label="Cargando">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-14 animate-pulse rounded-lg bg-c10-skeleton" />
+          <div
+            key={i}
+            className="h-14 animate-pulse rounded-lg bg-c10-skeleton"
+          />
         ))}
       </div>
     );
@@ -151,8 +200,8 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
   if (error) {
     return (
       <DiagEmpty tone="error">
-        No se pudieron cargar los menús de los usuarios. Si la cuenta todavía no tiene la
-        versión nueva del editor, falta instalar el módulo base.
+        No se pudieron cargar los menús de los usuarios. Si la cuenta todavía no
+        tiene la versión nueva del editor, falta instalar el módulo base.
       </DiagEmpty>
     );
   }
@@ -175,13 +224,15 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
         </div>
         <span className="text-[13px] tabular-nums text-c10-meta">
           {visibleUsers.length} usuario{visibleUsers.length === 1 ? "" : "s"}
-          {selected.size > 0 && ` · ${selected.size} seleccionado${selected.size === 1 ? "" : "s"}`}
+          {selected.size > 0 &&
+            ` · ${selected.size} seleccionado${selected.size === 1 ? "" : "s"}`}
         </span>
         {selected.size > 0 && (
           <button
             type="button"
             onClick={() => setSelected(new Set())}
-            className="flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-c10-secondary transition-colors duration-150 hover:bg-c10-sunken">
+            className="flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-c10-secondary transition-colors duration-150 hover:bg-c10-sunken"
+          >
             <X className="h-3.5 w-3.5" /> Quitar selección
           </button>
         )}
@@ -189,8 +240,12 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
 
       <p className="text-xs text-c10-faint">
         La casilla de cada columna asigna o quita el módulo a{" "}
-        {selected.size > 0 ? "los usuarios seleccionados" : "todos los usuarios visibles"}. Para
-        elegir menús sueltos abre el detalle del usuario.
+        {selected.size > 0
+          ? "los usuarios seleccionados"
+          : "todos los usuarios visibles"}
+        . Para elegir menús sueltos abre el detalle del usuario.
+        {selected.size > 1 &&
+          " Con varios seleccionados, las casillas y el detalle de cualquiera de ellos aplican a todos."}
       </p>
 
       <div className="max-h-[70vh] overflow-auto rounded-xl shadow-[0_0_0_1px_var(--c10-line)]">
@@ -198,17 +253,25 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
           {/* Encabezado */}
           <div
             className="sticky top-0 z-10 grid bg-c10-blue-light"
-            style={{ gridTemplateColumns: gridCols }}>
+            style={{ gridTemplateColumns: gridCols }}
+          >
             <div className="sticky left-0 z-10 flex items-center gap-3 bg-c10-blue-light px-3 py-2.5 shadow-[1px_0_0_var(--c10-blue-border)]">
               <AssignCheckbox
-                state={allVisibleSelected ? "all" : someVisibleSelected ? "some" : "none"}
+                state={
+                  allVisibleSelected
+                    ? "all"
+                    : someVisibleSelected
+                      ? "some"
+                      : "none"
+                }
                 onToggle={toggleSelectAll}
                 label="Seleccionar usuarios visibles"
               />
               <button
                 type="button"
                 onClick={() => setSortDesc((d) => !d)}
-                className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[.05em] text-c10-secondary">
+                className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[.05em] text-c10-secondary"
+              >
                 Usuario
                 {sortDesc ? (
                   <ArrowUpAZ className="h-3.5 w-3.5" />
@@ -220,7 +283,8 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
             {modules.map((m, i) => (
               <div
                 key={m.menuKey}
-                className="flex flex-col items-center justify-end gap-2 px-1.5 py-2.5 text-center">
+                className="flex flex-col items-center justify-end gap-2 px-1.5 py-2.5 text-center"
+              >
                 <span className="w-full text-[11px] font-semibold uppercase leading-tight tracking-[.04em] text-c10-secondary [overflow-wrap:anywhere] [text-wrap:balance]">
                   {m.menu}
                 </span>
@@ -251,12 +315,14 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
               <div
                 key={u.user_id}
                 className={cn("grid border-t border-c10-line", rowBg)}
-                style={{ gridTemplateColumns: gridCols }}>
+                style={{ gridTemplateColumns: gridCols }}
+              >
                 <div
                   className={cn(
                     "sticky left-0 z-[1] flex min-w-0 items-center gap-3 px-3 py-2.5 shadow-[1px_0_0_var(--c10-line)]",
                     rowBg,
-                  )}>
+                  )}
+                >
                   <AssignCheckbox
                     state={isSel ? "all" : "none"}
                     onToggle={() => toggleRow(u.user_id)}
@@ -267,7 +333,9 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
                       {u.nombre || u.username}
                     </span>
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-xs text-c10-meta">{u.username}</span>
+                      <span className="truncate text-xs text-c10-meta">
+                        {u.username}
+                      </span>
                       <span
                         className={cn(
                           "inline-flex h-[18px] shrink-0 items-center rounded-full px-[7px] text-[11px] font-semibold",
@@ -276,8 +344,13 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
                             : hasPlatformMenus
                               ? "bg-[rgba(22,163,74,.12)] text-[#16A34A]"
                               : "bg-c10-red-subtle text-[#DC2626]",
-                        )}>
-                        {changed ? "Sin guardar" : hasPlatformMenus ? "Asignado" : "Por asignar"}
+                        )}
+                      >
+                        {changed
+                          ? "Sin guardar"
+                          : hasPlatformMenus
+                            ? "Asignado"
+                            : "Por asignar"}
                       </span>
                     </span>
                   </div>
@@ -286,7 +359,8 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
                     onClick={() => setDetailUserId(u.user_id)}
                     title="Ver menús asignados"
                     aria-label={`Ver menús asignados de ${u.nombre || u.username}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-c10-sunken text-c10-secondary transition-colors duration-150 hover:bg-c10-blue-light hover:text-[#2F80ED]">
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-c10-sunken text-c10-secondary transition-colors duration-150 hover:bg-c10-blue-light hover:text-[#2F80ED]"
+                  >
                     <PanelRightOpen className="h-4 w-4" />
                   </button>
                 </div>
@@ -294,25 +368,34 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
                   const mKeys = moduleKeys[i];
                   const n = mKeys.filter((k) => assigned.has(k)).length;
                   const state = checkState(mKeys, assigned);
+                  const cellTargets = rowTargets(u.user_id);
                   return (
                     <div
                       key={m.menuKey}
                       className={cn(
                         "flex flex-col items-center justify-center gap-1 px-1.5 py-2",
                         state === "all" && !isSel && "bg-c10-panel",
-                      )}>
+                      )}
+                    >
                       <AssignCheckbox
                         state={state}
-                        onToggle={() => toggleKeys([u.user_id], mKeys)}
-                        label={`Asignar o quitar ${m.menu} a ${u.nombre || u.username}`}
+                        onToggle={() => toggleKeys(cellTargets, mKeys)}
+                        label={
+                          cellTargets.length > 1
+                            ? `Asignar o quitar ${m.menu} a los ${cellTargets.length} seleccionados`
+                            : `Asignar o quitar ${m.menu} a ${u.nombre || u.username}`
+                        }
                       />
                       <button
                         type="button"
                         onClick={() => setDetailUserId(u.user_id)}
                         className={cn(
                           "text-[11px] tabular-nums hover:text-[#2F80ED] hover:underline",
-                          n > 0 ? "font-semibold text-c10-label" : "text-c10-faint",
-                        )}>
+                          n > 0
+                            ? "font-semibold text-c10-label"
+                            : "text-c10-faint",
+                        )}
+                      >
                         {n}/{mKeys.length}
                       </button>
                     </div>
@@ -336,9 +419,10 @@ export function MenuAssignmentGrid({ items, onDirtyChange }: MenuAssignmentGridP
 
       <MenuAssignmentDrawer
         user={detailUser}
-        modules={modules}
-        assignedKeys={detailUser ? keysOf(detailUser.user_id) : []}
-        onToggleKeys={(keys) => detailUser && toggleKeys([detailUser.user_id], keys)}
+        groups={drawerGroups}
+        targetCount={detailTargets.length}
+        stateOf={(keys) => groupState(detailTargets, keys)}
+        onToggleKeys={(keys) => toggleKeys(detailTargets, keys)}
         onClose={() => setDetailUserId(null)}
       />
     </div>

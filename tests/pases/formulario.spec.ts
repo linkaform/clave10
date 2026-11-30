@@ -1,0 +1,90 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * pases · formulario: las acciones del modal "Pase De Entrada" que se abre con
+ * el ojo de la lista (/dashboard/pases). La lista y los filtros salen de
+ * respuestas guardadas (pase PASE-QA-1, activo, con correo y teléfono) y todas
+ * las escrituras se simulan.
+ */
+const RUTA = "pases";
+const LISTA = "pase_de_acceso__get_my_pases";
+const ENVIAR = "pase_de_acceso_use_api.py:enviar_correo";
+const ACTUALIZAR = "pase_de_acceso_use_api.py:update_pass";
+const ID = "0000000000000000000000a1";
+const OK = { success: true, response: { data: { status_code: 200, msg: "OK" } } };
+
+/** Abre el modal del pase; `cambios` modifica el pase guardado antes de responder. */
+async function verPase(page: Page, back: Back, cambios?: (pase: any) => void) {
+  back.simularDesde(RUTA, [LISTA, "filters__pases"], cambios ? { [LISTA]: (data) => cambios(data.records[0]) } : {});
+  await abrir(page, "pases");
+  const fila = page.getByRole("row").filter({ hasText: "Visitante QA Pase" });
+  await expect(fila).toBeVisible({ timeout: 45_000 });
+  await fila.locator("svg.lucide-eye").click();
+  await expect(page.getByRole("button", { name: "Enviar Correo" })).toBeVisible();
+}
+
+test.describe("pases · formulario", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-033
+  test("con un pase cancelado Enviar Correo no manda nada", { tag: "@bug-1680" }, async ({ page, back }) => {
+    back.simular(ENVIAR, OK);
+    await verPase(page, back, (pase) => {
+      pase.estatus = "cancelado";
+      pase.status_pase = "cancelado";
+    });
+
+    await page.getByRole("button", { name: "Enviar Correo" }).click();
+
+    // Hoy manda envio:[""] y el back le recalcula el estatus: el pase se reactiva.
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(ENVIAR)).toEqual([]);
+  });
+
+  // TF-034
+  test("Agregar Teléfono guarda el teléfono del pase", { tag: "@bug-1681" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await verPase(page, back, (pase) => (pase.telefono = ""));
+
+    // Sin teléfono, Enviar SMS abre "Agregar Teléfono" en vez de enviar.
+    await page.getByRole("button", { name: "Enviar SMS" }).click();
+    const modal = page.getByRole("dialog", { name: "Agregar Teléfono" });
+    await modal.getByPlaceholder("Teléfono").fill("8112345678");
+    await modal.getByRole("button", { name: "Actualizar" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    expect(body.folio).toBe(ID);
+    expect(body.access_pass).toEqual({ telefono_pase: "+528112345678" });
+  });
+
+  // TF-035
+  test("Cancelar pase manda el estatus cancelado", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await verPase(page, back);
+
+    await page.getByRole("button", { name: "Cancelar pase" }).click();
+    await page.getByRole("button", { name: "Sí, cancelar" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    expect(body.folio).toBe(ID);
+    expect(body.access_pass).toEqual({ status_pase: "cancelado" });
+  });
+
+  // TF-036
+  test("Enviar Correo de un pase activo manda el envío del pase", async ({ page, back }) => {
+    back.simular(ENVIAR, OK);
+    await verPase(page, back);
+
+    await page.getByRole("button", { name: "Enviar Correo" }).click();
+
+    await expect.poll(() => back.llamadas(ENVIAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ENVIAR);
+    expect(body.folio).toBe(ID);
+    expect(body.envio).toEqual(["enviar_correo"]);
+    await expect(page.getByText("Correo enviado correctamente.")).toBeVisible();
+  });
+});
