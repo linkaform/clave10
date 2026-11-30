@@ -73,4 +73,18 @@ test.describe("pases · formulario", () => {
     expect(body.folio).toBe(ID);
     expect(body.access_pass).toEqual({ status_pase: "cancelado" });
   });
+
+  // TF-036
+  test("Enviar Correo de un pase activo manda el envío del pase", async ({ page, back }) => {
+    back.simular(ENVIAR, OK);
+    await verPase(page, back);
+
+    await page.getByRole("button", { name: "Enviar Correo" }).click();
+
+    await expect.poll(() => back.llamadas(ENVIAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ENVIAR);
+    expect(body.folio).toBe(ID);
+    expect(body.envio).toEqual(["enviar_correo"]);
+    await expect(page.getByText("Correo enviado correctamente.")).toBeVisible();
+  });
 });
