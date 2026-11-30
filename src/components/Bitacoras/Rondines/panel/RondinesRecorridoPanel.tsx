@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, ExternalLink, Loader2 } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, ExternalLink, Loader2, MapPin } from "lucide-react";
 import { ResizableLogSheet } from "@/components/ScriptLogs/ResizableLogSheet";
 import { DetailPanelHeader, DetailSection } from "@/components/common/DetailPanel";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,42 @@ interface Props {
  * detalle del rondin (RondinPanel); desde ahi se puede volver a la lista. El boton del
  * encabezado abre la pantalla completa de Rondines en una pestaña nueva.
  */
+const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+/** Resumen del rondin con los datos que ya trae la lista (sin pedir nada mas al back). */
+function ChipsRondin({ r }: { r: any }) {
+  // El back guarda "3/3" (inspeccionadas/total); en registros viejos puede venir solo el numero.
+  const par = String(r.cantidad_areas_inspeccionadas ?? "").match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+  const hechas = par ? Number(par[1]) : num(r.cantidad_areas_inspeccionadas);
+  const total = par ? Number(par[2]) : Array.isArray(r.areas) ? r.areas.length : 0;
+  const incidencias = Array.isArray(r.incidencias) ? r.incidencias.length : 0;
+  const avance = String(r.porcentaje_avance ?? "").replace("%", "");
+  const chip = "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold";
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className={`${chip} bg-slate-50 text-slate-600 border-slate-200`}>
+        <MapPin className="w-3 h-3" />
+        Áreas {hechas}{total ? `/${total}` : ""}
+      </span>
+      {avance !== "" && (
+        <span className={`${chip} bg-blue-50 text-blue-600 border-blue-100`}>{num(avance)}% avance</span>
+      )}
+      {r.duracion_rondin ? (
+        <span className={`${chip} bg-slate-50 text-slate-600 border-slate-200`}>
+          <Clock className="w-3 h-3" />
+          {r.duracion_rondin} min
+        </span>
+      ) : null}
+      <span
+        className={`${chip} ${incidencias ? "bg-red-50 text-red-600 border-red-100" : "bg-green-50 text-green-600 border-green-100"}`}
+      >
+        <AlertTriangle className="w-3 h-3" />
+        {incidencias ? `${incidencias} incidencia${incidencias > 1 ? "s" : ""}` : "Sin incidencias"}
+      </span>
+    </div>
+  );
+}
+
 export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props) {
   const { selectedLocations } = useSelectedLocationsStore();
   const [seleccionado, setSeleccionado] = useState<any | null>(null);
@@ -119,25 +155,28 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
                       <button
                         type="button"
                         onClick={() => ver(r)}
-                        className={`w-full flex items-center gap-3 rounded-md border bg-white p-3 text-left hover:border-blue-300 hover:bg-blue-50/40 transition-colors ${seleccionado?.id === r.id ? "border-blue-500 ring-1 ring-blue-500 bg-blue-50/40" : "border-slate-200"}`}
+                        className={`w-full flex flex-col gap-2 rounded-md border bg-white p-3 text-left hover:border-blue-300 hover:bg-blue-50/40 transition-colors ${seleccionado?.id === r.id ? "border-blue-500 ring-1 ring-blue-500 bg-blue-50/40" : "border-slate-200"}`}
                       >
-                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100 shrink-0">
-                          {r.folio}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-slate-700 truncate">
-                            {r.fecha_hora_inicio || r.fecha_hora_programada_inicio || "Sin fecha"}
-                          </p>
-                          <p className="text-xs text-slate-400 truncate">{r.asignado_a || "Responsable en turno"}</p>
+                        <div className="flex w-full items-center gap-3">
+                            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100 shrink-0">
+                              {r.folio}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-slate-700 truncate">
+                                {r.fecha_hora_inicio || r.fecha_hora_programada_inicio || "Sin fecha"}
+                              </p>
+                              <p className="text-xs text-slate-400 truncate">{r.asignado_a || "Responsable en turno"}</p>
+                            </div>
+                            <span
+                              className={`inline-flex items-center px-2.5 rounded-full text-xs font-semibold border capitalize shrink-0 ${
+                                ESTATUS_STYLE[String(r.estatus_recorrido).toLowerCase()] ?? "bg-slate-50 text-slate-500 border-slate-200"
+                              }`}
+                            >
+                              {String(r.estatus_recorrido ?? "").replace(/_/g, " ")}
+                            </span>
+                            <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
                         </div>
-                        <span
-                          className={`inline-flex items-center px-2.5 rounded-full text-xs font-semibold border capitalize shrink-0 ${
-                            ESTATUS_STYLE[String(r.estatus_recorrido).toLowerCase()] ?? "bg-slate-50 text-slate-500 border-slate-200"
-                          }`}
-                        >
-                          {String(r.estatus_recorrido ?? "").replace(/_/g, " ")}
-                        </span>
-                        <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                        <ChipsRondin r={r} />
                       </button>
                     </li>
                   ))}
