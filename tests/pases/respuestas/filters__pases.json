@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "response": {
+    "data": [
+      {
+        "defaultDisplayOpen": true,
+        "key": "status",
+        "label": "Estatus",
+        "type": "multiple",
+        "options": [
+          { "label": "Activo", "value": "activo" },
+          { "label": "Cancelado", "value": "cancelado" }
+        ]
+      }
+    ]
+  }
+}
