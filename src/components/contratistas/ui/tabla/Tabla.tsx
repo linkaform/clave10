@@ -72,6 +72,8 @@ export interface TablaProps<T> {
   nombreFila?: (fila: T) => string;
   /** id de la fila con el panel de detalle abierto: se resalta. */
   filaActiva?: string | null;
+  /** ids recién ligados o creados: se resaltan un momento (useResaltados de F0-15). */
+  resaltadas?: readonly string[];
   cargando?: boolean;
   /** Lo que se ve cuando no hay filas (un <EstadoVacio>). */
   vacio?: ReactNode;
@@ -98,7 +100,7 @@ function Encabezado<T>({ h }: { h: Header<T, unknown> }) {
 }
 
 export function Tabla<T>({
-  tabla, acciones, seleccion, fijarPrincipal, claveAncho, anchoPrincipal = 280, nombreFila, filaActiva, cargando, vacio,
+  tabla, acciones, seleccion, fijarPrincipal, claveAncho, anchoPrincipal = 280, nombreFila, filaActiva, resaltadas, cargando, vacio,
 }: TablaProps<T>) {
   const conAcciones = !!acciones || !!seleccion;
   const { ancho, arrastrar } = useAnchoPrincipal(claveAncho, anchoPrincipal);
@@ -186,7 +188,7 @@ export function Tabla<T>({
                   </tr>
                 ))
               : filas.map((r) => {
-                  const fondo = r.getIsSelected() || filaActiva === r.id ? "bg-c10-acc-s" : "bg-c10-surface group-hover:bg-c10-panel";
+                  const fondo = r.getIsSelected() || filaActiva === r.id || resaltadas?.includes(r.id) ? "bg-c10-acc-s" : "bg-c10-surface group-hover:bg-c10-panel";
                   return (
                     <tr key={r.id} className={cn("group transition-colors duration-150", fondo)}>
                       {conAcciones && (

@@ -8,6 +8,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { RequerimientosConfig } from "@/components/contratistas/requerimientos/RequerimientosConfig";
+import { RecursosConfig } from "@/components/contratistas/recursos/RecursosConfig";
+import { TIPO_DE_PESTANA } from "@/components/contratistas/recursos/recursos";
 import { SesionesConfig } from "@/components/contratistas/sesiones/SesionesConfig";
 import { CabeceraConfig } from "./CabeceraConfig";
 
@@ -38,6 +40,9 @@ function Configuracion() {
       <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 pb-20 pt-6 min-[1080px]:px-5 min-[1080px]:pt-10 min-[1440px]:px-6 min-[1440px]:pt-12">
         {activa.key === "requerimientos" ? (
           <RequerimientosConfig pestanas={pestanas} />
+        ) : TIPO_DE_PESTANA[activa.key] ? (
+          // key: cada catálogo arranca con su búsqueda, filtros y panel limpios.
+          <RecursosConfig key={activa.key} tipo={TIPO_DE_PESTANA[activa.key]} pestanas={pestanas} />
         ) : activa.key === "sesiones" ? (
           <SesionesConfig pestanas={pestanas} />
         ) : (
