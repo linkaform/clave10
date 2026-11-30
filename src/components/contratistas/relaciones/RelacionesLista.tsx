@@ -1,0 +1,225 @@
+"use client";
+// R-04 · Lista única Clientes/Contratistas. Un componente, dos rutas: el lado (F0-03)
+// cambia etiquetas (kLbl), datos y qué celdas llevan a otra pestaña.
+// Ficha: lkf-claude, contratistas_r04_relaciones_lista.md.
+// Diseño: plataforma.dc.html, ctrTab (~2787) y ctrVals (~5991). Datos: R-01 (list_relaciones).
+import { useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Eye, FileSignature, Power, RotateCw } from "lucide-react";
+import {
+  BarraCumplimiento, Boton, BotonCopiar, BotonIcono, Buscador, ChipEstado, ChipKpi, EstadoVacio, ModalConfirmar, Paginacion, Tabla,
+  avisar, tipoVacio, useTabla,
+} from "@/components/contratistas/ui";
+import { ConFiltros, FiltroChips, FiltrosCabecera, enLista, useFiltros } from "@/components/contratistas/filtros";
+import { Avatar } from "@/components/contratistas/ligar";
+import { plural } from "@/components/contratistas/contratos/contratosLista";
+import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
+import { BASE } from "@/lib/contratistas/contexto";
+import { changeStatusRelacion, listRelaciones } from "@/services/contratistas";
+import type { RelacionFila } from "@/types/contratistas";
+import { BANDAS, ESTATUS_RELACION, bandaDe, direccionDe, enBusqueda, pctDe, vigenciaRepse } from "./relacionesLista";
+
+/** Liga a una pestaña de esta misma lista con la búsqueda puesta (el diseño filtra por RFC). */
+const conBusqueda = (pathname: string, tab: string, q: string) => `${pathname}?${new URLSearchParams({ tab, q }).toString()}`;
+
+export function RelacionesLista() {
+  const { lado, etiquetas, editable } = useContratistasContexto();
+  const router = useRouter();
+  const pathname = usePathname();
+  const qc = useQueryClient();
+  const direccion = direccionDe(lado);
+  const { kSg, kSgL, kPl, kPlL, cli } = etiquetas;
+
+  const q0 = useQuery({
+    queryKey: ["contratistas", "relaciones", direccion],
+    // El filtrado fino es local, como en el diseño y en Contratos (ME-09).
+    queryFn: () => listRelaciones(direccion, { limit: 200 }),
+  });
+
+  const [q, setQ] = useState("");
+  const f = useFiltros({ estatus: [] as string[], cumplimiento: [] as string[] });
+  const v = f.valores;
+
+  const base = useMemo(() => q0.data?.items ?? [], [q0.data]);
+  const datos = useMemo(
+    () => base.filter((r) => enBusqueda(q, r) && enLista(v.estatus, r.estatus) && enLista(v.cumplimiento, bandaDe(r))),
+    [base, q, v],
+  );
+
+  const controles = (
+    <>
+      <FiltroChips
+        titulo="Estatus" valor={v.estatus} onCambio={(x) => f.poner("estatus", x)}
+        opciones={ESTATUS_RELACION.map((e) => ({ valor: e, cuenta: base.filter((r) => r.estatus === e).length }))}
+      />
+      <FiltroChips
+        titulo="Cumplimiento" valor={v.cumplimiento} onCambio={(x) => f.poner("cumplimiento", x)}
+        opciones={BANDAS.map((b) => ({ valor: b, cuenta: base.filter((r) => bandaDe(r) === b).length }))}
+      />
+    </>
+  );
+
+  const columnas = useMemo<ColumnDef<RelacionFila, unknown>[]>(
+    () => [
+      {
+        id: "contraparte", header: kSg, accessorFn: (r) => r.contraparte.razon_social, meta: { principal: true },
+        sortingFn: (a, b) => a.original.contraparte.razon_social.localeCompare(b.original.contraparte.razon_social, "es"),
+        cell: ({ row: { original: r } }) => (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Avatar nombre={r.contraparte.razon_social} />
+            <span className="flex min-w-0 flex-col gap-px">
+              <span className="truncate font-semibold text-c10-title" title={r.contraparte.razon_social}>{r.contraparte.razon_social}</span>
+              <span className="flex items-center gap-1 text-xs tabular-nums text-c10-faint">
+                {r.contraparte.rfc}
+                {r.contraparte.rfc && <BotonCopiar valor={r.contraparte.rfc} etiqueta="RFC" />}
+              </span>
+            </span>
+          </span>
+        ),
+      },
+      {
+        id: "repse", header: "REPSE", enableSorting: false, meta: { minimo: 190 },
+        cell: ({ row: { original: r } }) => {
+          const rp = vigenciaRepse(r);
+          if (!rp) return <span className="text-c10-faint">Sin REPSE</span>;
+          return (
+            <span className="flex min-w-0 flex-col gap-px tabular-nums">
+              <span className="truncate font-medium text-c10-title" title={rp.folio}>{rp.folio}</span>
+              <span className={`whitespace-nowrap text-xs ${rp.color}`}>{rp.texto}</span>
+            </span>
+          );
+        },
+      },
+      {
+        id: "contratos", header: "Contratos", enableSorting: false, meta: { minimo: 150 },
+        cell: ({ row: { original: r } }) =>
+          r.num_contratos > 0 ? (
+            <button
+              type="button"
+              title={`Ver contratos del ${kSgL}`}
+              onClick={() => router.push(conBusqueda(pathname, "contratos", r.contraparte.rfc))}
+              className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-c10-acc-l px-2.5 text-xs font-semibold tabular-nums text-c10-acc-h transition-colors hover:bg-c10-acc-border [&_svg]:size-3.5"
+            >
+              <FileSignature aria-hidden />
+              {plural(r.num_contratos, "contrato", "contratos")}
+            </button>
+          ) : (
+            <span className="text-c10-faint">Sin contratos</span>
+          ),
+      },
+      {
+        id: "representante", header: "Representante legal", enableSorting: false, meta: { minimo: 220 },
+        cell: ({ row: { original: r } }) =>
+          r.representante ? (
+            <span className="flex min-w-0 flex-col gap-px">
+              <span className="truncate font-medium text-c10-title" title={r.representante.nombre}>{r.representante.nombre}</span>
+              {r.representante.email && (
+                <span className="truncate text-xs text-c10-faint" title={r.representante.email}>{r.representante.email}</span>
+              )}
+            </span>
+          ) : (
+            <span className="text-c10-faint">---</span>
+          ),
+      },
+      {
+        id: "cumplimiento", header: "Cumplimiento", enableSorting: false, meta: { minimo: 180 },
+        cell: ({ row: { original: r } }) => {
+          const pct = pctDe(r);
+          // MX-01 solo existe del lado contratista y para relaciones activas.
+          const puede = !cli && r.estatus === "Activo";
+          const detalle = `Cumplimiento documental del ${kSgL}: ${pct}%${puede ? " · Ver en Cumplimiento" : ""}`;
+          return (
+            <BarraCumplimiento
+              pct={pct} detalle={detalle}
+              onClick={puede ? () => router.push(conBusqueda(pathname, "cumplimiento", r.contraparte.rfc)) : undefined}
+            />
+          );
+        },
+      },
+      {
+        id: "estatus", header: "Estatus", enableSorting: false, meta: { minimo: 140 },
+        cell: ({ row: { original: r } }) => <ChipEstado texto={r.estatus} tono={r.estatus === "Activo" ? "success" : "neutral"} />,
+      },
+    ],
+    [kSg, kSgL, cli, pathname, router],
+  );
+
+  const tabla = useTabla({ datos, columnas, getId: (r) => r.id, porPagina: 25 });
+
+  // R-01 no borra relaciones: la acción de la fila cambia el estatus (Activo ↔ Inactivo).
+  const [confirmar, setConfirmar] = useState<RelacionFila | null>(null);
+  const estatusM = useMutation({
+    mutationFn: (r: RelacionFila) => changeStatusRelacion(r.id, r.estatus === "Activo" ? "Inactivo" : "Activo"),
+    onSuccess: (rel) => {
+      avisar(`Se ${rel.estatus === "Activo" ? "activó" : "desactivó"} el ${kSgL}`);
+      qc.invalidateQueries({ queryKey: ["contratistas", "relaciones"] });
+      qc.invalidateQueries({ queryKey: ["contratistas", "relacion", rel.id] });
+      setConfirmar(null);
+    },
+    onError: (e) => avisar(`No se pudo cambiar el estatus: ${e instanceof Error ? e.message : String(e)}`),
+  });
+  const desactivar = confirmar?.estatus === "Activo";
+
+  const abrir = (r: RelacionFila) => router.push(`${BASE}/${direccion}/${r.id}`);
+
+  const vacio = (
+    <EstadoVacio
+      tipo={tipoVacio({ error: q0.error, filtrando: !!q.trim() || f.activos })}
+      accion={q0.error ? <Boton variante="contorno" tam="sm" icono={<RotateCw />} onClick={() => q0.refetch()}>Reintentar</Boton> : undefined}
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h2 className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">{kPl}</h2>
+          <ChipKpi n={base.length} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
+          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${kSgL}`} className="w-[260px]" />
+        </div>
+      </div>
+
+      <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
+        <div className="flex flex-col gap-4">
+          <Tabla
+            tabla={tabla} fijarPrincipal anchoPrincipal={300} claveAncho={`relaciones-${direccion}`} cargando={q0.isLoading} vacio={vacio}
+            nombreFila={(r) => r.contraparte.razon_social}
+            acciones={(r) => (
+              <>
+                <BotonIcono titulo="Visualizar" icono={<Eye />} enTabla onClick={() => abrir(r)} />
+                {editable && (
+                  <BotonIcono
+                    titulo={r.estatus === "Activo" ? "Desactivar" : "Activar"} icono={<Power />} enTabla peligro={r.estatus === "Activo"}
+                    onClick={() => setConfirmar(r)}
+                  />
+                )}
+              </>
+            )}
+          />
+          <Paginacion tabla={tabla} />
+        </div>
+      </ConFiltros>
+
+      <ModalConfirmar
+        abierto={!!confirmar}
+        onCancelar={() => !estatusM.isPending && setConfirmar(null)}
+        onConfirmar={() => confirmar && estatusM.mutate(confirmar)}
+        titulo={`¿${desactivar ? "Desactivar" : "Activar"} ${kSgL}?`}
+        descripcion={
+          desactivar
+            ? `Dejará de aparecer en los ${kPlL} activos. Para desactivarlo, sus contratos deben estar pausados, cancelados o vencidos.`
+            : `Volverá a aparecer en los ${kPlL} activos.`
+        }
+        etiqueta={desactivar ? "Desactivar" : "Activar"}
+        peligro={desactivar}
+        elemento={confirmar ? `${confirmar.contraparte.razon_social} · ${confirmar.contraparte.rfc}` : undefined}
+        cargando={estatusM.isPending}
+      />
+    </div>
+  );
+}

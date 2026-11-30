@@ -10,6 +10,7 @@ import { ContratoRequerimientos } from "@/components/contratistas/contratos/Cont
 import { ContratosLista } from "@/components/contratistas/contratos/ContratosLista";
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
+import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { BASE, hrefPestana, nombreCorto } from "@/lib/contratistas/contexto";
 import type { Tono } from "@/mappers/contratistas.mapper";
@@ -153,6 +154,8 @@ function Pestana() {
   const { modo, pestana } = useContratistasContexto();
   const key = pestana.activa.key;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
+  // R-04: misma lista en Contratistas y en Clientes.
+  if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
   if (modo === "contrato") {

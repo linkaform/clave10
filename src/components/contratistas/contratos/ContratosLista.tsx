@@ -4,7 +4,7 @@
 // relación (solo sus contratos). Ficha: lkf-claude, contratistas_me09_contratos.md.
 // Diseño: plataforma.dc.html, ctTab (~2770) y ctVals (~6020). Datos: ME-14.
 import { useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Download, Eye, MapPin, RotateCw, UsersRound, Wrench } from "lucide-react";
@@ -38,7 +38,9 @@ export function ContratosLista() {
     queryFn: () => listContratos({ relacion_id: relacionId ?? undefined, limit: 200 }),
   });
 
-  const [q, setQ] = useState("");
+  // R-04: el chip "N contratos" de la lista de relaciones llega con ?q=<RFC>.
+  const params = useSearchParams();
+  const [q, setQ] = useState(() => params.get("q") ?? "");
   const f = useFiltros({ estatus: [] as string[], fecha: FECHA_TODOS });
   const v = f.valores;
 
