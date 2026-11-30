@@ -4,7 +4,7 @@
 // e historial; pausar / reanudar y cancelar. Ficha: lkf-claude,
 // contratistas_me10_contrato_generales.md. Diseño: plataforma.dc.html, ctoGenTab
 // (~2929), ctoVals (~5550). Datos: ME-14 (contrato e historial) y ME-01 (empresas).
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -13,7 +13,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Boton, BotonCopiar, BotonIcono, ChipEstado, CLASE_CHIP, TONO } from "@/components/contratistas/ui";
+import { Boton, BotonIcono, ChipEstado, CLASE_CHIP, TONO } from "@/components/contratistas/ui";
+import { Bloque, CampoDato as Campo, Cargando, ConCopiar, Vacio } from "@/components/contratistas/empresa/piezas";
 import { colorAvatar, fmtFecha, fmtFechaHora, iniciales } from "@/components/contratistas/documento/formato";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { hrefPestana } from "@/lib/contratistas/contexto";
@@ -113,42 +114,6 @@ function MenuEstatus({ c, onAccion }: { c: Contrato; onAccion: (a: AccionEstatus
 }
 
 /* ---------------------------------------------------------------- bloques */
-
-function Bloque({ icono, titulo, extra, children }: { icono: ReactNode; titulo: string; extra?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3.5 rounded-xl p-4 shadow-[0_0_0_1px_var(--c10-line)]">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-c10-acc-l text-c10-acc [&_svg]:size-4" aria-hidden>
-          {icono}
-        </span>
-        <h3 className="m-0 truncate text-sm font-semibold text-c10-title">{titulo}</h3>
-        {extra}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Campo({ nombre, children, completo, className }: { nombre: string; children: ReactNode; completo?: boolean; className?: string }) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-1", completo && "col-span-full", className)}>
-      <span className="text-[11px] font-semibold uppercase tracking-[.04em] text-c10-meta">{nombre}</span>
-      <div className="min-w-0 text-sm text-c10-title [text-wrap:pretty]">{children}</div>
-    </div>
-  );
-}
-
-const Vacio = () => <span className="text-c10-faint">---</span>;
-
-function ConCopiar({ valor, etiqueta }: { valor?: string | null; etiqueta: string }) {
-  if (!valor) return <Vacio />;
-  return (
-    <span className="flex items-center gap-1 tabular-nums">
-      {valor}
-      <BotonCopiar valor={valor} etiqueta={etiqueta} />
-    </span>
-  );
-}
 
 const TONO_VIGENCIA = {
   acento: "bg-c10-acc-l text-c10-acc-h",
@@ -544,7 +509,6 @@ function RailCerrado({ c, onAbrir }: { c: Contrato; onAbrir: () => void }) {
 
 /* ---------------------------------------------------------------- carga */
 
-const Cargando = () => <span className="inline-block h-4 w-24 animate-pulse rounded bg-c10-skeleton align-middle" />;
 
 function Esqueleto() {
   return (

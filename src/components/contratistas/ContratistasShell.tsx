@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderCheck } from "lucide-react";
 import { ContratoEmpleados } from "@/components/contratistas/contratos/ContratoEmpleados";
 import { ContratoGenerales } from "@/components/contratistas/contratos/ContratoGenerales";
 import { ContratoIncidencias } from "@/components/contratistas/contratos/ContratoIncidencias";
@@ -10,6 +10,7 @@ import { ContratoRequerimientos } from "@/components/contratistas/contratos/Cont
 import { ContratosLista } from "@/components/contratistas/contratos/ContratosLista";
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
+import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { BASE, hrefPestana, nombreCorto } from "@/lib/contratistas/contexto";
@@ -71,6 +72,14 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
 
             {modo === "detalle" && (
               <div className="flex min-w-0 items-center gap-2.5">
+                <Link
+                  href={migaBase.href}
+                  title={`Regresar a ${etiquetas.kPl}`}
+                  aria-label={`Regresar a ${etiquetas.kPl}`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-c10-surface text-c10-secondary ring-1 ring-c10-line hover:text-c10-acc"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Link>
                 <h1 className="truncate text-2xl font-semibold tracking-[-0.025em] text-c10-title">
                   {contraparte ? nombreCorto(contraparte.razon_social) : ctx.isLoading ? "Cargando…" : "—"}
                 </h1>
@@ -112,28 +121,47 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
             )}
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Secciones"
-            className="flex max-w-full overflow-x-auto rounded-lg bg-c10-surface ring-1 ring-c10-line"
-          >
-            {pestanas.map((p, i) => {
-              const on = p.key === pestana.resaltada;
-              return (
-                <Link
-                  key={p.key}
-                  role="tab"
-                  aria-selected={on}
-                  href={hrefPestana(pathname, p.key, desdeContrato)}
-                  scroll={false}
-                  className={`flex h-10 shrink-0 items-center whitespace-nowrap px-4 text-sm transition-colors ${
-                    i ? "border-l border-c10-line" : ""
-                  } ${on ? "bg-c10-acc font-semibold text-white" : "font-medium text-c10-secondary hover:bg-c10-sunken"}`}
-                >
-                  {p.label}
-                </Link>
-              );
-            })}
+          <div className="flex max-w-full items-center gap-2">
+            <div
+              role="tablist"
+              aria-label="Secciones"
+              className="flex max-w-full overflow-x-auto rounded-lg bg-c10-surface ring-1 ring-c10-line"
+            >
+              {pestanas.map((p, i) => {
+                const on = p.key === pestana.resaltada;
+                return (
+                  <Link
+                    key={p.key}
+                    role="tab"
+                    aria-selected={on}
+                    href={hrefPestana(pathname, p.key, desdeContrato)}
+                    scroll={false}
+                    className={`flex h-10 shrink-0 items-center whitespace-nowrap px-4 text-sm transition-colors ${
+                      i ? "border-l border-c10-line" : ""
+                    } ${on ? "bg-c10-acc font-semibold text-white" : "font-medium text-c10-secondary hover:bg-c10-sunken"}`}
+                  >
+                    {p.label}
+                  </Link>
+                );
+              })}
+            </div>
+            {ctx.verCumplimiento && (
+              // R-05: solo del lado contratista; en Clientes no hay acciones de cumplimiento.
+              <Link
+                href={hrefPestana(pathname, "cumplimiento")}
+                scroll={false}
+                title="Ver cumplimiento"
+                aria-label="Ver cumplimiento"
+                aria-current={pestana.activa.key === "cumplimiento" ? "page" : undefined}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-c10-line transition-colors [&_svg]:size-4 ${
+                  pestana.activa.key === "cumplimiento"
+                    ? "bg-c10-acc text-white"
+                    : "bg-c10-surface text-c10-secondary hover:bg-c10-sunken hover:text-c10-acc"
+                }`}
+              >
+                <FolderCheck aria-hidden />
+              </Link>
+            )}
           </div>
         </div>
 
@@ -158,6 +186,11 @@ function Pestana() {
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
+  // R-05: detalle de un cliente/contratista, en solo lectura.
+  if (modo === "detalle") {
+    if (key === "generales") return <RelacionGenerales />;
+    if (key === "documentos") return <RelacionDocumentos />;
+  }
   if (modo === "contrato") {
     if (key === "generales") return <ContratoGenerales />;
     if (key === "empleados") return <ContratoEmpleados />;
