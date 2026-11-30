@@ -80,6 +80,10 @@ const ocultas = (modo: Modo, lado: Lado | null): Oculta[] => {
   if (modo === "propio") {
     return [{ key: "cumplimiento", label: "Cumplimiento documental", tarea: "ME-07", resalta: "generales" }];
   }
+  if (modo === "detalle" && lado === "ctr") {
+    // R-05: "Ver cumplimiento" del contratista (matriz de ME-07 acotada a él).
+    return [{ key: "cumplimiento", label: "Cumplimiento documental", tarea: "ME-07", resalta: "generales" }];
+  }
   if (modo === "lista" && lado === "ctr") {
     return [
       { key: "cumplimiento", label: "Cumplimiento de contratistas", tarea: "MX-01", resalta: "contratistas" },
@@ -89,12 +93,16 @@ const ocultas = (modo: Modo, lado: Lado | null): Oculta[] => {
   return [];
 };
 
+/** Pestañas del detalle que construye R-05 (las demás conservan la tarea de Mi empresa). */
+const TAREA_DETALLE: Record<string, string> = { generales: "R-05", documentos: "R-05" };
+
 export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   if (modo === "propio") return EMP;
   if (modo === "contrato") return CTO;
   if (modo === "lista") return listaPestanas(lado ?? "ctr");
-  // detalle: lo de Mi empresa sin Ubicaciones, en solo lectura (R-05).
-  return EMP.filter((p) => p.key !== "ubicaciones").map((p) => ({ ...p, tarea: "R-05" }));
+  // detalle: lo de Mi empresa sin Ubicaciones, en solo lectura (R-05). Empleados y
+  // Activos siguen a cargo de su tarea de Mi empresa; Contratos es ME-09.
+  return EMP.filter((p) => p.key !== "ubicaciones").map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
 };
 
 export const etiquetasEspejo = (lado: Lado | null, modo: Modo): Etiquetas => {
@@ -171,6 +179,8 @@ export const banderasDe = (modo: Modo, lado: Lado | null, resaltada: string) => 
   selectorCumplimiento: modo === "lista" && lado === "ctr" && resaltada === "contratistas",
   /** Botón flotante de invitar (solo lado contratista). */
   invitar: modo === "lista" && lado === "ctr",
+  /** Botón "Ver cumplimiento" y panel lateral del detalle (R-05): solo de un contratista. */
+  verCumplimiento: modo === "detalle" && lado === "ctr",
   /** Acciones de cumplimiento en tablas: en Clientes no hay. */
   accionesCumplimiento: lado !== "cli",
 });
