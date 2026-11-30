@@ -1,0 +1,204 @@
+// ME-11 · Reglas de la pestaña Requerimientos del contrato. Las filas salen del motor
+// (list_cumplimiento, ME-15): una por requerimiento × sujeto × periodo. Se cruzan con el
+// documento (archivo, versiones, comentarios), el mapeo del contrato (ME-13) y los
+// perfiles / equipos del contrato. Aquí no se recalcula el estado: se traduce.
+import type { Tono } from "@/components/contratistas/ui";
+import type {
+  Contrato, CumplimientoFila, Documento, DocumentoInput, EmpleadoContratista, EstadoCumplimiento, FilaMapeo, Id, Ref,
+  Requerimiento,
+} from "@/types/contratistas";
+import type { AnalisisIA } from "@/types/contratistas/uploader";
+
+export type Seccion = "Empresa" | "Persona" | "Equipo";
+export const SECCIONES: { k: Seccion; etiqueta: string }[] = [
+  { k: "Empresa", etiqueta: "Empresa" },
+  { k: "Persona", etiqueta: "Empleados" },
+  { k: "Equipo", etiqueta: "Equipos" },
+];
+
+export type EstatusRequerimiento = "Aceptado" | "Por revisar" | "Por subir" | "Rechazado" | "Vencido";
+export const ESTATUS: EstatusRequerimiento[] = ["Aceptado", "Por revisar", "Por subir", "Rechazado", "Vencido"];
+export const TONO_ESTATUS: Record<EstatusRequerimiento, Tono> = {
+  Aceptado: "success",
+  "Por revisar": "info",
+  "Por subir": "neutral",
+  Rechazado: "danger",
+  Vencido: "warning",
+};
+/** Lo que cuenta la insignia roja de cada sub-pestaña. */
+export const POR_ATENDER: EstatusRequerimiento[] = ["Por subir", "Rechazado", "Vencido"];
+/** Orden del diseño: lo pendiente arriba. */
+const ORDEN: Record<EstatusRequerimiento, number> = { "Por subir": 0, "Por revisar": 1, Rechazado: 2, Vencido: 3, Aceptado: 4 };
+
+export const TIPOS: Record<Seccion, string[]> = {
+  Empresa: [],
+  Persona: ["Documento", "Examen", "Inspección", "Capacitación"],
+  Equipo: ["Documento", "Inspección"],
+};
+export const CATEGORIAS = ["Vehículo", "Equipo", "Herramienta"];
+export const MAPEADO = "Mapeado";
+export const SIN_MAPEAR = "Sin mapear";
+
+/**
+ * Estado del motor → estatus de la tabla. "En plazo" todavía no vence pero no hay
+ * archivo: se muestra Por subir. Lo futuro y lo que no aplica no entra.
+ */
+const ESTATUS_DE: Partial<Record<EstadoCumplimiento, EstatusRequerimiento>> = {
+  Cumplido: "Aceptado",
+  "En ceros": "Aceptado",
+  "Por revisar": "Por revisar",
+  "Por subir": "Por subir",
+  "En plazo": "Por subir",
+  Rechazado: "Rechazado",
+  Vencido: "Vencido",
+};
+
+export interface FilaRequerimiento {
+  /** id de la fila del motor */
+  id: Id;
+  seccion: Seccion;
+  requerimiento: Ref;
+  tipo: string;
+  /** "2026-10" en periódicos; null en únicos. */
+  periodo: string | null;
+  /** Periodo completo para subir el documento de ese periodo. */
+  rango?: { clave: string; inicio: string; fin: string };
+  estatus: EstatusRequerimiento;
+  /** Empleado o equipo (en Empresa, la razón social del contratista). */
+  sujeto: Ref;
+  /** "NSS …" o la clase del equipo. */
+  sujetoSub?: string;
+  /** Perfiles del empleado en el contrato o clase del equipo. */
+  grupo?: string;
+  documento: Documento | null;
+  /** Fila homologada del mapeo (ME-13) para este requerimiento. */
+  mapeo: FilaMapeo | null;
+}
+
+export function armarFilas({
+  c, filas, documentos, requerimientos, mapeo, empleados,
+}: {
+  c: Contrato;
+  filas: CumplimientoFila[];
+  documentos: Documento[];
+  requerimientos: Requerimiento[];
+  mapeo: FilaMapeo[];
+  empleados: EmpleadoContratista[];
+}): FilaRequerimiento[] {
+  const docs = new Map(documentos.map((d) => [d.id, d]));
+  const tipos = new Map(requerimientos.map((r) => [r.id, r.tipo as string]));
+  const nss = new Map(empleados.map((e) => [e.id, e.nss]));
+  const homologado = new Map(mapeo.filter((m) => m.requerimiento).map((m) => [m.requerimiento!.id, m]));
+  const perfiles = (id: Id) => c.empleados.filter((x) => x.empleado.id === id).map((x) => x.perfil.nombre).join(", ");
+  const clase = (id: Id) => c.equipos.find((q) => q.equipo.id === id)?.clase;
+
+  const out: FilaRequerimiento[] = [];
+  for (const f of filas) {
+    const estatus = ESTATUS_DE[f.estado];
+    if (!estatus) continue;
+    const s = f.sujeto;
+    const seccion = s.tipo as Seccion;
+    const sujeto: Ref = s.empleado ?? s.equipo ?? s.empresa;
+    const grupo = seccion === "Persona" ? perfiles(sujeto.id) : seccion === "Equipo" ? clase(sujeto.id) : undefined;
+    const n = seccion === "Persona" ? nss.get(sujeto.id) : undefined;
+    out.push({
+      id: f.id,
+      seccion,
+      requerimiento: f.requerimiento,
+      tipo: tipos.get(f.requerimiento.id) ?? "Documento",
+      periodo: f.periodo.clave === "unico" ? null : f.periodo.clave,
+      rango: f.periodo.clave === "unico" ? undefined : { clave: f.periodo.clave, inicio: f.periodo.inicio, fin: f.periodo.fin },
+      estatus,
+      sujeto,
+      sujetoSub: n ? `NSS ${n}` : seccion === "Equipo" ? grupo : undefined,
+      grupo: grupo || undefined,
+      documento: (f.documento && docs.get(f.documento)) || null,
+      mapeo: homologado.get(f.requerimiento.id) ?? null,
+    });
+  }
+  return ordenar(out);
+}
+
+export const ordenar = (filas: FilaRequerimiento[]) =>
+  filas
+    .map((f, i) => [f, i] as const)
+    .sort(([a, i], [b, j]) => ORDEN[a.estatus] - ORDEN[b.estatus] || i - j)
+    .map(([f]) => f);
+
+export const porAtender = (filas: FilaRequerimiento[], seccion: Seccion) =>
+  filas.filter((f) => f.seccion === seccion && POR_ATENDER.includes(f.estatus)).length;
+
+export const mapeoDe = (f: FilaRequerimiento) => (f.mapeo ? MAPEADO : SIN_MAPEAR);
+
+/* ---------- Acciones por fila: habilitada o el motivo (tooltip) ---------- */
+
+export type Permiso = { ok: true } | { ok: false; motivo: string };
+const si: Permiso = { ok: true };
+const no = (motivo: string): Permiso => ({ ok: false, motivo });
+
+export const puedeVer = (f: FilaRequerimiento): Permiso => (f.documento ? si : no("Todavía no hay archivo"));
+
+export const puedeSubir = (f: FilaRequerimiento, somosContratista: boolean): Permiso => {
+  if (!somosContratista) return no("Solo el contratista sube sus documentos");
+  if (!POR_ATENDER.includes(f.estatus)) return no(`El documento está ${f.estatus}: no hace falta subir otro`);
+  return si;
+};
+
+/** Revisar: solo Por revisar y solo el cliente que aún no decide (puedeRevisar de F0-13). */
+export const puedeRevisarFila = (f: FilaRequerimiento): Permiso => {
+  if (f.estatus !== "Por revisar") return no("Solo se revisan documentos Por revisar");
+  if (!f.documento || f.documento.mi_decision !== "Pendiente") return no("Solo el cliente revisa documentos Por revisar");
+  return si;
+};
+
+/**
+ * Eliminar: solo Por revisar y solo el dueño. El diseño pide conservar las versiones
+ * anteriores, pero delete_documento borra el documento completo: con versiones
+ * anteriores se bloquea hasta que el back pueda quitar solo la última.
+ */
+export const puedeEliminar = (f: FilaRequerimiento, somosContratista: boolean): Permiso => {
+  if (f.estatus !== "Por revisar" || !f.documento) return no("Solo se eliminan documentos Por revisar");
+  if (!somosContratista) return no("Solo el contratista elimina sus documentos");
+  if (f.documento.versiones.length > 1) return no("Tiene versiones anteriores: por ahora solo se puede subir una nueva versión");
+  return si;
+};
+
+/* ---------- Subir ---------- */
+
+/** El propietario que se precarga en el uploader. */
+export const propietarioId = (f: FilaRequerimiento) => f.sujeto.id;
+
+/**
+ * Lo que se manda a upload_documento al subir desde una fila: el requerimiento y el
+ * sujeto de la fila, ligado al contrato. Si ya había archivo (Rechazado o Vencido) va
+ * como versión nueva del mismo documento. Sin compartido_con: el back lo comparte con
+ * los clientes activos.
+ */
+export function documentoDeFila(
+  c: Contrato,
+  f: FilaRequerimiento,
+  r: { archivo: DocumentoInput["archivo"]; nombre: string; analisis: AnalisisIA | null; reemplaza_id?: Id },
+): DocumentoInput {
+  const empresa_id = c.contratista.id;
+  const dueno: DocumentoInput["dueno"] =
+    f.seccion === "Persona"
+      ? { tipo: "Persona", empresa_id, empleado_id: f.sujeto.id }
+      : f.seccion === "Equipo"
+        ? { tipo: "Equipo", empresa_id, equipo_id: f.sujeto.id, equipo_nombre: f.sujeto.nombre }
+        : { tipo: "Empresa", empresa_id };
+  const reemplaza = f.documento?.id ?? r.reemplaza_id;
+  return {
+    nombre: r.nombre,
+    requerimiento_id: f.requerimiento.id,
+    dueno,
+    periodo: f.rango,
+    vigencia_fin: r.analisis?.campos.vigencia_fin || undefined,
+    archivo: r.archivo,
+    contratos: reemplaza ? undefined : [c.id],
+    reemplaza_id: reemplaza,
+    lectura_ia: r.analisis ? { ...r.analisis } : undefined,
+  };
+}
+
+/** "Constancia DC-3 · 2026-10" para el título del uploader o del modal. */
+export const tituloFila = (f: FilaRequerimiento) => (f.periodo ? `${f.requerimiento.nombre} · ${f.periodo}` : f.requerimiento.nombre);

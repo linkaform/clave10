@@ -10,6 +10,7 @@ import type {
   EmpleadoContratista,
   Empresa,
   EventoContrato,
+  IncidenciaContrato,
   RecursoContrato,
   Relacion,
   Requerimiento,
@@ -268,6 +269,9 @@ export const EMPLEADOS: EmpleadoContratista[] = [
   // Empresa propia (EMPRESA_ACTIVA de los mocks): uno de siempre (sin empresa) y uno con usuario.
   { id: "empl-p1", folio: "", nombre: "Laura Méndez Garza", curp: "MEGL880404MNLNRR07", rfc: "MEGL880404AB7", empresa: null, puesto: "Gerente de compras", perfiles: [], disponible_para_contratos: true, estatus: "Activo", usuario_id: 101, usuario: { id: 101, username: "laura.mendez", email: "laura@empresa.mx" } },
   { id: "empl-p2", folio: "E-0005", nombre: "Pedro Salinas Ruiz", curp: "SARP910606HNLLZD08", nss: "12345678908", empresa: { id: "emp-propia", razon_social: "Grupo Ejemplo SA de CV" }, perfiles: [], disponible_para_contratos: true, estatus: "Activo", centro_trabajo: { id: "ubi-mty", nombre: "Planta Monterrey" } },
+  // ME-11: ligados (o por ligar) al contrato C-0003, donde la empresa propia es la contratista.
+  { id: "empl-p3", folio: "E-0006", nombre: "Ana Torres Villarreal", curp: "TOVA930808MNLRLN09", rfc: "TOVA930808HG2", nss: "12345678915", empresa: { id: "emp-propia", razon_social: "Grupo Ejemplo SA de CV" }, puesto: "Afanadora", registro_patronal: "Y5412345109", salario_base_cotizacion: 412.5, alta_imss: "2025-11-15", perfiles: [{ id: "prf-afanador", nombre: "Afanador" }], disponible_para_contratos: true, estatus: "Activo", centro_trabajo: { id: "ubi-mty", nombre: "Planta Monterrey" } },
+  { id: "empl-p4", folio: "E-0007", nombre: "Ricardo Garza Leal", curp: "GALR870130HNLRLC02", nss: "12345678923", empresa: { id: "emp-propia", razon_social: "Grupo Ejemplo SA de CV" }, puesto: "Afanador", perfiles: [{ id: "prf-afanador", nombre: "Afanador" }], disponible_para_contratos: true, estatus: "Activo", centro_trabajo: { id: "ubi-mty", nombre: "Planta Monterrey" } },
   { id: "empl-1", folio: "E-0001", nombre: "María López Hernández", curp: "LOHM900101MNLPRR01", nss: "12345678901", empresa: { id: "emp-limpieza", razon_social: "Limpieza Integral del Norte SA de CV" }, puesto: "Afanadora", perfiles: [{ id: "prf-afanador", nombre: "Afanador" }], disponible_para_contratos: true, estatus: "Activo" },
   { id: "empl-2", folio: "E-0002", nombre: "José Ramírez Cantú", curp: "RACJ880312HNLMNS02", empresa: { id: "emp-limpieza", razon_social: "Limpieza Integral del Norte SA de CV" }, puesto: "Afanador", perfiles: [{ id: "prf-afanador", nombre: "Afanador" }], disponible_para_contratos: true, estatus: "Activo" },
   { id: "empl-3", folio: "E-0003", nombre: "Luis Fernández Ortiz", curp: "FEOL850720HNLRRS03", empresa: { id: "emp-vigilancia", razon_social: "Vigilancia Táctica SA de CV" }, puesto: "Guardia", perfiles: [{ id: "prf-guardia", nombre: "Guardia de seguridad" }], disponible_para_contratos: true, estatus: "Activo" },
@@ -328,7 +332,42 @@ export const CONTRATOS: Contrato[] = [
     estatus: "En documentación",
     cumplimiento: cumplimientoVacio,
   },
+  // La empresa propia como contratista (relación R-0003): Subir, Eliminar y Ligar empleados de ME-11.
+  {
+    id: "cto-delta",
+    folio: "C-0003",
+    relacion: "rel-cliente-delta",
+    cliente: RELACIONES[2].cliente,
+    contratista: RELACIONES[2].contratista,
+    objeto: "Limpieza industrial de naves de producción",
+    monto: 690000,
+    inicio: "2026-04-01",
+    fin: "2027-03-31",
+    permite_subcontratacion: false,
+    servicios: [{ id: "srv-limpieza", nombre: "Limpieza de oficinas" }],
+    perfiles: [{ perfil: { id: "prf-afanador", nombre: "Afanador" }, cantidad: 3, requerimientos_excluidos: [] }],
+    equipos: [],
+    ubicaciones: [{ ubicacion: { id: "ubi-mty", nombre: "Planta Monterrey" }, estatus: "Activa" }],
+    empleados: [
+      { empleado: { id: "empl-p3", nombre: "Ana Torres Villarreal" }, perfil: { id: "prf-afanador", nombre: "Afanador" }, fecha_alta: "2026-04-01" },
+    ],
+    estatus: "Activo",
+    cumplimiento: cumplimientoVacio,
+  },
 ];
+
+/** ME-11 · Incidencias y fallas por contrato (C-0001 se queda sin registros: vacío del diseño). */
+export const INCIDENCIAS: Record<string, IncidenciaContrato[]> = {
+  "cto-vigilancia": [
+    { id: "inc-1", folio: "I-0012", tipo: "Incidencia", descripcion: "Persona ajena intentó ingresar por el acceso de proveedores sin gafete", ubicacion: "Planta Apodaca · Caseta 2", prioridad: "Alta", fecha: "2026-11-24 22:15:00", reporto: "Luis Fernández Ortiz", estatus: "En proceso" },
+    { id: "inc-2", folio: "F-0004", tipo: "Falla", descripcion: "Cámara del andén 3 sin imagen desde el cambio de turno", ubicacion: "Planta Apodaca · Andén 3", prioridad: "Media", fecha: "2026-11-20 07:40:00", reporto: "Luis Fernández Ortiz", estatus: "Abierto" },
+    { id: "inc-3", folio: "I-0009", tipo: "Incidencia", descripcion: "Rondín nocturno incompleto: faltó el punto de control del estacionamiento", ubicacion: "Planta Apodaca · Estacionamiento", prioridad: "Baja", fecha: "2026-11-12 03:05:00", reporto: "Supervisor de turno", estatus: "Cerrado" },
+    { id: "inc-4", folio: "F-0002", tipo: "Falla", descripcion: "Radio portátil con batería que no retiene carga", ubicacion: "CEDIS Santa Catarina", prioridad: "Baja", fecha: "2026-10-30 18:20:00", reporto: "Luis Fernández Ortiz", estatus: "Cerrado" },
+  ],
+  "cto-delta": [
+    { id: "inc-5", folio: "I-0003", tipo: "Incidencia", descripcion: "Derrame de solvente en la nave 2 durante la limpieza", ubicacion: "Planta Monterrey · Nave 2", prioridad: "Alta", fecha: "2026-11-18 11:30:00", reporto: "Ana Torres Villarreal", estatus: "Cerrado" },
+  ],
+};
 
 export const HISTORIAL: EventoContrato[] = [
   { id: "ev-1", contrato: "cto-limpieza", evento: "Creación", detalle: "Contrato creado", autor: "Laura Méndez", fecha: "2026-01-20 10:12:00" },
