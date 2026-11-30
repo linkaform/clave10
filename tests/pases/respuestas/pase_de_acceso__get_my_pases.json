@@ -1,0 +1,58 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000a1",
+          "folio": "PASE-QA-1",
+          "nombre": "Visitante QA Pase",
+          "estatus": "activo",
+          "status_pase": "activo",
+          "email": "visitante.qa@ejemplo.com",
+          "empresa": "Empresa QA",
+          "telefono": "+528112345678",
+          "ubicacion": ["Planta QA"],
+          "tema_cita": "Reunión QA",
+          "descripcion": "",
+          "tipo_de_pase": "Visita General",
+          "perfil_pase": "Visita General",
+          "motivo_visita": "",
+          "visita_a": [
+            { "nombre": "Usuario QA", "email": "usuario.qa@ejemplo.com", "user_id": 1, "departamento": "", "puesto": "" }
+          ],
+          "created_by": "Usuario QA",
+          "link": "https://app.clave10.com/dashboard/pase-update?id=0000000000000000000000a1&user=1&docs=",
+          "qr_pase": [],
+          "foto": [],
+          "identificacion": [],
+          "pdf_to_img": [],
+          "tipo_fechas_pase": "fecha_fija",
+          "fecha_desde_visita": "2026-12-01 09:00:00",
+          "fecha_desde_hasta": "2026-12-01 23:59:00",
+          "config_dia_de_acceso": "cualquier_día",
+          "limitado_a_dias": [],
+          "limite_de_acceso": 1,
+          "total_entradas": 0,
+          "ultima_entrada": "",
+          "ultima_salida": "",
+          "grupo_areas_acceso": [],
+          "grupo_instrucciones_pase": [],
+          "comentarios": [],
+          "grupo_vehiculos": [],
+          "grupo_equipos": [],
+          "enviar_correo_pre_registro": [],
+          "acompanantes": 0,
+          "acompanantes_grupo": [],
+          "habilitar_vehiculo": "no",
+          "url_padre": "",
+          "pase_padre": {}
+        }
+      ],
+      "total_records": 1,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 1
+    }
+  }
+}
