@@ -91,4 +91,26 @@ test.describe("pase-entrada · formulario", () => {
     await page.waitForTimeout(1_000);
     await expect(page.getByText("Confirma los detalles del pase")).toBeHidden();
   });
+
+  // TF-039
+  test("si el back rechaza el pase muestra su motivo", async ({ page }) => {
+    const motivo = "El telefono debe contener exactamente 10 digitos, sin letras ni simbolos.";
+    // Respuesta del runner cuando el script lanza la excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "create_access_pass") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [motivo] } } }),
+      });
+    });
+
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+    await page.getByRole("button", { name: "Crear pase" }).click();
+
+    await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
+  });
 });
