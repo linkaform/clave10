@@ -59,4 +59,18 @@ test.describe("pases · formulario", () => {
     expect(body.folio).toBe(ID);
     expect(body.access_pass).toEqual({ telefono_pase: "+528112345678" });
   });
+
+  // TF-035
+  test("Cancelar pase manda el estatus cancelado", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await verPase(page, back);
+
+    await page.getByRole("button", { name: "Cancelar pase" }).click();
+    await page.getByRole("button", { name: "Sí, cancelar" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    expect(body.folio).toBe(ID);
+    expect(body.access_pass).toEqual({ status_pase: "cancelado" });
+  });
 });
