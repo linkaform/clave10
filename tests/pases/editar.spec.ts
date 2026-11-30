@@ -68,4 +68,29 @@ test.describe("pases · editar", () => {
     // Hoy manda "Recepción QA — Planta QA", que no existe en el catálogo de áreas.
     expect(body.access_pass.grupo_areas_acceso.map((a: any) => a.nombre_area)).toEqual(["Recepción QA"]);
   });
+
+  // TF-042
+  test("guardar sin cambios manda el pase completo", async ({ page, back }) => {
+    const foto = [{ file_name: "auto-qa.jpg", file_url: "https://ejemplo.com/auto-qa.jpg" }];
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, (pase) => {
+      pase.grupo_vehiculos = [
+        { tipo: "Automóvil", marca: "Nissan", modelo: "Versa", placas: "QA-123", color: "Blanco", estado: "Nuevo León", foto_vehiculo: foto },
+      ];
+    });
+
+    const body = await guardar(page, back);
+    expect(body.folio).toBe("PASE-QA-1");
+    expect(body.qr_code).toBe(ID);
+    expect(body.access_pass).toMatchObject({
+      nombre_pase: "Visitante QA Pase",
+      email_pase: "visitante.qa@ejemplo.com",
+      empresa_pase: "Empresa QA",
+      ubicacion: ["Planta QA"],
+      visita_a: ["Usuario QA"],
+      link: { qr_code: ID },
+    });
+    // El front manda la foto del vehículo; conservarla le toca al back.
+    expect(body.access_pass.grupo_vehiculos[0]).toMatchObject({ placas: "QA-123", foto_vehiculo: foto });
+  });
 });
