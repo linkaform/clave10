@@ -53,4 +53,19 @@ test.describe("pases · editar", () => {
     // Hoy manda "+52": después Enviar SMS ya no pide el teléfono.
     expect(body.access_pass.telefono_pase).toBe("");
   });
+
+  // TF-041
+  test("agregar un área manda solo el nombre del área", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+
+    await page.getByRole("button", { name: "Áreas de acceso" }).click();
+    await page.getByRole("combobox").filter({ hasText: "Selecciona una área" }).click();
+    await page.getByRole("option", { name: /^Recepción QA/ }).click();
+    await page.getByRole("button", { name: "Agregar Área" }).click();
+
+    const body = await guardar(page, back);
+    // Hoy manda "Recepción QA — Planta QA", que no existe en el catálogo de áreas.
+    expect(body.access_pass.grupo_areas_acceso.map((a: any) => a.nombre_area)).toEqual(["Recepción QA"]);
+  });
 });
