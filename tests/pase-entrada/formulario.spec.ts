@@ -62,4 +62,20 @@ test.describe("pase-entrada · formulario", () => {
     expect(body.access_pass.telefono).toContain("8112345678");
     expect(body.access_pass.fecha_desde_visita).toMatch(/^\d{4}-\d{2}-\d{2}/);
   });
+
+  // TF-037
+  test("sin responsable no deja confirmar el pase", async ({ page }) => {
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    // "Otro" con el nombre borrado deja el pase sin responsable (visita_a vacío).
+    await page.getByRole("button", { name: "Otro", exact: true }).click();
+    await page.getByPlaceholder("Escribe el nombre...").fill("Responsable");
+    await page.getByPlaceholder("Escribe el nombre...").fill("");
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+
+    // El back rechaza el pase sin visita_a ("Faltan campos requeridos: visita_a.").
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Confirma los detalles del pase")).toBeHidden();
+  });
 });
