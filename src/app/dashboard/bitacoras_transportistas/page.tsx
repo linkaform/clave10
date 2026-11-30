@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
@@ -342,14 +342,47 @@ function KanbanColumn({
 // Transportistas no filtra por ubicación.
 const NO_LOCATIONS: string[] = [];
 
+type ViewMode = "kanban" | "list" | "grid" | "table";
+
+// Vista, página, día, buscador y fecha del panel, para que "Volver al control" desde el detalle
+// (router.back) regrese a donde estaba el usuario y no al Kanban del día.
+// Vive a nivel de módulo a propósito: sobrevive a la navegación del cliente
+// pero no a un recargo, así el primer render del cliente coincide con el del
+// servidor y no hay hydration mismatch (sessionStorage sí lo provocaría).
+const savedView: {
+  viewMode: ViewMode;
+  skip: number;
+  limit: number;
+  fecha: string;
+  savedOn: string;
+  facets: SearchFacet[];
+  dateFilter: string;
+  date1: Date | "";
+  date2: Date | "";
+} = {
+  viewMode: "kanban",
+  skip: 0,
+  limit: 25,
+  fecha: todayIso(),
+  savedOn: todayIso(),
+  facets: [],
+  dateFilter: "",
+  date1: "",
+  date2: "",
+};
+
+// El día elegido solo se conserva el mismo día; si la pestaña queda abierta de
+// un día para otro, el Kanban vuelve a "Hoy".
+const initialFecha = () => (savedView.savedOn === todayIso() ? savedView.fecha : todayIso());
+
 export default function BitacorasTransportistasPage() {
-  const [fecha, setFecha] = useState(todayIso());
+  const [fecha, setFecha] = useState(initialFecha);
   const [now, setNow] = useState(() => Date.now());
   const [modalNuevoOpen, setModalNuevoOpen] = useState(false);
   const [modalLlegadaOpen, setModalLlegadaOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<"kanban" | "list" | "grid" | "table">("kanban");
-  const [skip, setSkip] = useState(0);
-  const [limit, setLimit] = useState(25);
+  const [viewMode, setViewMode] = useState<ViewMode>(() => savedView.viewMode);
+  const [skip, setSkip] = useState(() => savedView.skip);
+  const [limit, setLimit] = useState(() => savedView.limit);
 
   const { isAuth } = useAuthStore();
   const { area, location } = useBoothStore();
@@ -363,7 +396,11 @@ export default function BitacorasTransportistasPage() {
     isSidebarOpen,
     setIsSidebarOpen,
     dateRange,
-  } = useTransportistaFilters();
+  } = useTransportistaFilters({
+    dateFilter: savedView.dateFilter,
+    date1: savedView.date1,
+    date2: savedView.date2,
+  });
 
   // Buscador avanzado: panel y chips comparten filtro y todo se resuelve en el
   // back, también en el Kanban (ver transportistas_search_fields). La fecha es
@@ -373,7 +410,19 @@ export default function BitacorasTransportistasPage() {
     panel: { externalFilters, onExternalFiltersChange, activeFiltersCount },
     status: "",
     locations: NO_LOCATIONS,
+    initialFacets: savedView.facets,
   });
+
+  const { dateFilter, date1, date2 } = externalFilters;
+  useEffect(() => {
+    Object.assign(savedView, {
+      viewMode, skip, limit, fecha, savedOn: todayIso(),
+      facets: section.facets,
+      dateFilter: dateFilter ?? "",
+      date1: date1 ?? "",
+      date2: date2 ?? "",
+    });
+  }, [viewMode, skip, limit, fecha, section.facets, dateFilter, date1, date2]);
   const fetchCounts = useCallback(
     async (facets: SearchFacet[], candidates: SearchCandidate[]) => {
       const res = await runScript("transportistas_sdk.py", {
@@ -437,10 +486,16 @@ export default function BitacorasTransportistasPage() {
   const mostrarProgramados = configFlujo.kanbanView.includes("programados");
 
   // Resetea a la primera página cuando cambian fecha/filtros/búsqueda/vista,
-  // para no quedar "colgado" en una página fuera de rango.
+  // para no quedar "colgado" en una página fuera de rango. Compara contra la
+  // clave anterior en vez de correr en el mount: así no pisa la página
+  // restaurada al volver del detalle.
+  const resetKey = JSON.stringify([fecha, dateRange.date_from, dateRange.date_to, section.facets, viewMode]);
+  const prevResetKey = useRef(resetKey);
   useEffect(() => {
+    if (prevResetKey.current === resetKey) return;
+    prevResetKey.current = resetKey;
     setSkip(0);
-  }, [fecha, dateRange.date_from, dateRange.date_to, section.facets, viewMode]);
+  }, [resetKey]);
 
   const handlePageChange = (newSkip: number, newLimit: number) => {
     setSkip(newSkip);

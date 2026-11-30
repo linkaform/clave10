@@ -28,11 +28,13 @@ interface UseFacetSectionOptions {
   locations: string[];
   /** Sufijo de las opciones del script (ej. "_recorridos" en rondines.py). */
   optionSuffix?: string;
+  /** Facets con los que arranca el buscador (p. ej. para restaurarlos al volver del detalle). */
+  initialFacets?: SearchFacet[];
 }
 
-export function useFacetSection({ scriptName, panel, status, locations, optionSuffix = "" }: UseFacetSectionOptions) {
+export function useFacetSection({ scriptName, panel, status, locations, optionSuffix = "", initialFacets }: UseFacetSectionOptions) {
   const { externalFilters, onExternalFiltersChange, activeFiltersCount } = panel;
-  const [facets, setFacets] = useState<SearchFacet[]>([]);
+  const [facets, setFacets] = useState<SearchFacet[]>(() => initialFacets ?? []);
   const [limit, setLimit] = useState(25);
   const [skip, setSkip] = useState(0);
 
