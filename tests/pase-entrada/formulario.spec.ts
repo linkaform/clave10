@@ -64,7 +64,7 @@ test.describe("pase-entrada · formulario", () => {
   });
 
   // TF-037
-  test("sin responsable no deja confirmar el pase", async ({ page }) => {
+  test("sin responsable no deja confirmar el pase", { tag: "@bug-1689" }, async ({ page }) => {
     await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
     await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
     await page.getByRole("button", { name: "Un solo día" }).click();
@@ -80,7 +80,7 @@ test.describe("pase-entrada · formulario", () => {
   });
 
   // TF-038
-  test("con un teléfono incompleto no deja confirmar el pase", async ({ page }) => {
+  test("con un teléfono incompleto no deja confirmar el pase", { tag: "@bug-1689" }, async ({ page }) => {
     await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
     await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
     await page.getByPlaceholder("Teléfono").fill("81123");
@@ -93,7 +93,7 @@ test.describe("pase-entrada · formulario", () => {
   });
 
   // TF-039
-  test("si el back rechaza el pase muestra su motivo", async ({ page }) => {
+  test("si el back rechaza el pase muestra su motivo", { tag: "@bug-1690" }, async ({ page }) => {
     const motivo = "El telefono debe contener exactamente 10 digitos, sin letras ni simbolos.";
     // Respuesta del runner cuando el script lanza la excepción (HTTP 400).
     await page.route("**/scripts/run/", async (route) => {
