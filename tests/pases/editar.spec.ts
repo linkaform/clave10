@@ -45,7 +45,7 @@ test.describe("pases · editar", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-040
-  test("editar un pase sin teléfono no le guarda la lada sola", async ({ page, back }) => {
+  test("editar un pase sin teléfono no le guarda la lada sola", { tag: "@bug-1693" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
     await editarPase(page, back, (pase) => (pase.telefono = ""));
 
@@ -55,7 +55,7 @@ test.describe("pases · editar", () => {
   });
 
   // TF-041
-  test("agregar un área manda solo el nombre del área", async ({ page, back }) => {
+  test("agregar un área manda solo el nombre del área", { tag: "@bug-1694" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
     await editarPase(page, back);
 
