@@ -11,6 +11,7 @@ import type { Back } from "../support/mock-back";
 const RUTA = "pases";
 const LISTA = "pase_de_acceso__get_my_pases";
 const ENVIAR = "pase_de_acceso_use_api.py:enviar_correo";
+const ACTUALIZAR = "pase_de_acceso_use_api.py:update_pass";
 const ID = "0000000000000000000000a1";
 const OK = { success: true, response: { data: { status_code: 200, msg: "OK" } } };
 
@@ -40,5 +41,22 @@ test.describe("pases · formulario", () => {
     // Hoy manda envio:[""] y el back le recalcula el estatus: el pase se reactiva.
     await page.waitForTimeout(2_000);
     expect(back.llamadas(ENVIAR)).toEqual([]);
+  });
+
+  // TF-034
+  test("Agregar Teléfono guarda el teléfono del pase", { tag: "@bug-1681" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await verPase(page, back, (pase) => (pase.telefono = ""));
+
+    // Sin teléfono, Enviar SMS abre "Agregar Teléfono" en vez de enviar.
+    await page.getByRole("button", { name: "Enviar SMS" }).click();
+    const modal = page.getByRole("dialog", { name: "Agregar Teléfono" });
+    await modal.getByPlaceholder("Teléfono").fill("8112345678");
+    await modal.getByRole("button", { name: "Actualizar" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    expect(body.folio).toBe(ID);
+    expect(body.access_pass).toEqual({ telefono_pase: "+528112345678" });
   });
 });
