@@ -86,7 +86,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-071
-  test("guardar el catálogo avisa cuando el back rechaza un menú", async ({ page, back }) => {
+  test("guardar el catálogo avisa cuando el back rechaza un menú", { tag: "@bug-1716" }, async ({ page, back }) => {
     back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
     // save_menu_items_batch regresa una respuesta por menú, no un status_code general.
     back.simular(GUARDAR_CATALOGO, {
@@ -126,7 +126,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-073
-  test("dos menús nuevos no pueden quedar con la misma key", async ({ page, back }) => {
+  test("dos menús nuevos no pueden quedar con la misma key", { tag: "@bug-1717" }, async ({ page, back }) => {
     back.simular(GUARDAR_CATALOGO, { success: true, response: { data: [{ status_code: 202 }] } });
     await abrirMenus(page, back);
 
