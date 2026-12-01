@@ -531,6 +531,11 @@ const PaseEntradaPage = () => {
   const [areasList, setAreasList] = useState<Areas[]>([]);
   const [isActiveFechaFija, setIsActiveFechaFija] = useState(false);
   const [isActiveRangoFecha, setIsActiveRangoFecha] = useState(true);
+  // Hora de entrada opcional del rango: el back la valida cada día con la
+  // tolerancia de la ubicación, igual que la cita de fecha fija.
+  const [horaEntradaActiva, setHoraEntradaActiva] = useState(false);
+  const [horaEntrada, setHoraEntrada] = useState("");
+  const [horaEntradaError, setHoraEntradaError] = useState(false);
   const [isActivelimitarDias, setIsActiveLimitarDias] = useState(true);
   const [isActiveCualquierDia, setIsActiveCualquierDia] = useState(true);
   const [isActivelimitarDiasSemana, setIsActiveLimitarDiasSemana] =
@@ -796,6 +801,8 @@ const PaseEntradaPage = () => {
           : data.fecha_desde_hasta !== ""
             ? formatFecha(data.fecha_desde_hasta) + ` 23:59:00`
             : "")
+    const usaHoraEntrada =
+      tipoVisita === "rango_de_fechas" && horaEntradaActiva && !!horaEntrada;
     const formattedData = {
       created_from: "web",
       selected_visita_a: data.selected_visita_a,
@@ -829,8 +836,10 @@ const PaseEntradaPage = () => {
             ? formatDateToString(date)
             : ""
           : data.fecha_desde_visita !== ""
-            ? formatFecha(data.fecha_desde_visita) + ` 00:00:00`
+            ? formatFecha(data.fecha_desde_visita) +
+              (usaHoraEntrada ? ` ${horaEntrada}:00` : ` 00:00:00`)
             : "",
+      hora_entrada_pase: usaHoraEntrada ? `${horaEntrada}:00` : "",
       fecha_desde_hasta:
         tipoVisita === "fecha_fija"
           ? date
@@ -914,6 +923,12 @@ const PaseEntradaPage = () => {
         type: "manual",
         message: "Ambas fechas son requeridas",
       });
+    } else if (
+      tipoVisita == "rango_de_fechas" &&
+      horaEntradaActiva &&
+      !horaEntrada
+    ) {
+      setHoraEntradaError(true);
     } else if (!todasAreas && areasList.length === 0) {
       setAreasError(true);
     } else {
@@ -1526,31 +1541,86 @@ const PaseEntradaPage = () => {
                     name="fecha_desde_visita"
                     render={({ field }: any) => (
                       <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                          <span className="text-red-400">*</span> Fecha de
-                          visita
-                        </FormLabel>
+                        <div className="flex items-center justify-between gap-2">
+                          <FormLabel className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                            <span className="text-red-400">*</span> Fecha de
+                            visita
+                          </FormLabel>
+                          <label
+                            className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-gray-500"
+                            title="Hora de entrada para cada día del rango, con la tolerancia de la ubicación">
+                            <Switch
+                              className="scale-75 data-[state=checked]:bg-blue-600"
+                              checked={horaEntradaActiva}
+                              onCheckedChange={(checked) => {
+                                setHoraEntradaActiva(checked);
+                                setHoraEntrada("");
+                                setHoraEntradaError(false);
+                              }}
+                            />
+                            Agregar hora
+                          </label>
+                        </div>
                         <FormControl>
-                          <DateTimePicker
-                            showTime={false}
-                            allowPast={false}
-                            placeholder="Selecciona fecha desde"
-                            date={
-                              field.value
-                                ? new Date(field.value + "T00:00:00")
-                                : undefined
-                            }
-                            setDate={(date) => {
-                              const formattedDate = date
-                                ? formatDateToLocalISO(date)
-                                : "";
-                              field.onChange(formattedDate);
-                              handleFechaDesdeChange({
-                                target: { value: formattedDate },
-                              } as any);
-                            }}
-                          />
+                          {horaEntradaActiva ? (
+                            // Con hora: mismo selector de fecha y hora que "Un solo
+                            // día". La hora aplica a todos los días del rango, así
+                            // que hoy no se limita a horas futuras.
+                            <DateTimePicker
+                              key="fecha-con-hora"
+                              allowPast={false}
+                              minDate={new Date(todayInUserTz() + "T00:00:00")}
+                              use12Hour
+                              placeholder="Selecciona fecha y hora"
+                              date={
+                                field.value && horaEntrada
+                                  ? new Date(`${field.value}T${horaEntrada}:00`)
+                                  : undefined
+                              }
+                              setDate={(date) => {
+                                const formattedDate = date
+                                  ? formatDateToLocalISO(date)
+                                  : "";
+                                setHoraEntrada(
+                                  date
+                                    ? `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+                                    : "",
+                                );
+                                setHoraEntradaError(false);
+                                field.onChange(formattedDate);
+                                handleFechaDesdeChange({
+                                  target: { value: formattedDate },
+                                } as any);
+                              }}
+                            />
+                          ) : (
+                            <DateTimePicker
+                              key="fecha-sin-hora"
+                              showTime={false}
+                              allowPast={false}
+                              placeholder="Selecciona fecha desde"
+                              date={
+                                field.value
+                                  ? new Date(field.value + "T00:00:00")
+                                  : undefined
+                              }
+                              setDate={(date) => {
+                                const formattedDate = date
+                                  ? formatDateToLocalISO(date)
+                                  : "";
+                                field.onChange(formattedDate);
+                                handleFechaDesdeChange({
+                                  target: { value: formattedDate },
+                                } as any);
+                              }}
+                            />
+                          )}
                         </FormControl>
+                        {horaEntradaError && (
+                          <p className="text-xs text-red-500">
+                            Selecciona la fecha y la hora de entrada, o desactiva la hora.
+                          </p>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
