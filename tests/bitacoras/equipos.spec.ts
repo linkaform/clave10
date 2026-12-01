@@ -53,4 +53,16 @@ test.describe("bitacoras · equipos", () => {
     await expect(tarjeta(page, UNO)).toBeVisible();
     await expect(page.getByText(DOS, { exact: true })).toBeHidden();
   });
+
+  // TF-052
+  test("la tabla muestra los datos del equipo", async ({ page }) => {
+    // Vista de tabla: el botón con el ícono de hoja (no tiene nombre).
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    const fila = page.getByRole("row").filter({ hasText: EQUIPO.numero_serie });
+    await expect(fila).toBeVisible();
+    for (const dato of [EQUIPO.tipo_equipo, EQUIPO.nombre_articulo, EQUIPO.marca_articulo, EQUIPO.modelo_articulo, EQUIPO.color_articulo]) {
+      await expect(fila).toContainText(dato);
+    }
+  });
 });
