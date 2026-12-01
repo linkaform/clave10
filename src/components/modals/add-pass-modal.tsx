@@ -52,6 +52,7 @@ interface EntryPassUpdateModalProps {
     fechaFija:string;
     fecha_desde_visita: string;
     fecha_desde_hasta: string;
+    hora_entrada_pase?: string;
     config_dia_de_acceso:string;
     config_dias_acceso: string[];
     config_limitar_acceso: number;
@@ -148,6 +149,7 @@ export const EntryPassModal: React.FC<EntryPassUpdateModalProps> = ({
       fechaFija: dataPass.fechaFija,
       fecha_desde_visita: dataPass.fecha_desde_visita,
       fecha_desde_hasta: dataPass.fecha_desde_hasta,
+      ...(dataPass.hora_entrada_pase && { hora_entrada_pase: dataPass.hora_entrada_pase }),
       config_dia_de_acceso: dataPass.config_dia_de_acceso,
       config_dias_acceso: dataPass.config_dias_acceso,
       config_limitar_acceso: dataPass.config_limitar_acceso,
