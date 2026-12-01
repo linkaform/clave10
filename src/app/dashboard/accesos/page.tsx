@@ -133,6 +133,7 @@ const AccesosContent = () => {
   const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const movimientoEnCurso = useRef(false);
   const [id, setId] = useState("");
   const [loading, setLoading] = useState(false);
   const { preference, setPreference, reset } = useScanPreference();
@@ -249,6 +250,7 @@ const AccesosContent = () => {
     },
     onSettled: () => {
       setLoading(false);
+      movimientoEnCurso.current = false;
     },
   });
 
@@ -386,8 +388,21 @@ const AccesosContent = () => {
     },
     onSettled: () => {
       setLoading(false);
+      movimientoEnCurso.current = false;
     },
   });
+
+  // Candado sincrono de ingreso/salida. isPending solo cambia al re-render, y
+  // una rafaga de clics (o Enter con autorepeat sobre el boton) alcanzaba a
+  // mandar 2-3 do_access iguales: entradas duplicadas que luego no dejan dar
+  // salida (hlmando, 1-dic). El ref se marca antes de mutate y se libera en
+  // onSettled de cada mutacion.
+  const registrarMovimiento = (tipo: "ingreso" | "salida") => {
+    if (movimientoEnCurso.current) return;
+    movimientoEnCurso.current = true;
+    if (tipo === "ingreso") doAccess.mutate();
+    else exitRegisterAccess.mutate();
+  };
 
   useEffect(() => {
     if (inputValue) {
@@ -471,8 +486,7 @@ const AccesosContent = () => {
 			open={confirmModal !== null}
 			onClose={() => setConfirmModal(null)}
 			onConfirm={() => {
-				if (confirmModal === "ingreso") doAccess.mutate();
-				else if (confirmModal === "salida") exitRegisterAccess.mutate();
+				if (confirmModal) registrarMovimiento(confirmModal);
 				setConfirmModal(null);
 			}}
 			searchPass={searchPass}
@@ -522,7 +536,7 @@ const AccesosContent = () => {
 							return;
 							}
 							if (!tieneAcompanantes) {
-							doAccess.mutate();
+							registrarMovimiento("ingreso");
 							return;
 							}
 							setConfirmModal("ingreso");
@@ -547,7 +561,7 @@ const AccesosContent = () => {
 							}
 
 							if (!tieneAcompanantes) {
-							exitRegisterAccess.mutate();
+							registrarMovimiento("salida");
 							return;
 							}
 
