@@ -100,4 +100,39 @@ test.describe("pase-entrada-transportista · formulario", () => {
     });
     expect(payload.lugar_recoleccion.fecha).toMatch(/^\d{4}-\d{2}-15$/);
   });
+
+  // TF-068
+  test("manda los materiales y documentos capturados y omite las filas vacías", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByPlaceholder("Buscar tipo...").fill("Factura");
+    await page.getByRole("button", { name: "Factura", exact: true }).click();
+    await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
+    await page.getByPlaceholder("Resina PET").first().fill("Resina PET QA");
+    await page.getByPlaceholder("L-2026-001").first().fill("LOTE-QA-1");
+    await page.getByPlaceholder("1,980 cartones").first().fill("10 cajas");
+    // Segunda fila de material que se queda vacía.
+    await page.getByRole("button", { name: "Agregar fila" }).click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { material } = back.llamadas(CREAR)[0].payload;
+    expect(material.items).toEqual([
+      {
+        contenedor: null,
+        sello: null,
+        tipo: null,
+        cantidad: "10 cajas",
+        peso: null,
+        volumen: null,
+        producto: "Resina PET QA",
+        lote: "LOTE-QA-1",
+        no_referencia: null,
+      },
+    ]);
+    expect(material.documentos).toHaveLength(1);
+    expect(material.documentos[0]).toMatchObject({ tipo: "Factura", no_doc: "FAC-QA-1" });
+  });
 });
