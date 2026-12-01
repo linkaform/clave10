@@ -56,4 +56,19 @@ test.describe("accesos · nueva visita", () => {
       created_from: "nueva_visita",
     });
   });
+
+  // TF-056
+  test("si el back rechaza la visita lo avisa", async ({ page, back }) => {
+    const mensaje = "Faltan campos requeridos: visita_a.";
+    // Así contesta el runner cuando el script lanza LKFException.
+    back.simular(CREAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+    await abrirNuevaVisita(page, back);
+
+    await llenarVisita(page);
+    await page.getByRole("button", { name: "Crear Visita" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy el modal se cierra sin crear el pase y sin decir nada.
+    await expect(page.getByText(mensaje)).toBeVisible();
+  });
 });
