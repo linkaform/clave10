@@ -75,4 +75,32 @@ test.describe("articulos · perdidos", () => {
     // Hoy los botones Interno / Externo no cambian el campo: siempre va "externo".
     expect(data_article.quien_entrega).toBe("interno");
   });
+
+  // TF-075
+  test("crear con quien entrega externo manda el artículo completo", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirPerdidos(page, back);
+
+    const modal = await llenarAlta(page);
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article).toMatchObject({
+      ubicacion_perdido: "Planta Monterrey",
+      area_perdido: "Recepción QA",
+      // El select muestra "Locker QA 1 - Recepción QA" pero se manda el locker_id, no el _id.
+      locker_perdido: "Locker QA 1",
+      articulo_perdido: "Celular de prueba",
+      tipo_articulo_perdido: "Electrónicos QA",
+      articulo_seleccion: "Celular QA",
+      color_perdido: "Azul",
+      quien_entrega: "externo",
+      quien_entrega_externo: "Visitante QA",
+      estatus_perdido: "pendiente",
+    });
+    expect(data_article.date_hallazgo_perdido).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
 });
