@@ -126,4 +126,18 @@ test.describe("accesos/transportista · formulario", () => {
     expect(body.seccion).toBe("documentos");
     expect(body.payload).toEqual({ delete_documentos: [1] });
   });
+
+  // TF-065
+  test("un doble clic en eliminar solo borra un documento", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos_adicionales = DOCUMENTOS.map((d) => ({ ...d }))));
+
+    // El primer clic quita el documento de la lista antes de que responda el
+    // back; el segundo cae en el botón del documento que sube a su lugar.
+    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).dblclick();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(GUARDAR)).toHaveLength(1);
+  });
 });
