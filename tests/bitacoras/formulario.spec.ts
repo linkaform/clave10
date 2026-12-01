@@ -127,9 +127,10 @@ test.describe("bitacoras · formulario", () => {
   // TF-044
   test("agregar vehículo manda el vehículo a la entrada", async ({ page, back }) => {
     back.simular(AGREGAR, OK);
-    // Lectura con typo en el nombre: el candado la bloquearía. El catálogo de
+    // Lecturas con typo en el nombre: el candado las bloquearía. El catálogo de
     // tipos, marcas y modelos que usa el modal es local (src/app/catalogo.json).
     back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
+    back.simular("pase_de_acceso_use_api.py:catalago_estados", { success: true, response: { data: [] } });
 
     await tarjeta(page, UNO).hover();
     await tarjeta(page, UNO).getByTitle("Agregar vehículo").click();
