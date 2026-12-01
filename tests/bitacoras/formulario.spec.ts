@@ -145,4 +145,34 @@ test.describe("bitacoras · formulario", () => {
     expect(body.record_id).toBe("000000000000000000000001");
     expect(body.vehiculo).toMatchObject({ tipo: "Autobús", marca: "AYATS", modelo: "Bravo", color: "Blanco", placas: "QA-123" });
   });
+
+  // TF-045
+  test("agregar equipo manda el equipo a la entrada", async ({ page, back }) => {
+    back.simular(AGREGAR, OK);
+    // Tipos de equipo de la cuenta; "catalago" (con typo) no pasa como lectura.
+    back.simular("pase_de_acceso_use_api.py:catalago_tipo_equipo", { success: true, response: { data: ["Computo"] } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Agregar equipo").click();
+    await elegir(page, "* Tipo", "Computo");
+    const modal = page.getByRole("dialog");
+    await modal.getByPlaceholder("Nombre del equipo").fill("Laptop QA");
+    await modal.getByPlaceholder("Marca").fill("Dell");
+    await modal.getByPlaceholder("Modelo").fill("Latitude");
+    await modal.getByPlaceholder("No. de serie").fill("SERIE-QA-1");
+    await elegir(page, "Color", "Negro");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(AGREGAR);
+    expect(body.record_id).toBe("000000000000000000000001");
+    expect(body.equipo).toMatchObject({
+      tipo: "Computo",
+      nombre: "Laptop QA",
+      marca: "Dell",
+      modelo: "Latitude",
+      serie: "SERIE-QA-1",
+      color: "Negro",
+    });
+  });
 });
