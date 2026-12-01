@@ -124,4 +124,14 @@ test.describe("articulos · perdidos", () => {
     // El back (update_article_lost) solo reconoce "donado" en minúscula.
     expect(body.data_article_update.estatus_perdido).toBe("donado");
   });
+
+  // TF-077
+  test("un artículo entregado no ofrece devolverlo otra vez", async ({ page, back }) => {
+    await abrirPerdidos(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    const entregado = page.getByRole("row").filter({ hasText: "100-2" });
+    await expect(entregado).toBeVisible();
+    await expect(entregado.getByTitle("Devolver Artículo")).toHaveCount(0);
+  });
 });
