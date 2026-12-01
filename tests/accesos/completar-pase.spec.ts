@@ -1,5 +1,5 @@
 import { test, expect, abrir } from "../support/fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
 
 /**
@@ -31,6 +31,13 @@ async function abrirCompletarPase(page: Page, back: Back) {
   await page.getByRole("button", { name: "Completar Pase" }).click();
 }
 
+/** Elige `valor` en el select (react-select) del campo `etiqueta` de `modal`. */
+async function elegir(page: Page, modal: Locator, etiqueta: string, valor: string) {
+  const campo = modal.locator("div").filter({ has: page.getByText(etiqueta, { exact: true }) }).last();
+  await campo.getByRole("combobox").fill(valor);
+  await page.keyboard.press("Enter");
+}
+
 test.describe("accesos · completar pase", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -47,5 +54,29 @@ test.describe("accesos · completar pase", () => {
     const [body] = back.llamadas(ACTUALIZAR);
     expect(body.folio).toBe(QR);
     expect(body.access_pass).toMatchObject({ nombre: "Visitante QA Corregido", email: "corregido.qa@ejemplo.com" });
+  });
+
+  // TF-059
+  test("agregar un vehículo conserva los que ya tenía el pase", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    // Lecturas con typo en el nombre: el candado las bloquearía.
+    back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
+    back.simular("pase_de_acceso_use_api.py:catalago_estados", { success: true, response: { data: [] } });
+    await abrirCompletarPase(page, back);
+
+    await page.getByRole("dialog", { name: "Completar Pase" }).getByRole("button", { name: "Agregar" }).first().click();
+    const vehiculo = page.getByRole("dialog", { name: "Nuevo Vehiculo" });
+    await elegir(page, vehiculo, "* Tipo de vehículo", "Autobús");
+    await elegir(page, vehiculo, "Marca", "AYATS");
+    await elegir(page, vehiculo, "Modelo", "Bravo");
+    await elegir(page, vehiculo, "Color", "Blanco");
+    await vehiculo.getByLabel("Placas").fill("QA-456");
+    await vehiculo.getByRole("button", { name: "Agregar", exact: true }).click();
+    await page.getByRole("button", { name: "Actualizar pase" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    // update_pass reemplaza el grupo completo: si solo va el nuevo, se borra QA-123.
+    expect(body.access_pass.grupo_vehiculos.map((v: any) => v.placas).sort()).toEqual(["QA-123", "QA-456"]);
   });
 });
