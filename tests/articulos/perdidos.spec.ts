@@ -103,4 +103,25 @@ test.describe("articulos · perdidos", () => {
     });
     expect(data_article.date_hallazgo_perdido).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
+
+  // TF-076
+  test("devolver como donado manda el estatus donado", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirPerdidos(page, back);
+
+    // Vista de tabla: el botón con el ícono de hoja (no tiene nombre).
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Devolver Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Devolver Artículo Perdido" });
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByPlaceholder("Teléfono...").fill("8112345678");
+    await modal.getByRole("button", { name: "Donado", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(ACTUALIZAR)[0];
+    expect(body.folio).toBe("100-1");
+    // El back (update_article_lost) solo reconoce "donado" en minúscula.
+    expect(body.data_article_update.estatus_perdido).toBe("donado");
+  });
 });
