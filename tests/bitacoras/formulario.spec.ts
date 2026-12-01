@@ -11,6 +11,7 @@ import type { Page } from "@playwright/test";
 const DO_OUT = "script_turnos.py:do_out";
 const SALIDA_MASIVA = "script_turnos.py:force_quit_all_persons";
 const GAFETE = "script_turnos.py:assing_gafete";
+const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
 const UNO = "Visitante QA Uno";
 const DOS = "Visitante QA Dos";
@@ -95,5 +96,23 @@ test.describe("bitacoras · formulario", () => {
 
     await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
     await expect(page.getByText(mensaje)).toBeVisible();
+  });
+
+  // TF-043
+  test("registrar salida manda el pase, la ubicación, la caseta y el registro", async ({ page, back }) => {
+    back.simular(DO_OUT, OK);
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Registrar salida").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(DO_OUT).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(DO_OUT);
+    expect(body).toMatchObject({
+      qr_code: "0000000000000000000000a1",
+      location: "Planta Monterrey",
+      area: "Caseta Principal",
+      record_id: "000000000000000000000001",
+    });
   });
 });
