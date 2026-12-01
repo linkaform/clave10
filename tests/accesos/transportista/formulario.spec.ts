@@ -17,10 +17,11 @@ const SELLO = "transportistas_sdk.py:save_inspecciones_sello";
 const ID = "0000000000000000000000f1";
 const OK = { success: true, response: { data: { status_code: 200, msg: "OK" } } };
 
-// Documentos en PDF: next/image solo acepta los dominios de next.config.ts.
+// Documentos como los regresa el back (un grupo por tipo); el front los aplana
+// en documentos_adicionales. En PDF: next/image solo acepta los dominios de next.config.ts.
 const DOCUMENTOS = [
-  { file_name: "factura-qa.pdf", file_url: "https://f001.backblazeb2.com/file/qa/factura-qa.pdf", tipo: "" },
-  { file_name: "remision-qa.pdf", file_url: "https://f001.backblazeb2.com/file/qa/remision-qa.pdf", tipo: "" },
+  { tipo: "factura", documento: [{ file_name: "factura-qa.pdf", file_url: "https://f001.backblazeb2.com/file/qa/factura-qa.pdf" }] },
+  { tipo: "remision", documento: [{ file_name: "remision-qa.pdf", file_url: "https://f001.backblazeb2.com/file/qa/remision-qa.pdf" }] },
 ];
 
 const remolque = (n: number) => ({
@@ -123,7 +124,7 @@ test.describe("accesos/transportista · formulario", () => {
   // TF-064
   test("eliminar un documento manda su índice", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
-    await abrirVisita(page, back, (visita) => (visita.documentos_adicionales = DOCUMENTOS.map((d) => ({ ...d }))));
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
     await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
 
@@ -137,7 +138,7 @@ test.describe("accesos/transportista · formulario", () => {
   // TF-065
   test("un doble clic en eliminar solo borra un documento", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
-    await abrirVisita(page, back, (visita) => (visita.documentos_adicionales = DOCUMENTOS.map((d) => ({ ...d }))));
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
     // El primer clic quita el documento de la lista antes de que responda el
     // back; el segundo cae en el botón del documento que sube a su lugar.
