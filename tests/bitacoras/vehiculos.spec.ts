@@ -53,4 +53,15 @@ test.describe("bitacoras · vehículos", () => {
     await expect(tarjeta(page, UNO)).toBeVisible();
     await expect(page.getByText(DOS, { exact: true })).toBeHidden();
   });
+
+  // TF-048
+  test("la columna Tipo muestra el tipo de vehículo", async ({ page }) => {
+    // Vista de tabla: el botón con el ícono de hoja (no tiene nombre).
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    const fila = page.getByRole("row").filter({ hasText: "QA-123" });
+    await expect(fila).toBeVisible();
+    // El tipo solo aparece en la columna Tipo; hoy esa columna pinta el modelo.
+    await expect(fila).toContainText(VEHICULO.tipo);
+  });
 });
