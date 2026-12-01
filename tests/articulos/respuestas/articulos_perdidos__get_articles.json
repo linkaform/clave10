@@ -1,0 +1,28 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000f1", "folio": "100-1",
+          "articulo_perdido": "Celular de prueba", "articulo_seleccion": "Celular QA", "tipo_articulo_perdido": "Electrónicos QA",
+          "estatus_perdido": "pendiente", "foto_perdido": [], "color_perdido": "Azul",
+          "date_hallazgo_perdido": "2026-11-28 10:00:00", "locker_perdido": "Locker QA 1",
+          "quien_entrega": "externo", "quien_entrega_externo": "Visitante QA", "quien_entrega_interno": "",
+          "date_entrega_perdido": "", "comentario_perdido": "", "descripcion": "",
+          "ubicacion_perdido": "Planta Monterrey", "area_perdido": "Recepción QA"
+        },
+        {
+          "_id": "0000000000000000000000f2", "folio": "100-2",
+          "articulo_perdido": "Llaves de prueba", "articulo_seleccion": "Llaves QA", "tipo_articulo_perdido": "Accesorios QA",
+          "estatus_perdido": "entregado", "foto_perdido": [], "color_perdido": "Negro",
+          "date_hallazgo_perdido": "2026-11-27 09:00:00", "locker_perdido": "Locker QA 1",
+          "quien_entrega": "externo", "quien_entrega_externo": "Visitante QA", "quien_entrega_interno": "",
+          "date_entrega_perdido": "2026-11-28 12:00:00", "comentario_perdido": "", "descripcion": "",
+          "ubicacion_perdido": "Planta Monterrey", "area_perdido": "Recepción QA"
+        }
+      ],
+      "total_records": 2, "total_pages": 1, "actual_page": 1, "records_on_page": 2
+    }
+  }
+}
