@@ -100,7 +100,7 @@ test.describe("configuracion · menús", () => {
     await expect.poll(() => back.llamadas(GUARDAR_CATALOGO).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(BORRAR).map((b) => b.record_id)).toEqual(["0000000000000000000000b2"]);
     expect(back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key)).toEqual(["qa_entradas"]);
-    await page.waitForTimeout(1_000);
+    await expect(page.getByText("No se pudo guardar Entradas QA")).toBeVisible();
     await expect(page.getByText("Cambios guardados correctamente.")).toBeHidden();
   });
 
@@ -137,7 +137,11 @@ test.describe("configuracion · menús", () => {
       await dialogo.getByLabel("Key").fill("qa_nuevo");
       await dialogo.getByRole("button", { name: "Aplicar" }).click();
       // Si el front rechaza la key repetida, el diálogo se queda abierto: se cierra y se sigue.
-      if (await dialogo.isVisible()) await dialogo.getByRole("button", { name: "Cancelar" }).click();
+      try {
+        await expect(dialogo).toBeHidden({ timeout: 3_000 });
+      } catch {
+        await dialogo.getByRole("button", { name: "Cancelar" }).click();
+      }
     }
     await page.getByRole("button", { name: "Guardar cambios" }).click();
 
