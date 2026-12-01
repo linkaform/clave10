@@ -1,0 +1,56 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+
+/**
+ * bitacoras · equipos: la pestaña Equipos de Entradas & Salidas. Usa las
+ * respuestas guardadas de la bitácora, con un equipo agregado al primer
+ * visitante (el segundo no trae equipo y no debe salir en esta pestaña).
+ * Todas las escrituras se simulan.
+ */
+const LISTA = "script_turnos.py:list_bitacora2";
+const UNO = "Visitante QA Uno";
+const DOS = "Visitante QA Dos";
+// Como lo regresa format_equipos del back.
+const EQUIPO = {
+  tipo_equipo: "Computo",
+  nombre_articulo: "Laptop QA",
+  marca_articulo: "Dell",
+  modelo_articulo: "Latitude",
+  numero_serie: "SERIE-QA-1",
+  color_articulo: "Negro",
+  foto_equipo: [],
+};
+
+/** Tarjeta de la vista de fotos: el div más chico con el nombre y su casilla. */
+function tarjeta(page: Page, nombre: string) {
+  return page
+    .locator("div")
+    .filter({ has: page.getByText(nombre, { exact: true }) })
+    .filter({ has: page.getByRole("checkbox") })
+    .last();
+}
+
+test.describe("bitacoras · equipos", () => {
+  test.beforeEach(async ({ page, back }) => {
+    back.simularDesde(
+      "bitacoras",
+      ["script_turnos__list_bitacora2", "get_stats__get_stats", "filters__in_and_out"],
+      {
+        script_turnos__list_bitacora2: (data) => {
+          // Con desglose el back regresa una fila por equipo con su item_index.
+          Object.assign(data.records[0], { equipos: [EQUIPO], item_index: 0 });
+        },
+      },
+    );
+    await abrir(page, "bitacoras");
+    await expect(page.getByText(UNO, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("tab", { name: "Equipos" }).click();
+  });
+
+  // TF-051
+  test("la pestaña Equipos pide una fila por equipo y solo muestra visitas con equipo", async ({ page, back }) => {
+    await expect.poll(() => back.llamadas(LISTA).some((body) => body.desglose === "equipos"), { timeout: 5_000 }).toBe(true);
+    await expect(tarjeta(page, UNO)).toBeVisible();
+    await expect(page.getByText(DOS, { exact: true })).toBeHidden();
+  });
+});
