@@ -124,4 +124,25 @@ test.describe("configuracion · menús", () => {
     // Si se limpia el estado antes de la respuesta, el borrado pendiente se pierde.
     await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-073
+  test("dos menús nuevos no pueden quedar con la misma key", async ({ page, back }) => {
+    back.simular(GUARDAR_CATALOGO, { success: true, response: { data: [{ status_code: 202 }] } });
+    await abrirMenus(page, back);
+
+    for (const nombre of ["Nuevo QA 1", "Nuevo QA 2"]) {
+      await page.getByRole("button", { name: "Menú", exact: true }).first().click();
+      const dialogo = page.getByRole("dialog", { name: "Nuevo item" });
+      await dialogo.getByLabel("Nombre").fill(nombre);
+      await dialogo.getByLabel("Key").fill("qa_nuevo");
+      await dialogo.getByRole("button", { name: "Aplicar" }).click();
+      // Si el front rechaza la key repetida, el diálogo se queda abierto: se cierra y se sigue.
+      if (await dialogo.isVisible()) await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    }
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_CATALOGO).length, { timeout: 10_000 }).toBe(1);
+    const keys = back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key);
+    expect(keys.filter((k: string) => k === "qa_nuevo")).toHaveLength(1);
+  });
 });
