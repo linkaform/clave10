@@ -26,6 +26,18 @@ async function abrirMenus(page: Page, back: Back, ajustar: () => void = () => {}
   await expect(page.getByRole("tablist", { name: "Vista de menús" })).toBeVisible({ timeout: 45_000 });
 }
 
+const BORRAR = "menus_admin.py:delete_menu_item";
+const GUARDAR_CATALOGO = "menus_admin.py:save_menu_items_batch";
+
+/** En Catálogo, marca "Salidas QA" para borrar y presiona Guardar cambios. */
+async function borrarSalidasYGuardar(page: Page) {
+  const fila = page.locator("div").filter({ hasText: "Salidas QA" }).filter({ has: page.getByRole("button", { name: "Eliminar menú" }) }).last();
+  await fila.hover();
+  await fila.getByRole("button", { name: "Eliminar menú" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+}
+
 test.describe("configuracion · menús", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -71,5 +83,24 @@ test.describe("configuracion · menús", () => {
     for (const body of back.llamadas(GUARDAR_USUARIO)) {
       expect(body.item_keys).toContain("qa_salidas");
     }
+  });
+
+  // TF-071
+  test("guardar el catálogo avisa cuando el back rechaza un menú", async ({ page, back }) => {
+    back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
+    // save_menu_items_batch regresa una respuesta por menú, no un status_code general.
+    back.simular(GUARDAR_CATALOGO, {
+      success: true,
+      response: { data: [{ status_code: 400, error: "No se pudo guardar Entradas QA" }] },
+    });
+    await abrirMenus(page, back);
+
+    await borrarSalidasYGuardar(page);
+
+    await expect.poll(() => back.llamadas(GUARDAR_CATALOGO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(BORRAR).map((b) => b.record_id)).toEqual(["0000000000000000000000b2"]);
+    expect(back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key)).toEqual(["qa_entradas"]);
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Cambios guardados correctamente.")).toBeHidden();
   });
 });
