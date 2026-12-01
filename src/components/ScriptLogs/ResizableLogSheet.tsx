@@ -79,9 +79,11 @@ export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector,
         className="p-0 flex flex-col sm:max-w-none"
         data-panel-lateral=""
         style={{
-          width: forcedWidth ?? (maximized ? "100vw" : width),
+          width: maximized ? "100vw" : forcedWidth ?? width,
           maxWidth: "100vw",
-          right: rightOffset,
+          // Ampliado cubre a los paneles hermanos (lista / rondin / incidencia); al restaurar vuelve al reparto.
+          right: maximized ? 0 : rightOffset,
+          zIndex: maximized ? 60 : undefined,
           // Al abrir/cerrar la incidencia al lado el panel se desliza (no salta); durante un arrastre, sin animacion.
           transition: dragging || suspendTransition ? "none" : "width 300ms ease-in-out, right 300ms ease-in-out",
         }}
@@ -93,6 +95,9 @@ export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector,
           if (target?.closest("[data-incidencia-panel]")) e.preventDefault();
           // Otro panel lateral abierto al lado (p. ej. lista de rondines + detalle) tampoco cierra este.
           if (target?.closest("[data-panel-lateral]")) e.preventDefault();
+          // Un modal abierto encima (p. ej. editar la incidencia desde su panel) no cierra el panel
+          // ni con su fondo ni con el foco que se lleva; los paneles hermanos llevan data-panel-lateral.
+          if (document.querySelector('[role="dialog"][data-state="open"]:not([data-panel-lateral])')) e.preventDefault();
           // Un SweetAlert abierto (p. ej. "Preparando documento" al imprimir) toma el foco
           // y el clic fuera del panel; eso no debe cerrarlo.
           if (target?.closest(".swal2-container") || document.querySelector(".swal2-container")) e.preventDefault();

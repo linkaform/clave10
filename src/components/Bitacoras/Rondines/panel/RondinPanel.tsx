@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IncidenciaDetalle } from "@/components/incidencias/incidencia-detalle";
+import { IncidenciaDetalleConAcciones } from "@/components/incidencias/incidencia-detalle-acciones";
 import { useIncidenciaById } from "@/hooks/Rondines/useIncidenciaById";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -71,13 +71,15 @@ interface Props {
   onSideResize?: (width: number) => void;
   /** Avisa cuando la incidencia se abre al lado (pantalla en 3), para que el panel de la izquierda se aparte. */
   onSplitChange?: (dividido: boolean) => void;
+  /** Con la incidencia al lado, anchos (px) del rondin y de la incidencia, para que otro panel a la izquierda ocupe el resto. */
+  onSplitWidths?: (rondin: number, incidencia: number) => void;
 }
 
 // Panel lateral con el detalle de una bitacora de rondin. Igual que el de usuarios:
 // ResizableLogSheet + DetailPanelHeader + secciones; el contenido se remonta por registro.
 const tercioPantalla = () => (typeof window === "undefined" ? 0 : Math.max(420, Math.round(window.innerWidth / 3)));
 
-export function RondinPanel({ record, open, onOpenChange, mapData, action, sideWidth = null, onSideResize, onSplitChange }: Props) {
+export function RondinPanel({ record, open, onOpenChange, mapData, action, sideWidth = null, onSideResize, onSplitChange, onSplitWidths }: Props) {
   // Con la incidencia abierta al lado la pantalla se divide: tabla | rondin | incidencia.
   // Cada panel arranca en 1/3 y se redimensiona arrastrando su borde izquierdo.
   const [dividido, setDividido] = useState(false);
@@ -94,6 +96,9 @@ export function RondinPanel({ record, open, onOpenChange, mapData, action, sideW
     setDividido(d);
     onSplitChange?.(d);
   }, [onSplitChange]);
+  useEffect(() => {
+    if (dividido) onSplitWidths?.(anchoRondin, anchoInc);
+  }, [dividido, anchoRondin, anchoInc, onSplitWidths]);
   return (
     <ResizableLogSheet
       open={open && !!record}
@@ -573,11 +578,10 @@ function RondinPanelContent({
         </section>
       </div>
 
-      <IncidenciaDetalle
+      <IncidenciaDetalleConAcciones
         incidencia={incidenciaVer.data ?? null}
         open={incidenciaAbierta}
         onOpenChange={(o) => { if (!o) setIncidenciaVerId(""); }}
-        modoTabla
         lateral={{ rightOffset: 0, width: anchoInc || tercio, onResize: onAnchoInc, onDraggingChange: onArrastrando }}
       />
 

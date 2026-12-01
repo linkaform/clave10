@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import Swal from "sweetalert2";
-import { Check, CheckCircle2, ClipboardCheck, Download, Eye, Flag, Loader2, MessageSquare, Mic, Paperclip, RefreshCw, FileText, ImageIcon, Pencil, Plus, Printer, Trash2, Wallet, X } from "lucide-react";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Check, CheckCircle2, ClipboardCheck, Download, Eye, Flag, Loader2, MessageSquare, Mic, Paperclip, RefreshCw, FileText, ImageIcon, Pencil, Plus, Printer, Trash2, Wallet } from "lucide-react";
+import { ResizableLogSheet } from "@/components/ScriptLogs/ResizableLogSheet";
+import { DetailPanelHeader, DetailTabs } from "@/components/common/DetailPanel";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatCurrency } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -29,9 +29,6 @@ interface IncidenciaDetalleProps {
   onEditar?: (incidencia: any) => void;
   onImprimir?: (incidencia: any) => void;
   onEliminar?: (incidencia: any) => void;
-  /** Vista tabla: sin fondo gris y el ojito de otra fila cambia de incidencia
-   *  sin cerrar el panel. En grid/lista se comporta como modal normal. */
-  modoTabla?: boolean;
   /** Panel lateral junto a otro (p. ej. el del rondin, que se recorre a la izquierda): ancho fijo
    *  (px), separado `rightOffset` del borde derecho y sin oscurecer la pantalla. */
   lateral?: { rightOffset: number; width: number; onResize?: (width: number) => void; onDraggingChange?: (dragging: boolean) => void };
@@ -253,27 +250,9 @@ export const IncidenciaDetalle = ({
   onEditar,
   onImprimir,
   onEliminar,
-  modoTabla = false,
   lateral,
 }: IncidenciaDetalleProps) => {
   const [tab, setTab] = useState<Tab>("datos");
-  // Ancho del panel: se arrastra desde el borde izquierdo (igual que Script Logs).
-  const [ancho, setAncho] = useState(1024);
-  const empezarRedimension = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    lateral?.onDraggingChange?.(true);
-    const mover = (ev: PointerEvent) =>
-      lateral
-        ? lateral.onResize?.(Math.min(window.innerWidth - lateral.rightOffset - 120, Math.max(360, window.innerWidth - lateral.rightOffset - ev.clientX)))
-        : setAncho(Math.min(window.innerWidth, Math.max(480, window.innerWidth - ev.clientX)));
-    const soltar = () => {
-      lateral?.onDraggingChange?.(false);
-      window.removeEventListener("pointermove", mover);
-      window.removeEventListener("pointerup", soltar);
-    };
-    window.addEventListener("pointermove", mover);
-    window.addEventListener("pointerup", soltar);
-  };
   // Afectaciones y tareas se editan aquí mismo: se guarda solo
   // el grupo que cambió (update_incidence parcha las llaves que recibe).
   const [afectaciones, setAfectaciones] = useState<any[]>([]);
@@ -442,99 +421,53 @@ export const IncidenciaDetalle = ({
       ];
 
   return (
-    // En tabla el panel no es modal (como Script Logs): la tabla sigue clicable
-    // y el ojito de otra fila solo cambia de incidencia. El fondo gris se pinta
-    // igual, pero sin bloquear clics. En grid/lista, modal normal.
     <>
-    {modoTabla &&
-      !lateral &&
-      open &&
-      typeof document !== "undefined" &&
-      createPortal(
-        <div className="pointer-events-none fixed inset-0 z-[49] bg-black/50 animate-in fade-in-0" aria-hidden />,
-        document.body,
-      )}
-    <Sheet open={open} onOpenChange={onOpenChange} modal={!modoTabla && !lateral}>
-      <SheetContent
-        side="right"
-        overlayClassName={modoTabla || lateral ? "hidden" : undefined}
-        {...(lateral ? { "data-incidencia-panel": "" } : {})}
-        onInteractOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          // Junto al panel del rondin, clicar en el rondin no cierra la incidencia.
-          if (lateral && target?.closest("[data-panel-lateral]")) e.preventDefault();
-          if (!modoTabla) return;
-          if (target?.closest("[data-ver-incidencia]")) e.preventDefault();
-        }}
-        className={`flex w-full flex-col gap-0 p-0 sm:max-w-none [&>button.absolute]:hidden${lateral ? " data-[state=open]:duration-300 data-[state=closed]:duration-300" : ""}`}
-        style={lateral ? { width: lateral.width, right: lateral.rightOffset, maxWidth: "100vw" } : { width: ancho, maxWidth: "100vw" }}
-        aria-describedby={undefined}>
-        {/* Borde izquierdo: se arrastra para cambiar el ancho del panel */}
-        <div
-          onPointerDown={empezarRedimension}
-          title="Arrastra para cambiar el tamaño"
-          className="absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize hover:bg-blue-400/60"
-        />
-        {/* Encabezado */}
-        <div className="border-b border-gray-100 px-6 pt-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-3">
-                <SheetTitle className="text-2xl font-bold text-gray-900">{d.folio}</SheetTitle>
-                {estatus && (
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-                      abierto ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"
-                    }`}>
-                    {estatus}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 truncate text-sm text-gray-500">{d.incidencia || d.incidente}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {onEditar && (
-                <BotonHeader tooltip="Editar" onClick={() => onEditar(d)}>
-                  <Pencil className="h-4 w-4" />
-                </BotonHeader>
-              )}
-              {onImprimir && (
-                <BotonHeader tooltip="Imprimir comprobante" onClick={() => onImprimir(d)}>
-                  <Printer className="h-4 w-4" />
-                </BotonHeader>
-              )}
-              {onEliminar && (
-                <BotonHeader tooltip="Eliminar" onClick={() => onEliminar(d)}>
-                  <Trash2 className="h-4 w-4" />
-                </BotonHeader>
-              )}
-              <button
-                type="button"
-                aria-label="Cerrar"
-                onClick={() => onOpenChange(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 flex gap-1 overflow-x-auto">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`whitespace-nowrap border-b-2 px-3 pb-3 text-sm transition-colors ${
-                  tab === t.key
-                    ? "border-blue-600 font-semibold text-blue-600"
-                    : "border-transparent text-gray-600 hover:text-gray-900"
+    {/* Mismo shell que los demas paneles laterales (ampliar, cerrar, arrastrar, no modal). */}
+    <ResizableLogSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Incidencia ${d.folio ?? ""}`}
+      keepOpenSelector="[data-ver-incidencia]"
+      forcedWidth={lateral ? lateral.width : null}
+      rightOffset={lateral?.rightOffset ?? 0}
+      onForcedResize={lateral?.onResize}
+      onDraggingChange={lateral?.onDraggingChange}>
+        <DetailPanelHeader
+          title={d.folio}
+          subtitle={d.incidencia || d.incidente}
+          badges={
+            estatus ? (
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                  abierto ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"
                 }`}>
-                {t.label}
-                {!!t.n && ` (${t.n})`}
-              </button>
-            ))}
-          </div>
-        </div>
+                {estatus}
+              </span>
+            ) : undefined
+          }
+          badgeActions={
+            onEditar || onImprimir || onEliminar ? (
+              <>
+                {onEditar && (
+                  <BotonHeader tooltip="Editar" onClick={() => onEditar(d)}>
+                    <Pencil className="h-4 w-4" />
+                  </BotonHeader>
+                )}
+                {onImprimir && (
+                  <BotonHeader tooltip="Imprimir comprobante" onClick={() => onImprimir(d)}>
+                    <Printer className="h-4 w-4" />
+                  </BotonHeader>
+                )}
+                {onEliminar && (
+                  <BotonHeader tooltip="Eliminar" onClick={() => onEliminar(d)}>
+                    <Trash2 className="h-4 w-4" />
+                  </BotonHeader>
+                )}
+              </>
+            ) : undefined
+          }
+          tabs={<DetailTabs tabs={tabs.map((t) => ({ key: t.key, label: t.label, count: t.n }))} value={tab} onChange={setTab} />}
+        />
 
         {/* Contenido */}
         <div className="flex-1 space-y-4 overflow-y-auto bg-gray-50/50 px-6 py-5">
@@ -966,7 +899,7 @@ export const IncidenciaDetalle = ({
             </button>
           )}
         </div>
-      </SheetContent>
+    </ResizableLogSheet>
 
       <AfectacionPatrimonialModal
         title="Afectación patrimonial"
@@ -1131,7 +1064,6 @@ export const IncidenciaDetalle = ({
           )}
         </DialogContent>
       </Dialog>
-    </Sheet>
     </>
   );
 };

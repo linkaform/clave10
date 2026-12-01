@@ -77,6 +77,8 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
   const [anchoRondin, setAnchoRondin] = useState(0);
   const [anchoLista, setAnchoLista] = useState(0);
   const [incidenciaAbierta, setIncidenciaAbierta] = useState(false);
+  // Con la incidencia abierta son 3 paneles: lista | rondin | incidencia; la lista ocupa lo que queda.
+  const [anchosSplit, setAnchosSplit] = useState({ rondin: 0, inc: 0 });
   const [arrastrando, setArrastrando] = useState(false);
 
   const { listRondines, totalRondines, isLoadingListRondines } = useGetListRondines(
@@ -114,13 +116,19 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
   return (
     <>
       <ResizableLogSheet
-        open={open && !(seleccionado && incidenciaAbierta)}
+        open={open}
         onOpenChange={onOpenChange}
         title="Rondines del recorrido"
         keepOpenSelector="[data-rondines-opener]"
-        forcedWidth={seleccionado ? anchoLista : null}
-        rightOffset={seleccionado ? anchoRondin : 0}
-        onForcedResize={setAnchoLista}
+        forcedWidth={
+          seleccionado
+            ? incidenciaAbierta
+              ? Math.max(280, window.innerWidth - anchosSplit.rondin - anchosSplit.inc)
+              : anchoLista
+            : null
+        }
+        rightOffset={seleccionado ? (incidenciaAbierta ? anchosSplit.rondin + anchosSplit.inc : anchoRondin) : 0}
+        onForcedResize={incidenciaAbierta ? () => {} : setAnchoLista}
         onDraggingChange={setArrastrando}
         suspendTransition={arrastrando}
       >
@@ -201,6 +209,7 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
           setAnchoLista(Math.max(420, window.innerWidth - w));
         }}
         onSplitChange={setIncidenciaAbierta}
+        onSplitWidths={(r, i) => setAnchosSplit((a) => (a.rondin === r && a.inc === i ? a : { rondin: r, inc: i }))}
         action={
           <>
             <ImprimirRondinButton rondin={seleccionado} />
