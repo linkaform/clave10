@@ -148,7 +148,7 @@ test.describe("bitacoras · formulario", () => {
   });
 
   // TF-045
-  test("agregar equipo manda el equipo a la entrada", async ({ page, back }) => {
+  test("agregar equipo manda el equipo a la entrada", { tag: "@bug-1704" }, async ({ page, back }) => {
     back.simular(AGREGAR, OK);
     // Tipos de equipo de la cuenta; "catalago" (con typo) no pasa como lectura.
     back.simular("pase_de_acceso_use_api.py:catalago_tipo_equipo", { success: true, response: { data: ["Computo"] } });
