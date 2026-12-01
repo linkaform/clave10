@@ -11,6 +11,7 @@ import { ContratosLista } from "@/components/contratistas/contratos/ContratosLis
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
+import { RelacionSubcontratistas } from "@/components/contratistas/relaciones/RelacionSubcontratistas";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { BASE, hrefPestana, nombreCorto } from "@/lib/contratistas/contexto";
@@ -190,6 +191,7 @@ function Pestana() {
   if (modo === "detalle") {
     if (key === "generales") return <RelacionGenerales />;
     if (key === "documentos") return <RelacionDocumentos />;
+    if (key === "subcontratistas") return <RelacionSubcontratistas />;
   }
   if (modo === "contrato") {
     if (key === "generales") return <ContratoGenerales />;

@@ -96,13 +96,17 @@ const ocultas = (modo: Modo, lado: Lado | null): Oculta[] => {
 /** Pestañas del detalle que construye R-05 (las demás conservan la tarea de Mi empresa). */
 const TAREA_DETALLE: Record<string, string> = { generales: "R-05", documentos: "R-05" };
 
+/** R-08: solo un contratista puede tener subcontratistas debajo. */
+const SUBCONTRATISTAS: Pestana = { key: "subcontratistas", label: "Subcontratistas", tarea: "R-08" };
+
 export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   if (modo === "propio") return EMP;
   if (modo === "contrato") return CTO;
   if (modo === "lista") return listaPestanas(lado ?? "ctr");
   // detalle: lo de Mi empresa sin Ubicaciones, en solo lectura (R-05). Empleados y
   // Activos siguen a cargo de su tarea de Mi empresa; Contratos es ME-09.
-  return EMP.filter((p) => p.key !== "ubicaciones").map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
+  const detalle = EMP.filter((p) => p.key !== "ubicaciones").map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
+  return lado === "ctr" ? [...detalle, SUBCONTRATISTAS] : detalle;
 };
 
 export const etiquetasEspejo = (lado: Lado | null, modo: Modo): Etiquetas => {
