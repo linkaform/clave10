@@ -44,6 +44,13 @@ async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => vo
     ],
     cambios ? { [VISITA]: cambios } : {},
   );
+  // Formas de inspección de la ubicación: sin ellas el modal de sello dice que
+  // no pudo cargar. Con formas vacías el modal usa sus puntos por omisión.
+  back.simular("transportistas_sdk.py:get_formas_inspeccion_transportista", {
+    success: true,
+    response: { data: { tractor: "forma-tractor-qa", contenedor: "forma-contenedor-qa", sello: "forma-sello-qa" } },
+  });
+  back.simular("transportistas_sdk.py:get_form_fields", { success: true, response: { data: [] } });
   await abrir(page, `accesos/transportista/${ID}`);
   // Mientras llegan las lecturas reales (encabezado, puntos de inspección) la
   // página se queda en el spinner; tras un update de prod puede pasar de 30 s.
