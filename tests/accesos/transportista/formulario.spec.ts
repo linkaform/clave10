@@ -136,7 +136,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-065
-  test("un doble clic en eliminar solo borra un documento", async ({ page, back }) => {
+  test("un doble clic en eliminar solo borra un documento", { tag: "@bug-1709" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
