@@ -42,7 +42,7 @@ test.describe("configuracion · menús", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-069
-  test("resincronizar avisa cuando el back no lo hizo", async ({ page, back }) => {
+  test("resincronizar avisa cuando el back no lo hizo", { tag: "@bug-1713" }, async ({ page, back }) => {
     const RESINCRONIZAR = "menus_admin.py:resync_all_permissions";
     // La opción está comentada en el dispatcher de menus_admin.py.
     back.simular(RESINCRONIZAR, { success: true, response: { data: { error: "Opción no válida" } } });
@@ -57,7 +57,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-070
-  test("reaplicar un rol en modo agregar no deja a los usuarios sin sus menús", async ({ page, back }) => {
+  test("reaplicar un rol en modo agregar no deja a los usuarios sin sus menús", { tag: "@bug-1714" }, async ({ page, back }) => {
     const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
     back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
     await abrirMenus(page, back, () => {
@@ -105,7 +105,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-072
-  test("si guardar el catálogo falla se conservan los cambios pendientes", async ({ page, back }) => {
+  test("si guardar el catálogo falla se conservan los cambios pendientes", { tag: "@bug-1715" }, async ({ page, back }) => {
     back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
     await abrirMenus(page, back);
     // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
