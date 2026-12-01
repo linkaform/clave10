@@ -134,4 +134,27 @@ test.describe("articulos · perdidos", () => {
     await expect(entregado).toBeVisible();
     await expect(entregado.getByTitle("Devolver Artículo")).toHaveCount(0);
   });
+
+  // TF-078
+  test("si el back rechaza el artículo muestra su mensaje", async ({ page, back }) => {
+    const mensaje = "El locker seleccionado ya no está disponible.";
+    await abrirPerdidos(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "nuevo_articulo") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+      });
+    });
+
+    const modal = await llenarAlta(page);
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    // Hoy el hook lee response.data.status_code de una respuesta vacía y truena.
+    await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
+  });
 });
