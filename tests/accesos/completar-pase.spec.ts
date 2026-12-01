@@ -79,4 +79,20 @@ test.describe("accesos · completar pase", () => {
     // update_pass reemplaza el grupo completo: si solo va el nuevo, se borra QA-123.
     expect(body.access_pass.grupo_vehiculos.map((v: any) => v.placas).sort()).toEqual(["QA-123", "QA-456"]);
   });
+
+  // TF-060
+  test("si el back rechaza la actualización muestra su mensaje", async ({ page, back }) => {
+    const mensaje = "El telefono debe contener exactamente 10 digitos, sin letras ni simbolos.";
+    // Así contesta el runner cuando el script lanza LKFException.
+    back.simular(ACTUALIZAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+    await abrirCompletarPase(page, back);
+
+    await page.getByPlaceholder("Nombre completo").fill("Visitante QA Corregido");
+    await page.getByRole("button", { name: "Actualizar pase" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy el hook lee response.data.status_code de una respuesta vacía y el aviso
+    // muestra el error de JavaScript en lugar del mensaje del back.
+    await expect(page.getByText(mensaje)).toBeVisible();
+  });
 });
