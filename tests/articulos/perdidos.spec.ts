@@ -60,7 +60,7 @@ test.describe("articulos · perdidos", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-074
-  test("crear con quien entrega interno manda quien_entrega interno", async ({ page, back }) => {
+  test("crear con quien entrega interno manda quien_entrega interno", { tag: "@bug-1718" }, async ({ page, back }) => {
     back.simular(CREAR, OK);
     await abrirPerdidos(page, back);
 
@@ -105,7 +105,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-076
-  test("devolver como donado manda el estatus donado", async ({ page, back }) => {
+  test("devolver como donado manda el estatus donado", { tag: "@bug-1530" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, OK);
     await abrirPerdidos(page, back);
 
@@ -126,7 +126,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-077
-  test("un artículo entregado no ofrece devolverlo otra vez", async ({ page, back }) => {
+  test("un artículo entregado no ofrece devolverlo otra vez", { tag: "@bug-1719" }, async ({ page, back }) => {
     await abrirPerdidos(page, back);
 
     await page.locator("button:has(svg.lucide-sheet)").click();
@@ -136,7 +136,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-078
-  test("si el back rechaza el artículo muestra su mensaje", async ({ page, back }) => {
+  test("si el back rechaza el artículo muestra su mensaje", { tag: "@bug-1720" }, async ({ page, back }) => {
     const mensaje = "El locker seleccionado ya no está disponible.";
     await abrirPerdidos(page, back);
     // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
