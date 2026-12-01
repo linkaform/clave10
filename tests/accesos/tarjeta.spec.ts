@@ -14,10 +14,13 @@ const VISITANTE = "Visitante QA Pase";
 const ANFITRION = { nombre: "Empleado QA", name: "Empleado QA", email: "empleado.qa@ejemplo.com", telefono: "+528100000000" };
 const PASE = "script_turnos__search_access_pass";
 
-/** Abre Nuevo Acceso, escanea el pase y abre Enviar Aviso del anfitrión. */
-async function abrirEnviarAviso(page: Page, back: Back) {
+/** Abre Nuevo Acceso y escanea el pase; `cambios` modifica el pase guardado. */
+async function escanearPase(page: Page, back: Back, cambios: (pase: any) => void = () => {}) {
   back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats", PASE], {
-    [PASE]: (data) => (data.anfitrions_data = [ANFITRION]),
+    [PASE]: (data) => {
+      data.anfitrions_data = [ANFITRION];
+      cambios(data);
+    },
   });
   await abrir(page, "accesos");
   // Mientras llegan las lecturas reales la página se queda en el spinner.
@@ -25,6 +28,11 @@ async function abrirEnviarAviso(page: Page, back: Back) {
   await expect(escanear).toBeVisible({ timeout: 45_000 });
   await escanear.fill(QR);
   await expect(page.getByText(VISITANTE).first()).toBeVisible({ timeout: 20_000 });
+}
+
+/** Escanea el pase y abre Enviar Aviso del anfitrión. */
+async function abrirEnviarAviso(page: Page, back: Back) {
+  await escanearPase(page, back);
   // Botón de solo ícono (globo de mensaje) en la fila del anfitrión.
   const fila = page.locator("div").filter({ has: page.getByText(ANFITRION.name, { exact: true }) }).filter({ has: page.locator("svg.lucide-phone") }).last();
   await fila.locator("button:has(svg.lucide-message-square)").click();
@@ -69,5 +77,25 @@ test.describe("accesos · tarjeta", () => {
     // Hoy el hook solo revisa status_code: con la respuesta de error vacía dice que se envió.
     await expect(page.getByText(mensaje)).toBeVisible();
     await expect(page.getByText("Mensaje enviado correctamente.")).toBeHidden();
+  });
+
+  // TF-063
+  test("confirmar ingreso manda los acompañantes marcados en el modal", async ({ page, back }) => {
+    const INGRESO = "script_turnos.py:do_access";
+    const ACOMPANANTE = "0000000000000000000000c3";
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, (pase) => {
+      pase.acompanantes_grupo = [{ nombre_acompanante: "Acompañante QA", qr_code: ACOMPANANTE, estatus: "activo" }];
+    });
+
+    // Con acompañantes, Registrar Ingreso abre la confirmación en vez de registrar.
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByRole("heading", { name: "Confirmar ingreso" })).toBeVisible();
+    await page.locator("label").filter({ hasText: "Acompañante QA" }).click();
+    await page.getByRole("button", { name: "Confirmar ingreso" }).click();
+
+    await expect.poll(() => back.llamadas(INGRESO).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(INGRESO);
+    expect(body.selected_passes.map((p: any) => p.id)).toEqual([ACOMPANANTE]);
   });
 });
