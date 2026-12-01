@@ -79,4 +79,18 @@ test.describe("bitacoras · vehículos", () => {
     // La fila del vehículo se arma con el id "<registro>-v-<n>", que no existe en el back.
     expect(body.record_id).toBe("000000000000000000000001");
   });
+
+  // TF-050
+  test("imprimir pase desde Vehículos pide el PDF del pase", async ({ page, back }) => {
+    const PDF = "pase_de_acceso_use_api.py:get_pdf";
+    // Sin download_url: el front avisa y no abre la impresión.
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: {} } } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Imprimir pase").click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(PDF);
+    expect(body.qr_code).toBe("0000000000000000000000a1");
+  });
 });
