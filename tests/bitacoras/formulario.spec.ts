@@ -175,4 +175,21 @@ test.describe("bitacoras · formulario", () => {
       color: "Negro",
     });
   });
+
+  // TF-046
+  test("la siguiente página pide los registros que siguen", async ({ page, back }) => {
+    const LISTA = "script_turnos.py:list_bitacora2";
+    // Con 250 registros hay tres páginas de 100.
+    back.simularDesde("bitacoras", ["script_turnos__list_bitacora2"], {
+      script_turnos__list_bitacora2: (data) => Object.assign(data, { total_records: 250, total_pages: 3 }),
+    });
+    await page.reload();
+    await expect(page.getByText(UNO, { exact: true })).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).some((body) => body.offset === 100), { timeout: 5_000 }).toBe(true);
+    const siguiente = back.llamadas(LISTA).find((body) => body.offset === 100);
+    expect(siguiente.limit).toBe(100);
+  });
 });
