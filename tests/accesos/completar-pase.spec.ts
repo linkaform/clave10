@@ -58,7 +58,7 @@ test.describe("accesos · completar pase", () => {
   });
 
   // TF-059
-  test("agregar un vehículo conserva los que ya tenía el pase", async ({ page, back }) => {
+  test("agregar un vehículo conserva los que ya tenía el pase", { tag: "@bug-1706" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, OK);
     // Lecturas con typo en el nombre: el candado las bloquearía.
     back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
@@ -82,7 +82,7 @@ test.describe("accesos · completar pase", () => {
   });
 
   // TF-060
-  test("si el back rechaza la actualización muestra su mensaje", async ({ page, back }) => {
+  test("si el back rechaza la actualización muestra su mensaje", { tag: "@bug-1707" }, async ({ page, back }) => {
     const mensaje = "El telefono debe contener exactamente 10 digitos, sin letras ni simbolos.";
     // Así contesta el runner cuando el script lanza LKFException.
     back.simular(ACTUALIZAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
