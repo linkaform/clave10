@@ -53,4 +53,21 @@ test.describe("accesos · tarjeta", () => {
       tipo: "sms",
     });
   });
+
+  // TF-062
+  test("si el back no puede enviar el aviso lo dice", async ({ page, back }) => {
+    const mensaje = "No se pudo enviar el SMS.";
+    // Así contesta el runner cuando el script lanza LKFException.
+    back.simular(AVISO, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+    await abrirEnviarAviso(page, back);
+
+    const modal = page.getByRole("dialog", { name: "Enviar Aviso" });
+    await modal.getByPlaceholder("Escribe el mensaje que recibirá el anfitrión...").fill("Su visita ya llegó a caseta.");
+    await modal.getByRole("button", { name: "Enviar mensaje" }).click();
+
+    await expect.poll(() => back.llamadas(AVISO).length, { timeout: 10_000 }).toBe(1);
+    // Hoy el hook solo revisa status_code: con la respuesta de error vacía dice que se envió.
+    await expect(page.getByText(mensaje)).toBeVisible();
+    await expect(page.getByText("Mensaje enviado correctamente.")).toBeHidden();
+  });
 });
