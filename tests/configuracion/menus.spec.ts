@@ -18,9 +18,10 @@ const RESPUESTAS = [
   "menus_admin__list_users",
 ];
 
-/** Abre Configuración en la pestaña Menús; `cambios` modifica las respuestas guardadas. */
-async function abrirMenus(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
-  back.simularDesde(RUTA, RESPUESTAS, cambios);
+/** Abre Configuración en la pestaña Menús; `ajustar` corre después de cargar las respuestas guardadas. */
+async function abrirMenus(page: Page, back: Back, ajustar: () => void = () => {}) {
+  back.simularDesde(RUTA, RESPUESTAS);
+  ajustar();
   await abrir(page, "configuracion?tab=menus");
   await expect(page.getByRole("tablist", { name: "Vista de menús" })).toBeVisible({ timeout: 45_000 });
 }
@@ -41,5 +42,34 @@ test.describe("configuracion · menús", () => {
     await expect.poll(() => back.llamadas(RESINCRONIZAR).length, { timeout: 10_000 }).toBe(1);
     await expect(page.getByText("Opción no válida")).toBeVisible();
     await expect(page.getByText(/Permisos resincronizados/)).toBeHidden();
+  });
+
+  // TF-070
+  test("reaplicar un rol en modo agregar no deja a los usuarios sin sus menús", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back, () => {
+      // Los menús actuales de cada usuario no cargan: "Agregar" no sabe qué conservar.
+      back.simular("menus_admin.py:list_users_menu_items", {
+        success: false,
+        response: {},
+        error: { exception: { msg: ["Error al leer CONFIGURACION_MENUS"] } },
+      });
+    });
+
+    await page.getByRole("tab", { name: "Roles" }).click();
+    const reaplicar = page.getByRole("button", { name: "Reaplicar" });
+    await expect(page.getByText("Guardia QA")).toBeVisible();
+    if (await reaplicar.isEnabled()) {
+      await reaplicar.click();
+      const agregar = page.getByRole("button", { name: /^Agregar a \d+$/ });
+      if (await agregar.isEnabled()) await agregar.click();
+    }
+
+    // El usuario 101 ya tiene qa_salidas: guardar solo los del rol se lo quita.
+    await page.waitForTimeout(2_000);
+    for (const body of back.llamadas(GUARDAR_USUARIO)) {
+      expect(body.item_keys).toContain("qa_salidas");
+    }
   });
 });
