@@ -63,7 +63,7 @@ test.describe("accesos · tarjeta", () => {
   });
 
   // TF-062
-  test("si el back no puede enviar el aviso lo dice", async ({ page, back }) => {
+  test("si el back no puede enviar el aviso lo dice", { tag: "@bug-1708" }, async ({ page, back }) => {
     const mensaje = "No se pudo enviar el SMS.";
     // Así contesta el runner cuando el script lanza LKFException.
     back.simular(AVISO, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
