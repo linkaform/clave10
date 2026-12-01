@@ -11,6 +11,7 @@ import type { Page } from "@playwright/test";
 const DO_OUT = "script_turnos.py:do_out";
 const SALIDA_MASIVA = "script_turnos.py:force_quit_all_persons";
 const GAFETE = "script_turnos.py:assing_gafete";
+const AGREGAR = "script_turnos.py:update_bitacora_entrada";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
 const UNO = "Visitante QA Uno";
@@ -23,6 +24,13 @@ function tarjeta(page: Page, nombre: string) {
     .filter({ has: page.getByText(nombre, { exact: true }) })
     .filter({ has: page.getByRole("checkbox") })
     .last();
+}
+
+/** Elige `valor` en el select (react-select) del campo `etiqueta` de un modal. */
+async function elegir(page: Page, etiqueta: string, valor: string) {
+  const campo = page.getByRole("dialog").locator("div").filter({ has: page.getByText(etiqueta, { exact: true }) }).last();
+  await campo.getByRole("combobox").fill(valor);
+  await page.keyboard.press("Enter");
 }
 
 test.describe("bitacoras · formulario", () => {
@@ -114,5 +122,27 @@ test.describe("bitacoras · formulario", () => {
       area: "Caseta Principal",
       record_id: "000000000000000000000001",
     });
+  });
+
+  // TF-044
+  test("agregar vehículo manda el vehículo a la entrada", async ({ page, back }) => {
+    back.simular(AGREGAR, OK);
+    // Lectura con typo en el nombre: el candado la bloquearía. El catálogo de
+    // tipos, marcas y modelos que usa el modal es local (src/app/catalogo.json).
+    back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Agregar vehículo").click();
+    await elegir(page, "* Tipo de vehículo", "Autobús");
+    await elegir(page, "Marca", "AYATS");
+    await elegir(page, "Modelo", "Bravo");
+    await elegir(page, "Color", "Blanco");
+    await page.getByRole("dialog").getByLabel("Placas").fill("QA-123");
+    await page.getByRole("dialog").getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(AGREGAR);
+    expect(body.record_id).toBe("000000000000000000000001");
+    expect(body.vehiculo).toMatchObject({ tipo: "Autobús", marca: "AYATS", modelo: "Bravo", color: "Blanco", placas: "QA-123" });
   });
 });
