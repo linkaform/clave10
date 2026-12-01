@@ -103,4 +103,25 @@ test.describe("configuracion · menús", () => {
     await page.waitForTimeout(1_000);
     await expect(page.getByText("Cambios guardados correctamente.")).toBeHidden();
   });
+
+  // TF-072
+  test("si guardar el catálogo falla se conservan los cambios pendientes", async ({ page, back }) => {
+    back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "save_menu_items_batch") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Timeout al guardar"] } } }),
+      });
+    });
+
+    await borrarSalidasYGuardar(page);
+
+    await expect.poll(() => back.llamadas(BORRAR).length, { timeout: 10_000 }).toBe(1);
+    // Si se limpia el estado antes de la respuesta, el borrado pendiente se pierde.
+    await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible({ timeout: 10_000 });
+  });
 });
