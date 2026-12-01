@@ -55,7 +55,7 @@ test.describe("bitacoras · vehículos", () => {
   });
 
   // TF-048
-  test("la columna Tipo muestra el tipo de vehículo", async ({ page }) => {
+  test("la columna Tipo muestra el tipo de vehículo", { tag: "@bug-1483" }, async ({ page }) => {
     // Vista de tabla: el botón con el ícono de hoja (no tiene nombre).
     await page.locator("button:has(svg.lucide-sheet)").click();
 
@@ -66,7 +66,7 @@ test.describe("bitacoras · vehículos", () => {
   });
 
   // TF-049
-  test("registrar salida desde Vehículos manda el id del registro", async ({ page, back }) => {
+  test("registrar salida desde Vehículos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
     const DO_OUT = "script_turnos.py:do_out";
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
 
