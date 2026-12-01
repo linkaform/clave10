@@ -58,7 +58,7 @@ test.describe("accesos · nueva visita", () => {
   });
 
   // TF-056
-  test("si el back rechaza la visita lo avisa", async ({ page, back }) => {
+  test("si el back rechaza la visita lo avisa", { tag: "@bug-1705" }, async ({ page, back }) => {
     const mensaje = "Faltan campos requeridos: visita_a.";
     // Así contesta el runner cuando el script lanza LKFException.
     back.simular(CREAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
