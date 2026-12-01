@@ -13,7 +13,8 @@ const ACTUALIZAR = "pase_de_acceso_use_api.py:update_pass";
 const QR = "0000000000000000000000c1";
 const VISITANTE = "Visitante QA Pase";
 const PASE = "script_turnos__search_access_pass";
-const IMAGEN = [{ file_name: "qa.jpg", file_url: "https://ejemplo.com/qa.jpg" }];
+// next/image solo acepta los dominios de next.config.ts: con otro la página truena.
+const IMAGEN = [{ file_name: "qa.jpg", file_url: "https://f001.backblazeb2.com/file/qa/qa.jpg" }];
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
 /** Abre Nuevo Acceso, escanea el pase en proceso y abre Completar Pase. */
