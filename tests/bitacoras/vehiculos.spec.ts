@@ -64,4 +64,19 @@ test.describe("bitacoras · vehículos", () => {
     // El tipo solo aparece en la columna Tipo; hoy esa columna pinta el modelo.
     await expect(fila).toContainText(VEHICULO.tipo);
   });
+
+  // TF-049
+  test("registrar salida desde Vehículos manda el id del registro", async ({ page, back }) => {
+    const DO_OUT = "script_turnos.py:do_out";
+    back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Registrar salida").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(DO_OUT).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(DO_OUT);
+    // La fila del vehículo se arma con el id "<registro>-v-<n>", que no existe en el back.
+    expect(body.record_id).toBe("000000000000000000000001");
+  });
 });
