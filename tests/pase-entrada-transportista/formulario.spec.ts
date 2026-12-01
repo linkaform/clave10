@@ -109,9 +109,10 @@ test.describe("pase-entrada-transportista · formulario", () => {
     await page.getByPlaceholder("Buscar tipo...").fill("Factura");
     await page.getByRole("button", { name: "Factura", exact: true }).click();
     await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
-    await page.getByPlaceholder("Resina PET").first().fill("Resina PET QA");
-    await page.getByPlaceholder("L-2026-001").first().fill("LOTE-QA-1");
-    await page.getByPlaceholder("1,980 cartones").first().fill("10 cajas");
+    // exact: "L-2026-001" también aparece dentro de "Ej. BL-2026-001" (número del documento).
+    await page.getByPlaceholder("Resina PET", { exact: true }).first().fill("Resina PET QA");
+    await page.getByPlaceholder("L-2026-001", { exact: true }).first().fill("LOTE-QA-1");
+    await page.getByPlaceholder("1,980 cartones", { exact: true }).first().fill("10 cajas");
     // Segunda fila de material que se queda vacía.
     await page.getByRole("button", { name: "Agregar fila" }).click();
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
