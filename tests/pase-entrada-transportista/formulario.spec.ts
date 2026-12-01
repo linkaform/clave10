@@ -41,6 +41,11 @@ async function llenarSegundaPersona(page: Page) {
   await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa@ejemplo.com");
 }
 
+/** Elige el día 15 del mes que muestra el calendario abierto. */
+async function elegirDia15(page: Page) {
+  await page.locator('[data-radix-popper-content-wrapper] button[name="day"]').filter({ hasText: /^15$/ }).first().click();
+}
+
 test.describe("pase-entrada-transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -65,5 +70,34 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(payload.crea_el_pase.email).not.toBe("");
     expect(payload).not.toHaveProperty("lugar_recoleccion");
     await expect(page.getByText("Folio 999-1")).toBeVisible();
+  });
+
+  // TF-067
+  test("recolección de materia prima manda el lugar de recolección y el transporte", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await page.getByRole("button", { name: /Recolección de materia prima/ }).click();
+    await llenarSegundaPersona(page);
+    await page.getByPlaceholder("Buscar o escribir proveedor...").fill("Proveedor QA");
+    await page.getByRole("button", { name: "Proveedor QA", exact: true }).click();
+    // La primera fecha de la página es la de la recolección.
+    await page.getByRole("button", { name: "Selecciona una fecha" }).first().click();
+    await elegirDia15(page);
+    await page.getByPlaceholder("Contacto en transportista").fill("Transportista QA");
+    await page.getByPlaceholder("transportista@empresa.com").fill("transportista.qa@ejemplo.com");
+    await page.getByRole("button", { name: "Enviar a transportista" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { payload } = back.llamadas(CREAR)[0];
+    expect(payload.tipo_de_operacion).toBe("recoleccion_de_materia_prima");
+    expect(payload.lugar_recoleccion).toMatchObject({
+      lugar: "Proveedor QA",
+      es_nuevo: false,
+      // La dirección se llena sola con la del proveedor elegido.
+      direccion: "Calle Proveedor QA 1, Apodaca",
+      transporte: { responsable: "Transportista QA", email: "transportista.qa@ejemplo.com" },
+    });
+    expect(payload.lugar_recoleccion.fecha).toMatch(/^\d{4}-\d{2}-15$/);
   });
 });
