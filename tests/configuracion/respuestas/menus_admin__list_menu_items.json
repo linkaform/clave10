@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "response": {
+    "data": [
+      {
+        "_id": "0000000000000000000000b1",
+        "menu_key": "accesos_qa", "menu": "Accesos QA", "menu_order": 1, "menu_columns": 1,
+        "seccion_key": "bitacoras_qa", "seccion": "Bitácoras QA", "seccion_order": 1, "seccion_column": 1,
+        "elemento": "Entradas QA", "key": "qa_entradas", "type": "option", "item_order": 1,
+        "href_web": "/dashboard/bitacoras", "platforms": "web"
+      },
+      {
+        "_id": "0000000000000000000000b2",
+        "menu_key": "accesos_qa", "menu": "Accesos QA", "menu_order": 1, "menu_columns": 1,
+        "seccion_key": "bitacoras_qa", "seccion": "Bitácoras QA", "seccion_order": 1, "seccion_column": 1,
+        "elemento": "Salidas QA", "key": "qa_salidas", "type": "option", "item_order": 2,
+        "href_web": "/dashboard/bitacoras?status=salida", "platforms": "web"
+      }
+    ]
+  }
+}

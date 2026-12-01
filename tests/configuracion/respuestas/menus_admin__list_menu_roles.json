@@ -1,0 +1,4 @@
+{
+  "success": true,
+  "response": { "data": [{ "rol": "Guardia QA", "configured": true, "item_keys": ["qa_entradas"], "user_ids": [101] }] }
+}
