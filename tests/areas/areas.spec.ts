@@ -141,7 +141,7 @@ test.describe("areas", () => {
   });
 
   // TF-087
-  test("desactivar desde el detalle actualiza el detalle", async ({ page, back }) => {
+  test("desactivar desde el detalle actualiza el detalle", { tag: "@bug-1726" }, async ({ page, back }) => {
     back.simular(ESTADO, { success: true, response: { data: { status_code: 202, json: {} } } });
     // Después de desactivar, el back ya regresa el área inactiva.
     back.simular(DETALLE, () => {
@@ -161,7 +161,7 @@ test.describe("areas", () => {
   });
 
   // TF-088
-  test("checks áreas solo muestra los checks de esa área", async ({ page, back }) => {
+  test("checks áreas solo muestra los checks de esa área", { tag: "@bug-1727" }, async ({ page, back }) => {
     const panel = await abrirDetalle(page, back);
 
     await panel.getByRole("button", { name: "Checks Áreas", exact: true }).click();
