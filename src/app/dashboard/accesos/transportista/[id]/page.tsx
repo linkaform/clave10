@@ -86,7 +86,7 @@ import {
   tipoRequeridoSlug,
   labelDeTipoRequerido,
 } from "@/config/documentos-transportista";
-import { SelectorTipoVehiculo } from "@/components/transportista/selector-tipo-vehiculo";
+import { SelectorTipoVehiculo, resolverTipoVehiculo } from "@/components/transportista/selector-tipo-vehiculo";
 import { CapturaFotosDocumentos, type FotoDocumento, type OpcionFoto } from "@/components/transportista/captura-fotos-documentos";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -3187,7 +3187,22 @@ export default function DetalleTransportistaPage() {
 
   // Etapas derivadas del estatus real del registro
   const estatus = data?.estatus ?? "";
-  const etapasActivas = configFlujo.etapasActivas;
+  // Pickup sin remolque no pasa por inspecciones (junta de soporte 30 nov):
+  // arribo → Carga / Descarga → Terminado. Con remolque (caravana, plataforma)
+  // o cualquier otro tipo sigue el flujo normal. Se recalcula si cambia el
+  // tipo o se agrega un remolque a mitad del flujo.
+  const sinInspecciones =
+    resolverTipoVehiculo(data?.vehiculo?.tipo_vehiculo ?? "")?.value === "Pickup" &&
+    !unidades.some((u) => u.config !== "solo_vehiculo");
+  // Etapas efectivas del registro: las de la cuenta, menos las inspecciones
+  // cuando no aplican. Si el registro ya está en una de ellas (el tipo cambió
+  // a Pickup a mitad del flujo) se conserva, para no perder su posición.
+  const etapasActivas = configFlujo.etapasActivas.filter((etapa) =>
+    !sinInspecciones ||
+    (etapa === "inspeccion_de_entrada" ? estatus === "inspeccion_entrada"
+      : etapa === "inspeccion_salida" ? estatus === "inspeccion_salida"
+      : true)
+  );
   // Slug de configuración (value real del checkbox en Linkaform) → valor real del
   // campo `estatus` en la bitácora — solo "inspeccion_de_entrada" difiere.
   const ETAPA_SLUG_A_ESTATUS: Record<string, string> = {
@@ -3239,7 +3254,8 @@ export default function DetalleTransportistaPage() {
       completados: (data?.inspecciones ?? []).filter((i) => i.tipo.startsWith("salida_sello_")).length,
       // Recolección: el sello de salida siempre se pide, aunque no haya caja
       // (HLmando sale solo con tractor). Sin esto tampoco aparece "Terminar proceso".
-      total: esRecoleccion ? Math.max(1, unidadesConSello.length) : unidadesConSello.length,
+      // Pickup sin remolque no lleva sello de salida: queda en 0 y no bloquea.
+      total: sinInspecciones ? 0 : esRecoleccion ? Math.max(1, unidadesConSello.length) : unidadesConSello.length,
     },
   };
 
@@ -4287,8 +4303,9 @@ export default function DetalleTransportistaPage() {
               i.tipo === "salida_tractor" || i.tipo.startsWith("salida_contenedor_")
             );
             const totalSecciones = 1 + unidades.filter(u => u.config === "remolque_contenedor").length;
-            const selloSalidaCompleto = !esRecoleccion || (inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total);
-            if (inspecsSalida.length < totalSecciones || !selloSalidaCompleto) return null;
+            const selloSalidaCompleto = sinInspecciones || !esRecoleccion || (inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total);
+            // Pickup sin remolque: ya no se exige lo que falta de la inspección.
+            if ((!sinInspecciones && inspecsSalida.length < totalSecciones) || !selloSalidaCompleto) return null;
             return (
               <div className="rounded-xl overflow-hidden shadow-md" style={{ background: "linear-gradient(135deg, #16a34a 0%, #15803d 100%)" }}>
                 <div className="px-4 py-3 flex items-center justify-between">
@@ -4323,11 +4340,13 @@ export default function DetalleTransportistaPage() {
               i.tipo === "tractor" || i.tipo.startsWith("contenedor_")
             );
             const totalSecciones = 1 + unidades.filter(u => u.config === "remolque_contenedor").length;
-            const entradaCompleta = inspecsDone.length >= totalSecciones;
+            // Pickup sin remolque (el tipo cambió a mitad del flujo): no se exige
+            // terminar la inspección ni el sello para avanzar.
+            const entradaCompleta = sinInspecciones || inspecsDone.length >= totalSecciones;
             // Solo Recolección: el sello no se pide en entrada (ver cardSello), así
             // que no debe bloquear el avance a la siguiente etapa. Tampoco se exige
             // sin remolques registrados — no hay nada que sellar todavía.
-            const selloCompleto = esRecoleccion || unidades.length === 0 || (inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total);
+            const selloCompleto = sinInspecciones || esRecoleccion || unidades.length === 0 || (inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total);
             if (!entradaCompleta || !selloCompleto) return null;
             const requiereInspeccionMateriales = etapasActivas.includes("inspeccion_materiales");
             const materialesRegistrados = !requiereInspeccionMateriales || (data?.materiales ?? []).some((m) => m.producto && m.producto.trim() !== "");
@@ -4353,6 +4372,44 @@ export default function DetalleTransportistaPage() {
             );
           })()}
 
+          {/* Pickup sin remolque en arribo: no hay inspección de entrada, se pasa
+              directo a Carga / Descarga (con andén) o a la siguiente etapa activa. */}
+          {estatus === "arribo" && sinInspecciones && (() => {
+            const requiereInspeccionMateriales = etapasActivas.includes("inspeccion_materiales");
+            const materialesRegistrados = !requiereInspeccionMateriales || (data?.materiales ?? []).some((m) => m.producto && m.producto.trim() !== "");
+            const cargaDescargaActiva = etapasActivas.includes("carga_/_descarga");
+            return (
+              <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
+                  <ClipboardCheck className="w-4 h-4 text-gray-400" />
+                  <span className="text-sm font-bold text-gray-800">Pickup sin remolque</span>
+                </div>
+                <div className="p-4 space-y-3">
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    {cargaDescargaActiva
+                      ? "Este vehículo no requiere inspección de entrada ni de salida. Pasa directo a carga / descarga."
+                      : "Este vehículo no requiere inspección de entrada ni de salida."}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={savingEstatus || !materialesRegistrados}
+                    onClick={() => cargaDescargaActiva ? setShowAndenModal(true) : cambiarEstatus(siguienteEstatus(estatus))}
+                    className="relative w-full h-11 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center justify-center gap-2 shadow-md overflow-hidden disabled:opacity-60 disabled:cursor-not-allowed">
+                    {savingEstatus
+                      ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      : <ArrowRight className="w-3.5 h-3.5" style={{ animation: materialesRegistrados ? "slide-right 0.7s ease-in-out infinite alternate" : undefined }} />}
+                    {cargaDescargaActiva ? "Pasar a Carga / Descarga" : "Terminar proceso · Dar salida"}
+                  </button>
+                  {!materialesRegistrados && (
+                    <p className="text-[10px] text-red-500 leading-relaxed px-1">
+                      No hay materiales registrados. Agrega al menos un material antes de continuar.
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Carga / Descarga en curso */}
           {estatus === "carga_/_descarga" && (() => {
             // 'inspeccion_materiales' desactivado = carga/descarga es solo un estatus
@@ -4362,6 +4419,9 @@ export default function DetalleTransportistaPage() {
             const mats = data?.materiales ?? [];
             const inspeccionCargaDone = !requiereInspeccionMateriales || (mats.length > 0 && mats.every((m) => m.cantidad_fisica && m.cantidad_fisica.trim() !== ""));
             const finalizarDisabled = savingEstatus || !inspeccionCargaDone;
+            // Sin inspección de salida (cuenta sin esa etapa o Pickup sin remolque)
+            // el siguiente paso es Terminado.
+            const vaATerminado = siguienteEstatus(estatus) === "terminado";
             return (
               <div className="rounded-xl overflow-hidden shadow-md" style={{ background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)" }}>
                 <div className="px-4 py-3 flex items-center justify-between">
@@ -4373,7 +4433,7 @@ export default function DetalleTransportistaPage() {
                 </div>
                 <div className="px-4 pb-4 space-y-3">
                   <p className="text-xs text-white/90 leading-relaxed" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.25)" }}>
-                    La unidad se encuentra en proceso de carga o descarga. Una vez finalizada, realiza la inspección de salida.
+                    La unidad se encuentra en proceso de carga o descarga. {vaATerminado ? "Una vez finalizada, da salida al transporte." : "Una vez finalizada, realiza la inspección de salida."}
                   </p>
                   {!inspeccionCargaDone && (
                     <p className="text-[10px] text-white/70 leading-relaxed">
@@ -4388,7 +4448,7 @@ export default function DetalleTransportistaPage() {
                     {savingEstatus
                       ? <span className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
                       : <ArrowRight className="w-3.5 h-3.5" style={{ animation: inspeccionCargaDone ? "slide-right 0.7s ease-in-out infinite alternate" : undefined }} />}
-                    Finalizar · Pasar a Inspección de salida
+                    {vaATerminado ? "Terminar proceso · Dar salida" : "Finalizar · Pasar a Inspección de salida"}
                   </button>
                 </div>
               </div>
@@ -4426,6 +4486,8 @@ export default function DetalleTransportistaPage() {
               const seccionesDone = inspecsDone.length;
               const hayAlguna = seccionesDone > 0;
               const todasDone = seccionesDone >= totalSecciones;
+              // Pickup sin remolque: no se pide; solo se muestra lo ya capturado.
+              if (sinInspecciones && !hayAlguna) return null;
               return (
                 <div key="entrada" className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -4487,6 +4549,8 @@ export default function DetalleTransportistaPage() {
               // Solo Recolección: la unidad llega vacía, sin sello que inspeccionar
               // todavía — el sello se coloca hasta la salida (ver cardSelloSalida).
               if (esRecoleccion) return null;
+              // Pickup sin remolque: no hay caja que sellar.
+              if (sinInspecciones && inspecciones.sello.completados === 0) return null;
               const selloTodasDone = inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total;
               const sinUnidades = unidades.length === 0;
               return (
