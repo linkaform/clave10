@@ -14,6 +14,7 @@ import { textoAviso, textoVigencia } from "@/components/contratistas/requerimien
 import { BASE } from "@/lib/contratistas/contexto";
 import { getAsignacionRequerimientos, saveAsignacionRequerimientos } from "@/services/contratistas";
 import type { ColumnaAsignacion, FilaAsignacion, Requerimiento } from "@/types/contratistas";
+import { urlSegura } from "@/components/contratistas/sesiones/sesiones";
 import { ESTATUS_RELACION } from "./relacionesLista";
 
 const AVISO_ENTRADA = "Marca los requerimientos de empresa que se solicitarán a cada contratista. Se administran en Configuración.";
@@ -159,7 +160,7 @@ function TooltipRequerimiento({ r, activos, onVer }: { r: ColumnaAsignacion; act
     ["Limitante", r.limitante ? "Sí" : "No"],
     ["Solicitado a", `${r.solicitados} de ${activos} contratistas`],
   ];
-  const url = r.plataforma_url ?? "";
+  const url = urlSegura(r.plataforma_url) ?? "";
   return (
     <div className="flex flex-col gap-3">
       <span className="text-sm font-semibold text-c10-title">{r.nombre}</span>
