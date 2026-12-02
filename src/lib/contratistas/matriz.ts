@@ -102,7 +102,14 @@ export const compararNombre = (a: string, b: string) => norm(a).localeCompare(no
 
 /* ---------- CSV ---------- */
 
-const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+/**
+ * Celda de CSV entre comillas. Un texto que empieza con = + - @ tab o CR lleva un
+ * apóstrofo delante para que Excel no lo ejecute como fórmula (nombres capturados por usuarios).
+ */
+export const celdaCsv = (v: unknown) => {
+  const s = String(v ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
 
 /** CSV con cumplimiento y estado por columna (Descargar Registros). */
 export function csvMatriz(
@@ -116,7 +123,7 @@ export function csvMatriz(
     const cs = columnas.map((c) => celda(f, c));
     return [f.nombre, f.subtitulo ?? "", fmtPct(cumplimiento(cs).pct), ...cs.map((x) => (x ? ESTADOS[x.estado].etiqueta : ""))];
   });
-  return "﻿" + [head, ...body].map((r) => r.map(q).join(",")).join("\n");
+  return "﻿" + [head, ...body].map((r) => r.map(celdaCsv).join(",")).join("\n");
 }
 
 export function descargarCsv(csv: string, nombreArchivo: string) {

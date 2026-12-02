@@ -2,15 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, FolderCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderCheck, ListChecks, Table2 } from "lucide-react";
 import { ContratoEmpleados } from "@/components/contratistas/contratos/ContratoEmpleados";
 import { ContratoGenerales } from "@/components/contratistas/contratos/ContratoGenerales";
 import { ContratoIncidencias } from "@/components/contratistas/contratos/ContratoIncidencias";
 import { ContratoRequerimientos } from "@/components/contratistas/contratos/ContratoRequerimientos";
 import { ContratosLista } from "@/components/contratistas/contratos/ContratosLista";
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
+import { ActivosEmpresa } from "@/components/contratistas/empresa/ActivosEmpresa";
+import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
+import { UbicacionesEmpresa } from "@/components/contratistas/empresa/UbicacionesEmpresa";
 import { EmpleadosEmpresa } from "@/components/contratistas/empleados";
+import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
+import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionSubcontratistas } from "@/components/contratistas/relaciones/RelacionSubcontratistas";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
@@ -147,8 +152,8 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 );
               })}
             </div>
-            {ctx.verCumplimiento && (
-              // R-05: solo del lado contratista; en Clientes no hay acciones de cumplimiento.
+            {(ctx.verCumplimiento || modo === "propio") && (
+              // R-05 (detalle de contratista) y ME-07 (Mi empresa); en Clientes no hay acciones de cumplimiento.
               <Link
                 href={hrefPestana(pathname, "cumplimiento")}
                 scroll={false}
@@ -164,6 +169,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 <FolderCheck aria-hidden />
               </Link>
             )}
+            {modo === "lista" && !etiquetas.cli && <ModosContratistas />}
           </div>
         </div>
 
@@ -185,8 +191,16 @@ function Pestana() {
   const key = pestana.activa.key;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
   if (modo === "propio" && key === "empleados") return <EmpleadosEmpresa />;
+  // ME-07: cumplimiento documental de la empresa activa (el del contratista en R-05 sigue pendiente).
+  if (modo === "propio" && key === "cumplimiento") return <CumplimientoDocumental />;
+  // ME-08: activos de la empresa activa (los de un contratista en R-05 siguen pendientes).
+  if (modo === "propio" && key === "activos") return <ActivosEmpresa />;
+  // ME-02: las pantallas de Ubicaciones y Áreas de la cuenta, dentro de Mi empresa.
+  if (modo === "propio" && key === "ubicaciones") return <UbicacionesEmpresa />;
   // R-04: misma lista en Contratistas y en Clientes.
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
+  if (modo === "lista" && key === "asignacion") return <AsignacionRequerimientos />;
+  if (modo === "lista" && key === "cumplimiento") return <CumplimientoContratistas />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
   // R-05: detalle de un cliente/contratista, en solo lectura.
@@ -227,5 +241,38 @@ function PestanaPendiente() {
         {!soloLectura && !editable && " Aquí no se edita."}
       </p>
     </section>
+  );
+}
+
+/**
+ * Botones de modo de la lista de Contratistas (ccTb / ccTg / crq del diseño): tabla,
+ * cumplimiento (MX-01) y asignación de requerimientos (MX-05). Fuera de Contratistas
+ * y sus dos matrices se ven deshabilitados con "Disponible en Contratistas".
+ */
+function ModosContratistas() {
+  const pathname = usePathname();
+  const { pestana } = useContratistasContexto();
+  const key = pestana.activa.key;
+  const dis = !["contratistas", "cumplimiento", "asignacion"].includes(key);
+  const modos = [
+    { key: "contratistas", titulo: "Ver listado de contratistas", icono: <Table2 aria-hidden />, on: key === "contratistas" || key === "contratos", siempre: true },
+    { key: "cumplimiento", titulo: "Ver cumplimiento de contratistas", icono: <FolderCheck aria-hidden />, on: key === "cumplimiento" },
+    { key: "asignacion", titulo: "Asignación de requerimientos", icono: <ListChecks aria-hidden />, on: key === "asignacion" },
+  ];
+  return (
+    <div className="flex shrink-0 overflow-hidden rounded-lg bg-c10-surface ring-1 ring-c10-line">
+      {modos.map((m, i) => {
+        const off = dis && !m.siempre;
+        const clase = `flex h-10 w-10 items-center justify-center transition-colors [&_svg]:size-4 ${i ? "border-l border-c10-line" : ""} ${
+          m.on ? "bg-c10-acc text-white" : "text-c10-secondary"
+        } ${off ? "cursor-not-allowed opacity-40" : m.on ? "" : "hover:bg-c10-sunken hover:text-c10-acc"}`;
+        const titulo = off ? "Disponible en Contratistas" : m.titulo;
+        return off || m.on ? (
+          <span key={m.key} role="button" aria-disabled={off} aria-pressed={m.on} title={titulo} aria-label={titulo} className={clase}>{m.icono}</span>
+        ) : (
+          <Link key={m.key} href={hrefPestana(pathname, m.key)} scroll={false} title={titulo} aria-label={titulo} className={clase}>{m.icono}</Link>
+        );
+      })}
+    </div>
   );
 }
