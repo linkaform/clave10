@@ -66,6 +66,7 @@ import { useBoothStore } from "@/store/useBoothStore";
 import { useMenuStore } from "@/store/useGetMenuStore";
 import { useScanPreference } from "@/hooks/scan";
 import { ConfirmarAccesoModal } from "@/components/modals/confirmar-acceso-modal";
+import { IndicacionesPaseModal } from "@/components/modals/indicaciones-pase-modal";
 import { useAcompanantesPase } from "@/hooks/useAcompanantesPase";
 
 const AccesosContent = () => {
@@ -116,6 +117,12 @@ const AccesosContent = () => {
   };
   const { isLoading, loading:loadingSearchPass, searchPass } = useSearchPass(false);
   const { tieneAcompanantes } = useAcompanantesPase(searchPass);
+  // Indicaciones capturadas al crear el pase (no las que agrega el guardia en
+  // caseta): se muestran en popup antes del ingreso para forzar su lectura.
+  const indicacionesPase: string[] = (searchPass?.grupo_instrucciones_pase || [])
+    .map((c: { comentario_pase?: string }) => (c?.comentario_pase ?? "").trim())
+    .filter(Boolean);
+  const [indicacionesOpen, setIndicacionesOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [openActivePases, setOpenActivePases] = useState(false);
   const queryClient = useQueryClient();
@@ -409,6 +416,16 @@ const AccesosContent = () => {
     else exitRegisterAccess.mutate();
   };
 
+  // Paso de ingreso después de las indicaciones: confirmación de acompañantes
+  // si hay, si no el ingreso directo.
+  const continuarIngreso = () => {
+    if (!tieneAcompanantes) {
+      registrarMovimiento("ingreso");
+      return;
+    }
+    setConfirmModal("ingreso");
+  };
+
   useEffect(() => {
     if (inputValue) {
       const handler = setTimeout(() => {
@@ -500,6 +517,15 @@ const AccesosContent = () => {
 			onChangeSelected={setSelectedPasses}
 			loading={doAccess.isPending || exitRegisterAccess.isPending}
 		/>
+		<IndicacionesPaseModal
+			open={indicacionesOpen}
+			comentarios={indicacionesPase}
+			onCancel={() => setIndicacionesOpen(false)}
+			onContinue={() => {
+				setIndicacionesOpen(false);
+				continuarIngreso();
+			}}
+		/>
 		<div className="flex flex-col w-full ">
 			<div className="p-6 space-y-6 w-full mx-auto pb-0 ">
 
@@ -540,11 +566,11 @@ const AccesosContent = () => {
 							);
 							return;
 							}
-							if (!tieneAcompanantes) {
-							registrarMovimiento("ingreso");
+							if (indicacionesPase.length) {
+							setIndicacionesOpen(true);
 							return;
 							}
-							setConfirmModal("ingreso");
+							continuarIngreso();
 						}}
 						>
 						<LogIn />
