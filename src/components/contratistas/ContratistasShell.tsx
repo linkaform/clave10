@@ -12,6 +12,7 @@ import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contrato
 import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
+import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionSubcontratistas } from "@/components/contratistas/relaciones/RelacionSubcontratistas";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
@@ -191,6 +192,7 @@ function Pestana() {
   // R-04: misma lista en Contratistas y en Clientes.
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   if (modo === "lista" && key === "asignacion") return <AsignacionRequerimientos />;
+  if (modo === "lista" && key === "cumplimiento") return <CumplimientoContratistas />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
   // R-05: detalle de un cliente/contratista, en solo lectura.

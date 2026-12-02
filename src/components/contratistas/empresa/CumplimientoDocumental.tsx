@@ -12,7 +12,7 @@ import {
   Boton, BotonFlotante, BotonIcono, ChipEstado, EstadoVacio, Modal, ModalConfirmar, Paginacion, Selector, Tabla, avisar, tipoVacio, useTabla,
 } from "@/components/contratistas/ui";
 import { Matriz, fmtPct, type MatrizColumna, type MatrizFila } from "@/components/contratistas/matriz";
-import { AprobacionCliente, PanelDocumento } from "@/components/contratistas/documento";
+import { AprobacionDeDocumento, PanelDocumento } from "@/components/contratistas/documento";
 import { fmtFecha } from "@/components/contratistas/documento/formato";
 import {
   deleteDocumento, descargarCumplimiento, generarCumplimiento, getCumplimientoDocumental, getDocumento,
@@ -232,14 +232,6 @@ function MatrizPeriodo({
       nombreCsv={`cumplimiento_${tab.pestana.toLowerCase()}_${anio}`}
     />
   );
-}
-
-/** MX-02 en el popover: carga el documento completo (aprobaciones) al abrir la pestaña. */
-function AprobacionDeDocumento({ id }: { id: string }) {
-  const q = useQuery({ queryKey: ["contratistas", "documento", id], queryFn: () => getDocumento(id) });
-  if (q.isLoading) return <span className="text-sm text-c10-meta">Cargando…</span>;
-  if (!q.data) return <span className="text-sm text-red-700">No se pudo cargar la aprobación</span>;
-  return <AprobacionCliente documento={q.data} />;
 }
 
 /* ---------- Por vigencia / Sin vencimiento ---------- */
