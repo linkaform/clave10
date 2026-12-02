@@ -108,4 +108,20 @@ test.describe("notas", () => {
     // Hoy el botón sale siempre, aunque la nota ya esté cerrada.
     await expect(detalle.getByRole("button", { name: "Cerrar Nota" })).toHaveCount(0);
   });
+
+  // TF-093
+  test("editar sin comentario no agrega un comentario vacío", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-pencil").click();
+    const modal = page.getByRole("dialog", { name: "Editar Nota" });
+    await modal.getByRole("button", { name: "Editar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_update } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("900-10");
+    // Hoy manda note_comments [""] y el back agrega una fila de comentario vacía.
+    expect(data_update.note_comments ?? []).not.toContain("");
+  });
 });
