@@ -10,12 +10,15 @@ import { useGetFallas } from "@/hooks/useGetFallas";
 import { AddFallaModal } from "@/components/modals/add-falla";
 import { AddIncidenciaModal } from "@/components/modals/add-incidencia";
 import { useInciencias } from "@/hooks/Incidencias/useIncidencias";
-import { dateToString, ViewMode } from "@/lib/utils";
+import { catalogoFechas, dateToString, ViewMode } from "@/lib/utils";
 import { useShiftStore } from "@/store/useShiftStore";
 import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, LayoutList, Plus, Sheet } from "lucide-react";
+import { Download, LayoutGrid, LayoutList, Loader2, Plus, Sheet } from "lucide-react";
+import { toast } from "sonner";
+import { descargarExcelIncidencias } from "@/lib/incidencias-excel";
+import { ConfirmarExcelIncidenciasModal, FiltroResumen } from "@/components/modals/confirmar-excel-incidencias-modal";
 import { FloatingFiltersDrawer } from "@/components/Bitacoras/PhotoGrid/FloatingFiltersDrawer";
 import { useIncidenciasFilters } from "@/hooks/Incidencias/useIncidenciasFilters";
 import { useFallasFilters } from "@/hooks/Fallas/useFallasFIlter";
@@ -179,6 +182,44 @@ const IncidenciasPage = () => {
 
   const titulo = selectedTab === "Incidencias" ? "Incidencias" : "Fallas";
 
+  // Excel con todas las incidencias de los filtros actuales (no solo la página).
+  const [descargando, setDescargando] = useState(false);
+  const [confirmarExcel, setConfirmarExcel] = useState(false);
+
+  // Resumen de filtros activos para el modal de confirmación.
+  const filtrosExcel: FiltroResumen[] = [];
+  if (inc.filterDate === "range") {
+    filtrosExcel.push({ label: "Fecha", value: `${inc.dateFrom || "…"} a ${inc.dateTo || "…"}` });
+  } else if (inc.filterDate) {
+    const f = catalogoFechas().find((o: any) => o.key === inc.filterDate);
+    filtrosExcel.push({ label: "Fecha", value: f?.label ?? inc.filterDate });
+  }
+  if (incidenciasEstatus) filtrosExcel.push({ label: "Estatus", value: incidenciasEstatus.charAt(0).toUpperCase() + incidenciasEstatus.slice(1) });
+  inc.facets.forEach((f) => {
+    if (!f.values.length) return;
+    const campo = inc.fields.find((c) => c.key === f.key);
+    const valores = f.values.map((v) => campo?.options?.find((o: any) => o.value === v)?.label ?? v).join(", ");
+    filtrosExcel.push({ label: campo?.label ?? f.key, value: f.exact ? valores : `contiene "${valores}"` });
+  });
+
+  const descargarExcel = async () => {
+    if (descargando) return;
+    setDescargando(true);
+    try {
+      const total = await descargarExcelIncidencias({
+        locations: selectedLocations, area,
+        dateFrom: inc.dateFrom, dateTo: inc.dateTo, filterDate: inc.filterDate,
+        estatus: incidenciasEstatus, paging: inc.paging,
+      });
+      if (!total) toast.info("No hay incidencias con los filtros actuales.");
+      setConfirmarExcel(false);
+    } catch (e: any) {
+      toast.error(e?.message || "No se pudo descargar el Excel.");
+    } finally {
+      setDescargando(false);
+    }
+  };
+
   return (
     <div className="w-full relative">
       {/* FloatingFiltersDrawer solo en tabla e incidencias */}
@@ -221,6 +262,17 @@ const IncidenciasPage = () => {
                 placeholder={selectedTab === "Incidencias" ? "Buscar por folio, incidente, lugar..." : "Buscar por folio, falla, lugar..."}
               />
             }>
+
+            {selectedTab === "Incidencias" && (
+              <Button
+                variant="outline"
+                className="gap-2 border-slate-300"
+                disabled={descargando || !selectedLocations.length || !(listIncidencias?.total_records > 0)}
+                onClick={() => setConfirmarExcel(true)}>
+                {descargando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                Descargar Excel
+              </Button>
+            )}
 
             {selectedTab === "Fallas" && (
               <Button
@@ -318,6 +370,15 @@ const IncidenciasPage = () => {
             </Tabs>
           </div>
 
+          <ConfirmarExcelIncidenciasModal
+            open={confirmarExcel}
+            onOpenChange={setConfirmarExcel}
+            total={listIncidencias?.total_records ?? 0}
+            ubicaciones={selectedLocations}
+            filtros={filtrosExcel}
+            descargando={descargando}
+            onConfirm={descargarExcel}
+          />
           <AddFallaModal
             title="Crear falla"
             data={modalData}
