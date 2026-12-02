@@ -9,6 +9,7 @@ import { ContratoIncidencias } from "@/components/contratistas/contratos/Contrat
 import { ContratoRequerimientos } from "@/components/contratistas/contratos/ContratoRequerimientos";
 import { ContratosLista } from "@/components/contratistas/contratos/ContratosLista";
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
+import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
@@ -147,8 +148,8 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 );
               })}
             </div>
-            {ctx.verCumplimiento && (
-              // R-05: solo del lado contratista; en Clientes no hay acciones de cumplimiento.
+            {(ctx.verCumplimiento || modo === "propio") && (
+              // R-05 (detalle de contratista) y ME-07 (Mi empresa); en Clientes no hay acciones de cumplimiento.
               <Link
                 href={hrefPestana(pathname, "cumplimiento")}
                 scroll={false}
@@ -185,6 +186,8 @@ function Pestana() {
   const { modo, pestana } = useContratistasContexto();
   const key = pestana.activa.key;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
+  // ME-07: cumplimiento documental de la empresa activa (el del contratista en R-05 sigue pendiente).
+  if (modo === "propio" && key === "cumplimiento") return <CumplimientoDocumental />;
   // R-04: misma lista en Contratistas y en Clientes.
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   if (modo === "lista" && key === "asignacion") return <AsignacionRequerimientos />;

@@ -86,6 +86,11 @@ export interface ContenidoPopover {
   /** Aviso rojo (motivo de rechazo, falta). */
   alerta?: string;
   acciones?: PopoverAccion[];
+  /**
+   * MX-02: pestaña "Aprobación" junto a "Generales" (solo con documento ya subido:
+   * Aceptado, Por revisar o Rechazado). Puede ser un componente que cargue sus datos.
+   */
+  aprobacion?: ReactNode;
 }
 
 export type OrdenDir = "" | "asc" | "desc";

@@ -15,6 +15,7 @@ import { abrirVisor } from "@/lib/contratistas/visor";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import { uploadDocumento } from "@/services/contratistas/documentos";
 import type { DecisionAprobacion, Documento } from "@/types/contratistas";
+import { textoResumenAprobacion, tonoResumenAprobacion } from "./AprobacionCliente";
 import { ComentariosDocumento } from "./ComentariosDocumento";
 import { ModalRevisarDocumento } from "./ModalRevisarDocumento";
 import { VersionesDocumento } from "./VersionesDocumento";
@@ -184,6 +185,12 @@ export function PanelDocumento({
             <TarjetaDocumento>
               <EncabezadoTarjeta icono={<Share2 />} titulo="Compartido con">
                 <Contador>{doc.compartido_con.length}</Contador>
+                {doc.resumen_aprobacion.total > 0 && (
+                  // MX-02: "N de M aprobaron" con el color del resumen.
+                  <span className={`ml-auto whitespace-nowrap text-xs font-semibold tabular-nums ${tonoResumenAprobacion(doc.resumen_aprobacion)}`}>
+                    {textoResumenAprobacion(doc.resumen_aprobacion)}
+                  </span>
+                )}
               </EncabezadoTarjeta>
               {doc.compartido_con.length === 0 ? (
                 <span className="text-sm text-c10-faint">No se ha compartido</span>
