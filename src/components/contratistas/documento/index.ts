@@ -6,3 +6,4 @@ export { PanelDocumento, type PanelDocumentoProps } from "./PanelDocumento";
 export { VersionesDocumento, type VersionesDocumentoProps } from "./VersionesDocumento";
 export { ComentariosDocumento } from "./ComentariosDocumento";
 export { puedeRevisar, versionActual, propietario } from "./formato";
+export { AprobacionCliente, AprobacionDeDocumento, textoResumenAprobacion, tonoResumenAprobacion } from "./AprobacionCliente";

@@ -5,6 +5,7 @@
 // Diseño: plataforma.dc.html, ecIsReq (~1852–1867), rqDetOpen (~1972), rqEdOpen (~2324)
 // y rqVals (~7154–7320). Back: CF-01-B (configuracion_sdk.py).
 import { useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,9 @@ export function RequerimientosConfig({ pestanas }: { pestanas: ReactNode }) {
   });
 
   const [q, setQ] = useState("");
-  const [detalle, setDetalle] = useState<string | null>(null);
+  // MX-05: "Ver Requerimiento" del tooltip de la matriz llega con ?rq=<id> y abre su detalle.
+  const rqUrl = useSearchParams().get("rq");
+  const [detalle, setDetalle] = useState<string | null>(rqUrl);
   const [editor, setEditor] = useState<{ r?: Requerimiento } | null>(null);
   const [eliminar, setEliminar] = useState<Requerimiento | null>(null);
   const [eliminando, setEliminando] = useState(false);

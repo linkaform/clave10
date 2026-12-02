@@ -2,7 +2,7 @@
 // F0-12 · Popover de celda: 320 px, junto a la celda, hacia arriba si abajo no
 // caben 420 px; se cierra con scroll, clic fuera o Escape. El contenido y las
 // acciones los da la pantalla (ContenidoPopover); aquí solo se dibujan.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleAlert, CircleDashed, FileText, Hourglass, Info } from "lucide-react";
 import { ESTADOS, POPOVER_ANCHO, type PosPopover } from "@/lib/contratistas/matriz";
@@ -18,6 +18,8 @@ interface Props {
 
 export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  // MX-02: Generales / Aprobación (solo si la pantalla da contenido de aprobación).
+  const [tab, setTab] = useState<"generales" | "aprobacion">("generales");
   useEffect(() => {
     // El scroll dentro del propio popover (cuando no cabe) no lo cierra.
     const cerrar = (e: Event) => {
@@ -68,6 +70,19 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
             {c.subtitulo && <span className="truncate text-xs text-[#64748B]">{c.subtitulo}</span>}
           </span>
         </div>
+
+        {c.aprobacion && (
+          <div role="tablist" className="flex gap-4 border-b border-[#F1F5F9]">
+            {(["generales", "aprobacion"] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                className={`-mb-px border-b-2 pb-2 text-[13px] transition-colors duration-150 ${
+                  tab === k ? "border-[var(--c10-acc,#2F80ED)] font-semibold text-[var(--c10-acc,#2F80ED)]" : "border-transparent font-medium text-[#64748B] hover:text-[#0F172A]"}`}>
+                {k === "generales" ? "Generales" : "Aprobación"}
+              </button>
+            ))}
+          </div>
+        )}
+        {c.aprobacion && tab === "aprobacion" ? <div className="min-w-0">{c.aprobacion}</div> : <>
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-[9px] text-[11px] font-semibold"
@@ -124,6 +139,7 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
             <Info className="mt-0.5 size-3.5 shrink-0" /><span>{c.nota}</span>
           </div>
         )}
+        </>}
 
         {!!c.acciones?.length && (
           <div className="flex flex-col gap-2 border-t border-[#F1F5F9] pt-3">
