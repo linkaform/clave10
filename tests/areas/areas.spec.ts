@@ -159,4 +159,15 @@ test.describe("areas", () => {
     // Hoy solo se refresca el listado: el detalle sigue diciendo "Desactivar".
     await expect(panel.getByRole("button", { name: "Activar", exact: true })).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-088
+  test("checks áreas solo muestra los checks de esa área", async ({ page, back }) => {
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Checks Áreas", exact: true }).click();
+
+    await expect(panel.getByText("Revisión de Bodega QA sin novedad")).toBeVisible({ timeout: 20_000 });
+    // Hoy get_all_checks no filtra por área y el front tampoco: sale el check de Recepción QA.
+    await expect(panel.getByText("Revisión de Recepción QA sin novedad")).toHaveCount(0);
+  });
 });
