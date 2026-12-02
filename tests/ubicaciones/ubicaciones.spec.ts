@@ -81,4 +81,22 @@ test.describe("ubicaciones", () => {
     await expect(modal).toBeHidden();
     await expect(page).toHaveURL(/id=rec-ubicacion-qa-2/);
   });
+
+  // TF-080
+  test("si la ubicación ya existe muestra el mensaje del back", async ({ page, back }) => {
+    const mensaje = 'Ya existe una ubicación llamada "Planta QA".';
+    await abrirUbicaciones(page, back);
+    await fallarCon(page, "create_ubicacion", "Ubicación duplicada", mensaje);
+
+    await page.getByRole("button", { name: "Nueva ubicación" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva ubicación" });
+    await modal.getByPlaceholder("Ej. Planta Monterrey").fill("Planta QA");
+    await modal.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA/ }).click();
+    await modal.getByRole("button", { name: "Crear ubicación" }).click();
+
+    await expect(page.getByText(/llamada "Planta QA"/)).toBeVisible({ timeout: 10_000 });
+    // Se queda abierto para corregir el nombre.
+    await expect(modal).toBeVisible();
+  });
 });
