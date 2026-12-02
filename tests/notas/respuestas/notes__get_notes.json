@@ -1,0 +1,40 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "nota-qa-1",
+          "folio": "900-10",
+          "created_at": "2026-12-01 10:00:00",
+          "created_by_name": "Guardia QA",
+          "note_status": "abierto",
+          "note_open_date": "2026-12-01 10:00:00",
+          "note_close_date": null,
+          "note_booth": "Caseta QA",
+          "note": "Ronda sin novedad QA",
+          "note_file": [],
+          "note_pic": [],
+          "note_comments": [{ "note_comments": "Todo en orden" }]
+        },
+        {
+          "_id": "nota-qa-2",
+          "folio": "900-11",
+          "created_at": "2026-12-01 08:00:00",
+          "created_by_name": "Guardia QA",
+          "note_status": "cerrado",
+          "note_open_date": "2026-12-01 08:00:00",
+          "note_close_date": "2026-12-01 09:00:00",
+          "note_booth": "Caseta QA",
+          "note": "Puerta norte revisada QA",
+          "note_file": [],
+          "note_pic": [],
+          "note_comments": [{ "note_comments": "Se cerró la puerta" }]
+        }
+      ],
+      "total_records": 2,
+      "total_pages": 1,
+      "actual_page": 1
+    }
+  }
+}

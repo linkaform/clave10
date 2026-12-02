@@ -1,0 +1,72 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * notas: /dashboard/notas. La lista sale de respuestas guardadas: nota 900-10
+ * abierta y 900-11 cerrada. filters.py (notas) se simula porque el candado lo
+ * bloquea por nombre. La caseta y la ubicación son las de la sesión de
+ * pruebas: se comparan contra el booth-storage de la página. Todas las
+ * escrituras se simulan.
+ */
+const RUTA = "notas";
+const CREAR = "notes.py:new_notes";
+const ACTUALIZAR = "notes.py:update_note";
+const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
+
+/** Abre la lista con las notas guardadas. */
+async function abrirNotas(page: Page, back: Back) {
+  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"]);
+  await abrir(page, RUTA);
+  await expect(page.getByRole("row").filter({ hasText: "900-10" })).toBeVisible({ timeout: 45_000 });
+}
+
+/** Fila de la nota con ese folio. */
+const fila = (page: Page, folio: string) => page.getByRole("row").filter({ hasText: folio });
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+async function fallarCon(page: Page, option: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== option) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+    });
+  });
+}
+
+/** Abre Nueva Nota y escribe la nota y el comentario. */
+async function llenarNueva(page: Page) {
+  await page.getByRole("button", { name: "Nueva Nota" }).click();
+  const modal = page.getByRole("dialog", { name: "Nueva nota" });
+  await modal.getByRole("textbox").first().fill("Ronda QA de prueba");
+  await modal.locator("textarea").fill("Sin novedad en la ronda");
+  return modal;
+}
+
+test.describe("notas", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-089
+  test("nueva nota manda la nota, el comentario, la caseta y el estatus abierto", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirNotas(page, back);
+
+    const modal = await llenarNueva(page);
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(CREAR)[0];
+    const caseta = await page.evaluate(() => JSON.parse(localStorage.getItem("booth-storage") ?? "{}").state ?? {});
+    expect(body.location).toBe(caseta.location);
+    expect(body.area).toBe(caseta.area);
+    expect(body.data_notes).toMatchObject({
+      note: "Ronda QA de prueba",
+      note_comments: ["Sin novedad en la ronda"],
+      note_booth: caseta.area,
+      note_status: "abierto",
+    });
+    await expect(modal).toBeHidden();
+  });
+});
