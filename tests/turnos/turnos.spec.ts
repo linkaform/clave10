@@ -97,7 +97,7 @@ test.describe("turnos", () => {
   });
 
   // TF-096
-  test("un usuario sin casetas configuradas ve el aviso en lugar de una pantalla en blanco", async ({ page, back }) => {
+  test("un usuario sin casetas configuradas ve el aviso en lugar de una pantalla en blanco", { tag: "@bug-1733" }, async ({ page, back }) => {
     // Si la página truena, la app reporta el error con log_client_error.
     back.simular("pase_de_acceso_use_api.py:log_client_error", { success: true, response: { data: {} } });
     // Así contesta load_shift cuando el usuario no tiene casetas: solo context, sin guard ni location.
@@ -111,7 +111,7 @@ test.describe("turnos", () => {
   });
 
   // TF-097
-  test("si el back rechaza al guardia de apoyo muestra su mensaje", async ({ page, back }) => {
+  test("si el back rechaza al guardia de apoyo muestra su mensaje", { tag: "@bug-1734" }, async ({ page, back }) => {
     await abrirTurnos(page, back, (data) => {
       data.guard.status_turn = "Turno Abierto";
       data.guard.checkin_date = "2026-12-02 08:00:00";
@@ -129,7 +129,7 @@ test.describe("turnos", () => {
   });
 
   // TF-098
-  test("seleccionar todos los guardias los manda al iniciar turno", async ({ page, back }) => {
+  test("seleccionar todos los guardias los manda al iniciar turno", { tag: "@bug-1735" }, async ({ page, back }) => {
     back.simular(INICIAR, OK);
     await abrirTurnos(page, back);
 
