@@ -209,10 +209,15 @@ const AccesosContent = () => {
 
   const exitRegisterAccess = useMutation({
     mutationFn: async () => {
-      const data = await exitRegister(area ?? "", location ?? "", passCode, "", selectedPasses);
+      // Solo los comentarios nuevos: allComments también trae las
+      // instrucciones del pase, que ya quedaron en la bitácora al entrar.
+      const data = await exitRegister(area ?? "", location ?? "", passCode, "", selectedPasses, newCommentsPase || []);
 
       if (!data.success) {
-        throw new Error(data.error?.msg?.msg || "Hubo un error en la Salida");
+        // LKFException llega como { exception: { msg: [texto] } }, igual que en el ingreso.
+        throw new Error(
+          data.error?.exception?.msg?.[0] || data.error?.msg?.msg || "Hubo un error en la Salida",
+        );
       }
 
       return data.response?.data || [];
