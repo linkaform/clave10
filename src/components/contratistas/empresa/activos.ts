@@ -2,6 +2,7 @@
 // lista, el panel y los formularios.
 import type { Activo, EstatusMantenimiento, PrioridadMantenimiento } from "@/types/contratistas";
 import type { Tono } from "@/components/contratistas/ui";
+import { celdaCsv } from "@/lib/contratistas/matriz";
 
 export const CLAVE_ACTIVOS = ["contratistas", "activos"];
 
@@ -34,9 +35,8 @@ export const inventarioTexto = (a: Pick<Activo, "inventario" | "cantidad">) =>
 /** CSV de "Exportar Activos". */
 export function csvActivos(lista: Activo[]) {
   const enc = ["Folio", "Activo", "Tipo", "Estado", "Concesionado", "Ubicación", "Área", "Asignado a", "Inventario", "Adquisición", "Costo", "Último mantenimiento"];
-  const esc = (x: unknown) => `"${String(x ?? "").replace(/"/g, '""')}"`;
   const filas = lista.map((a) => [
     a.folio, a.nombre, a.clase, a.estado, disponibilidad(a), a.ubicacion, a.area, a.asignado?.nombre, inventarioTexto(a), a.adquisicion, a.costo, a.ultimo_mantenimiento,
   ]);
-  return [enc, ...filas].map((f) => f.map(esc).join(",")).join("\n");
+  return [enc, ...filas].map((f) => f.map(celdaCsv).join(",")).join("\n");
 }
