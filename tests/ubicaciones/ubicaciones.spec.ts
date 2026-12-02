@@ -124,4 +124,35 @@ test.describe("ubicaciones", () => {
     // Hoy el hook lee response.data de la respuesta vacía y dice "error desconocido".
     await expect(page.getByText(/No se pudo actualizar el área/)).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-083
+  test("crear un área actualiza el contador de áreas del listado", async ({ page, back }) => {
+    let creada = false;
+    back.simular(CREAR_AREA, () => {
+      creada = true;
+      return OK;
+    });
+    // Mismo registro del listado; después de crear el área ya cuenta 1.
+    back.simular(CATALOGO, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "location_sdk__get_catalog_ubicaciones_formatted.json");
+      const copia = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      copia.response.data.records[0].areas_count = creada ? 1 : 0;
+      return copia;
+    });
+    const panel = await abrirAreas(page, back);
+    const fila = page.getByRole("row", { includeHidden: true }).filter({ hasText: "Planta QA" });
+    await expect(fila.getByRole("cell", { includeHidden: true }).last()).toHaveText("0");
+
+    await panel.getByRole("button", { name: "Agregar área" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva área" });
+    await modal.getByPlaceholder("Ej. Bodega Norte").fill("Andén QA");
+    await modal.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Bodega", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_AREA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_AREA)[0]).toMatchObject({ nombre: "Andén QA", ubicacion: "Planta QA", tipo_de_area: "bodega" });
+    // Hoy solo se refresca la lista de áreas del panel; el listado se queda en 0.
+    await expect(fila.getByRole("cell", { includeHidden: true }).last()).toHaveText("1", { timeout: 10_000 });
+  });
 });
