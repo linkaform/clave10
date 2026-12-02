@@ -108,7 +108,7 @@ test.describe("ubicaciones", () => {
   });
 
   // TF-081
-  test("quitar un área sin estado la marca inactiva", async ({ page, back }) => {
+  test("quitar un área sin estado la marca inactiva", { tag: "@bug-1723" }, async ({ page, back }) => {
     back.simular(ESTADO_AREA, OK);
     const panel = await abrirAreas(page, back);
 
@@ -120,7 +120,7 @@ test.describe("ubicaciones", () => {
   });
 
   // TF-082
-  test("si quitar un área falla muestra el mensaje del back", async ({ page, back }) => {
+  test("si quitar un área falla muestra el mensaje del back", { tag: "@bug-1724" }, async ({ page, back }) => {
     const mensaje = "No se pudo actualizar el área en este momento.";
     const panel = await abrirAreas(page, back);
     await fallarCon(page, "update_area_estado", "Error", mensaje);
@@ -133,7 +133,7 @@ test.describe("ubicaciones", () => {
   });
 
   // TF-083
-  test("crear un área actualiza el contador de áreas del listado", async ({ page, back }) => {
+  test("crear un área actualiza el contador de áreas del listado", { tag: "@bug-1725" }, async ({ page, back }) => {
     let creada = false;
     back.simular(CREAR_AREA, () => {
       creada = true;
