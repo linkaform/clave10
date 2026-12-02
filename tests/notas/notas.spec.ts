@@ -71,7 +71,7 @@ test.describe("notas", () => {
   });
 
   // TF-090
-  test("si el back rechaza la nota muestra su mensaje", async ({ page, back }) => {
+  test("si el back rechaza la nota muestra su mensaje", { tag: "@bug-1728" }, async ({ page, back }) => {
     await abrirNotas(page, back);
     await fallarCon(page, "new_notes", "No se encontró el empleado del usuario.");
 
@@ -99,7 +99,7 @@ test.describe("notas", () => {
   });
 
   // TF-092
-  test("el detalle de una nota cerrada no ofrece cerrarla", async ({ page, back }) => {
+  test("el detalle de una nota cerrada no ofrece cerrarla", { tag: "@bug-1729" }, async ({ page, back }) => {
     await abrirNotas(page, back);
 
     await fila(page, "900-11").locator("svg.lucide-eye").click();
@@ -110,7 +110,7 @@ test.describe("notas", () => {
   });
 
   // TF-093
-  test("editar sin comentario no agrega un comentario vacío", async ({ page, back }) => {
+  test("editar sin comentario no agrega un comentario vacío", { tag: "@bug-1730" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, OK);
     await abrirNotas(page, back);
 
