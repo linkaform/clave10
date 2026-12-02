@@ -107,4 +107,22 @@ test.describe("turnos", () => {
     // Hoy turn-status lee shift.guard.status_turn sin revisar y la página truena.
     await expect(page.getByText(/no esta configurado con Turnos|Configuraci.n Incompleta/)).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-097
+  test("si el back rechaza al guardia de apoyo muestra su mensaje", async ({ page, back }) => {
+    await abrirTurnos(page, back, (data) => {
+      data.guard.status_turn = "Turno Abierto";
+      data.guard.checkin_date = "2026-12-02 08:00:00";
+      data.booth_status = { ...data.booth_status, status: "Abierta", checkin_id: "ci-qa-1" };
+    });
+    await fallarCon(page, "update_guards", "El usuario con id [990013]. Se encuentra actualmente registrado en una caseta.");
+
+    await page.getByRole("button", { name: "Guardia Apoyo" }).click();
+    const modal = page.getByRole("dialog", { name: "Guardias" });
+    await modal.getByText("Apoyo QA Tres").click();
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    // Hoy el hook lee error.msg.msg y muestra "Hubo un error al agregar el guardia.".
+    await expect(page.getByText(/Se encuentra actualmente registrado en una caseta/)).toBeVisible({ timeout: 10_000 });
+  });
 });
