@@ -3,6 +3,8 @@
 // Cada celda es un checkbox; el del encabezado marca la columna y el de la fila
 // marca la fila. Los cambios quedan en borrador hasta Guardar Cambios.
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { Save, X } from "lucide-react";
 import { colorAvatar, iniciales } from "@/lib/contratistas/matriz";
@@ -12,11 +14,21 @@ import { BarraFlotante, BotonBarra, Casilla } from "./piezas";
 export interface FilaCasillas extends MatrizFila {
   /** Invitación aún no aceptada: se marca la fila. */
   invitacionPendiente?: boolean;
+  /** false = fila atenuada y sin edición (p. ej. contratista inactivo). */
+  editable?: boolean;
+  /** Tooltip de la fila cuando no es editable. */
+  motivoBloqueo?: string;
+}
+
+export interface ColumnaCasillas extends MatrizColumna {
+  /** Contenido del tooltip al pasar el mouse por el encabezado. */
+  tooltip?: ReactNode;
 }
 
 export interface MatrizCasillasProps {
   filas: FilaCasillas[];
-  columnas: MatrizColumna[];
+  /** Columnas visibles. Lo asignado en columnas ocultas (filtradas) se conserva. */
+  columnas: ColumnaCasillas[];
   /** Lo guardado: ids de columna marcados por fila. */
   asignadas: Record<string, string[]>;
   /** Recibe solo las filas con cambios, con su lista completa de columnas. */
@@ -55,23 +67,28 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
       return n;
     });
 
-  const ids = p.filas.map((f) => f.id);
+  // Columna y "todos" solo tocan filas editables; fila y "todos" solo columnas visibles.
+  const editables = p.filas.filter((f) => f.editable !== false);
+  const ids = editables.map((f) => f.id);
   const cols = p.columnas.map((c) => c.id);
-  const colOn = (c: string) => p.filas.filter((f) => valor(f.id).includes(c)).length;
-  const totalOn = p.filas.reduce((n, f) => n + valor(f.id).length, 0);
-  const todo = p.filas.length > 0 && totalOn === p.filas.length * cols.length;
+  const visibles = (v: string[]) => v.filter((x) => cols.includes(x)).length;
+  const conCols = (v: string[]) => [...v, ...cols.filter((c) => !v.includes(c))];
+  const sinCols = (v: string[]) => v.filter((x) => !cols.includes(x));
+  const colOn = (c: string) => editables.filter((f) => valor(f.id).includes(c)).length;
+  const totalOn = editables.reduce((n, f) => n + visibles(valor(f.id)), 0);
+  const todo = editables.length > 0 && cols.length > 0 && totalOn === editables.length * cols.length;
 
   const alternarColumna = (c: string) => {
-    const on = colOn(c) === p.filas.length;
+    const on = colOn(c) === editables.length;
     aplicar(ids, (v) => (on ? v.filter((x) => x !== c) : v.includes(c) ? v : [...v, c]));
   };
   const alternarFila = (id: string) => {
-    const on = valor(id).length === cols.length;
-    aplicar([id], () => (on ? [] : cols.slice()));
+    const on = visibles(valor(id)) === cols.length;
+    aplicar([id], (v) => (on ? sinCols(v) : conCols(v)));
   };
   const alternarCelda = (id: string, c: string) =>
     aplicar([id], (v) => (v.includes(c) ? v.filter((x) => x !== c) : [...v, c]));
-  const alternarTodo = () => aplicar(ids, () => (todo ? [] : cols.slice()));
+  const alternarTodo = () => aplicar(ids, (v) => (todo ? sinCols(v) : conCols(v)));
 
   const guardar = async () => {
     setGuardando(true);
@@ -99,22 +116,24 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
             <div style={{ minWidth: minW }}>
               <div className="grid min-h-14" style={{ gridTemplateColumns: grid }}>
                 <span className="sticky left-0 z-[2] flex items-center gap-2 whitespace-nowrap bg-[var(--c10-acc-l,#DBEAFE)] px-3 py-2 text-xs font-semibold uppercase tracking-[.05em] text-[#475569] shadow-[1px_0_0_var(--c10-acc-b,#BFDBFE)]">
-                  <Casilla tam={20} marcada={todo} mixto={!todo && totalOn > 0} titulo={todo ? "Quitar todos" : "Marcar todos"} onClick={alternarTodo} deshabilitada={!p.filas.length} />
+                  <Casilla tam={20} marcada={todo} mixto={!todo && totalOn > 0} titulo={todo ? "Quitar todos" : "Marcar todos"} onClick={alternarTodo} deshabilitada={!ids.length || !cols.length} />
                   {p.etiquetaFila}
                 </span>
                 <span className="flex items-center whitespace-nowrap px-3 py-2.5 text-xs font-semibold uppercase tracking-[.05em] text-[#475569]">Solicitados</span>
                 {p.columnas.map((c) => {
-                  const n = colOn(c.id), on = n === p.filas.length && n > 0;
+                  const n = colOn(c.id), on = n === editables.length && n > 0;
                   return (
                     <span key={c.id} className="flex min-w-0 items-center gap-2 px-3 py-2">
                       <Casilla tam={20} marcada={on} mixto={!on && n > 0} titulo={on ? `Quitar ${c.etiqueta} a todos` : `Solicitar ${c.etiqueta} a todos`}
-                        onClick={() => alternarColumna(c.id)} deshabilitada={!p.filas.length} />
-                      <span title={c.etiqueta}
-                        className="line-clamp-3 min-w-0 break-words text-xs font-semibold uppercase leading-[1.3] tracking-[.05em] text-[#475569] [text-wrap:balance]">
-                        {c.onClick
-                          ? <button type="button" onClick={c.onClick} className="text-left uppercase hover:text-[var(--c10-acc,#2F80ED)] hover:underline">{c.etiqueta}</button>
-                          : c.etiqueta}
-                      </span>
+                        onClick={() => alternarColumna(c.id)} deshabilitada={!ids.length} />
+                      <TooltipColumna contenido={c.tooltip}>
+                        <span title={c.tooltip ? undefined : c.etiqueta}
+                          className="line-clamp-3 min-w-0 break-words text-xs font-semibold uppercase leading-[1.3] tracking-[.05em] text-[#475569] [text-wrap:balance]">
+                          {c.onClick
+                            ? <button type="button" onClick={c.onClick} className="text-left uppercase hover:text-[var(--c10-acc,#2F80ED)] hover:underline">{c.etiqueta}</button>
+                            : c.etiqueta}
+                        </span>
+                      </TooltipColumna>
                     </span>
                   );
                 })}
@@ -126,13 +145,15 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
         <div className="overflow-x-auto rounded-b-xl" onScroll={(e) => { if (hdRef.current) hdRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
           <div style={{ minWidth: minW }}>
             {p.filas.map((f) => {
-              const v = valor(f.id), n = v.length, sucia = f.id in borrador;
+              const v = valor(f.id), n = visibles(v), sucia = f.id in borrador;
               const filaOn = n === cols.length && n > 0;
+              const bloqueada = f.editable === false;
               return (
                 <div key={f.id} className="grid min-h-14 items-center border-t border-[#F1F5F9] bg-white"
-                  style={{ gridTemplateColumns: grid }} title={f.invitacionPendiente ? "Invitación pendiente de aceptar" : undefined}>
+                  style={{ gridTemplateColumns: grid }}
+                  title={bloqueada ? f.motivoBloqueo : f.invitacionPendiente ? "Invitación pendiente de aceptar" : undefined}>
                   <div className="sticky left-0 z-[2] flex min-w-0 items-center gap-2 self-stretch bg-inherit px-3 py-2 shadow-[1px_0_0_#E2E8F0]">
-                    <Casilla tam={20} marcada={filaOn} mixto={!filaOn && n > 0} titulo={filaOn ? "Quitar todos" : "Solicitar todos"} onClick={() => alternarFila(f.id)} />
+                    <Casilla tam={20} marcada={filaOn} mixto={!filaOn && n > 0} titulo={filaOn ? "Quitar todos" : "Solicitar todos"} onClick={() => alternarFila(f.id)} deshabilitada={bloqueada || !cols.length} />
                     <span className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
                       style={{ background: f.invitacionPendiente ? "#94A3B8" : colorAvatar(f.id) }}>
                       {f.iniciales ?? iniciales(f.nombre)}
@@ -162,7 +183,7 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
                     const on = v.includes(c.id);
                     return (
                       <span key={c.id} className="flex items-center px-3 py-2">
-                        <Casilla tam={20} marcada={on} titulo={`${on ? "Quitar" : "Solicitar"} ${c.etiqueta}`} onClick={() => alternarCelda(f.id, c.id)} />
+                        <Casilla tam={20} marcada={on} titulo={`${on ? "Quitar" : "Solicitar"} ${c.etiqueta}`} onClick={() => alternarCelda(f.id, c.id)} deshabilitada={bloqueada} />
                       </span>
                     );
                   })}
@@ -184,5 +205,26 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
         </BarraFlotante>
       )}
     </section>
+  );
+}
+
+/** Tooltip del encabezado: abre al pasar el mouse y se queda mientras el mouse esté encima. */
+function TooltipColumna({ contenido, children }: { contenido?: ReactNode; children: ReactNode }) {
+  const [abierto, setAbierto] = useState(false);
+  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
+  if (!contenido) return <>{children}</>;
+  const entrar = () => { if (t.current) clearTimeout(t.current); setAbierto(true); };
+  const salir = () => { if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setAbierto(false), 140); };
+  return (
+    <Popover open={abierto} onOpenChange={setAbierto}>
+      <PopoverAnchor asChild>
+        <span className="min-w-0" onMouseEnter={entrar} onMouseLeave={salir} onFocus={entrar} onBlur={salir}>{children}</span>
+      </PopoverAnchor>
+      <PopoverContent side="bottom" align="center" onOpenAutoFocus={(e) => e.preventDefault()}
+        onMouseEnter={entrar} onMouseLeave={salir}
+        className="w-[300px] max-w-[calc(100vw-24px)] rounded-[14px] border-0 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,.16)]">
+        {contenido}
+      </PopoverContent>
+    </Popover>
   );
 }
