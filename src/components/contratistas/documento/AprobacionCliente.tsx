@@ -5,7 +5,9 @@
 // Ficha: lkf-claude, contratistas_mx02_aprobacion_cliente.md. Diseño: plataforma.dc.html,
 // ccRqTipApr (~2870) y su lógica APR / aprSum / aprFg (~5934). Datos: MX-02-B
 // (aprobaciones y resumen_aprobacion del documento).
+import { useQuery } from "@tanstack/react-query";
 import { Building2, CircleCheck, CircleX, Clock } from "lucide-react";
+import { getDocumento } from "@/services/contratistas/documentos";
 import type { DecisionAprobacion, Documento, ResumenAprobacion } from "@/types/contratistas";
 import { fmtFechaHora } from "./formato";
 
@@ -63,4 +65,12 @@ export function AprobacionCliente({ documento: d, conTitulo = true }: { document
       )}
     </section>
   );
+}
+
+/** Para el popover de las matrices: carga el documento completo (aprobaciones) al abrir la pestaña. */
+export function AprobacionDeDocumento({ id }: { id: string }) {
+  const q = useQuery({ queryKey: ["contratistas", "documento", id], queryFn: () => getDocumento(id) });
+  if (q.isLoading) return <span className="text-sm text-c10-meta">Cargando…</span>;
+  if (!q.data) return <span className="text-sm text-red-700">No se pudo cargar la aprobación</span>;
+  return <AprobacionCliente documento={q.data} />;
 }
