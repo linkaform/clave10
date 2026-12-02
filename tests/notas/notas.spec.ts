@@ -81,4 +81,20 @@ test.describe("notas", () => {
     // Hoy el hook lee response.data.status_code de una respuesta vacía y truena.
     await expect(page.getByText(/No se encontr. el empleado del usuario/)).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-091
+  test("cerrar nota manda el folio y el estatus cerrado", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-check").click();
+    const modal = page.getByRole("dialog", { name: "Cerrar Nota" });
+    await modal.getByRole("button", { name: "Cerrar nota" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(ACTUALIZAR)[0];
+    expect(body.folio).toBe("900-10");
+    expect(body.data_update.note_status).toBe("cerrado");
+    expect(body.data_update.note_close_date).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
 });
