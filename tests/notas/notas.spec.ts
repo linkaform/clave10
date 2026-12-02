@@ -97,4 +97,15 @@ test.describe("notas", () => {
     expect(body.data_update.note_status).toBe("cerrado");
     expect(body.data_update.note_close_date).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
+
+  // TF-092
+  test("el detalle de una nota cerrada no ofrece cerrarla", async ({ page, back }) => {
+    await abrirNotas(page, back);
+
+    await fila(page, "900-11").locator("svg.lucide-eye").click();
+    const detalle = page.getByRole("dialog", { name: "Puerta norte revisada QA" });
+    await expect(detalle.getByText("Se cerró la puerta")).toBeVisible();
+    // Hoy el botón sale siempre, aunque la nota ya esté cerrada.
+    await expect(detalle.getByRole("button", { name: "Cerrar Nota" })).toHaveCount(0);
+  });
 });
