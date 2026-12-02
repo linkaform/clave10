@@ -6,11 +6,12 @@
 // Ficha: lkf-claude, contratistas_mx01_cumplimiento_contratistas.md. Diseño:
 // plataforma.dc.html, ccTab (~2844–2911) y ccVals (~5823). Datos: ME-15 (list_cumplimiento),
 // MX-05-B (requerimientos de empresa y contratistas) y MX-03-B.
+import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bell, Eye, FileText, RotateCw } from "lucide-react";
-import { Boton, BotonIcono, Buscador, ChipKpi, EstadoVacio, Selector, tipoVacio } from "@/components/contratistas/ui";
+import { Boton, BotonIcono, Buscador, EstadoVacio, Selector, tipoVacio } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroChips, FiltrosCabecera, enLista, normal, useFiltros } from "@/components/contratistas/filtros";
 import {
   Matriz, esIncumplimiento, type ContenidoPopover, type MatrizCelda, type MatrizColumna, type MatrizFila,
@@ -120,21 +121,18 @@ export function CumplimientoContratistas() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {req && <BotonIcono titulo="Volver a la vista general" icono={<ArrowLeft />} onClick={() => setReqSel(null)} />}
-          <h2 className="m-0 truncate text-xl font-semibold tracking-[-0.02em] text-c10-title">Cumplimiento de contratistas</h2>
-          <ChipKpi n={visibles.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <CabeceraLista
+        titulo="Cumplimiento de contratistas"
+        kpi={visibles.length}
+        antes={req && <BotonIcono titulo="Volver a la vista general" icono={<ArrowLeft />} onClick={() => setReqSel(null)} />}
+      >
           <Selector
             compacto etiqueta="Ejercicio" valor={String(anio)} onCambio={(x) => setAnio(Number(x))}
             opciones={ejercicios(anioHoy).filter((a) => a <= anioHoy).map((a) => ({ valor: String(a), etiqueta: a === anioHoy ? "Este año" : `Ejercicio ${a}` }))}
           />
           <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
           <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" className="w-[240px]" />
-        </div>
-      </div>
+      </CabeceraLista>
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
         {cargando ? (

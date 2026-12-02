@@ -6,11 +6,13 @@
 // (R-06). Cada pantalla pone sus acciones (eliminar, ligar, nuevo) y su botón flotante.
 // Ficha: lkf-claude, contratistas_me03_empleados.md. Diseño: plataforma.dc.html,
 // emTab (~2620) y emplVals (~8151).
+import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useMemo, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Building2, Download, Eye, FileText, Fingerprint, HardHat, IdCard, Pencil, RotateCw, Trash2 } from "lucide-react";
 import {
-  BarraCumplimiento, BarraSeleccion, Boton, BotonBarra, BotonCopiar, BotonIcono, Buscador, ChipEstado, ChipFolio, ChipKpi, ChipTipo,
+  BarraCumplimiento, BarraSeleccion, Boton, BotonBarra, BotonCopiar, BotonIcono, Buscador, ChipEstado, ChipFolio, ChipTipo,
   ColumnaLista, DatoLista, EstadoVacio, FilaDato, Paginacion, RejillaCards, SelectorVista, Tabla, TarjetaCompacta, TarjetaLista, avisar,
   tipoVacio, useTabla, useVista,
 } from "@/components/contratistas/ui";
@@ -19,10 +21,13 @@ import { PANEL_OJO } from "@/components/contratistas/panel";
 import { Avatar, ChipMas } from "@/components/contratistas/ligar";
 import { fmtFecha } from "@/components/contratistas/documento/formato";
 import { fmtMoneda } from "@/components/contratistas/contratos/contratoEmpleados";
+import { BASE, hrefPestana } from "@/lib/contratistas/contexto";
 import { getEmpleado } from "@/services/contratistas";
 import type { Contrato, EmpleadoContratista } from "@/types/contratistas";
 import { DetalleEmpleado, type EmpleadoAbierto } from "./DetalleEmpleado";
-import { CUMPLIMIENTO, LIBRE, contratosFiltro, cumplimientoDe, descargarEmpleados, nombreContrato } from "./empleados";
+import {
+  CUMPLIMIENTO, LIBRE, contratistaDe, contratosFiltro, cumplimientoDe, descargarEmpleados, nombreContrato, type ContratistasDe,
+} from "./empleados";
 
 const Estatus = ({ e }: { e: EmpleadoContratista }) => <ChipEstado texto={e.estatus} tono={e.estatus === "Activo" ? "success" : "neutral"} />;
 const perfilesPropios = (e: EmpleadoContratista) => e.perfiles.map((p) => p.nombre);
@@ -60,6 +65,27 @@ function Copiable({ valor, etiqueta }: { valor?: string; etiqueta: string }) {
   );
 }
 
+/** Columna Contratista (R-06): iniciales, razón social que abre su detalle y RFC. */
+function Contratista({ e, c, onVer }: { e: EmpleadoContratista; c?: ContratistasDe[string]; onVer: () => void }) {
+  const nombre = c?.razon_social ?? e.empresa?.razon_social;
+  if (!nombre) return <span className="text-c10-faint">---</span>;
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <Avatar nombre={nombre} tam={32} />
+      <span className="flex min-w-0 flex-col items-start">
+        {c ? (
+          <button type="button" title="Ver contratista" onClick={onVer} {...PANEL_OJO} className="max-w-full truncate text-left font-medium text-c10-title hover:underline">
+            {nombre}
+          </button>
+        ) : (
+          <span className="max-w-full truncate font-medium text-c10-title">{nombre}</span>
+        )}
+        {c?.rfc && <span className="text-xs tabular-nums text-c10-faint">{c.rfc}</span>}
+      </span>
+    </span>
+  );
+}
+
 const Cumplimiento = ({ e, variante }: { e: EmpleadoContratista; variante?: "bloque" }) =>
   e.cumplimiento_pct == null ? <span className="text-c10-faint">Sin requerimientos</span> : <BarraCumplimiento pct={e.cumplimiento_pct} variante={variante} />;
 
@@ -82,6 +108,11 @@ export interface EmpleadosListaProps {
   /** Texto de "sin registros". */
   vacio: { titulo: string; texto: string };
   resaltados?: string[];
+  /**
+   * R-06 · Contratistas › Empleados: el contratista de cada empleado (por id de su empresa).
+   * Con esto salen la columna, el dato y el filtro Contratista.
+   */
+  contratistas?: ContratistasDe;
   /** Panel de detalle propio (ME-04 en Mi empresa); sin él, el de solo lectura. */
   detalle?: (abierto: EmpleadoAbierto | null, cerrar: () => void) => ReactNode;
   /** Botón flotante y modales de la pantalla. */
@@ -90,14 +121,22 @@ export interface EmpleadosListaProps {
 
 export function EmpleadosLista({
   clave, consulta, contrato, perfilesDe = perfilesPropios, perfilesFiltro = [], seleccion, onEditar, onEliminar, vacio: textoVacio, resaltados = [],
-  detalle, children,
+  contratistas, detalle, children,
 }: EmpleadosListaProps) {
   const conContratos = !contrato;
+  const router = useRouter();
+  const pathname = usePathname();
+  const nombreContratista = (e: EmpleadoContratista) => contratistaDe(e, contratistas)?.razon_social ?? e.empresa?.razon_social ?? "";
+  // "Ver contratista": abre su detalle (R-05) y regresa a esta pestaña.
+  const verContratista = (e: EmpleadoContratista) => {
+    const c = contratistaDe(e, contratistas);
+    if (c) router.push(`${BASE}/contratistas/${c.relacionId}?desde=${encodeURIComponent(hrefPestana(pathname, "empleados"))}`);
+  };
   const [q, setQ] = useState("");
   const [vista, setVista] = useVista(clave, "cards");
   const [abierto, setAbierto] = useState<EmpleadoAbierto | null>(null);
   const f = useFiltros(
-    { usuario: false, estatus: [] as string[], cumplimiento: [] as string[], perfil: [] as string[], contrato: [] as string[] },
+    { usuario: false, estatus: [] as string[], cumplimiento: [] as string[], perfil: [] as string[], contratista: [] as string[], contrato: [] as string[] },
     { url: conContratos },
   );
   const v = f.valores;
@@ -107,21 +146,23 @@ export function EmpleadosLista({
     () =>
       base.filter(
         (e) =>
-          coincide(q, e.nombre, e.folio, e.curp, e.rfc, e.nss, e.usuario?.username, e.centro_trabajo?.nombre, ...perfilesDe(e)) &&
+          coincide(q, e.nombre, e.folio, e.curp, e.rfc, e.nss, e.usuario?.username, e.centro_trabajo?.nombre, ...perfilesDe(e), contratistas ? nombreContratista(e) : undefined) &&
           (!v.usuario || !!e.usuario) &&
           enLista(v.estatus, e.estatus) &&
           enLista(v.cumplimiento, cumplimientoDe(e)) &&
           (!v.perfil.length || perfilesDe(e).some((p) => v.perfil.includes(p))) &&
+          (!contratistas || enLista(v.contratista, nombreContratista(e))) &&
           (!conContratos || !v.contrato.length || contratosFiltro(e).some((k) => v.contrato.includes(k))),
       ),
     [base, q, v], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  /* ---------- Filtros (orden del diseño: Usuario, Estatus, Cumplimiento, Perfil, Contrato) ---------- */
+  /* ---------- Filtros (orden del diseño: Usuario, Estatus, Cumplimiento, Perfil, Contratista, Contrato) ---------- */
 
   const cuenta = (pasa: (e: EmpleadoContratista) => boolean) => base.filter(pasa).length;
   const opcionesPerfil = unicos([...perfilesFiltro, ...base.flatMap(perfilesDe)]).map((p) => ({ valor: p, cuenta: cuenta((e) => perfilesDe(e).includes(p)) }));
   const nombresContrato = unicos(base.flatMap((e) => (e.contratos ?? []).map(nombreContrato)));
+  const opcionesContratista = unicos(base.map(nombreContratista)).map((k) => ({ valor: k, cuenta: cuenta((e) => nombreContratista(e) === k) }));
   const opcionesContrato = [LIBRE, ...nombresContrato].map((k) => ({ valor: k, cuenta: cuenta((e) => contratosFiltro(e).includes(k)) }));
   const controles = (
     <>
@@ -132,6 +173,9 @@ export function EmpleadosLista({
         <FiltroLista titulo="Perfil" placeholder="Selecciona un perfil" opciones={opcionesPerfil} valor={v.perfil} onCambio={(x) => f.poner("perfil", x)} />
       ) : (
         <FiltroChips titulo="Perfil" opciones={opcionesPerfil} valor={v.perfil} onCambio={(x) => f.poner("perfil", x)} />
+      )}
+      {contratistas && (
+        <FiltroLista titulo="Contratista" placeholder="Selecciona un contratista" opciones={opcionesContratista} valor={v.contratista} onCambio={(x) => f.poner("contratista", x)} />
       )}
       {conContratos && (
         <FiltroLista titulo="Contrato" placeholder="Selecciona un contrato" opciones={opcionesContrato} valor={v.contrato} onCambio={(x) => f.poner("contrato", x)} />
@@ -155,6 +199,12 @@ export function EmpleadosLista({
           </span>
         ),
       },
+      ...(contratistas
+        ? [{
+            id: "contratista", header: "Contratista", accessorFn: nombreContratista, meta: { minimo: 220 },
+            cell: ({ row: { original: e } }: { row: { original: EmpleadoContratista } }) => <Contratista e={e} c={contratistaDe(e, contratistas)} onVer={() => verContratista(e)} />,
+          }]
+        : []),
       { id: "cumplimiento", header: "Cumplimiento", accessorFn: (e) => e.cumplimiento_pct ?? -1, meta: { minimo: 160 }, cell: ({ row }) => <Cumplimiento e={row.original} /> },
       { id: "perfiles", header: "Perfiles", enableSorting: false, meta: { minimo: 200 }, cell: ({ row }) => <Perfiles lista={perfilesDe(row.original)} /> },
       { id: "curp", header: "CURP", accessorFn: (e) => e.curp, cell: ({ row }) => <Copiable valor={row.original.curp} etiqueta="CURP" /> },
@@ -169,7 +219,7 @@ export function EmpleadosLista({
         : []),
       { id: "estatus", header: "Estatus", accessorFn: (e) => e.estatus, cell: ({ row }) => <Estatus e={row.original} /> },
     ],
-    [contrato], // eslint-disable-line react-hooks/exhaustive-deps
+    [contrato, contratistas], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const tabla = useTabla({ datos, columnas, getId: (e) => e.id });
   const filasPagina = tabla.getRowModel().rows;
@@ -182,7 +232,7 @@ export function EmpleadosLista({
 
   const descargar = () => {
     const elegidos = tabla.getSelectedRowModel().rows.map((r) => r.original);
-    descargarEmpleados(elegidos);
+    descargarEmpleados(elegidos, contratistas);
     avisar(elegidos.length === 1 ? "Se descargó 1 registro" : `Se descargaron ${elegidos.length} registros`, "exito");
   };
 
@@ -224,17 +274,10 @@ export function EmpleadosLista({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">Empleados</h2>
-          <ChipKpi n={datos.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FiltrosCabecera angosto vista={vista} cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
-          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar empleado" className="w-[260px]" />
-          <SelectorVista vista={vista} onCambio={setVista} />
-        </div>
-      </div>
+      <CabeceraLista titulo="Empleados" kpi={datos.length} onRecargar={() => consulta.refetch()} vista={<SelectorVista vista={vista} onCambio={setVista} />}>
+        <FiltrosCabecera angosto vista={vista} cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar empleado" className="w-[260px]" />
+      </CabeceraLista>
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista={vista} tope="96px">
         <div className="flex flex-col gap-4">
@@ -269,6 +312,7 @@ export function EmpleadosLista({
                       acciones={accionesCard(e)}
                     >
                       {e.cumplimiento_pct != null && <BarraCumplimiento pct={e.cumplimiento_pct} />}
+                      {contratistas && <FilaDato icono={<Building2 />} etiqueta="Contratista">{nombreContratista(e) || undefined}</FilaDato>}
                       <FilaDato icono={<HardHat />} etiqueta="Perfiles">{perfilesDe(e).length ? <Perfiles lista={perfilesDe(e)} cuantos={1} /> : undefined}</FilaDato>
                       <FilaDato icono={<IdCard />} etiqueta="RFC" copiar={e.rfc}>{e.rfc}</FilaDato>
                       <FilaDato icono={<Fingerprint />} etiqueta="CURP" copiar={e.curp}>{e.curp}</FilaDato>
@@ -293,6 +337,7 @@ export function EmpleadosLista({
                       textoSinImagen="Sin foto" titulo={e.nombre} chips={<><Estatus e={e} />{e.folio && <ChipFolio folio={e.folio} />}</>}
                       acciones={accionesCard(e)}
                     >
+                      {contratistas && <DatoLista nombre="Contratista">{nombreContratista(e) || undefined}</DatoLista>}
                       <DatoLista nombre="Perfiles"><Perfiles lista={perfilesDe(e)} /></DatoLista>
                       <DatoLista nombre="CURP" copiar={e.curp}>{e.curp}</DatoLista>
                       <DatoLista nombre="RFC" copiar={e.rfc}>{e.rfc}</DatoLista>

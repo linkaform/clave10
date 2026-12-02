@@ -3,11 +3,12 @@
 // Ficha: lkf-claude, contratistas_mx05_asignacion.md.
 // Diseño: plataforma.dc.html, crqTab (~2809) y crqVals (~5787). Datos: MX-05-B
 // (get/save_asignacion_requerimientos). Solo existe del lado contratista.
+import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RotateCw } from "lucide-react";
-import { Boton, Buscador, ChipKpi, EstadoVacio, Paginacion, avisar, tipoVacio, useTabla } from "@/components/contratistas/ui";
+import { Boton, Buscador, EstadoVacio, Paginacion, avisar, tipoVacio, useTabla } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroChips, FiltrosCabecera, enLista, useFiltros } from "@/components/contratistas/filtros";
 import { MatrizCasillas, type ColumnaCasillas, type FilaCasillas } from "@/components/contratistas/matriz";
 import { textoAviso, textoVigencia } from "@/components/contratistas/requerimientos/requerimientos";
@@ -102,16 +103,10 @@ export function AsignacionRequerimientos() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">Asignación de requerimientos</h2>
-          <ChipKpi n={datos.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
-          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" className="w-[260px]" />
-        </div>
-      </div>
+      <CabeceraLista titulo="Asignación de requerimientos" kpi={datos.length} onRecargar={() => q0.refetch()}>
+        <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" className="w-[260px]" />
+      </CabeceraLista>
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
         {q0.isLoading ? (
