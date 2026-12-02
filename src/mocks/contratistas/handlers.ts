@@ -66,6 +66,8 @@ const db = {
   mapeos: {} as Record<string, FilaMapeoInput[]>,
   incidencias: clone(seed.INCIDENCIAS) as Record<string, IncidenciaContrato[]>,
   sesiones: clone(seed.SESIONES) as Sesion[],
+  /** ME-04: centros del empleado (configuracion_areas_y_empleados). */
+  centrosEmpleado: {} as Record<string, { nombre: string; predeterminado: boolean; permiso: "Lectura" | "Escritura"; areas: string[] }[]>,
   /** Estados fijados a mano (ccOv): id de fila -> estado y motivo. */
   manual: {} as Record<string, { estado: EstadoCumplimiento; motivo: string }>,
 };
@@ -471,11 +473,76 @@ const cargaMock = () => {
 const QR_MOCK =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
+/** Ubicaciones con ciudad y áreas (con tipo), como _emp_catalogo_centros del back. */
+const CENTROS_MOCK: { id: string; nombre: string; ciudad: string; areas: { nombre: string; tipo: string }[] }[] = [
+  ["ubi-esc", "Almacén Escobedo", "General Escobedo", [["Andén 1", "Andén"], ["Andén 2", "Andén"], ["Caseta Norte", "Caseta"], ["Patio de maniobras", "Patio"]]],
+  ["ubi-sta", "CEDIS Santa Catarina", "Santa Catarina", [["Caseta principal", "Caseta"], ["Muelle de carga", "Andén"], ["Oficinas", "Oficina"]]],
+  ["ubi-corp", "Corporativo Monterrey", "Monterrey", [["Recepción", "Oficina"], ["Piso 3", "Oficina"], ["Estacionamiento", "Patio"]]],
+  ["ubi-apo", "Planta Apodaca", "Apodaca", [["Caseta 1", "Caseta"], ["Línea de ensamble", "Producción"], ["Almacén MP", "Almacén"], ["Comedor", "Servicios"]]],
+  ["ubi-mty", "Planta Monterrey", "Monterrey", [["Caseta 1", "Caseta"], ["Caseta 2", "Caseta"], ["Nave A", "Producción"], ["Nave B", "Producción"], ["Almacén", "Almacén"], ["Comedor", "Servicios"]]],
+].map(([id, nombre, ciudad, areas]) => ({
+  id: id as string, nombre: nombre as string, ciudad: ciudad as string,
+  areas: (areas as string[][]).map(([n, t]) => ({ nombre: n, tipo: t })),
+}));
+
+/** get_centros_empleado: sin configuración, su centro_trabajo con todas las áreas. */
+const centrosEmpleado = (e: EmpleadoContratista) => {
+  const conf = db.centrosEmpleado[e.id] ??
+    (e.centro_trabajo ? [{ nombre: e.centro_trabajo.nombre, predeterminado: true, permiso: "Escritura" as const, areas: [] }] : []);
+  return {
+    centros: CENTROS_MOCK.map((c) => {
+      const x = conf.find((k) => k.nombre === c.nombre);
+      const todas = c.areas.map((a) => a.nombre);
+      return {
+        ...c, asignado: !!x, predeterminado: !!x?.predeterminado, permiso: x?.permiso ?? "Escritura",
+        areas_asignadas: x ? (x.areas.length ? todas.filter((a) => x.areas.includes(a)) : todas) : [],
+      };
+    }),
+    editable: (e.empresa?.id ?? EMPRESA_ACTIVA) === EMPRESA_ACTIVA,
+  };
+};
+
+/** Marcas IA: datos que coinciden con lo que leyó la IA en sus documentos (como _emp_ia). */
+const iaEmpleado = (e: EmpleadoContratista) => {
+  const norm = (v?: string) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const ia: Record<string, string> = {};
+  for (const d of [...db.documentos].reverse()) {
+    if (d.dueno.empleado?.id !== e.id) continue;
+    const l = d.lectura_ia as { tipo?: string; datos?: Record<string, string> } | undefined;
+    if (!l?.tipo || !l.datos) continue;
+    for (const k of ["nombre", "curp", "rfc", "nss"] as const)
+      if (!ia[k] && l.datos[k] && norm(l.datos[k]) === norm(e[k] as string | undefined)) ia[k] = l.tipo;
+  }
+  return Object.keys(ia).length ? ia : undefined;
+};
+
+/** list_nomina_empleado: quincenas de mentira para quien tiene RFC. */
+const nominaEmpleado = (e: EmpleadoContratista) => {
+  if (!e.rfc) return [];
+  const n = [...e.id].reduce((x, ch) => x + ch.charCodeAt(0), 0);
+  return Array.from({ length: 6 }, (_, i) => {
+    const mes = 11 - Math.floor(i / 2);
+    const q = i % 2 === 0 ? 2 : 1;
+    const ini = `2026-${String(mes).padStart(2, "0")}-${q === 1 ? "01" : "16"}`;
+    const fin = `2026-${String(mes).padStart(2, "0")}-${q === 1 ? "15" : "30"}`;
+    const uuid = `${(n * 7919 + i).toString(16).padStart(8, "0").slice(0, 8)}-${(1000 + i).toString(16).padStart(4, "0")}-4A1B-9C2D-${(n + i * 31).toString(16).padStart(12, "0")}`.toUpperCase();
+    return {
+      documento_id: `nom-${e.id}-${i}`,
+      archivo: { name: `CFDI_NOM_${e.rfc}_${fin}.xml`, file_url: `https://example.com/mock/CFDI_NOM_${e.rfc}_${fin}.xml` },
+      periodo: { inicio: ini, fin },
+      fecha_pago: fin,
+      folio_fiscal: uuid,
+      neto: Math.round((6000 + (n % 40) * 85 + i * 12.5) * 100) / 100,
+    };
+  });
+};
+
 /** get_empleado: lo de la lista + generales, preferencias y QR. */
 const empleadoDetalle = (e: EmpleadoContratista): EmpleadoContratista => {
   const base = empleadoOut(e);
   return {
     ...base,
+    ia: iaEmpleado(e),
     contratacion: { tipo_contrato: e.contratacion?.tipo_contrato ?? "Permanente", fecha_ingreso: e.contratacion?.fecha_ingreso ?? "2024-03-15", antiguedad: "2 años 8 meses", ...e.contratacion },
     cuenta: e.usuario ? { email: e.usuario.email, telefono: "8112345678" } : undefined,
     preferencias: {
@@ -1101,6 +1168,24 @@ const handlers: Record<string, Handler> = {
     };
   },
   list_documentos_empleado: ({ empleado_id, ...p }) => documentosEmpleado(empleado_id, p),
+  get_centros_empleado: ({ empleado_id }) => centrosEmpleado(buscar(db.empleados, empleado_id, "Empleado")),
+  update_centros_empleado: ({ empleado_id, centros }) => {
+    const e = buscar(db.empleados, empleado_id, "Empleado");
+    const lista = (centros ?? []) as { nombre: string; predeterminado: boolean; permiso: "Lectura" | "Escritura"; areas: string[] }[];
+    if (!lista.length) throw new MockError("El empleado debe tener al menos un centro de trabajo.");
+    if (lista.filter((c) => c.predeterminado).length !== 1) throw new MockError("Marca un centro de trabajo como predeterminado.");
+    const antes = new Set(centrosEmpleado(e).centros.filter((c) => c.asignado).map((c) => c.nombre));
+    if (e.vetado && lista.some((c) => !antes.has(c.nombre)))
+      throw new MockError("Un empleado vetado no se asigna a centros de trabajo nuevos.");
+    db.centrosEmpleado[e.id] = lista.map((c) => {
+      const todas = CENTROS_MOCK.find((x) => x.nombre === c.nombre)?.areas.map((a) => a.nombre) ?? [];
+      return { ...c, areas: c.areas.length === todas.length ? [] : c.areas };
+    });
+    const pred = lista.find((c) => c.predeterminado)!;
+    e.centro_trabajo = { id: CENTROS_MOCK.find((x) => x.nombre === pred.nombre)?.id ?? pred.nombre, nombre: pred.nombre };
+    return centrosEmpleado(e);
+  },
+  list_nomina_empleado: ({ empleado_id, ...p }) => paginar(nominaEmpleado(buscar(db.empleados, empleado_id, "Empleado")), p),
   list_contratos_empleado: ({ empleado_id, ...p }) => {
     const e = buscar(db.empleados, empleado_id, "Empleado");
     const filas = recalcular();

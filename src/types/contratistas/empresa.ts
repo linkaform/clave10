@@ -139,6 +139,8 @@ export interface EmpleadoContratista {
   qr_activo?: boolean;
   /** R-07: fin de la suspensión vigente (sanción sin días de acceso); solo informativo. */
   suspendido_hasta?: string | null;
+  /** Marca "IA": documento del que salió el dato (coincide con lo que leyó la IA). Solo en get_empleado. */
+  ia?: Partial<Record<"nombre" | "curp" | "rfc" | "nss", string>>;
 }
 
 export type Genero = "Femenino" | "Masculino";
@@ -186,6 +188,38 @@ export interface DocumentoEmpleadoRenglon {
     /** Motivo de rechazo o último comentario. */
     comentario?: string | null;
   } | null;
+}
+
+/** Pestaña Centros (get_centros_empleado): todos los centros de la cuenta con lo asignado. */
+export interface CentroEmpleado {
+  /** _id de la ubicación ("" si ya no existe en el catálogo). */
+  id: Id;
+  nombre: string;
+  ciudad: string;
+  areas: { nombre: string; tipo: string }[];
+  asignado: boolean;
+  /** Va primero; es el centro_trabajo del empleado. */
+  predeterminado: boolean;
+  permiso: "Lectura" | "Escritura";
+  areas_asignadas: string[];
+}
+
+/** update_centros_empleado: mínimo uno y uno predeterminado. Sin áreas (o todas) = todas sus áreas. */
+export interface CentroEmpleadoInput {
+  nombre: string;
+  predeterminado: boolean;
+  permiso: "Lectura" | "Escritura";
+  areas: string[];
+}
+
+/** Sub-pestaña Nómina (list_nomina_empleado): XML CFDI cuyo receptor es el empleado. */
+export interface NominaEmpleado {
+  documento_id: Id;
+  archivo: Archivo;
+  periodo: { inicio?: string | null; fin?: string | null };
+  fecha_pago: string;
+  folio_fiscal: string;
+  neto: number | null;
 }
 
 export interface QrEmpleado {

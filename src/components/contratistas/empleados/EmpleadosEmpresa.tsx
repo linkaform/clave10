@@ -1,7 +1,8 @@
 "use client";
 // ME-03 · Mi empresa → Empleados: la lista completa (con contratos, selección y descarga),
 // "Nuevo Empleado" (alta manual en 2 pasos o carga masiva), editar y eliminar con
-// confirmación. "Eliminar" en el back = pasar a Inactivo (no se borra).
+// confirmación. "Eliminar" en el back = pasar a Inactivo (no se borra). El detalle con
+// pestañas es ME-04 (PanelEmpleado).
 // Ficha: lkf-claude, contratistas_me03_empleados.md.
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import { CargaMasivaEmpleados } from "./CargaMasivaEmpleados";
 import { EmpleadosLista } from "./EmpleadosLista";
 import { FormularioEmpleado } from "./FormularioEmpleado";
 import { ModalNuevoEmpleado } from "./ModalNuevoEmpleado";
+import { PanelEmpleado } from "./PanelEmpleado";
 
 const CLAVE = ["contratistas", "empleados", "empresa"];
 
@@ -64,6 +66,15 @@ export function EmpleadosEmpresa() {
       resaltados={resaltados}
       onEditar={editable ? (e) => setAbierto({ m: "editar", e }) : undefined}
       onEliminar={editable ? setEliminar : undefined}
+      detalle={(abierto, cerrar) => (
+        <PanelEmpleado
+          abierto={abierto}
+          onCerrar={cerrar}
+          editable={editable}
+          onEditar={editable ? (e) => setAbierto({ m: "editar", e }) : undefined}
+          onEliminar={editable ? setEliminar : undefined}
+        />
+      )}
       vacio={{ titulo: "Sin empleados", texto: editable ? "Da de alta a tus empleados con el botón Nuevo Empleado." : "Esta empresa todavía no tiene empleados." }}
     >
       {editable && (

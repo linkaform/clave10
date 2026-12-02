@@ -13,7 +13,7 @@ import {
 } from "./altaEmpleado";
 
 /** Marca "IA" junto a la etiqueta, con el documento de origen en el tooltip. */
-const MarcaIA = ({ de }: { de?: string }) =>
+export const MarcaIA = ({ de }: { de?: string }) =>
   de ? (
     <span title={`Extraído con IA de ${de}`} className="ml-1.5 inline-flex h-[18px] items-center gap-1 rounded-full bg-c10-acc-l px-[7px] text-[10px] font-semibold normal-case tracking-normal text-c10-acc-h [&_svg]:size-2.5">
       <Sparkles />IA
