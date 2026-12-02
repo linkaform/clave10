@@ -109,7 +109,7 @@ const OptionsCell: React.FC<{
 
 		return (
 			<div className="flex space-x-0.5 items-center">
-				<ViewListBitacoraModal title="Información de visita" data={bitacora}>
+				<ViewListBitacoraModal title="" data={bitacora}>
 					<div className={iconClass(false)} title="Ver Bitacora">
 						<Eye className="w-5 h-5" />
 					</div>
