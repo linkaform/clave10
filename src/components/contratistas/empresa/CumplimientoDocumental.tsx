@@ -20,6 +20,7 @@ import {
 import type {
   CeldaDocumental, CumplimientoGenerado, ObligacionDocumental, PestanaPeriodo, PestanaVigencia,
 } from "@/types/contratistas";
+import { urlSegura } from "@/components/contratistas/sesiones/sesiones";
 import { ModalAcuse, type InicialAcuse } from "./ModalAcuse";
 import {
   CLAVE_CUMPLIMIENTO, CON_DOCUMENTO, TONO_ESTADO, celdaMotor, ejercicios, esCuatrimestral, esPeriodica, etiquetaPeriodo, periodoLargo,
@@ -298,6 +299,9 @@ function TablaVigencia({
 /* ---------- Generar cumplimiento (ZIP) ---------- */
 
 function ModalGenerado({ generado: g, onCerrar }: { generado: (CumplimientoGenerado & { titulo: string }) | null; onCerrar: () => void }) {
+  // Solo http(s): plataforma_url la captura un usuario en CF-01.
+  const zip = urlSegura(g?.archivo.file_url);
+  const plataforma = urlSegura(g?.plataforma_url);
   return (
     <Modal abierto={!!g} onCerrar={onCerrar} titulo="Cumplimiento generado" descripcion={g?.titulo} ancho={480}
       pie={<Boton onClick={onCerrar}>Listo</Boton>}>
@@ -308,7 +312,7 @@ function ModalGenerado({ generado: g, onCerrar }: { generado: (CumplimientoGener
               ? "Declaración en ceros: los archivos dicen SIN INFORMACION."
               : `Incluye ${g.contratos} ${g.contratos === 1 ? "contrato" : "contratos"} y ${g.trabajadores} ${g.trabajadores === 1 ? "trabajador" : "trabajadores"}.`}
           </p>
-          <a href={g.archivo.file_url} target="_blank" rel="noreferrer" download={g.archivo.name}
+          <a href={zip} target="_blank" rel="noreferrer" download={g.archivo.name}
             className="flex items-center gap-2.5 rounded-lg bg-c10-sunken px-3 py-2.5 text-sm font-medium text-c10-title hover:ring-1 hover:ring-c10-acc">
             <FileArchive className="size-4 shrink-0 text-c10-acc" aria-hidden />
             <span className="min-w-0 flex-1 truncate">{g.archivo.name}</span>
@@ -316,9 +320,9 @@ function ModalGenerado({ generado: g, onCerrar }: { generado: (CumplimientoGener
           </a>
           <p className="m-0 text-sm text-c10-meta">
             Súbelo en la plataforma {g.plataforma}
-            {g.plataforma_url && (
-              <> (<a href={g.plataforma_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-c10-acc hover:underline">
-                {g.plataforma_url.replace(/^https?:\/\//, "").replace(/\/$/, "")}<ExternalLink className="size-3" aria-hidden /></a>)</>
+            {plataforma && (
+              <> (<a href={plataforma} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-c10-acc hover:underline">
+                {plataforma.replace(/^https?:\/\//, "").replace(/\/$/, "")}<ExternalLink className="size-3" aria-hidden /></a>)</>
             )}
             {" "}y después sube aquí el acuse.
           </p>
@@ -343,7 +347,8 @@ function ModalDescargar({
     setBajando(true);
     try {
       const r = await descargarCumplimiento(anio, todas ? undefined : sel);
-      window.open(r.archivo.file_url, "_blank", "noopener");
+      const url = urlSegura(r.archivo.file_url);
+      if (url) window.open(url, "_blank", "noopener");
       avisar(`Se generó la descarga con ${r.documentos} ${r.documentos === 1 ? "documento" : "documentos"}`);
       onCerrar();
     } catch (e) {
