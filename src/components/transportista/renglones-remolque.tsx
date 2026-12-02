@@ -26,8 +26,8 @@ interface Props {
   sueltos: ConId[];
   onLigarSuelto: (unidadId: string, contenedorId: string) => void;
   // false = el tipo de vehículo no lleva caja (pickup, rígidos): sin renglón por default.
+  // Solo muestra el renglón vacío; caja y placas ya no son obligatorias (30 nov).
   requerido: boolean;
-  showValidation: boolean;
   // Para ordenar primero los remolques sugeridos en la galería.
   tipoVehiculo?: string;
   // false en Recolección: la unidad llega vacía y el sello se pone a la salida.
@@ -35,9 +35,8 @@ interface Props {
 }
 
 const celda = "h-9 text-sm";
-const rojo = "border-red-300 bg-red-50";
 
-export function RenglonesRemolque({ unidades, setUnidades, sueltos, onLigarSuelto, requerido, showValidation, tipoVehiculo, conSello = true }: Props) {
+export function RenglonesRemolque({ unidades, setUnidades, sueltos, onLigarSuelto, requerido, tipoVehiculo, conSello = true }: Props) {
   // minmax(0, …): sin él, un tipo largo ("Chasis portacontenedor") ensancha
   // la columna solo en su renglón y descuadra los encabezados.
   const cols = conSello
@@ -114,13 +113,13 @@ export function RenglonesRemolque({ unidades, setUnidades, sueltos, onLigarSuelt
                 tipoVehiculo={tipoVehiculo}
               />
               <Input
-                className={cn(celda, "font-mono uppercase placeholder:normal-case placeholder:font-sans", showValidation && !r?.placas.trim() && rojo)}
+                className={cn(celda, "font-mono uppercase placeholder:normal-case placeholder:font-sans")}
                 placeholder="123-AB-4"
                 value={r?.placas ?? ""}
                 onChange={(e) => editar("placas", e.target.value)}
               />
               <Input
-                className={cn(celda, showValidation && !r?.noCaja.trim() && rojo)}
+                className={celda}
                 placeholder="CAJA-001"
                 value={r?.noCaja ?? ""}
                 onChange={(e) => editar("noCaja", e.target.value)}
@@ -137,8 +136,7 @@ export function RenglonesRemolque({ unidades, setUnidades, sueltos, onLigarSuelt
                 />
               )}
               {/* Siempre se puede quitar. Si el vehículo pide caja y era la
-                  única, vuelve el renglón vacío y la validación sigue
-                  exigiéndola. */}
+                  única, vuelve el renglón vacío (opcional, no se manda). */}
               {u ? (
                 <button type="button" onClick={() => quitar(u.id)} aria-label="Quitar remolque" className="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-red-500">
                   <Trash2 className="w-4 h-4" />

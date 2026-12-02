@@ -88,14 +88,6 @@ export const faltantesCajaDeUnidad = (u: Pick<UnidadItem, "config" | "remolque">
     !u.remolque.placas.trim() && "Placas de caja",
   ].filter((v): v is string => Boolean(v));
 
-// Unidades a las que les falta algún dato de caja, como "Unidad 2 (No. de caja)"
-// — para el aviso de campos obligatorios de cada flujo.
-export const unidadesSinCaja = (list: UnidadItem[]): string[] =>
-  list.flatMap((u, i) => {
-    const faltan = faltantesCajaDeUnidad(u);
-    return faltan.length ? [`Unidad ${i + 1} (${faltan.join(", ")})`] : [];
-  });
-
 // ─── Caja rápida ──────────────────────────────────────────────────────────────
 // Captura mínima de la pestaña Carga (2610-1323): número y placas de la caja
 // arriba, y debajo —separado por "O"— el detalle por unidad. Mientras no haya
@@ -126,21 +118,31 @@ export const cajaRapidaOpcional = (tipoVehiculo?: string | null): boolean =>
 // hay (ninguna si la caja quedó vacía porque era opcional).
 // Vehículo sin caja (rígidos, pickup): los remolques capturados antes de
 // cambiar el tipo no se guardan; todo su material pasa al vehículo.
-export const soloMaterialDelVehiculo = (list: UnidadItem[]): UnidadItem[] => {
-  const materiales = list.flatMap((u) => materialesDeUnidad(u).filter((m) => m.producto));
+// Los contenedores que la IA dejó sin ligar corren la misma suerte: no se
+// guardan y su material pasa al vehículo.
+export const soloMaterialDelVehiculo = (list: UnidadItem[], sueltos: ContenedorData[] = []): UnidadItem[] => {
+  const materiales = [
+    ...list.flatMap((u) => materialesDeUnidad(u)),
+    ...sueltos.flatMap((c) => c.materiales),
+  ].filter((m) => m.producto);
   return materiales.length ? [{ ...emptyUnidad(), config: "solo_vehiculo", vehiculo: { materiales } }] : [];
 };
 
-export const unidadesARegistrar = (list: UnidadItem[], caja: CajaRapida): UnidadItem[] =>
-  list.length ? list : cajaRapidaVacia(caja) ? [] : [unidadDesdeCajaRapida(caja)];
+// Caja y placas ya no son obligatorias (decisión 30 nov): un renglón sin
+// tipo, caja, placas, sello ni material no se manda.
+const contenedorVacio = (c: ContenedorData): boolean =>
+  !c.tipo && !c.noContenedor.trim() && !c.noCaja.trim() && !c.noSello.trim()
+  && !c.materiales.some((m) => m.producto);
 
-export const faltantesCarga = (list: UnidadItem[], caja: CajaRapida, cajaOpcional = false): string[] =>
-  list.length ? unidadesSinCaja(list)
-  : cajaOpcional && cajaRapidaVacia(caja) ? []
-  : [
-    !caja.noCaja.trim() && "No. de caja",
-    !caja.placas.trim() && "Placas de caja",
-  ].filter((v): v is string => Boolean(v));
+const unidadVacia = (u: UnidadItem): boolean =>
+  u.config === "solo_vehiculo"
+    ? !u.vehiculo.materiales.some((m) => m.producto)
+    : !u.remolque.tipo && !u.remolque.noCaja.trim() && !u.remolque.placas.trim() && !u.remolque.noSello.trim()
+      && !u.remolque.materiales.some((m) => m.producto)
+      && (u.config !== "remolque_contenedor" || contenedorVacio(u.contenedor));
+
+export const unidadesARegistrar = (list: UnidadItem[], caja: CajaRapida): UnidadItem[] =>
+  list.length ? list.filter((u) => !unidadVacia(u)) : cajaRapidaVacia(caja) ? [] : [unidadDesdeCajaRapida(caja)];
 
 export function CapturaCajaRapida({
   caja,
@@ -237,7 +239,9 @@ export const serializeMaterial = (m: MaterialCarga) => ({
   volumen:       m.volumen,
 });
 
-export const serializeUnidades = (list: UnidadItem[]) => {
+// `sueltos`: contenedores que la IA no supo a qué caja ligar. Se mandan sin
+// `ref_remolque` y se ligan después en el detalle.
+export const serializeUnidades = (list: UnidadItem[], sueltos: ContenedorData[] = []) => {
   let remolqueIdx = 0;
   let contenedorIdx = 0;
   let vehiculoIdx = 0;
@@ -297,6 +301,24 @@ export const serializeUnidades = (list: UnidadItem[]) => {
         .filter((m) => m.producto)
         .forEach((m) => materiales.push({ index: m.apiIndex, ref: remolqueRef, ...serializeMaterial(m) }));
     }
+  });
+
+  sueltos.filter((c) => !contenedorVacio(c)).forEach((c) => {
+    contenedorIdx++;
+    const contenedorRef = `contenedor_${contenedorIdx}`;
+    contenedores.push({
+      index:         null,
+      ref:           contenedorRef,
+      tipo:          c.tipo,
+      no_sello:      c.noSello,
+      no_contenedor: c.noContenedor,
+      no_caja:       c.noCaja,
+      color:         c.color,
+      comentarios:   c.comentarios,
+    });
+    c.materiales
+      .filter((m) => m.producto)
+      .forEach((m) => materiales.push({ index: null, ref: contenedorRef, ...serializeMaterial(m) }));
   });
 
   return { remolques, contenedores, materiales };

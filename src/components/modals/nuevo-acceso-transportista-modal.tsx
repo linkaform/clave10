@@ -32,7 +32,6 @@ import {
   emptyMaterial,
   emptyContenedorData,
   serializeUnidades,
-  faltantesCarga,
   cajaRapidaOpcional,
   unidadesARegistrar,
   soloMaterialDelVehiculo,
@@ -567,11 +566,8 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
     !placa.trim() && (campos.tracto ? "Placa de tracto" : "Placa del vehículo"),
     !tieneFotoLicencia && "Foto de la licencia",
     !tieneMinCaracteres(ordenCompra) && "Factura / Orden de compra (mín. 4)",
-    // Las unidades "Solo vehículo" solo llevan material sin ligar: no cuentan como caja.
-    // Sin caja (rígidos, pickup) los remolques ocultos no se validan.
-    ...(campos.caja
-      ? faltantesCarga(unidades.filter((u) => u.config !== "solo_vehiculo"), cajaRapida, cajaRapidaOpcional(tipoVehiculo))
-      : []),
+    // Remolques, contenedores y su caja/placas ya no bloquean el registro
+    // (decisión 30 nov): solo los obligatorios de arriba.
   ].filter((v): v is string => Boolean(v));
 
   const registrarAcceso = () => {
@@ -580,9 +576,11 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
       toast.error(`Completa los campos obligatorios: ${camposFaltantes.join(", ")}`);
       return;
     }
-    const { remolques, contenedores, materiales } = serializeUnidades(
-      campos.caja ? unidadesARegistrar(unidades, cajaRapida) : soloMaterialDelVehiculo(unidades),
-    );
+    // Los contenedores sin ligar se mandan sin `ref_remolque`; en rígidos se
+    // descartan como los remolques y su material pasa al vehículo.
+    const { remolques, contenedores, materiales } = campos.caja
+      ? serializeUnidades(unidadesARegistrar(unidades, cajaRapida), contenedoresSueltos)
+      : serializeUnidades(soloMaterialDelVehiculo(unidades, contenedoresSueltos));
     const payload = {
       creado_desde: "acceso_web",
       tipo_operacion: tipoOperacion,
@@ -1020,7 +1018,6 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
                   sueltos={contenedoresSueltos}
                   onLigarSuelto={linkContenedorSuelto}
                   requerido={campos.caja && !cajaRapidaOpcional(tipoVehiculo)}
-                  showValidation={showValidation}
                   tipoVehiculo={tipoVehiculo}
                   conSello={tipoOperacion !== "Recolección"}
                 />
@@ -1083,10 +1080,11 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
 
         {/* ── Footer ────────────────────────────────── */}
         <div className="flex flex-col gap-2 px-6 py-4 border-t border-gray-100 bg-gray-50/80">
-          {contenedoresSueltos.length > 0 && (
+          {/* Solo aviso: los contenedores sin ligar se registran así y se ligan en el detalle. */}
+          {campos.caja && contenedoresSueltos.length > 0 && (
             <p className="text-[11px] font-medium text-violet-600 flex items-center gap-1.5">
               <Link2 className="w-3 h-3" />
-              Liga {contenedoresSueltos.length === 1 ? "el contenedor pendiente" : "los contenedores pendientes"} en la sección Remolque antes de registrar.
+              {contenedoresSueltos.length === 1 ? "Hay 1 contenedor sin ligar: se registrará así" : `Hay ${contenedoresSueltos.length} contenedores sin ligar: se registrarán así`} y se puede ligar en el detalle.
             </p>
           )}
           <div className="flex items-center gap-3">
@@ -1138,7 +1136,7 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
           })()}
           {modo === "manual" && (
             <Button
-              disabled={isPending || contenedoresSueltos.length > 0}
+              disabled={isPending}
               className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white gap-2"
               onClick={registrarAcceso}>
               {isPending ? (
