@@ -82,4 +82,17 @@ test.describe("turnos", () => {
     });
     await expect(page.getByText("Turno iniciado correctamente.")).toBeVisible();
   });
+
+  // TF-095
+  test("si el back rechaza el inicio de turno muestra su mensaje", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+    await fallarCon(page, "checkin", "El usuario no puede hacer check-in en la caseta: Caseta QA - Planta QA.");
+
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect(page.getByText(/no puede hacer check-in en la caseta/)).toBeVisible({ timeout: 10_000 });
+    // Se queda abierto para reintentar.
+    await expect(confirmacion).toBeVisible();
+  });
 });
