@@ -95,4 +95,16 @@ test.describe("turnos", () => {
     // Se queda abierto para reintentar.
     await expect(confirmacion).toBeVisible();
   });
+
+  // TF-096
+  test("un usuario sin casetas configuradas ve el aviso en lugar de una pantalla en blanco", async ({ page, back }) => {
+    // Así contesta load_shift cuando el usuario no tiene casetas: solo context, sin guard ni location.
+    await abrirTurnos(page, back, (data) => {
+      for (const llave of Object.keys(data)) delete data[llave];
+      data.context = { information: "Este usuario no esta configurado con Turnos" };
+    });
+
+    // Hoy turn-status lee shift.guard.status_turn sin revisar y la página truena.
+    await expect(page.getByText(/no esta configurado con Turnos|Configuraci.n Incompleta/)).toBeVisible({ timeout: 45_000 });
+  });
 });
