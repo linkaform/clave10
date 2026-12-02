@@ -12,6 +12,7 @@ import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contrato
 import { ActivosEmpresa } from "@/components/contratistas/empresa/ActivosEmpresa";
 import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
+import { UbicacionesEmpresa } from "@/components/contratistas/empresa/UbicacionesEmpresa";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
@@ -192,6 +193,8 @@ function Pestana() {
   if (modo === "propio" && key === "cumplimiento") return <CumplimientoDocumental />;
   // ME-08: activos de la empresa activa (los de un contratista en R-05 siguen pendientes).
   if (modo === "propio" && key === "activos") return <ActivosEmpresa />;
+  // ME-02: las pantallas de Ubicaciones y Áreas de la cuenta, dentro de Mi empresa.
+  if (modo === "propio" && key === "ubicaciones") return <UbicacionesEmpresa />;
   // R-04: misma lista en Contratistas y en Clientes.
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   if (modo === "lista" && key === "asignacion") return <AsignacionRequerimientos />;
