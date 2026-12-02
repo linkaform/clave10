@@ -69,4 +69,16 @@ test.describe("notas", () => {
     });
     await expect(modal).toBeHidden();
   });
+
+  // TF-090
+  test("si el back rechaza la nota muestra su mensaje", async ({ page, back }) => {
+    await abrirNotas(page, back);
+    await fallarCon(page, "new_notes", "No se encontró el empleado del usuario.");
+
+    const modal = await llenarNueva(page);
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    // Hoy el hook lee response.data.status_code de una respuesta vacía y truena.
+    await expect(page.getByText(/No se encontr. el empleado del usuario/)).toBeVisible({ timeout: 10_000 });
+  });
 });
