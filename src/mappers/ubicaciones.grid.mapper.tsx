@@ -31,7 +31,7 @@ export function mapUbicacionGrid(raw: NormalizedUbicacion, base: any) {
     folio: raw.folio || base.folio,
     title: nombre,
     description: ciudadEstado || domicilio || "-",
-    images: ["/sin_imagen_rondines.png"],
+    images: ["/sin_imagen.png"],
     status: "none" as any,
     badgesList: [
       {

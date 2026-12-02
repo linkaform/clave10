@@ -14,6 +14,9 @@ interface SelectionBarProps {
         selectedItems: { record_id: string; record_status: string }[],
       ) => React.ReactNode);
   selectedItems: { record_id: string; record_status: string }[];
+  /** Textos de la cuenta; por defecto "visitante(s) seleccionado(s)". */
+  singularLabel?: string;
+  pluralLabel?: string;
 }
 
 export function SelectionBar({
@@ -23,6 +26,8 @@ export function SelectionBar({
   onSelectAll,
   selectionActions,
   selectedItems,
+  singularLabel = "visitante seleccionado",
+  pluralLabel = "visitantes seleccionados",
 }: SelectionBarProps) {
   if (selectedCount === 0) return null;
 
@@ -34,9 +39,7 @@ export function SelectionBar({
             <CheckCircle2 className="h-5 w-5 text-white fill-white/20" />
             <span className="text-sm font-bold text-white whitespace-nowrap tracking-wide">
               {selectedCount}{" "}
-              {selectedCount === 1
-                ? "visitante seleccionado"
-                : "visitantes seleccionados"}
+              {selectedCount === 1 ? singularLabel : pluralLabel}
             </span>
           </div>
 

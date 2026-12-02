@@ -3,7 +3,7 @@ import { CalendarDays, MapPin, Package, User, Truck, Archive } from "lucide-reac
 export function mapPaqueteriaGrid(raw: any, base: any) {
   const images = Array.isArray(raw?.fotografia_paqueteria) && raw.fotografia_paqueteria.length > 0
     ? raw.fotografia_paqueteria.map((f: any) => f.file_url).filter(Boolean)
-    : ["/sin_imagen_rondines.png"];
+    : ["/sin_imagen.png"];
 
   const isEntregado = raw?.estatus_paqueteria?.toLowerCase() === "entregado";
 

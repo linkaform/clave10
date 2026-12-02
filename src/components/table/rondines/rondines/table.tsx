@@ -23,6 +23,7 @@ import OutSelectedItemsButton from "@/components/Bitacoras/OutSelectedItemsButto
 import { ListRecord, PhotoRecord } from "@/types/bitacoras";
 import { formatListRecord, formatPhotoRecord } from "@/utils/formatRecords";
 import { RondinPanel } from "@/components/Bitacoras/Rondines/panel/RondinPanel";
+import { ImprimirRondinButton } from "@/components/Bitacoras/Rondines/panel/ImprimirRondinButton";
 import { useGetListRondines } from "@/hooks/Rondines/useGetListRecorridos";
 import { getRondinesColumns } from "./rondines-columnas";
 import { mapRondinBitacoraList } from "@/mappers/rondin.bitacora.list.mapper";
@@ -379,6 +380,7 @@ const RondinesTable: React.FC<RondinesTableProps> = ({
         record={rondinSeleccionado as any}
         open={modalVerAbierto}
         onOpenChange={setModalVerAbierto}
+        action={<ImprimirRondinButton rondin={rondinSeleccionado as any} />}
         mapData={
           rondinSeleccionado?.rawData?.map_data ??
           rondinSeleccionado?.areas?.flatMap((a: any) =>

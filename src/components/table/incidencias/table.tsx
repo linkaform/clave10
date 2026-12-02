@@ -206,11 +206,7 @@ const IncidenciasTable: React.FC<ListProps> = ({
         incidencia={memoizedData.find((b: any) => b._id === incidenciaSeleccionada?._id) ?? incidenciaSeleccionada}
         open={modalVerAbierto}
         onOpenChange={setModalVerAbierto}
-        modoTabla={viewMode === "table"}
-        onEditar={(incidencia) => {
-          setModalVerAbierto(false);
-          handleEditar(incidencia);
-        }}
+        onEditar={(incidencia) => handleEditar(incidencia)}
         onImprimir={(incidencia) => descargarPdfIncidencia(incidencia)}
         onEliminar={canDelete ? (incidencia) => {
           setModalVerAbierto(false);

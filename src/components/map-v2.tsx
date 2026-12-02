@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useMemo, useId } from "react";
 import {
   MapContainer,
   Marker,
+  CircleMarker,
   Polyline,
   TileLayer,
   Tooltip,
@@ -29,8 +30,8 @@ interface RecordData {
   [key: string]: any;
 }
 
-type Punto = { lat: number; lng: number; nombre?: string; foto?: string };
-type MapaRutasProps = { map_data: MapItem[] ,areas?: any[];};
+type Punto = { id: string | number; lat: number; lng: number; nombre?: string; foto?: string };
+type MapaRutasProps = { map_data: MapItem[] ,areas?: any[]; spread?: boolean; numbered?: boolean; onMarkerClick?: (id: string | number) => void };
 
 const overlap = (rect1: DOMRect, rect2: DOMRect): boolean =>
   !(rect1.right < rect2.left || rect1.left > rect2.right ||
@@ -103,7 +104,114 @@ const CtrlWheelZoom = () => {
   return null;
 };
 
-const MapView = ({ map_data }: MapaRutasProps) => {
+// Encuadra TODOS los puntos y reencuadra cuando el contenedor cambia de tamaño
+// (el panel lateral se anima/redimensiona despues de montar el mapa).
+const FitBounds = ({ points }: { points: [number, number][] }) => {
+  const map = useMap();
+  useEffect(() => {
+    const fit = () => {
+      map.invalidateSize();
+      const bounds = latLngBounds(points);
+      if (!bounds.isValid()) return;
+      if (points.length === 1) map.setView(points[0], 17);
+      else map.fitBounds(bounds, { padding: [40, 40], maxZoom: 19 });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map, points]);
+  return null;
+};
+
+// Puntos que quedan a menos de SPREAD_PX pixeles (p. ej. varios checks hechos en el
+// mismo lugar) se abren en abanico alrededor de su posicion real, para que todos se
+// vean. Se recalcula con el zoom: al acercarse se separan solos y el abanico se quita.
+const SPREAD_PX = 40;
+function useSpreadPositions(points: [number, number][], enabled: boolean) {
+  const map = useMap();
+  const [zoom, setZoom] = React.useState(map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  return useMemo(() => {
+    const out = points.map((p) => ({ real: p, shown: p, moved: false }));
+    if (!enabled) return out;
+    const px = points.map((p) => map.project(p, zoom));
+    const groups: number[][] = [];
+    px.forEach((pt, i) => {
+      const g = groups.find((members) => px[members[0]].distanceTo(pt) < SPREAD_PX);
+      if (g) g.push(i);
+      else groups.push([i]);
+    });
+    groups.forEach((members) => {
+      if (members.length < 2) return;
+      const center = px[members[0]];
+      const radius = 30 + 5 * members.length;
+      members.forEach((idx, k) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * k) / members.length;
+        const pt = L.point(center.x + radius * Math.cos(angle), center.y + radius * Math.sin(angle));
+        out[idx] = { real: points[idx], shown: (() => { const ll = map.unproject(pt, zoom); return [ll.lat, ll.lng] as [number, number]; })(), moved: true };
+      });
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, enabled, zoom, map]);
+}
+
+// Marcadores + ruta; vive dentro del MapContainer para poder leer el zoom.
+const RouteLayer = ({
+  records,
+  instanceId,
+  spread,
+  numbered,
+  getIcon,
+  onMarkerClick,
+}: {
+  records: RecordData[];
+  instanceId: string;
+  spread: boolean;
+  numbered: boolean;
+  getIcon: (foto?: string, n?: number) => L.DivIcon;
+  onMarkerClick?: (id: string | number) => void;
+}) => {
+  const pts = useMemo(() => records.map((r) => r.geolocation as [number, number]), [records]);
+  const spreadPts = useSpreadPositions(pts, spread);
+  return (
+    <>
+      <Polyline positions={spreadPts.map((p) => p.shown)} color="green" />
+      {spreadPts.map((p, i) =>
+        p.moved ? (
+          <React.Fragment key={`lead_${i}`}>
+            <Polyline positions={[p.real, p.shown]} color="#64748b" weight={1} dashArray="3 4" />
+            <CircleMarker center={p.real} radius={3} pathOptions={{ color: "#fff", weight: 1, fillColor: "#475569", fillOpacity: 1 }} />
+          </React.Fragment>
+        ) : null,
+      )}
+      {records.map((obj, i) => (
+        <Marker
+          key={`${instanceId}_${obj.id}`}
+          position={spreadPts[i].shown}
+          icon={getIcon((obj as any).foto, numbered ? i + 1 : undefined)}
+          eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); onMarkerClick?.((obj as any).areaId); } }}
+        >
+          <Tooltip
+            direction="right"
+            offset={[8, -22]}
+            className={`myTooltip myTooltip-${instanceId}`}
+            interactive={false}
+          >
+            <div className="tooltip-div" style={{ pointerEvents: "none" }}>
+              <span className="toltip-data text-xs font-medium whitespace-nowrap">
+                {numbered ? `${i + 1}. ` : ""}{obj.folio}
+              </span>
+            </div>
+          </Tooltip>
+        </Marker>
+      ))}
+    </>
+  );
+};
+
+const MapView = ({ map_data, spread = false, numbered = false, onMarkerClick }: MapaRutasProps) => {
   const user = useAuthStore();
   const instanceId = useId().replace(/:/g, "_");
   const mapKey = useMemo(
@@ -121,6 +229,7 @@ const puntos = useMemo<Punto[]>(() =>
       item.geolocation_area.longitude !== 0
     )
     .map(item => ({
+      id: item.id,
       nombre: item.nombre_area,
       lat: item.geolocation_area!.latitude,
       lng: item.geolocation_area!.longitude,
@@ -147,6 +256,7 @@ const puntos = useMemo<Punto[]>(() =>
 
   const records: RecordData[] = puntos.map((p, index) => ({
     id: index + 1,
+    areaId: p.id,
     folio: p.nombre ?? `Área ${index + 1}`,
     form_name: p.nombre ?? "",
     user_name: "",
@@ -155,17 +265,14 @@ const puntos = useMemo<Punto[]>(() =>
     foto: p.foto || "",
   }));
 
-  const setZoom = (map: any) => {
-    const bounds = latLngBounds([]);
-    records.forEach(r => { if (r.geolocation) bounds.extend(r.geolocation); });
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
-  };
-
-  const getIcon = (foto?: string) => {
+  const getIcon = (foto?: string, n?: number) => {
+    const badge = n
+      ? `<div style="position:absolute;top:-8px;left:-8px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#2563eb;color:#fff;font:700 11px/16px sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);">${n}</div>`
+      : "";
     if (foto) {
       return L.divIcon({
         className: "",
-        html: `<div style="
+        html: `<div style="position:relative;width:44px;height:44px;pointer-events:none;"><div style="
           width: 44px;
           height: 44px;
           border-radius: 10px;
@@ -173,13 +280,14 @@ const puntos = useMemo<Punto[]>(() =>
           border: 2.5px solid white;
           box-shadow: 0 3px 8px rgba(0,0,0,0.25);
           pointer-events: none;
+          box-sizing: border-box;
         ">
           <img 
-            src="${foto}" 
+            src="${foto}" onerror="this.onerror=null;this.src='/sin_imagen.png'"
             style="width:100%; height:100%; object-fit:cover; pointer-events:none;"
             draggable="false"
           />
-        </div>`,
+        </div>${badge}</div>`,
         iconSize: [44, 44],
         iconAnchor: [22, 44],
         popupAnchor: [0, -44],
@@ -195,13 +303,14 @@ const puntos = useMemo<Punto[]>(() =>
         border: 2.5px solid white;
         box-shadow: 0 3px 8px rgba(0,0,0,0.25);
         pointer-events: none;
-      "></div>`,
+        color:#fff;font:700 12px/27px sans-serif;text-align:center;
+      ">${n ?? ""}</div>`,
       iconSize: [32, 32],
       iconAnchor: [16, 16],
     });
   };
 
-  const linePositions: [number, number][] = puntos.map(p => [p.lat, p.lng]);
+  const linePositions = useMemo<[number, number][]>(() => puntos.map(p => [p.lat, p.lng]), [puntos]);
 
   return (
     <article key={mapKey} style={{ height: "100%", width: "100%" }}>
@@ -211,7 +320,6 @@ const puntos = useMemo<Punto[]>(() =>
         ref={mapRef}
         maxZoom={22}
         scrollWheelZoom={false}
-        whenReady={() => { if (mapRef.current) setZoom(mapRef.current); }}
         style={{ height: "100%", width: "100%" }}
       >
         <TileLayer
@@ -220,31 +328,10 @@ const puntos = useMemo<Punto[]>(() =>
           maxZoom={22}        
           maxNativeZoom={19} 
         />
-        <Polyline positions={linePositions} color="green" />
+        <FitBounds points={linePositions} />
         <CtrlWheelZoom />
         <MyComponent prefix={instanceId} />
-        {records.map((obj) => (
-          <Marker
-            key={`${instanceId}_${obj.id}`}
-            position={obj.geolocation!}
-            icon={getIcon(obj.foto)}
-            eventHandlers={{
-              click: (e) => { e.originalEvent.stopPropagation(); },
-            }}>
-          <Tooltip
-              direction="right"
-              offset={[8, -22]}
-              className={`myTooltip myTooltip-${instanceId}`}
-              interactive={false}
-            >
-              <div className="tooltip-div" style={{ pointerEvents: "none" }}>
-                <span className="toltip-data text-xs font-medium whitespace-nowrap">
-                  {obj.folio}
-                </span>
-              </div>
-            </Tooltip>
-          </Marker>
-        ))}
+        <RouteLayer records={records} instanceId={instanceId} spread={spread} numbered={numbered} getIcon={getIcon} onMarkerClick={onMarkerClick} />
       </MapContainer>
     </article>
   );

@@ -16,7 +16,7 @@ const getStatusConfig = (estatus: string) => {
 export function mapArticuloPerdidoGrid(raw: any, base: any) {
   const images = Array.isArray(raw?.foto_perdido) && raw.foto_perdido.length > 0
     ? raw.foto_perdido.map((f: any) => f.file_url).filter(Boolean)
-    : ["/sin_imagen_rondines.png"];
+    : ["/sin_imagen.png"];
 
   const statusConfig = getStatusConfig(raw?.estatus_perdido);
   const entregador = raw?.quien_entrega === "interno"

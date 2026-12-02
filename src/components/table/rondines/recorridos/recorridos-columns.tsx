@@ -1,5 +1,7 @@
   import { AddRondinModal } from "@/components/modals/add-rondin";
   import { ColumnDef } from "@tanstack/react-table";
+  import { Checkbox } from "@/components/ui/checkbox";
+  import { MAX_BORRADO_LOTE } from "@/hooks/Rondines/useEliminarRondinesLote";
   import { Eye, Pencil, Trash, Play, Pause } from "lucide-react";
 
   export interface Recorrido {
@@ -72,11 +74,53 @@
     return "responsable_en_turno";
   };
 
+  const RECURRENCIA_LABEL: Record<string, string> = {
+    diario: "Por Día",
+    semana: "Semanal",
+    mes: "Mensual",
+    configurable: "Configurable",
+  };
+
   export const getRecorridosColumns = (
     onEliminarClick: (rondin: Recorrido) => void,
     handleVerRondin: (rondin: Recorrido) => void,
     handlePlayPause?: (rondin: Recorrido, paused: boolean) => void
   ): ColumnDef<Recorrido>[] => [
+    {
+      id: "select",
+      header: ({ table }) => {
+        const filas = table.getRowModel().rows;
+        const tope = filas.slice(0, MAX_BORRADO_LOTE);
+        const seleccionadas = table.getSelectedRowModel().rows.length;
+        const todas = tope.length > 0 && seleccionadas === tope.length;
+        return (
+          <Checkbox
+            checked={todas || (seleccionadas > 0 && "indeterminate")}
+            onCheckedChange={(value) =>
+              table.setRowSelection(
+                value ? Object.fromEntries(tope.map((r) => [r.id, true])) : {},
+              )
+            }
+            aria-label="Seleccionar todos"
+            title={filas.length > MAX_BORRADO_LOTE ? `Máximo ${MAX_BORRADO_LOTE} a la vez` : "Seleccionar todos"}
+          />
+        );
+      },
+      cell: ({ row, table }) => {
+        const tope = table.getSelectedRowModel().rows.length >= MAX_BORRADO_LOTE;
+        return (
+          <Checkbox
+            checked={row.getIsSelected()}
+            disabled={!row.getIsSelected() && tope}
+            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            aria-label="Seleccionar recorrido"
+            title={!row.getIsSelected() && tope ? `Máximo ${MAX_BORRADO_LOTE} a la vez` : undefined}
+          />
+        );
+      },
+      enableSorting: false,
+      enableHiding: false,
+    },
     {
       id: "options",
       header: "Opciones",
@@ -165,21 +209,20 @@
       enableSorting: true,
     },
     {
-      accessorKey: "sucede_recurrencia",
+      // Es la misma recurrencia que se ve en el detalle (se_repite_cada).
+      // "sucede_recurrencia" es solo el detalle interno (dia_de_la_semana, dia_del_mes).
+      accessorKey: "se_repite_cada",
       header: "Recurrencia",
       cell: ({ row }) => {
-        const valor = row.getValue("sucede_recurrencia");
-        const arr = Array.isArray(valor) ? valor : valor ? [valor] : [];
+        const valor = row.original.se_repite_cada;
         return (
           <div className="flex flex-wrap gap-1">
-            {arr.length === 0 ? (
+            {!valor ? (
               <span className="text-slate-400">—</span>
             ) : (
-              arr.map((item: string, i: number) => (
-                <span key={i} className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-medium border border-blue-100 capitalize">
-                  {item?.replace(/_/g, " ")}
-                </span>
-              ))
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-xs font-medium border border-blue-100">
+                {RECURRENCIA_LABEL[valor] ?? valor.replace(/_/g, " ")}
+              </span>
             )}
           </div>
         );

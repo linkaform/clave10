@@ -38,7 +38,7 @@ export function mapArticuloConcesionadoList(raw: any, base: any) {
 
   // Primero imagen_equipo_concesion, luego evidencia_prestamo
   const images = [...imagenesEquipo, ...imagenesEvidencia];
-  const finalImages = images.length > 0 ? images : ["/sin_imagen_rondines.png"];
+  const finalImages = images.length > 0 ? images : ["/sin_imagen.png"];
 
   const statusConfig = getStatusConfig(raw?.status_concesion);
   const persona = raw?.persona_nombre_concesion || raw?.persona_nombre_otro || "Sin nombre";

@@ -8,7 +8,7 @@ export function mapFallaList(raw: any, base: any) {
   const images =
     Array.isArray(raw?.falla_evidencia) && raw.falla_evidencia.length > 0
       ? raw.falla_evidencia.map((e: any) => e.file_url).filter(Boolean)
-      : ["/sin_imagen_rondines.png"];
+      : ["/sin_imagen.png"];
 
   const fallaNombre = raw?.falla || "Sin falla";
 

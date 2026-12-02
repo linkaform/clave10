@@ -4,7 +4,7 @@ import { NormalizedArea } from "@/lib/areas";
 export function mapAreaGrid(raw: NormalizedArea, base: any) {
   const { nombre, ubicacion, tipo, estado, disponibilidad, tagId, foto } = raw;
 
-  const images = foto ? [foto] : ["/sin_imagen_rondines.png"];
+  const images = foto ? [foto] : ["/sin_imagen.png"];
   const esDisponible = disponibilidad.toLowerCase() === "disponible";
   const esActiva = estado.toLowerCase() === "activa";
   const capitalizar = (texto: string) => (texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : texto);
