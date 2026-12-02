@@ -1,0 +1,85 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * turnos: /dashboard/turnos (Inicio/Cierre). No hay preproducción: el turno
+ * sale de respuestas guardadas y nunca se abre ni se cierra uno real. La
+ * caseta es "Caseta QA" de "Planta QA" (también en booth-storage), con los
+ * guardias "Apoyo QA Uno" y "Apoyo QA Dos" y los roles Guardia y Rondinero
+ * del usuario. Sin cámara en el navegador, la foto se salta con "Continuar
+ * sin foto". Todas las escrituras se simulan.
+ */
+const RUTA = "turnos";
+const CASETA = "Caseta QA";
+const UBICACION = "Planta QA";
+const INICIAR = "script_turnos.py:checkin";
+const OK = { success: true, response: { data: { status_code: 201, json: { id: "ci-qa-1" }, registro_de_asistencia: "Correcto" } } };
+
+/**
+ * Simula las lecturas y abre la pantalla. `turno` cambia la copia de load_shift
+ * (p. ej. para dejar el turno abierto).
+ */
+async function abrirTurnos(page: Page, back: Back, turno?: (data: any) => void) {
+  back.simularDesde(RUTA, ["script_turnos__load_shift", "script_turnos__guardias_de_apoyo", "pase_de_acceso__catalogos_pase_location"], {
+    script_turnos__load_shift: turno ?? (() => {}),
+  });
+  await page.addInitScript(
+    ({ area, location }) => {
+      localStorage.setItem("booth-storage", JSON.stringify({ state: { area, location, extra_locations: [] }, version: 0 }));
+      localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [location] }, version: 0 }));
+    },
+    { area: CASETA, location: UBICACION },
+  );
+  await abrir(page, RUTA);
+}
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+async function fallarCon(page: Page, option: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== option) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { title: "Advertencia", msg: [mensaje] } } }),
+    });
+  });
+}
+
+/** Iniciar Turno → elige el rol Guardia → salta la foto → regresa el modal de confirmación. */
+async function iniciarTurno(page: Page) {
+  await page.getByRole("button", { name: "Iniciar Turno" }).click();
+  const foto = page.getByRole("dialog", { name: "Tomar Fotografía" });
+  await foto.getByRole("combobox").fill("Guardia");
+  await page.keyboard.press("Enter");
+  await foto.getByRole("button", { name: "Continuar sin foto" }).click();
+  const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
+  await expect(confirmacion.getByText(/Desea iniciar el turno/)).toBeVisible();
+  return confirmacion;
+}
+
+test.describe("turnos", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-094
+  test("iniciar turno manda la caseta, la ubicación, los guardias y los roles", async ({ page, back }) => {
+    back.simular(INICIAR, OK);
+    await abrirTurnos(page, back);
+
+    await page.getByRole("row").filter({ hasText: "Apoyo QA Uno" }).getByRole("checkbox", { name: "Select row" }).click();
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INICIAR)[0]).toMatchObject({
+      area: CASETA,
+      location: UBICACION,
+      employee_list: [{ user_id: 990011, name: "Apoyo QA Uno" }],
+      fotografia: [],
+      roles: ["Guardia"],
+      option: "checkin",
+      script_name: "script_turnos.py",
+    });
+    await expect(page.getByText("Turno iniciado correctamente.")).toBeVisible();
+  });
+});
