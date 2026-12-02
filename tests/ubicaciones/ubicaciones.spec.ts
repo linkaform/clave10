@@ -18,8 +18,8 @@ const CREAR_AREA = "update_area_sdk.py:create_area";
 const ESTADO_AREA = "rondines_sdk.py:update_area_estado";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
-/** Simula las lecturas de la sección y abre la ruta (con o sin ?id). */
-async function abrirUbicaciones(page: Page, back: Back, ruta = RUTA) {
+/** Simula las lecturas de la sección: listado, detalle, contactos y áreas. */
+function simularLecturas(back: Back) {
   back.simularDesde(RUTA, [
     "location_sdk__get_catalog_ubicaciones_formatted",
     "location_sdk__get_ubicacion_by_id",
@@ -29,15 +29,22 @@ async function abrirUbicaciones(page: Page, back: Back, ruta = RUTA) {
     "rondines_sdk__get_catalog_areas_formatted",
     "rondines_sdk__filters_areas",
   ]);
-  await abrir(page, ruta);
+}
+
+/** Abre el listado. */
+async function abrirUbicaciones(page: Page, back: Back) {
+  simularLecturas(back);
+  await abrir(page, RUTA);
   await expect(page.getByRole("button", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
 }
 
-/** Abre el panel de "Planta QA" en la pestaña Áreas. */
+/** Abre directo el panel de "Planta QA" (?id=) en la pestaña Áreas. */
 async function abrirAreas(page: Page, back: Back) {
-  await abrirUbicaciones(page, back, `${RUTA}?id=rec-ubicacion-qa-1`);
+  simularLecturas(back);
+  await abrir(page, `${RUTA}?id=rec-ubicacion-qa-1`);
+  // El panel es modal: el resto de la página (botón "Nueva ubicación" incluido) queda oculto.
   const panel = page.getByRole("dialog", { name: "Detalle de la ubicación" });
-  await expect(panel.getByText("Planta QA").first()).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByRole("heading", { name: "Planta QA" })).toBeVisible({ timeout: 45_000 });
   await panel.getByRole("button", { name: "Áreas", exact: true }).click();
   await expect(panel.getByText("Bodega QA")).toBeVisible();
   return panel;
