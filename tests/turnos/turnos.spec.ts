@@ -125,4 +125,21 @@ test.describe("turnos", () => {
     // Hoy el hook lee error.msg.msg y muestra "Hubo un error al agregar el guardia.".
     await expect(page.getByText(/Se encuentra actualmente registrado en una caseta/)).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-098
+  test("seleccionar todos los guardias los manda al iniciar turno", async ({ page, back }) => {
+    back.simular(INICIAR, OK);
+    await abrirTurnos(page, back);
+
+    await page.getByRole("checkbox", { name: "Select all" }).click();
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy "Select all" marca las filas pero no las agrega: employee_list va vacío.
+    expect(back.llamadas(INICIAR)[0].employee_list).toEqual([
+      { user_id: 990011, name: "Apoyo QA Uno" },
+      { user_id: 990012, name: "Apoyo QA Dos" },
+    ]);
+  });
 });
