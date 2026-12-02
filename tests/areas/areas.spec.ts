@@ -139,4 +139,24 @@ test.describe("areas", () => {
       script_name: "update_area_sdk.py",
     });
   });
+
+  // TF-087
+  test("desactivar desde el detalle actualiza el detalle", async ({ page, back }) => {
+    back.simular(ESTADO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // Después de desactivar, el back ya regresa el área inactiva.
+    back.simular(DETALLE, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "rondines_sdk__get_area_by_id.json");
+      const json = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      if (back.llamadas(ESTADO).length) json.response.data.area_state = "inactiva";
+      return json;
+    });
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Desactivar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(ESTADO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ESTADO)[0]).toMatchObject({ record_id: "rec-area-qa-1", estado: "inactiva" });
+    // Hoy solo se refresca el listado: el detalle sigue diciendo "Desactivar".
+    await expect(panel.getByRole("button", { name: "Activar", exact: true })).toBeVisible({ timeout: 10_000 });
+  });
 });
