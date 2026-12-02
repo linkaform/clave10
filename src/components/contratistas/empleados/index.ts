@@ -3,4 +3,5 @@
 export { DetalleEmpleado, type EmpleadoAbierto } from "./DetalleEmpleado";
 export { EmpleadosEmpresa } from "./EmpleadosEmpresa";
 export { EmpleadosLista, type EmpleadosListaProps } from "./EmpleadosLista";
+export { PanelEmpleado } from "./PanelEmpleado";
 export { CUMPLIMIENTO, LIBRE, csvEmpleados, cumplimientoDe, descargarEmpleados } from "./empleados";

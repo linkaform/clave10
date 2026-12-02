@@ -20,6 +20,9 @@ import { cn } from "@/lib/utils";
 import { Boton, BotonIcono } from "@/components/contratistas/ui/Boton";
 import { useAcentoPortal } from "@/components/contratistas/ui/acento";
 
+/** Paneles abiertos, en orden: el último es el de arriba. */
+const PILA: symbol[] = [];
+
 /** Ancho único para todos los paneles, como en el diseño (tdW). */
 const CLAVE_ANCHO = "c10-detail-w";
 const MIN = 480;
@@ -58,12 +61,16 @@ export interface TabPanel {
   etiqueta: string;
   /** Contador junto a la etiqueta (Documentos 3). */
   cuenta?: number;
+  /** Contador en rojo: hay pendientes (Documentos, Sanciones). */
+  alerta?: boolean;
 }
 
 export interface PanelDetalleProps {
   abierto: boolean;
   onCerrar: () => void;
   titulo: ReactNode;
+  /** Foto o iniciales a la izquierda del título (detalle del empleado). */
+  avatar?: ReactNode;
   /** Folio, estatus, versión… debajo del título. */
   chips?: ReactNode;
   /** Botones de ícono del registro (abrir, descargar, eliminar). Van antes del cerrar, separados por una línea. */
@@ -99,7 +106,7 @@ export interface PanelDetalleProps {
 }
 
 export function PanelDetalle({
-  abierto, onCerrar, titulo, chips, acciones, tabs, tab, onTab, accionPrincipal, sinPie, enTabla, etiqueta,
+  abierto, onCerrar, titulo, avatar, chips, acciones, tabs, tab, onTab, accionPrincipal, sinPie, enTabla, etiqueta,
   onRenombrar, cargando, esqueleto = "datos", soloLectura, children,
 }: PanelDetalleProps) {
   if (soloLectura) {
@@ -140,11 +147,15 @@ export function PanelDetalle({
 
   useEffect(() => {
     if (!abierto) return;
+    // Paneles encimados (el documento sobre el empleado, ME-04): Esc cierra solo el de arriba.
+    const yo = Symbol();
+    PILA.push(yo);
     // Esc cierra, salvo que haya un modal abierto encima (ese se cierra primero). Va en
     // document con captura: corre antes que Radix (que cerraría el modal y ya no se vería
     // abierto) y después del Selector, que en window detiene el Esc de su menú.
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector('[role=dialog][data-state=open],[role=alertdialog][data-state=open]')) return;
+      if (e.key !== "Escape" || PILA[PILA.length - 1] !== yo) return;
+      if (document.querySelector('[role=dialog][data-state=open],[role=alertdialog][data-state=open]')) return;
       // Renombrando: Esc cancela la edición del título, no cierra el panel
       if ((e.target as HTMLElement).closest?.("[data-panel-titulo]")) return;
       cerrar.current();
@@ -152,7 +163,7 @@ export function PanelDetalle({
     // En vista tabla no hay velo: un clic fuera del panel lo cierra
     const fuera = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
-      if (panel.current?.contains(t) || t.closest("[data-panel-ojo],[role=dialog],[role=alertdialog],[data-sonner-toaster]")) return;
+      if (panel.current?.contains(t) || t.closest("[data-panel-ojo],[data-panel-velo],[role=dialog],[role=alertdialog],[data-sonner-toaster]")) return;
       cerrar.current();
     };
     const alCambiar = () => setAncho((w) => acotar(w));
@@ -160,6 +171,7 @@ export function PanelDetalle({
     window.addEventListener("resize", alCambiar);
     if (enTabla) document.addEventListener("pointerdown", fuera, true);
     return () => {
+      PILA.splice(PILA.indexOf(yo), 1);
       document.removeEventListener("keydown", esc, true);
       window.removeEventListener("resize", alCambiar);
       document.removeEventListener("pointerdown", fuera, true);
@@ -207,6 +219,7 @@ export function PanelDetalle({
         <div data-c10-acc={acento} className="font-[Arial,Helvetica,sans-serif]">
           <div
             ref={velo}
+            data-panel-velo=""
             onClick={enTabla ? undefined : onCerrar}
             className={cn("fixed inset-0 z-[80]", enTabla ? "pointer-events-none" : "bg-slate-900/20")}
           />
@@ -236,6 +249,7 @@ export function PanelDetalle({
 
             <header className={cn("flex flex-col gap-3.5 border-b border-c10-line-card px-6 pt-5", !tabs?.length && "pb-4")}>
               <div className="flex items-start gap-3.5">
+                {avatar}
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   {onRenombrar && typeof titulo === "string" ? (
                     <TituloEditable titulo={titulo} onRenombrar={onRenombrar} />
@@ -271,7 +285,7 @@ export function PanelDetalle({
                           <span
                             className={cn(
                               "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[5px] text-[11px] font-semibold tabular-nums",
-                              on ? "bg-c10-acc-l text-c10-acc-h" : "bg-c10-sunken text-c10-secondary",
+                              t.alerta ? "bg-red-100 text-red-600" : on ? "bg-c10-acc-l text-c10-acc-h" : "bg-c10-sunken text-c10-secondary",
                             )}
                           >
                             {t.cuenta}

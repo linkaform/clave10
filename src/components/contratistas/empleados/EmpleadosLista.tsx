@@ -82,13 +82,15 @@ export interface EmpleadosListaProps {
   /** Texto de "sin registros". */
   vacio: { titulo: string; texto: string };
   resaltados?: string[];
+  /** Panel de detalle propio (ME-04 en Mi empresa); sin él, el de solo lectura. */
+  detalle?: (abierto: EmpleadoAbierto | null, cerrar: () => void) => ReactNode;
   /** Botón flotante y modales de la pantalla. */
   children?: ReactNode;
 }
 
 export function EmpleadosLista({
   clave, consulta, contrato, perfilesDe = perfilesPropios, perfilesFiltro = [], seleccion, onEditar, onEliminar, vacio: textoVacio, resaltados = [],
-  children,
+  detalle, children,
 }: EmpleadosListaProps) {
   const conContratos = !contrato;
   const [q, setQ] = useState("");
@@ -174,7 +176,8 @@ export function EmpleadosLista({
 
   const abrir = (e: EmpleadoContratista, enTabla: boolean) => {
     setAbierto({ e, enTabla });
-    getEmpleado(e.id).then((x) => setAbierto((a) => (a?.e.id === x.id ? { ...a, e: x } : a))).catch(() => {});
+    // El panel propio trae su detalle.
+    if (!detalle) getEmpleado(e.id).then((x) => setAbierto((a) => (a?.e.id === x.id ? { ...a, e: x } : a))).catch(() => {});
   };
 
   const descargar = () => {
@@ -320,7 +323,7 @@ export function EmpleadosLista({
 
       {children}
 
-      <DetalleEmpleado abierto={abierto} contrato={contrato} onCerrar={() => setAbierto(null)} />
+      {detalle ? detalle(abierto, () => setAbierto(null)) : <DetalleEmpleado abierto={abierto} contrato={contrato} onCerrar={() => setAbierto(null)} />}
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import type {
   AnalisisDocumentosEmpleado,
   Archivo,
+  CentroEmpleado,
+  CentroEmpleadoInput,
   ContactoInput,
   ContratoEmpleado,
   ContratoParaLigar,
@@ -13,6 +15,7 @@ import type {
   EstatusDocumentoEmpleado,
   Id,
   ListParams,
+  NominaEmpleado,
   OrigenDocumentoEmpleado,
   Pagina,
   PreferenciasEmpleado,
@@ -115,6 +118,18 @@ export const updatePreferenciasEmpleado = (empleado_id: Id, preferencias: Partia
 /** Manda al correo del usuario la liga para poner contraseña nueva. */
 export const restaurarPasswordEmpleado = (empleado_id: Id) =>
   callContratistas<{ enviado: boolean; email: string }>("restaurar_password_empleado", { empleado_id }, EMP);
+
+/** Pestaña Centros: centros, áreas, predeterminado y permiso (configuracion_areas_y_empleados). */
+export const getCentrosEmpleado = (empleado_id: Id) =>
+  callContratistas<{ centros: CentroEmpleado[]; editable: boolean }>("get_centros_empleado", { empleado_id }, EMP);
+
+/** Reemplaza todos los centros del empleado; regresa lo mismo que get_centros_empleado. */
+export const updateCentrosEmpleado = (empleado_id: Id, centros: CentroEmpleadoInput[]) =>
+  callContratistas<{ centros: CentroEmpleado[]; editable: boolean }>("update_centros_empleado", { empleado_id, centros }, EMP);
+
+/** Sub-pestaña Nómina: XML de nómina del empleado, más reciente primero. */
+export const listNominaEmpleado = (empleado_id: Id, filtros: ListParams = {}) =>
+  callContratistas<Pagina<NominaEmpleado>>("list_nomina_empleado", { empleado_id, ...filtros }, EMP);
 
 /* ---- Contratos del empleado (ME-05) ---- */
 

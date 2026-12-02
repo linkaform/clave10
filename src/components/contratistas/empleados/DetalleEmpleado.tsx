@@ -1,7 +1,7 @@
 "use client";
-// Detalle del empleado en solo lectura, en el panel lateral (F0-07). Mientras no exista el
-// detalle completo con pestañas (ME-04), Mi empresa también abre este. Dentro de un
-// contrato (ME-11) suma la tarjeta "En este contrato".
+// Detalle del empleado en solo lectura, en el panel lateral (F0-07). Mi empresa abre el
+// detalle con pestañas (ME-04, PanelEmpleado); este queda para dentro de un contrato
+// (ME-11), donde suma la tarjeta "En este contrato".
 import { ChipEstado, ChipFolio } from "@/components/contratistas/ui";
 import { Dato, Datos, PanelDetalle, TarjetaPanel } from "@/components/contratistas/panel";
 import { fmtFecha } from "@/components/contratistas/documento/formato";
