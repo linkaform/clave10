@@ -10,6 +10,7 @@ import { ContratoRequerimientos } from "@/components/contratistas/contratos/Cont
 import { ContratosLista } from "@/components/contratistas/contratos/ContratosLista";
 import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contratos/contratoGenerales";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
+import { EmpleadosEmpresa } from "@/components/contratistas/empleados";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionSubcontratistas } from "@/components/contratistas/relaciones/RelacionSubcontratistas";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
@@ -183,6 +184,7 @@ function Pestana() {
   const { modo, pestana } = useContratistasContexto();
   const key = pestana.activa.key;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
+  if (modo === "propio" && key === "empleados") return <EmpleadosEmpresa />;
   // R-04: misma lista en Contratistas y en Clientes.
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
