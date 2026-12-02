@@ -99,4 +99,16 @@ test.describe("ubicaciones", () => {
     // Se queda abierto para corregir el nombre.
     await expect(modal).toBeVisible();
   });
+
+  // TF-081
+  test("quitar un área sin estado la marca inactiva", async ({ page, back }) => {
+    back.simular(ESTADO_AREA, OK);
+    const panel = await abrirAreas(page, back);
+
+    const bodega = panel.locator("div.py-2\\.5").filter({ hasText: "Bodega QA" });
+    await bodega.getByTitle("Quitar área (marca como inactiva)").click();
+
+    await expect.poll(() => back.llamadas(ESTADO_AREA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ESTADO_AREA)[0]).toMatchObject({ record_id: "rec-area-qa-2", estado: "inactiva" });
+  });
 });
