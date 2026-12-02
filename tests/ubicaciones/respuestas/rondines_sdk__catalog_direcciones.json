@@ -1,0 +1,20 @@
+{
+  "success": true,
+  "response": {
+    "data": [
+      {
+        "nombre_direccion": "Contacto QA",
+        "tipo": "Direccion",
+        "direccion": "Av. Prueba 100",
+        "colonia": "Centro",
+        "ciudad": "Monterrey",
+        "estado": "Nuevo León",
+        "pais": "México",
+        "codigo_postal": "64000",
+        "telefono": "8110000000",
+        "email": "planta.qa@example.com",
+        "geolocalizacion": null
+      }
+    ]
+  }
+}
