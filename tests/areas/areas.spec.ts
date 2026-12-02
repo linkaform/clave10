@@ -119,4 +119,24 @@ test.describe("areas", () => {
     // Se queda abierto para corregir el nombre.
     await expect(modal).toBeVisible();
   });
+
+  // TF-086
+  test("editar el área manda solo lo que cambió", async ({ page, back }) => {
+    back.simular(EDITAR, OK);
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Configuración", exact: true }).click();
+    await panel.locator("#editar-nombre-rec-area-qa-1").fill("Bodega QA Norte");
+    await panel.locator("#editar-multiple-rec-area-qa-1").click();
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR)[0]).toEqual({
+      record_id: "rec-area-qa-1",
+      nombre: "Bodega QA Norte",
+      multiple_ubicacion: "si",
+      option: "update_full_area",
+      script_name: "update_area_sdk.py",
+    });
+  });
 });
