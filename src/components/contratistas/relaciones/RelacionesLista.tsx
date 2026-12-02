@@ -3,13 +3,14 @@
 // cambia etiquetas (kLbl), datos y qué celdas llevan a otra pestaña.
 // Ficha: lkf-claude, contratistas_r04_relaciones_lista.md.
 // Diseño: plataforma.dc.html, ctrTab (~2787) y ctrVals (~5991). Datos: R-01 (list_relaciones).
+import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, FileSignature, Power, RotateCw } from "lucide-react";
+import { Eye, FileSignature, RotateCcw, RotateCw, Trash2 } from "lucide-react";
 import {
-  BarraCumplimiento, Boton, BotonCopiar, BotonIcono, Buscador, ChipEstado, ChipKpi, EstadoVacio, ModalConfirmar, Paginacion, Tabla,
+  BarraCumplimiento, Boton, BotonCopiar, BotonIcono, Buscador, ChipEstado, EstadoVacio, ModalConfirmar, Paginacion, Tabla,
   avisar, tipoVacio, useTabla,
 } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroChips, FiltrosCabecera, enLista, useFiltros } from "@/components/contratistas/filtros";
@@ -148,12 +149,13 @@ export function RelacionesLista() {
 
   const tabla = useTabla({ datos, columnas, getId: (r) => r.id, porPagina: 25 });
 
-  // R-01 no borra relaciones: la acción de la fila cambia el estatus (Activo ↔ Inactivo).
+  // R-01 no borra relaciones (spec: borrar = desactivar): el bote de basura del diseño pasa la
+  // relación a Inactivo y en las inactivas queda "Reactivar", única forma de volver a activarla.
   const [confirmar, setConfirmar] = useState<RelacionFila | null>(null);
   const estatusM = useMutation({
     mutationFn: (r: RelacionFila) => changeStatusRelacion(r.id, r.estatus === "Activo" ? "Inactivo" : "Activo"),
     onSuccess: (rel) => {
-      avisar(`Se ${rel.estatus === "Activo" ? "activó" : "desactivó"} el ${kSgL}`);
+      avisar(`Se ${rel.estatus === "Activo" ? "reactivó" : "eliminó"} el ${kSgL}`);
       qc.invalidateQueries({ queryKey: ["contratistas", "relaciones"] });
       qc.invalidateQueries({ queryKey: ["contratistas", "relacion", rel.id] });
       setConfirmar(null);
@@ -173,16 +175,10 @@ export function RelacionesLista() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">{kPl}</h2>
-          <ChipKpi n={base.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
-          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${kSgL}`} className="w-[260px]" />
-        </div>
-      </div>
+      <CabeceraLista titulo={kPl} kpi={base.length} onRecargar={() => q0.refetch()}>
+        <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${kSgL}`} className="w-[260px]" />
+      </CabeceraLista>
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
         <div className="flex flex-col gap-4">
@@ -192,12 +188,12 @@ export function RelacionesLista() {
             acciones={(r) => (
               <>
                 <BotonIcono titulo="Visualizar" icono={<Eye />} enTabla onClick={() => abrir(r)} />
-                {editable && (
-                  <BotonIcono
-                    titulo={r.estatus === "Activo" ? "Desactivar" : "Activar"} icono={<Power />} enTabla peligro={r.estatus === "Activo"}
-                    onClick={() => setConfirmar(r)}
-                  />
-                )}
+                {editable &&
+                  (r.estatus === "Activo" ? (
+                    <BotonIcono titulo="Eliminar" icono={<Trash2 />} enTabla peligro onClick={() => setConfirmar(r)} />
+                  ) : (
+                    <BotonIcono titulo="Reactivar" icono={<RotateCcw />} enTabla onClick={() => setConfirmar(r)} />
+                  ))}
               </>
             )}
           />
@@ -209,13 +205,14 @@ export function RelacionesLista() {
         abierto={!!confirmar}
         onCancelar={() => !estatusM.isPending && setConfirmar(null)}
         onConfirmar={() => confirmar && estatusM.mutate(confirmar)}
-        titulo={`¿${desactivar ? "Desactivar" : "Activar"} ${kSgL}?`}
+        titulo={`¿${desactivar ? "Eliminar" : "Reactivar"} ${kSgL}?`}
         descripcion={
           desactivar
-            ? `Dejará de aparecer en los ${kPlL} activos. Para desactivarlo, sus contratos deben estar pausados, cancelados o vencidos.`
+            ? `Pasará a Inactivo y dejará de aparecer en los ${kPlL} activos; su información se conserva. Sus contratos deben estar pausados, cancelados o vencidos.`
             : `Volverá a aparecer en los ${kPlL} activos.`
         }
-        etiqueta={desactivar ? "Desactivar" : "Activar"}
+        etiqueta={desactivar ? "Eliminar" : "Reactivar"}
+        icono={desactivar ? <Trash2 /> : <RotateCcw />}
         peligro={desactivar}
         elemento={confirmar ? `${confirmar.contraparte.razon_social} · ${confirmar.contraparte.rfc}` : undefined}
         cargando={estatusM.isPending}

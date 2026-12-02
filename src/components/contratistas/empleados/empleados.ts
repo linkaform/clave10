@@ -2,6 +2,7 @@
 // de un contrato (ME-11) y Contratistas › Empleados (R-06): cumplimiento, contratos
 // ("Libre") y la descarga de registros. Diseño: plataforma.dc.html, emplVals (~8151),
 // emSelDl (~8397).
+import { celdaCsv } from "@/lib/contratistas/matriz";
 import type { EmpleadoContratista } from "@/types/contratistas";
 
 export const CUMPLIMIENTO = ["Completo", "Incompleto"] as const;
@@ -23,19 +24,26 @@ export const contratosFiltro = (e: EmpleadoContratista) =>
 const COLUMNAS_CSV = ["Nombre", "Puesto", "Perfiles", "Centro", "RFC", "CURP", "NSS", "Estatus"];
 
 /** Contenido de `empleados.csv`: las columnas del diseño, con BOM para que Excel lea los acentos. */
-export function csvEmpleados(empleados: EmpleadoContratista[]): string {
-  const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const filas = empleados.map((e) =>
-    [e.nombre, e.puesto, e.perfiles.map((p) => p.nombre).join(" / "), e.centro_trabajo?.nombre, e.rfc, e.curp, e.nss, e.estatus]
-      .map(q)
-      .join(","),
-  );
-  return "﻿" + [COLUMNAS_CSV.map(q).join(","), ...filas].join("\n");
+/** R-06: contratista de cada empleado (por id de su empresa) para la lista de Contratistas. */
+export type ContratistasDe = Record<string, { relacionId: string; razon_social: string; rfc: string }>;
+
+export const contratistaDe = (e: EmpleadoContratista, c?: ContratistasDe) => (c && e.empresa ? c[e.empresa.id] : undefined);
+
+/** Con `contratistas`, la columna Contratista va después del nombre (R-06). */
+export function csvEmpleados(empleados: EmpleadoContratista[], contratistas?: ContratistasDe): string {
+  const encabezado = contratistas ? [COLUMNAS_CSV[0], "Contratista", ...COLUMNAS_CSV.slice(1)] : COLUMNAS_CSV;
+  const filas = empleados.map((e) => {
+    const resto = [e.puesto, e.perfiles.map((p) => p.nombre).join(" / "), e.centro_trabajo?.nombre, e.rfc, e.curp, e.nss, e.estatus];
+    return [e.nombre, ...(contratistas ? [contratistaDe(e, contratistas)?.razon_social ?? e.empresa?.razon_social] : []), ...resto]
+      .map(celdaCsv)
+      .join(",");
+  });
+  return "﻿" + [encabezado.map(celdaCsv).join(","), ...filas].join("\n");
 }
 
 /** Baja `empleados.csv` con los empleados seleccionados. */
-export function descargarEmpleados(empleados: EmpleadoContratista[]) {
-  const url = URL.createObjectURL(new Blob([csvEmpleados(empleados)], { type: "text/csv;charset=utf-8" }));
+export function descargarEmpleados(empleados: EmpleadoContratista[], contratistas?: ContratistasDe) {
+  const url = URL.createObjectURL(new Blob([csvEmpleados(empleados, contratistas)], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = "empleados.csv";

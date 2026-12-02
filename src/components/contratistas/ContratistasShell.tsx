@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, FolderCheck, ListChecks, Table2 } from "lucide-react";
+import { ProveedorCabecera } from "@/components/contratistas/CabeceraLista";
 import { ContratoEmpleados } from "@/components/contratistas/contratos/ContratoEmpleados";
 import { ContratoGenerales } from "@/components/contratistas/contratos/ContratoGenerales";
 import { ContratoIncidencias } from "@/components/contratistas/contratos/ContratoIncidencias";
@@ -13,7 +15,7 @@ import { ActivosEmpresa } from "@/components/contratistas/empresa/ActivosEmpresa
 import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
 import { UbicacionesEmpresa } from "@/components/contratistas/empresa/UbicacionesEmpresa";
-import { EmpleadosEmpresa } from "@/components/contratistas/empleados";
+import { EmpleadosContratistas, EmpleadosEmpresa, EmpleadosRelacion } from "@/components/contratistas/empleados";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
@@ -53,6 +55,15 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
   const { modo, etiquetas, pestanas, pestana, acento, contraparte, contrato, relacion } = ctx;
 
   const desdeContrato = modo === "contrato" ? ctx.desde : undefined;
+  // Huecos de la cabecera de una sola fila (CabeceraLista).
+  const [huecoAntes, setHuecoAntes] = useState<HTMLElement | null>(null);
+  const [huecoKpi, setHuecoKpi] = useState<HTMLElement | null>(null);
+  const [huecoAcciones, setHuecoAcciones] = useState<HTMLElement | null>(null);
+  const [huecoVista, setHuecoVista] = useState<HTMLElement | null>(null);
+  const huecos = useMemo(
+    () => ({ antes: huecoAntes, kpi: huecoKpi, acciones: huecoAcciones, vista: huecoVista }),
+    [huecoAntes, huecoKpi, huecoAcciones, huecoVista],
+  );
 
   const migaBase =
     modo === "propio"
@@ -66,7 +77,8 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
       data-c10-acc={acento}
       className="min-h-[calc(100vh-var(--c10-header-h,65px))] bg-c10-canvas font-[Arial,Helvetica,sans-serif]"
     >
-      <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 pb-20 pt-6 min-[1080px]:px-5 min-[1080px]:pt-10 min-[1440px]:px-6 min-[1440px]:pt-12">
+      {/* UI spec §2: todo el ancho disponible, sin max-width; gutter de página 24px. */}
+      <main className="flex w-full flex-col gap-6 px-4 pb-20 pt-6 min-[1080px]:px-6">
         <div className="sticky top-[var(--c10-header-h,65px)] z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-3 bg-c10-canvas px-4 py-2 min-[1080px]:mx-0 min-[1080px]:px-0">
           <div className="flex min-w-0 flex-col gap-1.5">
             <nav aria-label="Migas" className="flex items-center gap-1.5 text-[13px] text-c10-meta">
@@ -121,14 +133,25 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
               </div>
             )}
 
-            {(modo === "propio" || modo === "lista") && (
-              <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">
-                {modo === "propio" ? "Mi empresa" : etiquetas.kPl}
-              </h1>
+            {modo === "propio" && (
+              <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">Mi empresa</h1>
+            )}
+
+            {/* Contratistas / Clientes: una sola fila (UI spec §2). El título es el de la pestaña y
+                cada lista manda a los huecos su KPI, sus filtros, su buscador y su vista. */}
+            {modo === "lista" && (
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span ref={setHuecoAntes} className="contents" />
+                <h1 className="truncate text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">
+                  {pestana.activa.label}
+                </h1>
+                <span ref={setHuecoKpi} className="flex items-center gap-1" />
+              </div>
             )}
           </div>
 
-          <div className="flex max-w-full items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
+            {modo === "lista" && <div ref={setHuecoAcciones} className="flex flex-wrap items-center gap-2 empty:hidden" />}
             <div
               role="tablist"
               aria-label="Secciones"
@@ -169,6 +192,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 <FolderCheck aria-hidden />
               </Link>
             )}
+            {modo === "lista" && <div ref={setHuecoVista} className="flex items-center empty:hidden" />}
             {modo === "lista" && !etiquetas.cli && <ModosContratistas />}
           </div>
         </div>
@@ -178,7 +202,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
             No se pudo cargar: {ctx.error.message}
           </div>
         ) : (
-          children ?? <Pestana />
+          <ProveedorCabecera value={modo === "lista" ? huecos : null}>{children ?? <Pestana />}</ProveedorCabecera>
         )}
       </main>
     </div>
@@ -187,7 +211,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
 
 /** Contenido de la pestaña activa: la de su tarea si ya existe. */
 function Pestana() {
-  const { modo, pestana } = useContratistasContexto();
+  const { modo, lado, pestana } = useContratistasContexto();
   const key = pestana.activa.key;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
   if (modo === "propio" && key === "empleados") return <EmpleadosEmpresa />;
@@ -201,6 +225,8 @@ function Pestana() {
   if (modo === "lista" && (key === "contratistas" || key === "clientes")) return <RelacionesLista />;
   if (modo === "lista" && key === "asignacion") return <AsignacionRequerimientos />;
   if (modo === "lista" && key === "cumplimiento") return <CumplimientoContratistas />;
+  // R-06: empleados de todos mis contratistas (solo lectura, con columna Contratista).
+  if (modo === "lista" && key === "empleados") return <EmpleadosContratistas />;
   // Mismo componente en Mi empresa, Contratistas / Clientes y el detalle de una relación.
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
   // R-05: detalle de un cliente/contratista, en solo lectura.
@@ -208,6 +234,8 @@ function Pestana() {
     if (key === "generales") return <RelacionGenerales />;
     if (key === "documentos") return <RelacionDocumentos />;
     if (key === "subcontratistas") return <RelacionSubcontratistas />;
+    // R-06: la misma lista acotada a los empleados de este contratista.
+    if (key === "empleados" && lado === "ctr") return <EmpleadosRelacion />;
   }
   if (modo === "contrato") {
     if (key === "generales") return <ContratoGenerales />;

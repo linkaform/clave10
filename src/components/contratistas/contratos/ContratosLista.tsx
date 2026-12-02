@@ -3,13 +3,15 @@
 // Mi empresa, en Contratistas / Clientes (pestaña Contratos) y en el detalle de una
 // relación (solo sus contratos). Ficha: lkf-claude, contratistas_me09_contratos.md.
 // Diseño: plataforma.dc.html, ctTab (~2770) y ctVals (~6020). Datos: ME-14.
+import { ModalEstatusContrato } from "./ModalEstatusContrato";
+import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Download, Eye, MapPin, RotateCw, UsersRound, Wrench } from "lucide-react";
+import { Download, Eye, MapPin, RotateCw, Trash2, UsersRound, Wrench } from "lucide-react";
 import {
-  BarraCumplimiento, Boton, BotonCopiar, BotonFlotante, BotonIcono, Buscador, ChipEstado, ChipKpi, ChipTipo, EstadoVacio, Paginacion, Tabla,
+  BarraCumplimiento, Boton, BotonCopiar, BotonFlotante, BotonIcono, Buscador, ChipEstado, ChipTipo, EstadoVacio, Paginacion, Tabla,
   tipoVacio, useTabla,
 } from "@/components/contratistas/ui";
 import { ConFiltros, FECHA_TODOS, FiltroChips, FiltroFecha, FiltrosCabecera, enLista, useFiltros } from "@/components/contratistas/filtros";
@@ -27,7 +29,10 @@ import {
 const COLOR_FIN: Partial<Record<Contrato["estatus"], string>> = { Vencido: "text-red-600", "Por vencer": "text-amber-700" };
 
 export function ContratosLista() {
-  const { modo, lado, relacionId, empresa, etiquetas } = useContratistasContexto();
+  const { modo, lado, relacionId, empresa, etiquetas, editable } = useContratistasContexto();
+  // Bote de basura del diseño: el back no borra contratos (spec: borrar = Cancelado), así que
+  // abre "Cancelar contrato" de ME-10, que pide el motivo obligatorio.
+  const [cancelar, setCancelar] = useState<Contrato | null>(null);
   const router = useRouter();
   const pathname = usePathname();
   const miEmpresa = empresa?.id;
@@ -160,16 +165,10 @@ export function ContratosLista() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">Contratos</h2>
-          <ChipKpi n={datos.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
-          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contrato" className="w-[260px]" />
-        </div>
-      </div>
+      <CabeceraLista titulo="Contratos" kpi={datos.length} onRecargar={() => q0.refetch()}>
+        <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contrato" className="w-[260px]" />
+      </CabeceraLista>
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
         <div className="flex flex-col gap-4">
@@ -182,6 +181,12 @@ export function ContratosLista() {
                   titulo={c.contrato_firmado ? "Descargar contrato" : "Sin contrato firmado"} icono={<Download />} enTabla
                   disabled={!c.contrato_firmado} onClick={() => descargar(c)}
                 />
+                {editable && (
+                  <BotonIcono
+                    titulo={c.estatus === "Cancelado" ? "El contrato está cancelado" : "Eliminar"} icono={<Trash2 />} enTabla peligro
+                    disabled={c.estatus === "Cancelado"} onClick={() => setCancelar(c)}
+                  />
+                )}
               </>
             )}
           />
@@ -189,6 +194,7 @@ export function ContratosLista() {
         </div>
       </ConFiltros>
       {puedeCrear && <BotonFlotante etiqueta="Nuevo contrato" onClick={nuevo} />}
+      {cancelar && <ModalEstatusContrato contrato={cancelar} accion="cancelar" onCerrar={() => setCancelar(null)} />}
     </div>
   );
 }
