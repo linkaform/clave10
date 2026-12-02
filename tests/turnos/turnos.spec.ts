@@ -98,6 +98,8 @@ test.describe("turnos", () => {
 
   // TF-096
   test("un usuario sin casetas configuradas ve el aviso en lugar de una pantalla en blanco", async ({ page, back }) => {
+    // Si la página truena, la app reporta el error con log_client_error.
+    back.simular("pase_de_acceso_use_api.py:log_client_error", { success: true, response: { data: {} } });
     // Así contesta load_shift cuando el usuario no tiene casetas: solo context, sin guard ni location.
     await abrirTurnos(page, back, (data) => {
       for (const llave of Object.keys(data)) delete data[llave];
