@@ -111,4 +111,17 @@ test.describe("ubicaciones", () => {
     await expect.poll(() => back.llamadas(ESTADO_AREA).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(ESTADO_AREA)[0]).toMatchObject({ record_id: "rec-area-qa-2", estado: "inactiva" });
   });
+
+  // TF-082
+  test("si quitar un área falla muestra el mensaje del back", async ({ page, back }) => {
+    const mensaje = "No se pudo actualizar el área en este momento.";
+    const panel = await abrirAreas(page, back);
+    await fallarCon(page, "update_area_estado", "Error", mensaje);
+
+    const recepcion = panel.locator("div.py-2\\.5").filter({ hasText: "Recepción QA" });
+    await recepcion.getByTitle("Quitar área (marca como inactiva)").click();
+
+    // Hoy el hook lee response.data de la respuesta vacía y dice "error desconocido".
+    await expect(page.getByText(/No se pudo actualizar el área/)).toBeVisible({ timeout: 10_000 });
+  });
 });
