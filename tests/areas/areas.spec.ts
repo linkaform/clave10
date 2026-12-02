@@ -106,4 +106,17 @@ test.describe("areas", () => {
     });
     await expect(modal).toBeHidden();
   });
+
+  // TF-085
+  test("si el área ya existe muestra el mensaje del back", async ({ page, back }) => {
+    await abrirAreas(page, back);
+    await fallarCon(page, "create_area", "Ya existe un área con ese nombre en esta ubicación.");
+
+    const modal = await llenarAlta(page, "Bodega QA");
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect(page.getByText(/Ya existe un .rea con ese nombre/)).toBeVisible({ timeout: 10_000 });
+    // Se queda abierto para corregir el nombre.
+    await expect(modal).toBeVisible();
+  });
 });
