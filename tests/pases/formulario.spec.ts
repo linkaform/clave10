@@ -87,4 +87,23 @@ test.describe("pases · formulario", () => {
     expect(body.envio).toEqual(["enviar_correo"]);
     await expect(page.getByText("Correo enviado correctamente.")).toBeVisible();
   });
+
+  // TF-134
+  test("siguiente pide la segunda página de pases", async ({ page, back }) => {
+    back.simularDesde(RUTA, [LISTA, "filters__pases"], {
+      [LISTA]: (data: any) => {
+        data.total_records = 30;
+        data.total_pages = 2;
+      },
+    });
+    await abrir(page, RUTA);
+
+    await page.getByRole("button", { name: "Siguiente" }).click();
+
+    const lista = "pase_de_acceso.py:get_my_pases";
+    await expect.poll(() => back.llamadas(lista).at(-1)?.skip, { timeout: 15_000 }).toBeGreaterThan(0);
+    const { skip, limit } = back.llamadas(lista).at(-1);
+    expect(skip).toBe(limit);
+  });
+
 });
