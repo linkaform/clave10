@@ -261,7 +261,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-123
-  test("si la lista no carga el aviso dice el error del back", async ({ page, back }) => {
+  test("si la lista no carga el aviso dice el error del back", { tag: "@bug-1748" }, async ({ page, back }) => {
     back.simularDesde(RUTA, ["filters__perdidos", "filters__paqueteria", "filters__concesionados"]);
     // articulos_perdidos.py corre en addons: cualquier excepción llega como HTTP 400 del runner.
     await fallarCon(page, "articulos_perdidos.py:get_articles", "No se pudieron consultar los artículos perdidos.");
