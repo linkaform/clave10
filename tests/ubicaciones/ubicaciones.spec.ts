@@ -246,4 +246,25 @@ test.describe("ubicaciones", () => {
     await expect(nuevo).toBeHidden();
     await expect(ubicacion.getByRole("combobox")).toContainText("Contacto QA Nuevo");
   });
+
+  // TF-115
+  test("cambiar el contacto en configuración manda la ubicación y el contacto nuevo", async ({ page, back }) => {
+    back.simular(EDITAR, OK);
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(CONTACTOS, { success: true, response: { data: [contacto("Contacto QA"), contacto("Contacto QA Dos")] } }),
+    );
+
+    await panel.getByRole("button", { name: "Configuración", exact: true }).click();
+    await panel.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA Dos/ }).click();
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR)[0]).toMatchObject({
+      record_id: "rec-ubicacion-qa-1",
+      contacto: "Contacto QA Dos",
+      option: "update_ubicacion",
+      script_name: "location_sdk.py",
+    });
+  });
 });
