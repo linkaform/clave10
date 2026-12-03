@@ -1,0 +1,152 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * configuracion · menús: la pestaña Menús de Configuración (antes
+ * /dashboard/admin/menus). El usuario tiene la key admin_menus y el catálogo,
+ * los roles y los usuarios salen de respuestas guardadas (un módulo "Accesos
+ * QA" con los menús "Entradas QA" y "Salidas QA"; el rol "Guardia QA" con el
+ * usuario 101). Todas las escrituras se simulan.
+ */
+const RUTA = "configuracion";
+const RESPUESTAS = [
+  "menus_admin__get_user_menu_items",
+  "menus_admin__list_menu_items",
+  "menus_admin__list_menu_roles",
+  "menus_admin__list_users_menu_items",
+  "menus_admin__list_users",
+];
+
+/** Abre Configuración en la pestaña Menús; `ajustar` corre después de cargar las respuestas guardadas. */
+async function abrirMenus(page: Page, back: Back, ajustar: () => void = () => {}) {
+  back.simularDesde(RUTA, RESPUESTAS);
+  ajustar();
+  await abrir(page, "configuracion?tab=menus");
+  await expect(page.getByRole("tablist", { name: "Vista de menús" })).toBeVisible({ timeout: 45_000 });
+}
+
+const BORRAR = "menus_admin.py:delete_menu_item";
+const GUARDAR_CATALOGO = "menus_admin.py:save_menu_items_batch";
+
+/** En Catálogo, marca "Salidas QA" para borrar y presiona Guardar cambios. */
+async function borrarSalidasYGuardar(page: Page) {
+  const fila = page.locator("div").filter({ hasText: "Salidas QA" }).filter({ has: page.getByRole("button", { name: "Eliminar menú" }) }).last();
+  await fila.hover();
+  await fila.getByRole("button", { name: "Eliminar menú" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+}
+
+test.describe("configuracion · menús", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-069
+  test("resincronizar avisa cuando el back no lo hizo", { tag: "@bug-1713" }, async ({ page, back }) => {
+    const RESINCRONIZAR = "menus_admin.py:resync_all_permissions";
+    // La opción está comentada en el dispatcher de menus_admin.py.
+    back.simular(RESINCRONIZAR, { success: true, response: { data: { error: "Opción no válida" } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("button", { name: "Resincronizar permisos" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Resincronizar" }).click();
+
+    await expect.poll(() => back.llamadas(RESINCRONIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Opción no válida")).toBeVisible();
+    await expect(page.getByText(/Permisos resincronizados/)).toBeHidden();
+  });
+
+  // TF-070
+  test("reaplicar un rol en modo agregar no deja a los usuarios sin sus menús", { tag: "@bug-1714" }, async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back, () => {
+      // Los menús actuales de cada usuario no cargan: "Agregar" no sabe qué conservar.
+      back.simular("menus_admin.py:list_users_menu_items", {
+        success: false,
+        response: {},
+        error: { exception: { msg: ["Error al leer CONFIGURACION_MENUS"] } },
+      });
+    });
+
+    await page.getByRole("tab", { name: "Roles" }).click();
+    const reaplicar = page.getByRole("button", { name: "Reaplicar" });
+    await expect(page.getByText("Guardia QA")).toBeVisible();
+    if (await reaplicar.isEnabled()) {
+      await reaplicar.click();
+      const agregar = page.getByRole("button", { name: /^Agregar a \d+$/ });
+      if (await agregar.isEnabled()) await agregar.click();
+    }
+
+    // El usuario 101 ya tiene qa_salidas: guardar solo los del rol se lo quita.
+    await page.waitForTimeout(2_000);
+    for (const body of back.llamadas(GUARDAR_USUARIO)) {
+      expect(body.item_keys).toContain("qa_salidas");
+    }
+  });
+
+  // TF-071
+  test("guardar el catálogo avisa cuando el back rechaza un menú", { tag: "@bug-1716" }, async ({ page, back }) => {
+    back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
+    // save_menu_items_batch regresa una respuesta por menú, no un status_code general.
+    back.simular(GUARDAR_CATALOGO, {
+      success: true,
+      response: { data: [{ status_code: 400, error: "No se pudo guardar Entradas QA" }] },
+    });
+    await abrirMenus(page, back);
+
+    await borrarSalidasYGuardar(page);
+
+    await expect.poll(() => back.llamadas(GUARDAR_CATALOGO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(BORRAR).map((b) => b.record_id)).toEqual(["0000000000000000000000b2"]);
+    expect(back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key)).toEqual(["qa_entradas"]);
+    await expect(page.getByText("No se pudo guardar Entradas QA")).toBeVisible();
+    await expect(page.getByText("Cambios guardados correctamente.")).toBeHidden();
+  });
+
+  // TF-072
+  test("si guardar el catálogo falla se conservan los cambios pendientes", { tag: "@bug-1715" }, async ({ page, back }) => {
+    back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "save_menu_items_batch") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Timeout al guardar"] } } }),
+      });
+    });
+
+    await borrarSalidasYGuardar(page);
+
+    await expect.poll(() => back.llamadas(BORRAR).length, { timeout: 10_000 }).toBe(1);
+    // Si se limpia el estado antes de la respuesta, el borrado pendiente se pierde.
+    await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-073
+  test("dos menús nuevos no pueden quedar con la misma key", { tag: "@bug-1717" }, async ({ page, back }) => {
+    back.simular(GUARDAR_CATALOGO, { success: true, response: { data: [{ status_code: 202 }] } });
+    await abrirMenus(page, back);
+
+    for (const nombre of ["Nuevo QA 1", "Nuevo QA 2"]) {
+      await page.getByRole("button", { name: "Menú", exact: true }).first().click();
+      const dialogo = page.getByRole("dialog", { name: "Nuevo item" });
+      await dialogo.getByLabel("Nombre").fill(nombre);
+      await dialogo.getByLabel("Key").fill("qa_nuevo");
+      await dialogo.getByRole("button", { name: "Aplicar" }).click();
+      // Si el front rechaza la key repetida, el diálogo se queda abierto: se cierra y se sigue.
+      try {
+        await expect(dialogo).toBeHidden({ timeout: 3_000 });
+      } catch {
+        await dialogo.getByRole("button", { name: "Cancelar" }).click();
+      }
+    }
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_CATALOGO).length, { timeout: 10_000 }).toBe(1);
+    const keys = back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key);
+    expect(keys.filter((k: string) => k === "qa_nuevo")).toHaveLength(1);
+  });
+});

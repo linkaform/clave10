@@ -1,0 +1,4 @@
+{
+  "success": true,
+  "response": { "data": [{ "user_id": 101, "nombre": "Usuario QA", "username": "usuario.qa", "email": "usuario.qa@ejemplo.com" }] }
+}
