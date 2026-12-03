@@ -157,4 +157,11 @@ test.describe("notas", () => {
     // Hoy la tabla solo dice "No hay registros disponibles..." y el error se pierde.
     await expect(page.getByText(/No se pudieron consultar las notas/)).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-106
+  test("pendientes pide solo las notas abiertas", async ({ page, back }) => {
+    await abrirNotas(page, back, `${RUTA}?status=abierto`);
+
+    expect(back.llamadas(LISTA).at(-1)?.status).toBe("abierto");
+  });
 });
