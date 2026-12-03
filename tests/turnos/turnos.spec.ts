@@ -236,4 +236,28 @@ test.describe("turnos", () => {
     // Hoy solo el status_code 400 cuenta como error: con 401 dice que el turno se inició.
     await expect(page.getByText("Turno iniciado correctamente.")).toHaveCount(0);
   });
+
+  // TF-103
+  test("confirmar la salida de un guardia la manda una sola vez", async ({ page, back }) => {
+    await abrirTurnos(page, back, turnoAbierto);
+    // El back tarda en responder, como en producción: da tiempo a un segundo clic.
+    let salidas = 0;
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "checkout") return route.fallback();
+      salidas += 1;
+      await new Promise((r) => setTimeout(r, 1_500));
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, response: { data: [{ status_code: 202 }] } }) });
+    });
+
+    await page.getByRole("row").filter({ hasText: "Apoyo QA Uno" }).locator("div.cursor-pointer").click();
+    const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
+    await expect(confirmacion.getByText(/registrar la salida del guardia Apoyo QA Uno/)).toBeVisible();
+    const confirmar = confirmacion.getByRole("button", { name: "Confirmar" });
+    await confirmar.click();
+    await confirmar.click({ force: true, timeout: 3_000 }).catch(() => {});
+
+    await expect(page.getByText("Checkout de guardias realizado correctamente.").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy "Confirmar" no se bloquea ni cierra el modal: el segundo clic manda otra salida.
+    expect(salidas).toBe(1);
+  });
 });
