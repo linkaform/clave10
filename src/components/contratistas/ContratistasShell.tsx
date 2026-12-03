@@ -14,6 +14,7 @@ import { PUNTO_ESTATUS, tituloEstatus } from "@/components/contratistas/contrato
 import { ActivosEmpresa } from "@/components/contratistas/empresa/ActivosEmpresa";
 import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
+import { GeneralesMiEmpresa } from "@/components/contratistas/empresa/GeneralesMiEmpresa";
 import { UbicacionesEmpresa } from "@/components/contratistas/empresa/UbicacionesEmpresa";
 import { EmpleadosContratistas, EmpleadosEmpresa, EmpleadosRelacion } from "@/components/contratistas/empleados";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
@@ -213,6 +214,8 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
 function Pestana() {
   const { modo, lado, pestana } = useContratistasContexto();
   const key = pestana.activa.key;
+  // ME-01: Generales de Mi empresa (editable, contactos y panel de pendientes).
+  if (modo === "propio" && key === "generales") return <GeneralesMiEmpresa />;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
   if (modo === "propio" && key === "empleados") return <EmpleadosEmpresa />;
   // ME-07: cumplimiento documental de la empresa activa (el del contratista en R-05 sigue pendiente).

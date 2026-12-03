@@ -1,8 +1,9 @@
 "use client";
-// Generales de una empresa en lectura: datos fiscales, REPSE, actividad económica,
-// acta constitutiva, trabajadores registrados y contactos. R-05 la usa para el
-// detalle de un cliente/contratista (solo el representante legal); ME-01 le agregará
-// la edición. Diseño: plataforma.dc.html, empIsGen (~2457) y empresaVals (~8476).
+// Generales de una empresa: datos fiscales, REPSE, actividad económica, acta
+// constitutiva, trabajadores registrados y contactos. R-05 la usa en lectura para el
+// detalle de un cliente/contratista (solo el representante legal); Mi empresa (ME-01)
+// le pasa `propia`, sus botones Editar/Guardar, el formulario y sus contactos editables.
+// Diseño: plataforma.dc.html, empIsGen (~2457) y empresaVals (~8476).
 import type { ReactNode } from "react";
 import { BadgeCheck, ChevronRight, FileText, Info, Landmark, Mail, Phone, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
 import { Boton, BotonCopiar, CLASE_CHIP, ChipEstado } from "@/components/contratistas/ui";
@@ -20,26 +21,43 @@ export interface GeneralesEmpresaProps {
   soloRepresentante?: boolean;
   /** "Ver Empleados" en Trabajadores registrados. */
   onVerEmpleados?: () => void;
+  /** Mi empresa (ME-01): textos en segunda persona y avisos del diseño. */
+  propia?: boolean;
+  /** Botones a la derecha de "Información de la empresa" (Editar / Cancelar · Guardar). */
+  accionInfo?: ReactNode;
+  /** Formulario de edición: reemplaza los datos mientras se edita. */
+  edicion?: ReactNode;
+  /** Contactos editables (ME-01); sin esto, la lista de lectura. */
+  contactos?: ReactNode;
 }
 
-export function GeneralesEmpresa({ empresa: e, cargando, soloRepresentante = false, onVerEmpleados }: GeneralesEmpresaProps) {
+export function GeneralesEmpresa({
+  empresa: e, cargando, soloRepresentante = false, onVerEmpleados, propia = false, accionInfo, edicion, contactos: contactosEditables,
+}: GeneralesEmpresaProps) {
   if (!e) return cargando ? <Esqueleto /> : null;
   const contactos = contactosVisibles(e.contactos ?? [], soloRepresentante);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <section className="flex min-w-0 flex-col gap-4 rounded-xl bg-c10-surface p-5 shadow-[0_0_0_1px_var(--c10-line-card)]">
-        <h2 className="m-0 text-base font-semibold text-c10-title">Información de la empresa</h2>
-        <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
-          <DatosFiscales e={e} />
-          <RegistroRepse repse={e.repse} />
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <h2 className="m-0 text-base font-semibold text-c10-title">Información de la empresa</h2>
+          {accionInfo}
         </div>
-        <ActividadEconomica e={e} />
-        <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
-          <ActaConstitutiva acta={e.acta} />
-          <Trabajadores n={e.trabajadores_registrados} onVer={onVerEmpleados} />
-        </div>
+        {edicion ?? (
+          <>
+            <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
+              <DatosFiscales e={e} />
+              <RegistroRepse repse={e.repse} propia={propia} />
+            </div>
+            <ActividadEconomica e={e} propia={propia} />
+            <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
+              <ActaConstitutiva acta={e.acta} propia={propia} />
+              <Trabajadores n={e.trabajadores_registrados} onVer={onVerEmpleados} propia={propia} />
+            </div>
+          </>
+        )}
       </section>
-      <Contactos contactos={contactos} />
+      {contactosEditables ?? <Contactos contactos={contactos} />}
     </div>
   );
 }
@@ -60,9 +78,9 @@ function DatosFiscales({ e }: { e: Empresa }) {
   );
 }
 
-function RegistroRepse({ repse }: { repse?: Repse }) {
+function RegistroRepse({ repse, propia }: { repse?: Repse; propia?: boolean }) {
   const est = ESTATUS_REPSE[repse?.estatus ?? "Sin REPSE"];
-  const v = repse?.folio && repse.fin ? vigenciaRepse(repse) : null;
+  const v = repse?.folio && repse.fin ? vigenciaRepse(repse, propia) : null;
   return (
     <Bloque icono={<ShieldCheck />} titulo="Registro REPSE" extra={<ChipEstado texto={est.texto} tono={est.tono} className="ml-auto" />}>
       {!repse?.folio || !v ? (
@@ -109,7 +127,7 @@ function RegistroRepse({ repse }: { repse?: Repse }) {
   );
 }
 
-function ActividadEconomica({ e }: { e: Empresa }) {
+function ActividadEconomica({ e, propia }: { e: Empresa; propia?: boolean }) {
   const acts = e.actividades_stps ?? [];
   return (
     <Bloque icono={<BadgeCheck />} titulo="Actividad económica">
@@ -136,16 +154,17 @@ function ActividadEconomica({ e }: { e: Empresa }) {
       {acts.length > 0 && (
         <p className="m-0 flex items-start gap-2 text-xs leading-normal text-c10-meta [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0">
           <Info aria-hidden />
-          Solo se pueden celebrar contratos de servicio dentro de estas actividades. Cualquier otra es subcontratación
-          prohibida por el artículo 12 de la LFT.
+          {propia ? "Solo puedes celebrar" : "Solo se pueden celebrar"} contratos de servicio dentro de estas actividades. Cualquier
+          otra es subcontratación prohibida por el artículo 12 de la LFT.
         </p>
       )}
     </Bloque>
   );
 }
 
-function ActaConstitutiva({ acta }: { acta: Empresa["acta"] }) {
-  const filas = datosActa(acta);
+function ActaConstitutiva({ acta, propia }: { acta: Empresa["acta"]; propia?: boolean }) {
+  // Mi empresa sin acta: los campos con "---" y el aviso del diseño (actaMissing).
+  const filas = propia && !acta ? datosActa({ num_escritura: "", fecha_protocolizacion: "", notario: "", num_notaria: "", entidad: "" }) : datosActa(acta);
   return (
     <Bloque
       icono={<FileText />} titulo="Acta constitutiva"
@@ -160,6 +179,12 @@ function ActaConstitutiva({ acta }: { acta: Empresa["acta"] }) {
         )
       }
     >
+      {propia && !acta && (
+        <p className="m-0 flex items-start gap-2 rounded-lg bg-c10-panel px-3 py-2 text-xs leading-normal text-c10-meta [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0">
+          <Info aria-hidden />
+          Sube el acta constitutiva para completar estos datos automáticamente.
+        </p>
+      )}
       {filas.length ? (
         <div className="grid gap-4 min-[500px]:grid-cols-2">
           {filas.map((f) => (
@@ -173,12 +198,13 @@ function ActaConstitutiva({ acta }: { acta: Empresa["acta"] }) {
   );
 }
 
-function Trabajadores({ n, onVer }: { n?: number | null; onVer?: () => void }) {
+function Trabajadores({ n, onVer, propia }: { n?: number | null; onVer?: () => void; propia?: boolean }) {
+  const sinDato = n === null || n === undefined;
   return (
     <Bloque icono={<UsersRound />} titulo="Trabajadores registrados">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-2xl font-semibold tabular-nums text-c10-title">
-          {n === null || n === undefined ? <Vacio /> : n.toLocaleString("es-MX")}
+          {sinDato ? <Vacio /> : propia ? `${n.toLocaleString("es-MX")} ${n === 1 ? "trabajador" : "trabajadores"}` : n.toLocaleString("es-MX")}
         </span>
         {onVer && (
           <Boton variante="contorno" tam="sm" onClick={onVer}>

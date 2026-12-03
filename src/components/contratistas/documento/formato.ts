@@ -18,6 +18,23 @@ const formatear = (s: string | null | undefined, f: Intl.DateTimeFormat) => {
 export const fmtFecha = (s?: string | null) => formatear(s, FECHA);
 export const fmtFechaHora = (s?: string | null) => formatear(s, FECHA_HORA);
 
+const dos = (n: number) => String(n).padStart(2, "0");
+
+/** UI spec §4 "Formatos": fecha en aa-mm-dd (p. ej. "26-10-21"). Sin fecha: "". */
+export const fmtFechaCorta = (s?: string | null) => {
+  if (!s) return "";
+  const d = leer(s);
+  return Number.isNaN(d.getTime()) ? s : `${dos(d.getFullYear() % 100)}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+};
+
+/** UI spec §4 "Formatos": fecha y hora como "26-10-30 · 12:00" (24 h). */
+export const fmtFechaHoraCorta = (s?: string | null) => {
+  if (!s) return "";
+  const d = leer(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return `${fmtFechaCorta(s)} · ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+};
+
 /** Peso en KB o MB, como en el diseño (sin peso: ""). */
 export const fmtPeso = (bytes?: number) => {
   if (!bytes) return "";
