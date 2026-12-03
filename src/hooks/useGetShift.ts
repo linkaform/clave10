@@ -175,10 +175,11 @@ export const useCloseShift = () => {
 
       return response.response?.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["getShift"] });
-
+    onSuccess: async () => {
       toast.success("Turno cerrado correctamente.");
+      // Se espera a que llegue el turno actualizado: mientras tanto el modal sigue en
+      // "Cerrando Turno..." y la pantalla no muestra un turno abierto que invite a cerrar otra vez.
+      await queryClient.invalidateQueries({ queryKey: ["getShift"] });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Hubo un error al cerrar el turno.");

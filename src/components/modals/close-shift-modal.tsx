@@ -27,6 +27,7 @@ interface CloseShiftModalProps {
   open: boolean;
   setOpen: Dispatch<SetStateAction<boolean>>;
   checkin_id?: string;
+  onClosed?: () => void;
 }
 
 export const CloseShiftModal: React.FC<CloseShiftModalProps> = ({
@@ -39,6 +40,7 @@ export const CloseShiftModal: React.FC<CloseShiftModalProps> = ({
   open,
   setOpen,
   checkin_id,
+  onClosed,
 }) => {
   const { mutate, isPending } = useCloseShift();
   const { userIdSoter } = useAuthStore();
@@ -115,6 +117,7 @@ export const CloseShiftModal: React.FC<CloseShiftModalProps> = ({
                 {
                   onSuccess: () => {
                     setOpen(false);
+                    onClosed?.();
                   },
                 },
               )
