@@ -224,7 +224,7 @@ test.describe("turnos", () => {
   });
 
   // TF-102
-  test("si el inicio de turno regresa un error que no es 400 no avisa que se inició", async ({ page, back }) => {
+  test("si el inicio de turno regresa un error que no es 400 no avisa que se inició", { tag: "@bug-1739" }, async ({ page, back }) => {
     // Así regresa do_checkin la respuesta de LKF cuando no es 201 (p. ej. sin permisos).
     back.simular(INICIAR, { success: true, response: { data: { status_code: 401, json: { error: "El guardia no tiene permisos sobre el formulario" } } } });
     await abrirTurnos(page, back);
@@ -258,7 +258,6 @@ test.describe("turnos", () => {
     await confirmar.click({ force: true, timeout: 3_000 }).catch(() => {});
 
     await expect(page.getByText("Checkout de guardias realizado correctamente.").first()).toBeVisible({ timeout: 10_000 });
-    // Hoy "Confirmar" no se bloquea ni cierra el modal: el segundo clic manda otra salida.
     expect(salidas).toBe(1);
   });
 });
