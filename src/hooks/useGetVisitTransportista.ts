@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getBitacoraTransportistaRecord } from "@/services/endpoints";
+import { esOrigenSello, type OrigenSello } from "@/components/transportista/agregar-unidad-modal";
 
 interface RawDocumento {
   tipo: string;
@@ -9,6 +10,7 @@ interface RawDocumento {
 interface RawRemolque {
   tipo_remolque: string | null;
   no_sello: string | null;
+  origen_sello?: string | null;
   no_caja: string | null;
   placas_caja: string | null;
   color: string | null;
@@ -126,6 +128,7 @@ function mapRecord(raw: RawRecord): VisitaTransportista {
     remolques: (raw.remolques ?? []).map((r) => ({
       tipo_remolque:          r.tipo_remolque,
       no_sello:               r.no_sello,
+      origen_sello:           esOrigenSello(r.origen_sello) ? r.origen_sello : null,
       no_caja:                r.no_caja,
       placas_caja:            r.placas_caja,
       color:                  r.color,
@@ -173,6 +176,7 @@ function mapRecord(raw: RawRecord): VisitaTransportista {
 export interface RemolqueVisita {
   tipo_remolque:          string | null;
   no_sello:               string | null;
+  origen_sello:           OrigenSello | null;
   no_caja:                string | null;
   placas_caja:            string | null;
   color:                  string | null;

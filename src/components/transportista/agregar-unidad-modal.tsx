@@ -23,9 +23,28 @@ export interface MaterialCarga {
   volumen: string;
 }
 
+// De dónde salió el sello esperado de la unidad: leído por la IA del
+// documento, capturado por Logística en el pase o tecleado a mano. Sin valor
+// en registros anteriores a este campo.
+export type OrigenSello = "ia" | "logistica" | "manual";
+
+export const ORIGEN_SELLO_LABEL: Record<OrigenSello, string> = {
+  ia: "IA",
+  logistica: "Logística",
+  manual: "Manual",
+};
+
+export const esOrigenSello = (v: unknown): v is OrigenSello =>
+  v === "ia" || v === "logistica" || v === "manual";
+
+// Teclear el sello lo vuelve manual; borrarlo deja la unidad sin origen.
+export const origenAlTeclear = (valor: string): OrigenSello | undefined =>
+  valor.trim() ? "manual" : undefined;
+
 export interface RemolqueData {
   tipo: string;
   noSello: string;
+  origenSello?: OrigenSello;
   noCaja: string;
   placas: string;
   color: string;
@@ -36,6 +55,7 @@ export interface RemolqueData {
 export interface ContenedorData {
   tipo: string;
   noSello: string;
+  origenSello?: OrigenSello;
   noContenedor: string;
   noCaja: string;
   color: string;
@@ -271,6 +291,7 @@ export const serializeUnidades = (list: UnidadItem[], sueltos: ContenedorData[] 
       ref:         remolqueRef,
       tipo:        u.remolque.tipo,
       no_sello:    u.remolque.noSello,
+      origen_sello: u.remolque.noSello.trim() ? u.remolque.origenSello ?? "" : "",
       no_caja:     u.remolque.noCaja,
       placas:      u.remolque.placas,
       color:       u.remolque.color,
@@ -287,6 +308,7 @@ export const serializeUnidades = (list: UnidadItem[], sueltos: ContenedorData[] 
         ref_remolque:  remolqueRef,
         tipo:          u.contenedor.tipo,
         no_sello:      u.contenedor.noSello,
+        origen_sello:  u.contenedor.noSello.trim() ? u.contenedor.origenSello ?? "" : "",
         no_contenedor: u.contenedor.noContenedor,
         no_caja:       u.contenedor.noCaja,
         color:         u.contenedor.color,
@@ -311,6 +333,7 @@ export const serializeUnidades = (list: UnidadItem[], sueltos: ContenedorData[] 
       ref:           contenedorRef,
       tipo:          c.tipo,
       no_sello:      c.noSello,
+      origen_sello:  c.noSello.trim() ? c.origenSello ?? "" : "",
       no_contenedor: c.noContenedor,
       no_caja:       c.noCaja,
       color:         c.color,
@@ -443,9 +466,9 @@ export function UnidadEditorCard({
   const [vehiculo, setVehiculo] = useState<VehiculoData>(initialData?.vehiculo ?? emptyVehiculoData());
 
   const updateR = (field: keyof RemolqueData, value: string) =>
-    setRemolque((p) => ({ ...p, [field]: value }));
+    setRemolque((p) => ({ ...p, [field]: value, ...(field === "noSello" && { origenSello: origenAlTeclear(value) }) }));
   const updateC = (field: keyof ContenedorData, value: string) =>
-    setContenedor((p) => ({ ...p, [field]: value }));
+    setContenedor((p) => ({ ...p, [field]: value, ...(field === "noSello" && { origenSello: origenAlTeclear(value) }) }));
 
   const addMaterialR = () => setRemolque((p) => ({ ...p, materiales: [...p.materiales, emptyMaterial()] }));
   const removeMaterialR = (id: string) => setRemolque((p) => ({ ...p, materiales: p.materiales.filter((m) => m.id !== id) }));

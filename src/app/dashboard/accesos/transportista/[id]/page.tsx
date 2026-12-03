@@ -75,6 +75,9 @@ import {
   AgregarUnidadModal,
   serializeUnidades,
   inferSubtipoContenedor,
+  type OrigenSello,
+  ORIGEN_SELLO_LABEL,
+  origenAlTeclear,
 } from "@/components/transportista/agregar-unidad-modal";
 import { SeleccionAndenModal } from "@/components/modals/SeleccionAndenModal";
 import { InspeccionRecordModal, InspeccionRecordContent } from "@/components/transportista/InspeccionRecordModal";
@@ -1293,7 +1296,18 @@ interface InspeccionSelloModalProps {
   onClose: () => void;
   onSaved?: () => void;
   onViewRecord?: (url: string, tipo: string) => void;
+  // Lápiz del sello esperado: guarda el nuevo no_sello de la unidad (origen Manual).
+  onEditarSelloEsperado?: (unidadId: string, sello: string) => Promise<void>;
 }
+
+// Se compara sin espacios y sin distinguir mayúsculas: "ab 123" = "AB123".
+const normalizarSello = (s: string) => s.replace(/\s+/g, "").toUpperCase();
+
+const ORIGEN_SELLO_CLASS: Record<OrigenSello, string> = {
+  ia:        "bg-violet-50 text-violet-700 border-violet-200",
+  logistica: "bg-blue-50 text-blue-700 border-blue-200",
+  manual:    "bg-gray-100 text-gray-600 border-gray-200",
+};
 
 function InspeccionSelloModal(props: InspeccionSelloModalProps) {
   const { data: puntos, isLoading, error } = useInspeccionPuntosTransportista(props.ubicacion);
@@ -1345,6 +1359,7 @@ function InspeccionSelloModalContent({
   onClose,
   onSaved,
   onViewRecord,
+  onEditarSelloEsperado,
   selloClasificaciones,
   selloVvttPuntos,
   selloEvidenciaSlots,
@@ -1386,14 +1401,37 @@ function InspeccionSelloModalContent({
     Array.from({ length: totalTabs }, emptySelloUnit));
   const [uploadingSlots, setUploadingSlots] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  // Edición del sello esperado con el lápiz (null = no se está editando).
+  const [esperadoDraft, setEsperadoDraft] = useState<string | null>(null);
+  const [savingEsperado, setSavingEsperado] = useState(false);
+  // La edición es de la pestaña activa: al cambiar de unidad se descarta.
+  useEffect(() => { setEsperadoDraft(null); }, [activeTab]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingSlotRef = useRef<string | null>(null);
 
-  const refUnidad = (u?: UnidadItem) =>
+  // Con contenedor, el sello esperado es el del contenedor.
+  const refUnidad = (u?: UnidadItem): { noCaja: string; noSello: string; origenSello?: OrigenSello } =>
     !u ? { noCaja: cajaLibre.noCaja, noSello: "" }
     : u.config === "remolque_contenedor"
-      ? { noCaja: u.contenedor.noContenedor || u.contenedor.noCaja, noSello: u.contenedor.noSello }
-      : { noCaja: u.remolque.noCaja, noSello: u.remolque.noSello };
+      ? { noCaja: u.contenedor.noContenedor || u.contenedor.noCaja, noSello: u.contenedor.noSello, origenSello: u.contenedor.origenSello }
+      : { noCaja: u.remolque.noCaja, noSello: u.remolque.noSello, origenSello: u.remolque.origenSello };
+
+  const guardarEsperado = async () => {
+    const u = unidades[activeTab];
+    if (!u || esperadoDraft === null || !onEditarSelloEsperado) return;
+    const sello = esperadoDraft.trim();
+    if (sello === refUnidad(u).noSello.trim()) { setEsperadoDraft(null); return; }
+    setSavingEsperado(true);
+    try {
+      await onEditarSelloEsperado(u.id, sello);
+      toast.success("Sello esperado actualizado");
+      setEsperadoDraft(null);
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "No se pudo actualizar el sello esperado");
+    } finally {
+      setSavingEsperado(false);
+    }
+  };
 
   const updateUnit = (ui: number, patch: Partial<SelloUnitData>) =>
     setUnitsData((p) => p.map((d, i) => i !== ui ? d : { ...d, ...patch }));
@@ -1479,7 +1517,9 @@ function InspeccionSelloModalContent({
   const d = unitsData[activeTab];
   const u = unidades[activeTab];
   if (!d || (!u && !sinCaja)) return null;
-  const { noCaja, noSello } = refUnidad(u);
+  const { noCaja, noSello, origenSello } = refUnidad(u);
+  const selloFisico = d.noSelloRevisado.trim();
+  const coincide = !!noSello.trim() && !!selloFisico && normalizarSello(noSello) === normalizarSello(selloFisico);
   const vvttCompletos = selloVvttPuntos.filter((v) => d.vvtt[v.key]).length;
   const todasUnidadesDone = Array.from({ length: totalTabs }).every((_, i) => isDone(i + 1));
 
@@ -1592,26 +1632,83 @@ function InspeccionSelloModalContent({
               </button>
 
               {!d.noAplica && (<>
-              {/* Número de sello */}
+              {/* Número de sello: el esperado (bitácora) contra el físico (el que ve el guardia) */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 leading-tight min-h-[1.9em] flex items-end">Número de sello físico</p>
-                  <div className="h-9 rounded-lg border border-gray-200 bg-gray-50 px-2.5 flex items-center gap-1.5 text-xs text-gray-700">
-                    <Lock className="w-3 h-3 text-gray-400 shrink-0" />
-                    <span className="flex-1 truncate">{noSello || "Sin información"}</span>
-                    <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest shrink-0">Sistema</span>
+                  <div className="flex items-end justify-between gap-1 mb-1 h-5">
+                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-tight">Sello esperado</p>
+                    {origenSello && noSello.trim() && esperadoDraft === null && (
+                      <span className={cn("text-[9px] font-bold leading-none px-1.5 py-0.5 rounded-full border shrink-0", ORIGEN_SELLO_CLASS[origenSello])}>
+                        {ORIGEN_SELLO_LABEL[origenSello]}
+                      </span>
+                    )}
                   </div>
+                  {esperadoDraft === null ? (
+                    <div className="h-9 rounded-lg border border-gray-200 bg-gray-50 px-2.5 flex items-center gap-1.5 text-xs text-gray-700">
+                      <Lock className="w-3 h-3 text-gray-400 shrink-0" />
+                      <span className="flex-1 truncate">{noSello || "Sin información"}</span>
+                      {u && onEditarSelloEsperado && (
+                        <button type="button" title="Editar sello esperado" aria-label="Editar sello esperado"
+                          onClick={() => setEsperadoDraft(noSello)}
+                          className="w-6 h-6 -mr-1 rounded-md flex items-center justify-center text-gray-400 hover:text-teal-700 hover:bg-white transition-colors shrink-0">
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="h-9 rounded-lg border border-teal-400 bg-white pl-2.5 pr-1 flex items-center gap-1">
+                      <input
+                        autoFocus
+                        aria-label="Nuevo sello esperado"
+                        className="flex-1 min-w-0 h-full text-xs focus:outline-none bg-transparent"
+                        placeholder="Sello esperado"
+                        value={esperadoDraft}
+                        disabled={savingEsperado}
+                        onChange={(e) => setEsperadoDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") { e.preventDefault(); guardarEsperado(); }
+                          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setEsperadoDraft(null); }
+                        }}
+                      />
+                      <button type="button" title="Guardar sello esperado" aria-label="Guardar sello esperado"
+                        onClick={guardarEsperado} disabled={savingEsperado}
+                        className="w-7 h-7 rounded-md flex items-center justify-center text-teal-700 hover:bg-teal-50 disabled:opacity-50 shrink-0">
+                        {savingEsperado
+                          ? <span className="w-3 h-3 border-2 border-teal-400 border-t-transparent rounded-full animate-spin" />
+                          : <Check className="w-3.5 h-3.5" />}
+                      </button>
+                      <button type="button" title="Cancelar" aria-label="Cancelar edición del sello esperado"
+                        onClick={() => setEsperadoDraft(null)} disabled={savingEsperado}
+                        className="w-7 h-7 rounded-md flex items-center justify-center text-gray-400 hover:bg-gray-100 disabled:opacity-50 shrink-0">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div>
-                  <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 leading-tight min-h-[1.9em] flex items-end">Número de sello esperado (revisado)</p>
+                  <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 leading-tight h-5 flex items-end">Sello físico</p>
                   <input
                     className="w-full h-9 rounded-lg border border-gray-200 px-2.5 text-xs focus:outline-none focus:border-teal-400"
-                    placeholder="Escribe el número revisado"
+                    placeholder="El que ves en la unidad"
                     value={d.noSelloRevisado}
                     onChange={(e) => updateUnit(activeTab, { noSelloRevisado: e.target.value })}
                   />
                 </div>
               </div>
+              {selloFisico && (
+                noSello.trim() ? (
+                  <p role="status" className={cn(
+                    "-mt-1 rounded-lg border px-3 py-2 text-[11px] font-semibold flex items-center gap-1.5",
+                    coincide ? "border-green-200 bg-green-50 text-green-700" : "border-amber-200 bg-amber-50 text-amber-700",
+                  )}>
+                    {coincide
+                      ? <><CheckCircle2 className="w-3.5 h-3.5 shrink-0" />El sello físico coincide con el esperado.</>
+                      : <><AlertTriangle className="w-3.5 h-3.5 shrink-0" />El sello físico no coincide con el esperado ({noSello}).</>}
+                  </p>
+                ) : (
+                  <p className="-mt-1 text-[11px] text-gray-400">Sin sello esperado para comparar.</p>
+                )
+              )}
 
               {/* Clasificación ISO */}
               <div>
@@ -2386,6 +2483,7 @@ export default function DetalleTransportistaPage() {
         remolque: {
           tipo:        r.tipo_remolque ?? "",
           noSello:     r.no_sello      ?? "",
+          origenSello: r.origen_sello  ?? undefined,
           noCaja:      r.no_caja       ?? "",
           placas:      r.placas_caja   ?? "",
           color:       r.color         ?? "",
@@ -2395,6 +2493,7 @@ export default function DetalleTransportistaPage() {
         contenedor: rawCont ? {
           tipo:          rawCont.tipo_remolque ?? "",
           noSello:       rawCont.no_sello      ?? "",
+          origenSello:   rawCont.origen_sello  ?? undefined,
           // La forma tiene una sola columna (num_caja_contenedor) y el back
           // guarda ahí no_contenedor si viene, si no no_caja; al leerla la
           // regresa como no_caja. Para un contenedor es su número.
@@ -2571,6 +2670,26 @@ export default function DetalleTransportistaPage() {
     setUnidadesDirty(false);
     setUnidadesDeletions(emptyDeletions());
     unidadesInitialized.current = false;
+  };
+
+  // Lápiz del sello esperado (inspección de sello): cambia el no_sello de la
+  // unidad y su origen pasa a Manual. Se guarda sobre lo ya guardado, no sobre
+  // el estado local, para no mandar de paso ediciones pendientes de unidades.
+  const editarSelloEsperado = async (unidadId: string, sello: string) => {
+    const conSello = (list: UnidadItem[]) => list.map((u) => {
+      if (u.id !== unidadId) return u;
+      return u.config === "remolque_contenedor"
+        ? { ...u, contenedor: { ...u.contenedor, noSello: sello, origenSello: origenAlTeclear(sello) } }
+        : { ...u, remolque: { ...u.remolque, noSello: sello, origenSello: origenAlTeclear(sello) } };
+    });
+    const guardadas = unidadesGuardadasRef.current;
+    if (!guardadas.some((u) => u.id === unidadId)) {
+      throw new Error("Guarda primero los cambios de remolques para editar su sello.");
+    }
+    const actualizadas = conSello(guardadas);
+    await saveBitacoraTransportistaRecord(id, "remolques", payloadUnidades(actualizadas, emptyDeletions()));
+    unidadesGuardadasRef.current = actualizadas;
+    setUnidades((prev) => conSello(prev));
   };
 
   const toggleUnit = (id: string) =>
@@ -3001,6 +3120,7 @@ export default function DetalleTransportistaPage() {
               remolque: {
                 tipo: r?.tipo ?? "",
                 noSello: r?.no_sello ?? "",
+                origenSello: r?.no_sello ? "ia" : undefined,
                 noCaja: r?.no_caja ?? "",
                 placas: r?.placas ?? "",
                 color: r?.color ?? "",
@@ -3010,6 +3130,7 @@ export default function DetalleTransportistaPage() {
               contenedor: {
                 tipo: con?.tipo ?? "",
                 noSello: con?.no_sello ?? "",
+                origenSello: con?.no_sello ? "ia" : undefined,
                 noContenedor: con?.no_contenedor ?? "",
                 noCaja: con?.no_caja ?? "",
                 color: con?.color ?? "",
@@ -4946,6 +5067,7 @@ export default function DetalleTransportistaPage() {
           onClose={() => setShowInspeccionSello(false)}
           onSaved={refetch}
           onViewRecord={(url, tipo) => setViewingInspeccion([{ url, tipo }])}
+          onEditarSelloEsperado={editarSelloEsperado}
         />
       )}
       {showInspeccionSelloSalida && (
@@ -4959,6 +5081,7 @@ export default function DetalleTransportistaPage() {
           onClose={() => setShowInspeccionSelloSalida(false)}
           onSaved={refetch}
           onViewRecord={(url, tipo) => setViewingInspeccion([{ url, tipo }])}
+          onEditarSelloEsperado={editarSelloEsperado}
         />
       )}
       {showAgregarUnidad && (

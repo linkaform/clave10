@@ -8,6 +8,7 @@ import {
   type ContenedorData,
   emptyUnidad,
   emptyContenedorData,
+  origenAlTeclear,
   TIPOS_CONTENEDOR,
 } from "@/components/transportista/agregar-unidad-modal";
 import { SelectorTipoRemolque, remolquePermiteContenedor, remolqueLlevaSello } from "@/components/transportista/selector-tipo-remolque";
@@ -48,9 +49,9 @@ export function RenglonesRemolque({ unidades, setUnidades, sueltos, onLigarSuelt
   const setRemolque = (id: string, campo: "tipo" | "placas" | "noCaja" | "noSello", valor: string) =>
     setUnidades((p) => p.map((u) => {
       if (u.id !== id) return u;
-      const remolque = { ...u.remolque, [campo]: valor };
+      const remolque = { ...u.remolque, [campo]: valor, ...(campo === "noSello" && { origenSello: origenAlTeclear(valor) }) };
       // La plataforma no lleva sello (junta 19 oct).
-      if (campo === "tipo" && !remolqueLlevaSello(valor)) remolque.noSello = "";
+      if (campo === "tipo" && !remolqueLlevaSello(valor)) { remolque.noSello = ""; remolque.origenSello = undefined; }
       if (campo === "tipo" && u.config === "remolque_contenedor" && !remolquePermiteContenedor(valor)) {
         const mats = u.contenedor.materiales.filter((m) => m.producto);
         return {
@@ -64,13 +65,19 @@ export function RenglonesRemolque({ unidades, setUnidades, sueltos, onLigarSuelt
     }));
 
   const setContenedor = (id: string, campo: "tipo" | "noContenedor" | "noSello", valor: string) =>
-    setUnidades((p) => p.map((u) => u.id === id ? { ...u, contenedor: { ...u.contenedor, [campo]: valor } } : u));
+    setUnidades((p) => p.map((u) => u.id === id ? {
+      ...u,
+      contenedor: { ...u.contenedor, [campo]: valor, ...(campo === "noSello" && { origenSello: origenAlTeclear(valor) }) },
+    } : u));
 
   // Renglón vacío cuando el vehículo pide caja y aún no hay ninguna: al
   // escribir en él se crea la unidad.
   const editarFantasma = (campo: "tipo" | "placas" | "noCaja" | "noSello", valor: string) => {
     const u = emptyUnidad();
-    setUnidades((p) => [...p, { ...u, remolque: { ...u.remolque, [campo]: valor } }]);
+    setUnidades((p) => [...p, {
+      ...u,
+      remolque: { ...u.remolque, [campo]: valor, ...(campo === "noSello" && { origenSello: origenAlTeclear(valor) }) },
+    }]);
   };
 
   // Si se está mostrando el renglón vacío por default, ese también se vuelve
