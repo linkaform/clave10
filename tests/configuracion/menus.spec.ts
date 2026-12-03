@@ -149,4 +149,21 @@ test.describe("configuracion · menús", () => {
     const keys = back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key);
     expect(keys.filter((k: string) => k === "qa_nuevo")).toHaveLength(1);
   });
+
+  // TF-124
+  test("guardar los menús de un rol manda el rol y sus menús", async ({ page, back }) => {
+    back.simular("menus_admin.py:save_rol_menu_items", { success: true, response: { data: { status_code: 200 } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("tab", { name: "Roles" }).click();
+    await page.locator("div").filter({ hasText: "Guardia QA" }).getByRole("button", { name: "Menús" }).last().click();
+    const editor = page.getByRole("dialog", { name: "Menús del rol" });
+    await editor.getByRole("checkbox", { name: "Asignar o quitar Salidas QA" }).click();
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas("menus_admin.py:save_rol_menu_items").length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas("menus_admin.py:save_rol_menu_items")[0];
+    expect(body.rol).toBe("Guardia QA");
+    expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
+  });
 });
