@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -14,7 +16,23 @@ const RUTA = "turnos";
 const CASETA = "Caseta QA";
 const UBICACION = "Planta QA";
 const INICIAR = "script_turnos.py:checkin";
+const CERRAR = "script_turnos.py:checkout";
 const OK = { success: true, response: { data: { status_code: 201, json: { id: "ci-qa-1" }, registro_de_asistencia: "Correcto" } } };
+const FOTO_CIERRE = [{ file_name: "cierre-qa.jpg", file_url: "https://f001.backblazeb2.com/file/qa/cierre-qa.jpg" }];
+
+/** Deja el turno abierto en la caseta, con su checkin_id. */
+const turnoAbierto = (data: any) => {
+  data.guard.status_turn = "Turno Abierto";
+  data.guard.checkin_date = "2026-12-02 08:00:00";
+  data.booth_status = { ...data.booth_status, status: "Abierta", checkin_id: "ci-qa-1" };
+};
+
+/** Id del usuario de la sesión de pruebas (userId_soter), para que el turno sea suyo. */
+function idDelUsuario(): number {
+  const sesion = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "tests", ".auth", "user.json"), "utf8"));
+  const guardado = sesion.origins.flatMap((o: any) => o.localStorage).find((i: any) => i.name === "userId_soter");
+  return Number(guardado?.value);
+}
 
 /**
  * Simula las lecturas y abre la pantalla. `turno` cambia la copia de load_shift
@@ -112,11 +130,7 @@ test.describe("turnos", () => {
 
   // TF-097
   test("si el back rechaza al guardia de apoyo muestra su mensaje", { tag: "@bug-1734" }, async ({ page, back }) => {
-    await abrirTurnos(page, back, (data) => {
-      data.guard.status_turn = "Turno Abierto";
-      data.guard.checkin_date = "2026-12-02 08:00:00";
-      data.booth_status = { ...data.booth_status, status: "Abierta", checkin_id: "ci-qa-1" };
-    });
+    await abrirTurnos(page, back, turnoAbierto);
     await fallarCon(page, "update_guards", "El usuario con id [990013]. Se encuentra actualmente registrado en una caseta.");
 
     await page.getByRole("button", { name: "Guardia Apoyo" }).click();
@@ -143,5 +157,28 @@ test.describe("turnos", () => {
       { user_id: 990011, name: "Apoyo QA Uno" },
       { user_id: 990012, name: "Apoyo QA Dos" },
     ]);
+  });
+
+  // TF-099
+  test("cerrar turno manda la caseta, la ubicación y el checkin_id", async ({ page, back }) => {
+    back.simular(CERRAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirTurnos(page, back, turnoAbierto);
+
+    await page.getByRole("button", { name: "Cerrar Turno" }).click();
+    await page.getByRole("dialog", { name: "Tomar Fotografía" }).getByRole("button", { name: "Continuar sin foto" }).click();
+    const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
+    await expect(confirmacion.getByText(/Est.s a punto de cerrar el turno/)).toBeVisible();
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(CERRAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CERRAR)[0]).toMatchObject({
+      area: CASETA,
+      location: UBICACION,
+      checkin_id: "ci-qa-1",
+      fotografia: [],
+      option: "checkout",
+      script_name: "script_turnos.py",
+    });
+    await expect(page.getByText("Turno cerrado correctamente.")).toBeVisible();
   });
 });
