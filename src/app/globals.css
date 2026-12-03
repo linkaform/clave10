@@ -66,6 +66,7 @@ body {
     --c10-blue-light: #DBEAFE;   /* encabezado de tabla, chip */
     --c10-blue-border: #BFDBFE;
     --c10-red-subtle: #FEE2E2;
+    --c10-warn: #F59E0B;         /* advertencia: ámbar (dona de acuses, por vencer) */
     --c10-title: #0F172A;        /* títulos y datos */
     --c10-text: #171717;         /* texto de interfaz */
     --c10-label: #334155;
@@ -114,6 +115,7 @@ body {
     --c10-blue-light: #1B3560;
     --c10-blue-border: #24477F;
     --c10-red-subtle: #3A1A22;
+    --c10-warn: #FBBF24;
     --c10-title: #F1F5F9;
     --c10-text: #E5E7EB;
     --c10-label: #CBD5E1;

@@ -90,7 +90,7 @@ export function RelacionDocumentos() {
 
 const pct0 = (n: number | null | undefined) => Math.max(0, Math.min(100, Math.round(n ?? 0)));
 
-function Dona({ tramos }: { tramos: TramoCumplimiento[] }) {
+export function Dona({ tramos }: { tramos: TramoCumplimiento[] }) {
   const R = 42;
   const C = 2 * Math.PI * R;
   const largo = tramos.length ? C / tramos.length : C;
@@ -260,7 +260,7 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
 }
 
 /** Rail colapsado: tira de 56 px (horizontal en < 1100 px) con el % y la flecha para abrir. */
-function RailCerrado({ pct, onAbrir }: { pct: number; onAbrir: () => void }) {
+export function RailCerrado({ pct, onAbrir }: { pct: number; onAbrir: () => void }) {
   return (
     <button
       type="button" onClick={onAbrir} title="Ver cumplimiento documental" aria-label="Ver cumplimiento documental"

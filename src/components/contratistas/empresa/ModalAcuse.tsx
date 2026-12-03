@@ -27,12 +27,14 @@ interface CamposAcuse {
 }
 
 export function ModalAcuse({
-  abierto, onCerrar, datos, inicial, onGuardado,
+  abierto, onCerrar, datos, inicial, archivo: archivoInicial, onGuardado,
 }: {
   abierto: boolean;
   onCerrar: () => void;
   datos: CumplimientoDocumental | undefined;
   inicial?: InicialAcuse;
+  /** Archivo ya elegido (soltado en un pendiente de Generales, ME-01): arranca la subida. */
+  archivo?: File | null;
   onGuardado: () => void;
 }) {
   const [fase, setFase] = useState<"archivo" | "subiendo" | "analizando" | "form">("archivo");
@@ -53,8 +55,9 @@ export function ModalAcuse({
     if (!abierto) return;
     setFase("archivo"); setPct(0); setArchivo(null); setAnalisis(null); setIntento(false); setEnCeros(false); setFecha("");
     setReqId(inicial?.requerimiento_id ?? null); setPeriodo(inicial?.periodo_clave ?? null);
+    if (archivoInicial) procesar(archivoInicial, inicial?.requerimiento_id);
     return () => ctrl.current?.abort();
-  }, [abierto, inicial]);
+  }, [abierto, inicial]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const obs = useMemo(() => obligaciones(datos), [datos]);
   const sel = obs.find((o) => o.requerimiento.id === reqId);
@@ -67,7 +70,9 @@ export function ModalAcuse({
 
   const cerrar = () => { ctrl.current?.abort(); onCerrar(); };
 
-  const procesar = async (file: File) => {
+  /** `req`: el requerimiento ya elegido cuando se llama antes de que se actualice el estado. */
+  const procesar = async (file: File, req?: string) => {
+    const reqActual = req ?? reqId;
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return avisar("No se pudo subir: solo se aceptan archivos PDF");
     if (file.size > MAX_MB * 1024 * 1024) return avisar(`No se pudo subir: el archivo pesa más de ${MAX_MB} MB`);
     ctrl.current?.abort();
@@ -79,11 +84,11 @@ export function ModalAcuse({
       setArchivo(a);
       setFase("analizando");
       try {
-        const r = await analizarDocumento(a, { requerimiento_id: reqId ?? undefined }, c.signal);
+        const r = await analizarDocumento(a, { requerimiento_id: reqActual ?? undefined }, c.signal);
         setAnalisis(r);
         const campos = r.campos as CamposAcuse;
-        const ob = obs.find((o) => o.requerimiento.id === (reqId ?? r.mapeo.id));
-        if (!reqId && ob) setReqId(ob.requerimiento.id);
+        const ob = obs.find((o) => o.requerimiento.id === (reqActual ?? r.mapeo.id));
+        if (!reqActual && ob) setReqId(ob.requerimiento.id);
         if (campos.periodo && ob && esPeriodica(ob.pestana) && ob.pestana.columnas.some((x) => x.clave === campos.periodo)) setPeriodo(campos.periodo);
         if (campos.vigencia_inicio) setFecha(campos.vigencia_inicio);
         if (campos.en_ceros && ob && esCuatrimestral(ob.requerimiento)) setEnCeros(true);
