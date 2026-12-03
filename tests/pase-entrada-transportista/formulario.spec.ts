@@ -156,7 +156,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-128
-  test("sin ubicación no deja enviar el pase", async ({ page, back }) => {
+  test("sin ubicación no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
     await llenarSegundaPersona(page);
@@ -170,7 +170,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-129
-  test("sin fecha hasta no deja enviar el pase", async ({ page, back }) => {
+  test("sin fecha hasta no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
     await llenarSegundaPersona(page);
@@ -183,7 +183,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-130
-  test("quitar el archivo de un documento conserva la fila", async ({ page, back }) => {
+  test("quitar el archivo de un documento conserva la fila", { tag: "@bug-1752" }, async ({ page, back }) => {
     await page.route("**/cloud_upload/", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/factura-qa.pdf", file_name: "factura-qa.pdf" }) }),
     );
@@ -200,7 +200,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-131
-  test("el resumen muestra el material aunque solo traiga producto", async ({ page, back }) => {
+  test("el resumen muestra el material aunque solo traiga producto", { tag: "@bug-1753" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
     await llenarSegundaPersona(page);
@@ -214,7 +214,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-132
-  test("si el back rechaza el pase muestra su mensaje", async ({ page, back }) => {
+  test("si el back rechaza el pase muestra su mensaje", { tag: "@bug-1662" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
     // transportistas_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
     await fallarCon(page, "create_pass_transportista", "No se pudo crear el pase: el andén no existe.");
