@@ -1,0 +1,160 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Locator, Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * articulos · perdidos: la pestaña Perdidos de /dashboard/articulos. La lista
+ * sale de respuestas guardadas (artículo 100-1 pendiente y 100-2 entregado),
+ * igual que los catálogos del alta (ubicación, área, lockers, empleados y
+ * tipos de artículo). Los filtros de las tres pestañas se simulan porque el
+ * candado los bloquea por nombre. Todas las escrituras se simulan.
+ */
+const RUTA = "articulos";
+const CREAR = "articulos_perdidos.py:nuevo_articulo";
+const ACTUALIZAR = "articulos_perdidos.py:update_article";
+const OK = { success: true, response: { data: { status_code: 201, json: {} } } };
+
+/** Abre la pestaña Perdidos con la lista y los catálogos guardados. */
+async function abrirPerdidos(page: Page, back: Back) {
+  back.simularDesde(RUTA, [
+    "articulos_perdidos__get_articles",
+    "filters__perdidos",
+    "filters__paqueteria",
+    "filters__concesionados",
+    "pase_de_acceso__catalogos_pase_location",
+    "pase_de_acceso__catalogos_pase_area",
+    "gafetes_lockers__get_lockers",
+    "incidencias_sdk__catalogo_area_empleado",
+  ]);
+  // Sin tipo regresa categorías; con tipo, los artículos de esa categoría.
+  back.simular("articulos_perdidos.py:catalogo_tipo_articulo", (body: any) => ({
+    success: true,
+    response: { data: body.tipo ? ["Celular QA"] : ["Electrónicos QA"] },
+  }));
+  await abrir(page, "articulos?tab=perdidos");
+  await expect(page.getByRole("button", { name: "Nuevo Artículo Perdido" })).toBeVisible({ timeout: 45_000 });
+}
+
+/** Elige `opcion` en el select del campo `etiqueta` dentro de `modal`. */
+async function elegir(page: Page, modal: Locator, etiqueta: string, opcion: string) {
+  const campo = modal.locator("div").filter({ has: page.getByText(etiqueta, { exact: true }) }).filter({ has: page.getByRole("combobox") }).last();
+  await campo.getByRole("combobox").click();
+  await page.getByRole("option", { name: opcion, exact: true }).click();
+}
+
+/** Abre el alta y llena lo obligatorio (artículo, color, resguardo) con ubicación y área. */
+async function llenarAlta(page: Page) {
+  await page.getByRole("button", { name: "Nuevo Artículo Perdido" }).click();
+  const modal = page.getByRole("dialog", { name: "Crear Artículo Perdido" });
+  await elegir(page, modal, "Ubicación", "Planta Monterrey");
+  await elegir(page, modal, "Área", "Recepción QA");
+  await elegir(page, modal, "Área de resguardo", "Locker QA 1 - Recepción QA");
+  await modal.getByPlaceholder("Nombre del artículo").fill("Celular de prueba");
+  await elegir(page, modal, "Tipo de artículo", "Electrónicos QA");
+  await elegir(page, modal, "Artículo", "Celular QA");
+  await elegir(page, modal, "Color", "Azul");
+  return modal;
+}
+
+test.describe("articulos · perdidos", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-074
+  test("crear con quien entrega interno manda quien_entrega interno", { tag: "@bug-1718" }, async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirPerdidos(page, back);
+
+    const modal = await llenarAlta(page);
+    await modal.getByRole("button", { name: "Interno", exact: true }).click();
+    await elegir(page, modal, "Quien entrega (Interno)", "Empleado QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article.quien_entrega_interno).toBe("Empleado QA");
+    // Hoy los botones Interno / Externo no cambian el campo: siempre va "externo".
+    expect(data_article.quien_entrega).toBe("interno");
+  });
+
+  // TF-075
+  test("crear con quien entrega externo manda el artículo completo", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirPerdidos(page, back);
+
+    const modal = await llenarAlta(page);
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article).toMatchObject({
+      ubicacion_perdido: "Planta Monterrey",
+      area_perdido: "Recepción QA",
+      // El select muestra "Locker QA 1 - Recepción QA" pero se manda el locker_id, no el _id.
+      locker_perdido: "Locker QA 1",
+      articulo_perdido: "Celular de prueba",
+      tipo_articulo_perdido: "Electrónicos QA",
+      articulo_seleccion: "Celular QA",
+      color_perdido: "Azul",
+      quien_entrega: "externo",
+      quien_entrega_externo: "Visitante QA",
+      estatus_perdido: "pendiente",
+    });
+    expect(data_article.date_hallazgo_perdido).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
+
+  // TF-076
+  test("devolver como donado manda el estatus donado", { tag: "@bug-1530" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirPerdidos(page, back);
+
+    // Vista de tabla: el botón con el ícono de hoja (no tiene nombre).
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Devolver Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Devolver Artículo Perdido" });
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByPlaceholder("Teléfono...").fill("8112345678");
+    await modal.getByRole("button", { name: "Donado", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(ACTUALIZAR)[0];
+    expect(body.folio).toBe("100-1");
+    // El back (update_article_lost) solo reconoce "donado" en minúscula.
+    expect(body.data_article_update.estatus_perdido).toBe("donado");
+  });
+
+  // TF-077
+  test("un artículo entregado no ofrece devolverlo otra vez", { tag: "@bug-1719" }, async ({ page, back }) => {
+    await abrirPerdidos(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    const entregado = page.getByRole("row").filter({ hasText: "100-2" });
+    await expect(entregado).toBeVisible();
+    await expect(entregado.getByTitle("Devolver Artículo")).toHaveCount(0);
+  });
+
+  // TF-078
+  test("si el back rechaza el artículo muestra su mensaje", { tag: "@bug-1720" }, async ({ page, back }) => {
+    const mensaje = "El locker seleccionado ya no está disponible.";
+    await abrirPerdidos(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "nuevo_articulo") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+      });
+    });
+
+    const modal = await llenarAlta(page);
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    // Hoy el hook lee response.data.status_code de una respuesta vacía y truena.
+    await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
+  });
+});
