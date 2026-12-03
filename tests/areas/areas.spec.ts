@@ -246,4 +246,17 @@ test.describe("areas", () => {
     await expect(page.getByText(/Indica cu.ntas p.ginas quieres imprimir/)).toBeVisible({ timeout: 10_000 });
     expect(back.llamadas(PDF)).toHaveLength(0);
   });
+
+  // TF-113
+  test("con cero páginas no deja imprimir la plantilla", async ({ page, back }) => {
+    back.simular("update_area_sdk.py:get_plantillas_impresion_qr", { success: true, response: { data: [] } });
+    await abrirAreas(page, back);
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+    const modal = page.getByRole("dialog", { name: "Imprimir plantilla QR" });
+    await modal.locator("#plantilla-qr-paginas").fill("0");
+
+    await expect(modal.getByText("Ingresa un número de páginas mayor a 0.")).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Imprimir plantilla" })).toBeDisabled();
+  });
 });
