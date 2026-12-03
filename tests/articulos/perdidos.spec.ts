@@ -220,4 +220,25 @@ test.describe("articulos · perdidos", () => {
     // Hoy "Tipo de artículo" y "Artículo" comparten la lista: ya solo salen los artículos.
     await expect(page.getByRole("option", { name: "Electrónicos QA", exact: true })).toBeVisible();
   });
+
+  // TF-121
+  test("editar con otra ubicación manda la ubicación nueva", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirPerdidos(page, back);
+    areasPorUbicacion(back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Editar Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Editar Artículo Perdido" });
+    await expect(modal.getByPlaceholder("Nombre del artículo")).toHaveValue("Celular de prueba", { timeout: 15_000 });
+    await elegir(page, modal, "Ubicación", "Planta Durango");
+    await elegir(page, modal, "Área", "Andén Durango QA");
+    await modal.getByRole("button", { name: "Editar artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_article_update } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("100-1");
+    // Hoy al cambiar la ubicación el formulario se reinicia y manda la ubicación original.
+    expect(data_article_update).toMatchObject({ ubicacion_perdido: "Planta Durango", area_perdido: "Andén Durango QA" });
+  });
 });
