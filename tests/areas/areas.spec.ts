@@ -1,0 +1,173 @@
+import fs from "node:fs";
+import path from "node:path";
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * areas: /dashboard/areas. El listado, el detalle y los catálogos salen de
+ * respuestas guardadas: área "Bodega QA" (activa, disponible) en "Planta QA",
+ * que es la única ubicación del usuario y la elegida en el header. Los checks
+ * traen uno de Bodega QA y otro de Recepción QA, de la misma ubicación.
+ * filters_areas, catalog_direcciones y filters_sdk.py se simulan porque el
+ * candado los bloquea por nombre. Todas las escrituras se simulan.
+ */
+const RUTA = "areas";
+const UBICACION = "Planta QA";
+const CREAR = "update_area_sdk.py:create_area";
+const EDITAR = "update_area_sdk.py:update_full_area";
+const ESTADO = "rondines_sdk.py:update_area_estado";
+const DETALLE = "rondines_sdk.py:get_area_by_id";
+const OK = { success: true, response: { data: { status: "ok", msg: "ok", record_id: "rec-area-qa-1" } } };
+
+/** Simula las lecturas de la sección y deja "Planta QA" como ubicación del header. */
+async function prepararAreas(page: Page, back: Back) {
+  back.simularDesde(RUTA, [
+    "rondines_sdk__get_catalog_areas_formatted",
+    "rondines_sdk__get_area_by_id",
+    "rondines_sdk__filters_areas",
+    "rondines_sdk__catalog_direcciones",
+    "rondines_sdk__get_all_checks",
+    "filters_sdk__areas",
+    "fallas_sdk__get_fallas",
+    "pase_de_acceso__catalogos_pase_location",
+  ]);
+  await page.addInitScript((ubicacion) => {
+    localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [ubicacion] }, version: 0 }));
+  }, UBICACION);
+}
+
+/** Abre el listado. */
+async function abrirAreas(page: Page, back: Back) {
+  await prepararAreas(page, back);
+  await abrir(page, RUTA);
+  await expect(page.getByRole("button", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+}
+
+/** Abre directo el detalle de "Bodega QA" (?id=). El panel es modal y oculta el resto. */
+async function abrirDetalle(page: Page, back: Back) {
+  await prepararAreas(page, back);
+  await abrir(page, `${RUTA}?id=rec-area-qa-1`);
+  const panel = page.getByRole("dialog", { name: "Detalle del área" });
+  await expect(panel.getByRole("heading", { name: "Bodega QA" })).toBeVisible({ timeout: 45_000 });
+  return panel;
+}
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+async function fallarCon(page: Page, option: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== option) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+    });
+  });
+}
+
+/** Llena lo obligatorio del alta: nombre y tipo (la ubicación ya viene del header). */
+async function llenarAlta(page: Page, nombre: string) {
+  await page.getByRole("button", { name: "Nueva área" }).click();
+  const modal = page.getByRole("dialog", { name: "Nueva área" });
+  await modal.getByPlaceholder("Ej. Bodega Norte").fill(nombre);
+  await expect(modal.getByRole("combobox").filter({ hasText: UBICACION })).toBeVisible();
+  await modal.getByRole("combobox").filter({ hasText: "Selecciona un tipo" }).click();
+  await page.getByRole("option", { name: "Bodega", exact: true }).click();
+  return modal;
+}
+
+test.describe("areas", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-084
+  test("crear área manda nombre, ubicación, tipo, tag, múltiple ubicación y usos", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirAreas(page, back);
+
+    const modal = await llenarAlta(page, "  Andén QA  ");
+    await modal.locator("#area-tag-id").fill("TAG-QA-001");
+    await modal.locator("#area-multiple-ubicacion").click();
+    await modal.locator("#uso-rondines").click();
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({
+      nombre: "Andén QA",
+      ubicacion: UBICACION,
+      tipo_de_area: "bodega",
+      area_status: "disponible",
+      area_state: "activa",
+      qr_area: "TAG-QA-001",
+      multiple_ubicacion: "si",
+      usos: ["rondines"],
+      foto_area: [],
+      option: "create_area",
+      script_name: "update_area_sdk.py",
+    });
+    await expect(modal).toBeHidden();
+  });
+
+  // TF-085
+  test("si el área ya existe muestra el mensaje del back", async ({ page, back }) => {
+    await abrirAreas(page, back);
+    await fallarCon(page, "create_area", "Ya existe un área con ese nombre en esta ubicación.");
+
+    const modal = await llenarAlta(page, "Bodega QA");
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect(page.getByText(/Ya existe un .rea con ese nombre/)).toBeVisible({ timeout: 10_000 });
+    // Se queda abierto para corregir el nombre.
+    await expect(modal).toBeVisible();
+  });
+
+  // TF-086
+  test("editar el área manda solo lo que cambió", async ({ page, back }) => {
+    back.simular(EDITAR, OK);
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Configuración", exact: true }).click();
+    await panel.locator("#editar-nombre-rec-area-qa-1").fill("Bodega QA Norte");
+    await panel.locator("#editar-multiple-rec-area-qa-1").click();
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR)[0]).toEqual({
+      record_id: "rec-area-qa-1",
+      nombre: "Bodega QA Norte",
+      multiple_ubicacion: "si",
+      option: "update_full_area",
+      script_name: "update_area_sdk.py",
+    });
+  });
+
+  // TF-087
+  test("desactivar desde el detalle actualiza el detalle", { tag: "@bug-1726" }, async ({ page, back }) => {
+    back.simular(ESTADO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // Después de desactivar, el back ya regresa el área inactiva.
+    back.simular(DETALLE, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "rondines_sdk__get_area_by_id.json");
+      const json = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      if (back.llamadas(ESTADO).length) json.response.data.area_state = "inactiva";
+      return json;
+    });
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Desactivar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(ESTADO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ESTADO)[0]).toMatchObject({ record_id: "rec-area-qa-1", estado: "inactiva" });
+    // Hoy solo se refresca el listado: el detalle sigue diciendo "Desactivar".
+    await expect(panel.getByRole("button", { name: "Activar", exact: true })).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-088
+  test("checks áreas solo muestra los checks de esa área", { tag: "@bug-1727" }, async ({ page, back }) => {
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Checks Áreas", exact: true }).click();
+
+    await expect(panel.getByText("Revisión de Bodega QA sin novedad")).toBeVisible({ timeout: 20_000 });
+    // Hoy get_all_checks no filtra por área y el front tampoco: sale el check de Recepción QA.
+    await expect(panel.getByText("Revisión de Recepción QA sin novedad")).toHaveCount(0);
+  });
+});

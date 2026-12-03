@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "ubicaciones_user": ["Planta QA"],
+      "ubicaciones_default": ["Planta QA"],
+      "ubicaciones_escritura": ["Planta QA"],
+      "ubicaciones_detalle": [],
+      "roles_usuario": []
+    }
+  }
+}

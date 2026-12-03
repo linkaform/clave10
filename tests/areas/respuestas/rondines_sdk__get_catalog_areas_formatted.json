@@ -1,0 +1,25 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "folio": "910-1",
+          "record_id": "rec-area-qa-1",
+          "rondin_area": "Bodega QA",
+          "ubicacion": "Planta QA",
+          "geolocalizacion_area_ubicacion": [{ "latitude": 0, "longitude": 0 }],
+          "area_tag_id": [""],
+          "foto_area": [],
+          "tipo_de_area": "bodega",
+          "area_state": "activa",
+          "area_status": "disponible"
+        }
+      ],
+      "total_records": 1,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 1
+    }
+  }
+}
