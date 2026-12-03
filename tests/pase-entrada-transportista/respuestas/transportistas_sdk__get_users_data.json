@@ -1,0 +1,8 @@
+{
+  "success": true,
+  "response": {
+    "data": [
+      { "nombre": "Empleado QA", "email": "empleado.qa@ejemplo.com", "telefono": "+528100000000" }
+    ]
+  }
+}
