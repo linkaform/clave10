@@ -17,6 +17,42 @@ const CATALOGO = "location_sdk.py:get_catalog_ubicaciones_formatted";
 const CREAR_AREA = "update_area_sdk.py:create_area";
 const ESTADO_AREA = "rondines_sdk.py:update_area_estado";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
+const CREAR_CONTACTO = "location_sdk.py:create_contacto";
+const EDITAR = "location_sdk.py:update_ubicacion";
+const CONTACTOS = "rondines_sdk.py:catalog_direcciones";
+const GUARDAR_AVANZADAS = "location_sdk.py:update_config_seguridad_ubicacion";
+
+/** Un contacto más del catálogo, con la misma forma que "Contacto QA". */
+const contacto = (nombre: string) => ({
+  nombre_direccion: nombre,
+  tipo: "Direccion",
+  direccion: "Calle Norte 200",
+  colonia: "Industrial",
+  ciudad: "Monterrey",
+  estado: "Nuevo León",
+  pais: "México",
+  codigo_postal: "64100",
+  telefono: "",
+  email: "",
+  geolocalizacion: null,
+});
+
+/** Opciones avanzadas ya guardadas de "Planta QA" (forma de get_config_seguridad_ubicacion). */
+const AVANZADAS = {
+  datos_requeridos: ["identificacion"],
+  envio_por: ["correo"],
+  configuracion_de_accesos: [],
+  tolerancia_de_entrada_previa: 15,
+  tolerancia_de_entrada_posterior: 15,
+  prefijo_telefonico: 52,
+  opcion_condiciones_servicio: [],
+  desc_condiciones_servicio: "",
+  doc_condiciones_servicio: [],
+  url_condiciones_servicio: "",
+  auto_activacion: "no",
+  acompanantes_requeridos: "no",
+  logo_por_ubicacion: [],
+};
 
 /** Simula las lecturas de la sección: listado, detalle, contactos y áreas. */
 function simularLecturas(back: Back) {
@@ -38,13 +74,23 @@ async function abrirUbicaciones(page: Page, back: Back) {
   await expect(page.getByRole("button", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
 }
 
-/** Abre directo el panel de "Planta QA" (?id=) en la pestaña Áreas. */
-async function abrirAreas(page: Page, back: Back) {
+/**
+ * Abre directo el panel de "Planta QA" (?id=), en Generales. `ajustar` cambia
+ * respuestas después de cargar las guardadas y antes de abrir la página.
+ */
+async function abrirPanel(page: Page, back: Back, ajustar?: () => void) {
   simularLecturas(back);
+  ajustar?.();
   await abrir(page, `${RUTA}?id=rec-ubicacion-qa-1`);
   // El panel es modal: el resto de la página (botón "Nueva ubicación" incluido) queda oculto.
   const panel = page.getByRole("dialog", { name: "Detalle de la ubicación" });
   await expect(panel.getByRole("heading", { name: "Planta QA" })).toBeVisible({ timeout: 45_000 });
+  return panel;
+}
+
+/** Abre directo el panel de "Planta QA" (?id=) en la pestaña Áreas. */
+async function abrirAreas(page: Page, back: Back) {
+  const panel = await abrirPanel(page, back);
   await panel.getByRole("button", { name: "Áreas", exact: true }).click();
   await expect(panel.getByText("Bodega QA")).toBeVisible();
   return panel;
@@ -161,5 +207,43 @@ test.describe("ubicaciones", () => {
     expect(back.llamadas(CREAR_AREA)[0]).toMatchObject({ nombre: "Andén QA", ubicacion: "Planta QA", tipo_de_area: "bodega" });
     // Hoy solo se refresca la lista de áreas del panel; el listado se queda en 0.
     await expect(fila.getByRole("cell", { includeHidden: true }).last()).toHaveText("1", { timeout: 10_000 });
+  });
+
+  // TF-114
+  test("nuevo contacto manda la dirección y queda elegido en la ubicación", async ({ page, back }) => {
+    back.simular(CREAR_CONTACTO, { success: true, response: { data: { nombre_direccion: "Contacto QA Nuevo" } } });
+    await abrirUbicaciones(page, back);
+    // Después de crearlo, el catálogo ya lo trae.
+    back.simular(CONTACTOS, () => ({
+      success: true,
+      response: { data: back.llamadas(CREAR_CONTACTO).length ? [contacto("Contacto QA"), contacto("Contacto QA Nuevo")] : [contacto("Contacto QA")] },
+    }));
+
+    await page.getByRole("button", { name: "Nueva ubicación" }).click();
+    const ubicacion = page.getByRole("dialog", { name: "Nueva ubicación" });
+    await ubicacion.getByTitle("Dar de alta un contacto nuevo").click();
+    const nuevo = page.getByRole("dialog", { name: "Nuevo contacto" });
+    await nuevo.locator("#contacto-nombre").fill("Contacto QA Nuevo");
+    await nuevo.locator("#contacto-direccion").fill("Calle Norte 200");
+    await nuevo.locator("#contacto-colonia").fill("Industrial");
+    await nuevo.locator("#contacto-ciudad").fill("Monterrey");
+    await nuevo.locator("#contacto-cp").fill("64100");
+    await nuevo.locator("#contacto-email").fill("contacto.qa@example.com");
+    await nuevo.getByRole("button", { name: "Crear contacto" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_CONTACTO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_CONTACTO)[0]).toMatchObject({
+      nombre: "Contacto QA Nuevo",
+      direccion: "Calle Norte 200",
+      colonia: "Industrial",
+      ciudad: "Monterrey",
+      codigo_postal: "64100",
+      email: "contacto.qa@example.com",
+      tipo: "Direccion",
+      option: "create_contacto",
+      script_name: "location_sdk.py",
+    });
+    await expect(nuevo).toBeHidden();
+    await expect(ubicacion.getByRole("combobox")).toContainText("Contacto QA Nuevo");
   });
 });
