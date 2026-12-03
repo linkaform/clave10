@@ -200,4 +200,26 @@ test.describe("turnos", () => {
     // Hoy turn-status guarda end_turn_image.length (un número) y manda fotografia 1.
     expect(back.llamadas(CERRAR)[0].fotografia).toEqual(FOTO_CIERRE);
   });
+
+  // TF-101
+  test("editar el suplente manda el nombre nuevo al iniciar turno", async ({ page, back }) => {
+    back.simular(INICIAR, OK);
+    back.simular("script_turnos.py:update_delete_suplente", { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirTurnos(page, back, (data) => {
+      data.guard.nombre_suplente = "Suplente QA";
+    });
+
+    const suplente = page.locator("div").filter({ has: page.getByText("Suplente QA", { exact: true }) }).filter({ has: page.locator("svg.lucide-pencil") }).last();
+    await suplente.locator("button:has(svg.lucide-pencil)").click();
+    const editar = page.getByRole("dialog", { name: "Editar Suplente" });
+    await editar.getByPlaceholder("Nombre del suplente").fill("Suplente QA Nuevo");
+    await editar.getByRole("button", { name: "Confirmar" }).click();
+    await expect(page.getByText("Suplente QA Nuevo", { exact: true })).toBeVisible();
+
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INICIAR)[0].nombre_suplente).toBe("Suplente QA Nuevo");
+  });
 });
