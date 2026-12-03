@@ -1,0 +1,101 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * accesos · tarjeta: los botones del anfitrión en la tarjeta del visitante de
+ * Nuevo Acceso. El turno y el pase salen de las respuestas guardadas de
+ * tests/accesos; el anfitrión ("Empleado QA") va con correo y teléfono como
+ * los arma el back en anfitrions_data. El envío del aviso se simula.
+ */
+const AVISO = "script_turnos.py:send_msj_by_access";
+const QR = "0000000000000000000000c1";
+const VISITANTE = "Visitante QA Pase";
+const ANFITRION = { nombre: "Empleado QA", name: "Empleado QA", email: "empleado.qa@ejemplo.com", telefono: "+528100000000" };
+const PASE = "script_turnos__search_access_pass";
+
+/** Abre Nuevo Acceso y escanea el pase; `cambios` modifica el pase guardado. */
+async function escanearPase(page: Page, back: Back, cambios: (pase: any) => void = () => {}) {
+  back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats", PASE], {
+    [PASE]: (data) => {
+      data.anfitrions_data = [ANFITRION];
+      cambios(data);
+    },
+  });
+  await abrir(page, "accesos");
+  // Mientras llegan las lecturas reales la página se queda en el spinner.
+  const escanear = page.getByPlaceholder("Escanear Pase");
+  await expect(escanear).toBeVisible({ timeout: 45_000 });
+  await escanear.fill(QR);
+  await expect(page.getByText(VISITANTE).first()).toBeVisible({ timeout: 20_000 });
+}
+
+/** Escanea el pase y abre Enviar Aviso del anfitrión. */
+async function abrirEnviarAviso(page: Page, back: Back) {
+  await escanearPase(page, back);
+  // Botón de solo ícono (globo de mensaje) en la fila del anfitrión.
+  const fila = page.locator("div").filter({ has: page.getByText(ANFITRION.name, { exact: true }) }).filter({ has: page.locator("svg.lucide-phone") }).last();
+  await fila.locator("button:has(svg.lucide-message-square)").click();
+  await expect(page.getByRole("dialog", { name: "Enviar Aviso" })).toBeVisible();
+}
+
+test.describe("accesos · tarjeta", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-061
+  test("enviar aviso por SMS manda el mensaje y el teléfono del anfitrión", async ({ page, back }) => {
+    back.simular(AVISO, { success: true, response: { data: { status_code: 200, json: {} } } });
+    await abrirEnviarAviso(page, back);
+
+    const modal = page.getByRole("dialog", { name: "Enviar Aviso" });
+    await modal.getByPlaceholder("Escribe el mensaje que recibirá el anfitrión...").fill("Su visita ya llegó a caseta.");
+    await modal.getByRole("button", { name: "Enviar mensaje" }).click();
+
+    await expect.poll(() => back.llamadas(AVISO).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(AVISO);
+    expect(body.data_msj).toMatchObject({
+      mensaje: "Su visita ya llegó a caseta.",
+      phone_to: ANFITRION.telefono,
+      email_to: ANFITRION.email,
+      nombre: ANFITRION.name,
+      tipo: "sms",
+    });
+  });
+
+  // TF-062
+  test("si el back no puede enviar el aviso lo dice", { tag: "@bug-1708" }, async ({ page, back }) => {
+    const mensaje = "No se pudo enviar el SMS.";
+    // Así contesta el runner cuando el script lanza LKFException.
+    back.simular(AVISO, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+    await abrirEnviarAviso(page, back);
+
+    const modal = page.getByRole("dialog", { name: "Enviar Aviso" });
+    await modal.getByPlaceholder("Escribe el mensaje que recibirá el anfitrión...").fill("Su visita ya llegó a caseta.");
+    await modal.getByRole("button", { name: "Enviar mensaje" }).click();
+
+    await expect.poll(() => back.llamadas(AVISO).length, { timeout: 10_000 }).toBe(1);
+    // Hoy el hook solo revisa status_code: con la respuesta de error vacía dice que se envió.
+    await expect(page.getByText(mensaje)).toBeVisible();
+    await expect(page.getByText("Mensaje enviado correctamente.")).toBeHidden();
+  });
+
+  // TF-063
+  test("confirmar ingreso manda los acompañantes marcados en el modal", async ({ page, back }) => {
+    const INGRESO = "script_turnos.py:do_access";
+    const ACOMPANANTE = "0000000000000000000000c3";
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, (pase) => {
+      pase.acompanantes_grupo = [{ nombre_acompanante: "Acompañante QA", qr_code: ACOMPANANTE, estatus: "activo" }];
+    });
+
+    // Con acompañantes, Registrar Ingreso abre la confirmación en vez de registrar.
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByRole("heading", { name: "Confirmar ingreso" })).toBeVisible();
+    await page.locator("label").filter({ hasText: "Acompañante QA" }).click();
+    await page.getByRole("button", { name: "Confirmar ingreso" }).click();
+
+    await expect.poll(() => back.llamadas(INGRESO).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(INGRESO);
+    expect(body.selected_passes.map((p: any) => p.id)).toEqual([ACOMPANANTE]);
+  });
+});
