@@ -211,4 +211,24 @@ test.describe("areas", () => {
     await expect.poll(() => back.llamadas(DISPONIBILIDAD).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(DISPONIBILIDAD)[0]).toMatchObject({ record_id: "rec-area-qa-1", disponibilidad: "ocupada" });
   });
+
+  // TF-111
+  test("imprimir plantilla qr crea la impresión y pide su pdf", async ({ page, back }) => {
+    back.simular(CREAR_IMPRESION, { success: true, response: { data: { status: "ok", record_id: "imp-qa-1" } } });
+    back.simular("update_area_sdk.py:get_plantillas_impresion_qr", { success: true, response: { data: [] } });
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: { download_url: PDF_QA } } } });
+    await page.route(PDF_QA, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4\n%QA\n" }));
+    await abrirAreas(page, back);
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+    const modal = page.getByRole("dialog", { name: "Imprimir plantilla QR" });
+    await modal.locator("#plantilla-qr-paginas").fill("3");
+    await modal.getByRole("button", { name: "Imprimir plantilla" }).click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_IMPRESION)[0]).toMatchObject({ paginas: 3 });
+    // Con la plantilla "Predeterminada" no se manda template_id.
+    expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "imp-qa-1" });
+    expect(back.llamadas(PDF)[0]).not.toHaveProperty("template_id");
+  });
 });
