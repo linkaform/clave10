@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -210,5 +211,34 @@ test.describe("configuracion · menús", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 30_000 });
     // Hoy handleRefetch no revisa el error: dice "Actualizado: 1 usuario(s) encontrados." con los datos viejos.
     expect(await page.getByText(/^Actualizado:/).count()).toBe(0);
+  });
+
+  // TF-127
+  test("importar el catálogo no dice que se importó si el back reporta errores", async ({ page, back }, testInfo) => {
+    // Así responde replace_menu_catalog cuando algún menú no se pudo crear: éxito con la lista de errores.
+    back.simular("menus_admin.py:replace_menu_catalog", {
+      success: true,
+      response: { data: { deleted: 2, created: 0, errors: [{ key: "qa_nuevo", error: "status_code 400" }], duplicates_removed: 0, cleaned_keys: 2 } },
+    });
+    await abrirMenus(page, back);
+
+    const hoja = XLSX.utils.json_to_sheet([
+      { "Menu Key": "accesos_qa", Menu: "Accesos QA", "Seccion Key": "bitacoras_qa", Seccion: "Bitácoras QA", Elemento: "Nuevo QA", Key: "qa_nuevo", Type: "option", Platforms: "web" },
+    ]);
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Menu Items");
+    const archivo = testInfo.outputPath("menus-qa.xlsx");
+    XLSX.writeFile(libro, archivo);
+
+    await page.getByTitle("Importar menús desde Excel").click();
+    const dialogo = page.getByRole("dialog", { name: "Importar catálogo" });
+    await dialogo.locator('input[type="file"]').setInputFiles(archivo);
+    await dialogo.getByRole("checkbox").click();
+    await dialogo.getByRole("button", { name: "Reemplazar catálogo" }).click();
+
+    await expect.poll(() => back.llamadas("menus_admin.py:replace_menu_catalog").length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa status_code 400/401: con errores avisa "Catálogo importado correctamente.".
+    expect(await page.getByText("Catálogo importado correctamente.").count()).toBe(0);
   });
 });
