@@ -181,4 +181,23 @@ test.describe("turnos", () => {
     });
     await expect(page.getByText("Turno cerrado correctamente.")).toBeVisible();
   });
+
+  // TF-100
+  test("con la foto de cierre ya tomada cerrar turno la manda", async ({ page, back }) => {
+    back.simular(CERRAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // El turno es del usuario de la sesión y ya trae su foto de cierre.
+    await abrirTurnos(page, back, (data) => {
+      turnoAbierto(data);
+      data.guard.user_id = idDelUsuario();
+      data.guard.end_turn_image = FOTO_CIERRE;
+    });
+
+    await page.getByRole("button", { name: "Cerrar Turno" }).click();
+    const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(CERRAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy turn-status guarda end_turn_image.length (un número) y manda fotografia 1.
+    expect(back.llamadas(CERRAR)[0].fotografia).toEqual(FOTO_CIERRE);
+  });
 });
