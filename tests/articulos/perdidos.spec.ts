@@ -259,4 +259,15 @@ test.describe("articulos · perdidos", () => {
     await expect(modal.getByText("Foto es un campo requerido.")).toBeVisible({ timeout: 10_000 });
     expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
   });
+
+  // TF-123
+  test("si la lista no carga el aviso dice el error del back", async ({ page, back }) => {
+    back.simularDesde(RUTA, ["filters__perdidos", "filters__paqueteria", "filters__concesionados"]);
+    // articulos_perdidos.py corre en addons: cualquier excepción llega como HTTP 400 del runner.
+    await fallarCon(page, "articulos_perdidos.py:get_articles", "No se pudieron consultar los artículos perdidos.");
+    await abrir(page, "articulos?tab=perdidos");
+
+    // Hoy el aviso arma el texto con data.error (un objeto) y dice "[object Object]".
+    await expect(page.getByText(/No se pudieron consultar los art.culos perdidos/)).toBeVisible({ timeout: 45_000 });
+  });
 });
