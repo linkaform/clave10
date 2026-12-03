@@ -186,4 +186,18 @@ test.describe("pase-entrada-transportista · formulario", () => {
     // Hoy la X del archivo borra la fila completa del documento.
     await expect(page.getByPlaceholder("Ej. BL-2026-001")).toHaveValue("FAC-QA-1");
   });
+
+  // TF-131
+  test("el resumen muestra el material aunque solo traiga producto", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByPlaceholder("Resina PET", { exact: true }).first().fill("Resina PET QA");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    const confirmar = page.getByRole("button", { name: "Confirmar y enviar" });
+    await expect(confirmar).toBeVisible({ timeout: 10_000 });
+    // Hoy el resumen solo cuenta contenedor, sello, tipo, cantidad, peso y volumen.
+    await expect(page.getByText("Sin materiales registrados")).toHaveCount(0);
+  });
 });
