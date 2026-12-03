@@ -194,4 +194,21 @@ test.describe("areas", () => {
       .poll(() => (back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "disponibilidad"), { timeout: 10_000 })
       .toBe(true);
   });
+
+  // TF-110
+  test("cambiar la disponibilidad desde el detalle manda el área y la disponibilidad", async ({ page, back }) => {
+    back.simular(DISPONIBILIDAD, { success: true, response: { data: { status_code: 202, json: {} } } });
+    const panel = await abrirDetalle(page, back);
+    // Las opciones del menú salen de filters_sdk.py (areas).
+    back.simular("filters_sdk.py:areas", {
+      success: true,
+      response: { data: [{ key: "disponibilidad", label: "Disponibilidad", type: "multiple", options: [{ label: "Disponible", value: "disponible" }, { label: "Ocupada", value: "ocupada" }] }] },
+    });
+
+    await panel.getByTitle("Cambiar disponibilidad").last().click();
+    await page.getByRole("menuitem", { name: "Ocupada" }).click();
+
+    await expect.poll(() => back.llamadas(DISPONIBILIDAD).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DISPONIBILIDAD)[0]).toMatchObject({ record_id: "rec-area-qa-1", disponibilidad: "ocupada" });
+  });
 });
