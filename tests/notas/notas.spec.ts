@@ -149,7 +149,7 @@ test.describe("notas", () => {
   });
 
   // TF-105
-  test("si la lista no carga avisa el error", async ({ page, back }) => {
+  test("si la lista no carga avisa el error", { tag: "@bug-1740" }, async ({ page, back }) => {
     back.simularDesde(RUTA, ["filters__notas"]);
     await fallarCon(page, "get_notes", "No se pudieron consultar las notas.");
     await abrir(page, RUTA);
