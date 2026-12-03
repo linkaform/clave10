@@ -17,6 +17,13 @@ const SELLO = "transportistas_sdk.py:save_inspecciones_sello";
 const ID = "0000000000000000000000f1";
 const OK = { success: true, response: { data: { status_code: 200, msg: "OK" } } };
 
+// Documentos como los regresa el back (un grupo por tipo); el front los aplana
+// en documentos_adicionales. En PDF: next/image solo acepta los dominios de next.config.ts.
+const DOCUMENTOS = [
+  { tipo: "factura", documento: [{ file_name: "factura-qa.pdf", file_url: "https://f001.backblazeb2.com/file/qa/factura-qa.pdf" }] },
+  { tipo: "remision", documento: [{ file_name: "remision-qa.pdf", file_url: "https://f001.backblazeb2.com/file/qa/remision-qa.pdf" }] },
+];
+
 const remolque = (n: number) => ({
   tipo_remolque: "Caja seca",
   no_sello: `SELLO-QA-${n}`,
@@ -38,6 +45,13 @@ async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => vo
     ],
     cambios ? { [VISITA]: cambios } : {},
   );
+  // Formas de inspección de la ubicación: sin ellas el modal de sello dice que
+  // no pudo cargar. Con formas vacías el modal usa sus puntos por omisión.
+  back.simular("transportistas_sdk.py:get_formas_inspeccion_transportista", {
+    success: true,
+    response: { data: { tractor: "forma-tractor-qa", contenedor: "forma-contenedor-qa", sello: "forma-sello-qa" } },
+  });
+  back.simular("transportistas_sdk.py:get_form_fields", { success: true, response: { data: [] } });
   await abrir(page, `accesos/transportista/${ID}`);
   // Mientras llegan las lecturas reales (encabezado, puntos de inspección) la
   // página se queda en el spinner; tras un update de prod puede pasar de 30 s.
@@ -105,5 +119,33 @@ test.describe("accesos/transportista · formulario", () => {
     const [body] = back.llamadas(GUARDAR);
     expect(body.record_id).toBe(ID);
     expect(body.payload).toEqual({ estatus: "terminado" });
+  });
+
+  // TF-064
+  test("eliminar un documento manda su índice", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.record_id).toBe(ID);
+    expect(body.seccion).toBe("documentos");
+    expect(body.payload).toEqual({ delete_documentos: [1] });
+  });
+
+  // TF-065
+  test("un doble clic en eliminar solo borra un documento", { tag: "@bug-1709" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    // El primer clic quita el documento de la lista antes de que responda el
+    // back; el segundo cae en el botón del documento que sube a su lugar.
+    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).dblclick();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(GUARDAR)).toHaveLength(1);
   });
 });
