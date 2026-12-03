@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "guardia_de_apoyo": [
+        { "_id": "apoyo-qa-3", "user_id": 990013, "name": "Apoyo QA Tres", "status": "Disponible", "picture": "" }
+      ]
+    }
+  }
+}

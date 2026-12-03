@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "location": { "name": "Planta QA", "area": "Caseta QA", "city": "Monterrey", "state": "Nuevo León", "address": "Av. Prueba 100", "extra_locations": [] },
+      "guard": {
+        "user_id": 990001,
+        "name": "Guardia QA",
+        "position": "Guardia",
+        "location": "Planta QA",
+        "area": "Caseta QA",
+        "status_turn": "Turno Cerrado",
+        "checkin_date": "",
+        "checkout_date": "2026-12-01 20:00:00",
+        "start_turn_image": [],
+        "end_turn_image": [],
+        "roles": [],
+        "nombre_suplente": ""
+      },
+      "booth_status": { "status": "Cerrada", "guard_on_dutty": "", "user_id": "", "stated_at": "", "fotografia_inicio_turno": [], "fotografia_cierre_turno": [] },
+      "support_guards": [
+        { "user_id": 990011, "name": "Apoyo QA Uno", "rol": "Guardia de apoyo", "inicio": "", "caseta": "Caseta QA", "picture": "" },
+        { "user_id": 990012, "name": "Apoyo QA Dos", "rol": "Guardia de apoyo", "inicio": "", "caseta": "Caseta QA", "picture": "" }
+      ],
+      "booth_stats": { "in_invitees": 0, "incidentes_pendites": 0, "fallas_pendientes": 0, "articulos_concesionados": 0, "total_vehiculos_dentro": 0, "total_equipos_dentro": 0 },
+      "notes": { "records": [] },
+      "user_booths": [],
+      "booth_config": []
+    }
+  }
+}
