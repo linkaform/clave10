@@ -169,4 +169,21 @@ test.describe("pase-entrada-transportista · formulario", () => {
     // Hoy "Hasta *" no se valida: abre la confirmación sin vigencia final.
     await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
   });
+
+  // TF-130
+  test("quitar el archivo de un documento conserva la fila", async ({ page, back }) => {
+    await page.route("**/cloud_upload/", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/factura-qa.pdf", file_name: "factura-qa.pdf" }) }),
+    );
+    await abrirNuevoPase(page, back);
+
+    await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
+    await page.locator('input[type="file"]').first().setInputFiles({ name: "factura-qa.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%QA\n") });
+    const chip = page.locator("span").filter({ hasText: "factura-qa.pdf" }).filter({ has: page.getByRole("button") }).last();
+    await expect(chip).toBeVisible({ timeout: 10_000 });
+    await chip.getByRole("button").click();
+
+    // Hoy la X del archivo borra la fila completa del documento.
+    await expect(page.getByPlaceholder("Ej. BL-2026-001")).toHaveValue("FAC-QA-1");
+  });
 });
