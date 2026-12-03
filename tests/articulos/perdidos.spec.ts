@@ -267,7 +267,9 @@ test.describe("articulos · perdidos", () => {
     await fallarCon(page, "articulos_perdidos.py:get_articles", "No se pudieron consultar los artículos perdidos.");
     await abrir(page, "articulos?tab=perdidos");
 
-    // Hoy el aviso arma el texto con data.error (un objeto) y dice "[object Object]".
-    await expect(page.getByText(/No se pudieron consultar los art.culos perdidos/)).toBeVisible({ timeout: 45_000 });
+    // Primero que salga algún aviso; luego que traiga el mensaje del back (si no, el error muestra el texto real).
+    const aviso = page.locator("[data-sonner-toast]").first();
+    await expect(aviso).toBeVisible({ timeout: 45_000 });
+    await expect(aviso).toContainText(/No se pudieron consultar los art.culos perdidos/);
   });
 });
