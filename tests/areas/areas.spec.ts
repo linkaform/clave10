@@ -177,7 +177,7 @@ test.describe("areas", () => {
   });
 
   // TF-109
-  test("pasar de todas a disponibles sin recargar filtra por disponibilidad", async ({ page, back }) => {
+  test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(0);
 
