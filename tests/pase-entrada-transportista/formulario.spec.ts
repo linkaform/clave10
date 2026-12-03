@@ -47,6 +47,18 @@ async function quitarUbicacion(page: Page) {
   await expect(page.getByPlaceholder("Buscar ubicación...")).toBeVisible();
 }
 
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+async function fallarCon(page: Page, option: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== option) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+    });
+  });
+}
+
 /** Elige el día 15 del mes que muestra el calendario abierto. */
 async function elegirDia15(page: Page) {
   await page.locator('[data-radix-popper-content-wrapper] button[name="day"]').filter({ hasText: /^15$/ }).first().click();
@@ -199,5 +211,21 @@ test.describe("pase-entrada-transportista · formulario", () => {
     await expect(confirmar).toBeVisible({ timeout: 10_000 });
     // Hoy el resumen solo cuenta contenedor, sello, tipo, cantidad, peso y volumen.
     await expect(page.getByText("Sin materiales registrados")).toHaveCount(0);
+  });
+
+  // TF-132
+  test("si el back rechaza el pase muestra su mensaje", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    // transportistas_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
+    await fallarCon(page, "create_pass_transportista", "No se pudo crear el pase: el andén no existe.");
+
+    await llenarSegundaPersona(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    // Primero que salga algún aviso; luego que traiga el mensaje del back (si no, el error muestra el texto real).
+    const aviso = page.locator("[data-sonner-toast]").first();
+    await expect(aviso).toBeVisible({ timeout: 10_000 });
+    await expect(aviso).toContainText(/el and.n no existe/);
   });
 });
