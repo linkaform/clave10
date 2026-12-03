@@ -35,6 +35,27 @@ async function abrirPerdidos(page: Page, back: Back) {
   await expect(page.getByRole("button", { name: "Nuevo Artículo Perdido" })).toBeVisible({ timeout: 45_000 });
 }
 
+/** Áreas distintas por ubicación, como las regresa catalogos_pase_area. */
+function areasPorUbicacion(back: Back) {
+  back.simular("pase_de_acceso.py:catalogos_pase_area", (body: any) => ({
+    success: true,
+    response: { data: { areas_by_location: body.location === "Planta Durango" ? ["Andén Durango QA"] : ["Recepción QA"] } },
+  }));
+}
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). `llave` = "script.py:option". */
+async function fallarCon(page: Page, llave: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    const body = route.request().postDataJSON() ?? {};
+    if (`${body.script_name}:${body.option}` !== llave) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+    });
+  });
+}
+
 /** Elige `opcion` en el select del campo `etiqueta` dentro de `modal`. */
 async function elegir(page: Page, modal: Locator, etiqueta: string, opcion: string) {
   const campo = modal.locator("div").filter({ has: page.getByText(etiqueta, { exact: true }) }).filter({ has: page.getByRole("combobox") }).last();
@@ -156,5 +177,32 @@ test.describe("articulos · perdidos", () => {
 
     // Hoy el hook lee response.data.status_code de una respuesta vacía y truena.
     await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-119
+  test("al cambiar la ubicación del alta no se queda el área de la anterior", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirPerdidos(page, back);
+    areasPorUbicacion(back);
+
+    await page.getByRole("button", { name: "Nuevo Artículo Perdido" }).click();
+    const modal = page.getByRole("dialog", { name: "Crear Artículo Perdido" });
+    await elegir(page, modal, "Ubicación", "Planta Monterrey");
+    await elegir(page, modal, "Área", "Recepción QA");
+    await elegir(page, modal, "Ubicación", "Planta Durango");
+    await elegir(page, modal, "Área de resguardo", "Locker QA 1 - Recepción QA");
+    await modal.getByPlaceholder("Nombre del artículo").fill("Celular de prueba");
+    await elegir(page, modal, "Tipo de artículo", "Electrónicos QA");
+    await elegir(page, modal, "Artículo", "Celular QA");
+    await elegir(page, modal, "Color", "Azul");
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article.ubicacion_perdido).toBe("Planta Durango");
+    // Hoy el área de Planta Monterrey se queda y se manda con Planta Durango.
+    expect(data_article.area_perdido).not.toBe("Recepción QA");
   });
 });
