@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "record_id": "rec-ubicacion-qa-1",
+      "folio": "900-1",
+      "location": "Planta QA",
+      "address_name": "Contacto QA",
+      "address": "Av. Prueba 100",
+      "address2": "Centro",
+      "address_type": "Direccion",
+      "state": "Nuevo León",
+      "city": "Monterrey",
+      "zip_code": "64000",
+      "country": "México",
+      "phone": "8110000000",
+      "email": "planta.qa@example.com",
+      "areas_count": 0
+    }
+  }
+}

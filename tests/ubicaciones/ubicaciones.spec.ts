@@ -1,0 +1,165 @@
+import fs from "node:fs";
+import path from "node:path";
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * ubicaciones: /dashboard/ubicaciones. El listado, el detalle, las áreas y el
+ * catálogo de contactos salen de respuestas guardadas (ubicación "Planta QA"
+ * con el contacto "Contacto QA"; áreas "Recepción QA" activa y "Bodega QA"
+ * sin estado). catalog_direcciones, filters_areas y filters_sdk.py se simulan
+ * porque el candado los bloquea por nombre. Todas las escrituras se simulan.
+ */
+const RUTA = "ubicaciones";
+const CREAR = "location_sdk.py:create_ubicacion";
+const CATALOGO = "location_sdk.py:get_catalog_ubicaciones_formatted";
+const CREAR_AREA = "update_area_sdk.py:create_area";
+const ESTADO_AREA = "rondines_sdk.py:update_area_estado";
+const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
+
+/** Simula las lecturas de la sección: listado, detalle, contactos y áreas. */
+function simularLecturas(back: Back) {
+  back.simularDesde(RUTA, [
+    "location_sdk__get_catalog_ubicaciones_formatted",
+    "location_sdk__get_ubicacion_by_id",
+    "location_sdk__get_config_seguridad_ubicacion",
+    "filters_sdk__ubicaciones",
+    "rondines_sdk__catalog_direcciones",
+    "rondines_sdk__get_catalog_areas_formatted",
+    "rondines_sdk__filters_areas",
+  ]);
+}
+
+/** Abre el listado. */
+async function abrirUbicaciones(page: Page, back: Back) {
+  simularLecturas(back);
+  await abrir(page, RUTA);
+  await expect(page.getByRole("button", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
+}
+
+/** Abre directo el panel de "Planta QA" (?id=) en la pestaña Áreas. */
+async function abrirAreas(page: Page, back: Back) {
+  simularLecturas(back);
+  await abrir(page, `${RUTA}?id=rec-ubicacion-qa-1`);
+  // El panel es modal: el resto de la página (botón "Nueva ubicación" incluido) queda oculto.
+  const panel = page.getByRole("dialog", { name: "Detalle de la ubicación" });
+  await expect(panel.getByRole("heading", { name: "Planta QA" })).toBeVisible({ timeout: 45_000 });
+  await panel.getByRole("button", { name: "Áreas", exact: true }).click();
+  await expect(panel.getByText("Bodega QA")).toBeVisible();
+  return panel;
+}
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+async function fallarCon(page: Page, option: string, title: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== option) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { title, msg: [mensaje] } } }),
+    });
+  });
+}
+
+test.describe("ubicaciones", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-079
+  test("crear ubicación manda nombre y contacto y abre su panel", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "rec-ubicacion-qa-2" } } } });
+    await abrirUbicaciones(page, back);
+
+    await page.getByRole("button", { name: "Nueva ubicación" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva ubicación" });
+    await modal.getByPlaceholder("Ej. Planta Monterrey").fill("  Planta QA Norte  ");
+    await modal.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA/ }).click();
+    await expect(modal.getByText("Av. Prueba 100, Centro")).toBeVisible();
+    await modal.getByRole("button", { name: "Crear ubicación" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toEqual({
+      nombre: "Planta QA Norte",
+      contacto: "Contacto QA",
+      option: "create_ubicacion",
+      script_name: "location_sdk.py",
+    });
+    await expect(modal).toBeHidden();
+    await expect(page).toHaveURL(/id=rec-ubicacion-qa-2/);
+  });
+
+  // TF-080
+  test("si la ubicación ya existe muestra el mensaje del back", async ({ page, back }) => {
+    const mensaje = 'Ya existe una ubicación llamada "Planta QA".';
+    await abrirUbicaciones(page, back);
+    await fallarCon(page, "create_ubicacion", "Ubicación duplicada", mensaje);
+
+    await page.getByRole("button", { name: "Nueva ubicación" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva ubicación" });
+    await modal.getByPlaceholder("Ej. Planta Monterrey").fill("Planta QA");
+    await modal.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA/ }).click();
+    await modal.getByRole("button", { name: "Crear ubicación" }).click();
+
+    await expect(page.getByText(/llamada "Planta QA"/)).toBeVisible({ timeout: 10_000 });
+    // Se queda abierto para corregir el nombre.
+    await expect(modal).toBeVisible();
+  });
+
+  // TF-081
+  test("quitar un área sin estado la marca inactiva", { tag: "@bug-1723" }, async ({ page, back }) => {
+    back.simular(ESTADO_AREA, OK);
+    const panel = await abrirAreas(page, back);
+
+    const bodega = panel.locator("div.py-2\\.5").filter({ hasText: "Bodega QA" });
+    await bodega.getByTitle("Quitar área (marca como inactiva)").click();
+
+    await expect.poll(() => back.llamadas(ESTADO_AREA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ESTADO_AREA)[0]).toMatchObject({ record_id: "rec-area-qa-2", estado: "inactiva" });
+  });
+
+  // TF-082
+  test("si quitar un área falla muestra el mensaje del back", { tag: "@bug-1724" }, async ({ page, back }) => {
+    const mensaje = "No se pudo actualizar el área en este momento.";
+    const panel = await abrirAreas(page, back);
+    await fallarCon(page, "update_area_estado", "Error", mensaje);
+
+    const recepcion = panel.locator("div.py-2\\.5").filter({ hasText: "Recepción QA" });
+    await recepcion.getByTitle("Quitar área (marca como inactiva)").click();
+
+    // Hoy el hook lee response.data de la respuesta vacía y dice "error desconocido".
+    await expect(page.getByText(/No se pudo actualizar el área/)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-083
+  test("crear un área actualiza el contador de áreas del listado", { tag: "@bug-1725" }, async ({ page, back }) => {
+    let creada = false;
+    back.simular(CREAR_AREA, () => {
+      creada = true;
+      return OK;
+    });
+    // Mismo registro del listado; después de crear el área ya cuenta 1.
+    back.simular(CATALOGO, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "location_sdk__get_catalog_ubicaciones_formatted.json");
+      const copia = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      copia.response.data.records[0].areas_count = creada ? 1 : 0;
+      return copia;
+    });
+    const panel = await abrirAreas(page, back);
+    const fila = page.getByRole("row", { includeHidden: true }).filter({ hasText: "Planta QA" });
+    await expect(fila.getByRole("cell", { includeHidden: true }).last()).toHaveText("0");
+
+    await panel.getByRole("button", { name: "Agregar área" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva área" });
+    await modal.getByPlaceholder("Ej. Bodega Norte").fill("Andén QA");
+    await modal.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Bodega", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_AREA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_AREA)[0]).toMatchObject({ nombre: "Andén QA", ubicacion: "Planta QA", tipo_de_area: "bodega" });
+    // Hoy solo se refresca la lista de áreas del panel; el listado se queda en 0.
+    await expect(fila.getByRole("cell", { includeHidden: true }).last()).toHaveText("1", { timeout: 10_000 });
+  });
+});

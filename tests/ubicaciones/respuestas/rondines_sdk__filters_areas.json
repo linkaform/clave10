@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "response": {
+    "data": [
+      { "key": "tipo", "options": [{ "label": "Bodega", "value": "bodega" }, { "label": "Oficina", "value": "oficina" }] },
+      { "key": "disponibilidad", "options": [{ "label": "Disponible", "value": "disponible" }] }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "record_id": "rec-area-qa-1",
+          "folio": "910-1",
+          "rondin_area": "Recepción QA",
+          "ubicacion": "Planta QA",
+          "tipo_de_area": ["oficina"],
+          "area_state": ["activa"],
+          "area_status": ["disponible"]
+        },
+        {
+          "record_id": "rec-area-qa-2",
+          "folio": "910-2",
+          "rondin_area": "Bodega QA",
+          "ubicacion": "Planta QA",
+          "tipo_de_area": ["bodega"],
+          "area_state": "",
+          "area_status": ["disponible"]
+        }
+      ],
+      "total_records": 2,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 2
+    }
+  }
+}
