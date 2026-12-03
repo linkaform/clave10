@@ -267,4 +267,26 @@ test.describe("ubicaciones", () => {
       script_name: "location_sdk.py",
     });
   });
+
+  // TF-116
+  test("opciones avanzadas manda solo lo que cambió", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-auto_activacion").click();
+    await panel.locator("#avanzadas-tolerancia_de_entrada_previa").fill("20");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0]).toEqual({
+      ubicacion: "Planta QA",
+      config: { auto_activacion: "sí", tolerancia_de_entrada_previa: 20 },
+      option: "update_config_seguridad_ubicacion",
+      script_name: "location_sdk.py",
+    });
+  });
 });
