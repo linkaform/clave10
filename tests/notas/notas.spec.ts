@@ -147,4 +147,14 @@ test.describe("notas", () => {
     // Hoy la tabla manda dateFrom y dateTo fijos en "" y el back no filtra por fecha.
     expect(back.llamadas(LISTA).at(-1)?.dateFrom).not.toBe("");
   });
+
+  // TF-105
+  test("si la lista no carga avisa el error", async ({ page, back }) => {
+    back.simularDesde(RUTA, ["filters__notas"]);
+    await fallarCon(page, "get_notes", "No se pudieron consultar las notas.");
+    await abrir(page, RUTA);
+
+    // Hoy la tabla solo dice "No hay registros disponibles..." y el error se pierde.
+    await expect(page.getByText(/No se pudieron consultar las notas/)).toBeVisible({ timeout: 45_000 });
+  });
 });
