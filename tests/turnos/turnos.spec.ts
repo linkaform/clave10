@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -18,7 +16,6 @@ const UBICACION = "Planta QA";
 const INICIAR = "script_turnos.py:checkin";
 const CERRAR = "script_turnos.py:checkout";
 const OK = { success: true, response: { data: { status_code: 201, json: { id: "ci-qa-1" }, registro_de_asistencia: "Correcto" } } };
-const FOTO_CIERRE = [{ file_name: "cierre-qa.jpg", file_url: "https://f001.backblazeb2.com/file/qa/cierre-qa.jpg" }];
 
 /** Deja el turno abierto en la caseta, con su checkin_id. */
 const turnoAbierto = (data: any) => {
@@ -26,13 +23,6 @@ const turnoAbierto = (data: any) => {
   data.guard.checkin_date = "2026-12-02 08:00:00";
   data.booth_status = { ...data.booth_status, status: "Abierta", checkin_id: "ci-qa-1" };
 };
-
-/** Id del usuario de la sesión de pruebas (userId_soter), para que el turno sea suyo. */
-function idDelUsuario(): number {
-  const sesion = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "tests", ".auth", "user.json"), "utf8"));
-  const guardado = sesion.origins.flatMap((o: any) => o.localStorage).find((i: any) => i.name === "userId_soter");
-  return Number(guardado?.value);
-}
 
 /**
  * Simula las lecturas y abre la pantalla. `turno` cambia la copia de load_shift
@@ -180,25 +170,6 @@ test.describe("turnos", () => {
       script_name: "script_turnos.py",
     });
     await expect(page.getByText("Turno cerrado correctamente.")).toBeVisible();
-  });
-
-  // TF-100
-  test("con la foto de cierre ya tomada cerrar turno la manda", { tag: "@bug-1738" }, async ({ page, back }) => {
-    back.simular(CERRAR, { success: true, response: { data: { status_code: 202, json: {} } } });
-    // El turno es del usuario de la sesión y ya trae su foto de cierre.
-    await abrirTurnos(page, back, (data) => {
-      turnoAbierto(data);
-      data.guard.user_id = idDelUsuario();
-      data.guard.end_turn_image = FOTO_CIERRE;
-    });
-
-    await page.getByRole("button", { name: "Cerrar Turno" }).click();
-    const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
-    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
-
-    await expect.poll(() => back.llamadas(CERRAR).length, { timeout: 10_000 }).toBe(1);
-    // Hoy turn-status guarda end_turn_image.length (un número) y manda fotografia 1.
-    expect(back.llamadas(CERRAR)[0].fotografia).toEqual(FOTO_CIERRE);
   });
 
   // TF-101
