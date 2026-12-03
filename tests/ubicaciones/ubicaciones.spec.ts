@@ -307,7 +307,7 @@ test.describe("ubicaciones", () => {
   });
 
   // TF-118
-  test("si el listado no carga avisa el error", async ({ page, back }) => {
+  test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
     // location_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
     await fallarCon(page, "get_catalog_ubicaciones_formatted", "Error", "No se pudieron consultar las ubicaciones.");
