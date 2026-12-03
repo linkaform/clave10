@@ -289,4 +289,20 @@ test.describe("ubicaciones", () => {
       script_name: "location_sdk.py",
     });
   });
+
+  // TF-117
+  test("si guardar las opciones avanzadas falla muestra el mensaje del back", async ({ page, back }) => {
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+    // location_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
+    await fallarCon(page, "update_config_seguridad_ubicacion", "Error", "La tolerancia de entrada previa debe ser un entero positivo.");
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-auto_activacion").click();
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect(page.getByText(/La tolerancia de entrada previa debe ser un entero positivo/)).toBeVisible({ timeout: 10_000 });
+  });
 });
