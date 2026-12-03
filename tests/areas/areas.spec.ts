@@ -19,6 +19,11 @@ const EDITAR = "update_area_sdk.py:update_full_area";
 const ESTADO = "rondines_sdk.py:update_area_estado";
 const DETALLE = "rondines_sdk.py:get_area_by_id";
 const OK = { success: true, response: { data: { status: "ok", msg: "ok", record_id: "rec-area-qa-1" } } };
+const LISTA = "rondines_sdk.py:get_catalog_areas_formatted";
+const DISPONIBILIDAD = "rondines_sdk.py:update_area_disponibilidad";
+const CREAR_IMPRESION = "update_area_sdk.py:create_impresion_qr";
+const PDF = "rondines_sdk.py:get_area_pdf";
+const PDF_QA = "https://f001.backblazeb2.com/file/qa/plantilla-qa.pdf";
 
 /** Simula las lecturas de la sección y deja "Planta QA" como ubicación del header. */
 async function prepararAreas(page: Page, back: Back) {
@@ -169,5 +174,24 @@ test.describe("areas", () => {
     await expect(panel.getByText("Revisión de Bodega QA sin novedad")).toBeVisible({ timeout: 20_000 });
     // Hoy get_all_checks no filtra por área y el front tampoco: sale el check de Recepción QA.
     await expect(panel.getByText("Revisión de Recepción QA sin novedad")).toHaveCount(0);
+  });
+
+  // TF-109
+  test("pasar de todas a disponibles sin recargar filtra por disponibilidad", async ({ page, back }) => {
+    await abrirAreas(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(0);
+
+    // Navegación del menú dentro de la app (sin recargar la página).
+    await page.evaluate(() => {
+      const router = (window as any).next?.router;
+      if (router) router.push("/dashboard/areas?status=disponible");
+      else window.history.pushState(null, "", "/dashboard/areas?status=disponible");
+    });
+    await expect(page.getByRole("heading", { name: "Áreas disponibles" })).toBeVisible({ timeout: 10_000 });
+
+    // Hoy los filtros iniciales se aplican solo al montar: cambia el título pero no el filtro.
+    await expect
+      .poll(() => (back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "disponibilidad"), { timeout: 10_000 })
+      .toBe(true);
   });
 });
