@@ -222,4 +222,18 @@ test.describe("turnos", () => {
     await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(INICIAR)[0].nombre_suplente).toBe("Suplente QA Nuevo");
   });
+
+  // TF-102
+  test("si el inicio de turno regresa un error que no es 400 no avisa que se inició", async ({ page, back }) => {
+    // Así regresa do_checkin la respuesta de LKF cuando no es 201 (p. ej. sin permisos).
+    back.simular(INICIAR, { success: true, response: { data: { status_code: 401, json: { error: "El guardia no tiene permisos sobre el formulario" } } } });
+    await abrirTurnos(page, back);
+
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo el status_code 400 cuenta como error: con 401 dice que el turno se inició.
+    await expect(page.getByText("Turno iniciado correctamente.")).toHaveCount(0);
+  });
 });
