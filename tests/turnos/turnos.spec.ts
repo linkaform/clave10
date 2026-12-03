@@ -183,7 +183,7 @@ test.describe("turnos", () => {
   });
 
   // TF-100
-  test("con la foto de cierre ya tomada cerrar turno la manda", async ({ page, back }) => {
+  test("con la foto de cierre ya tomada cerrar turno la manda", { tag: "@bug-1738" }, async ({ page, back }) => {
     back.simular(CERRAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     // El turno es del usuario de la sesión y ya trae su foto de cierre.
     await abrirTurnos(page, back, (data) => {
