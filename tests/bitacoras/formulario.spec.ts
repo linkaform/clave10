@@ -11,6 +11,8 @@ import type { Page } from "@playwright/test";
 const DO_OUT = "script_turnos.py:do_out";
 const SALIDA_MASIVA = "script_turnos.py:force_quit_all_persons";
 const GAFETE = "script_turnos.py:assing_gafete";
+const AGREGAR = "script_turnos.py:update_bitacora_entrada";
+const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
 const UNO = "Visitante QA Uno";
 const DOS = "Visitante QA Dos";
@@ -22,6 +24,13 @@ function tarjeta(page: Page, nombre: string) {
     .filter({ has: page.getByText(nombre, { exact: true }) })
     .filter({ has: page.getByRole("checkbox") })
     .last();
+}
+
+/** Elige `valor` en el select (react-select) del campo `etiqueta` de un modal. */
+async function elegir(page: Page, etiqueta: string, valor: string) {
+  const campo = page.getByRole("dialog").locator("div").filter({ has: page.getByText(etiqueta, { exact: true }) }).last();
+  await campo.getByRole("combobox").fill(valor);
+  await page.keyboard.press("Enter");
 }
 
 test.describe("bitacoras · formulario", () => {
@@ -95,5 +104,93 @@ test.describe("bitacoras · formulario", () => {
 
     await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
     await expect(page.getByText(mensaje)).toBeVisible();
+  });
+
+  // TF-043
+  test("registrar salida manda el pase, la ubicación, la caseta y el registro", async ({ page, back }) => {
+    back.simular(DO_OUT, OK);
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Registrar salida").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(DO_OUT).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(DO_OUT);
+    expect(body).toMatchObject({
+      qr_code: "0000000000000000000000a1",
+      location: "Planta Monterrey",
+      area: "Caseta Principal",
+      record_id: "000000000000000000000001",
+    });
+  });
+
+  // TF-044
+  test("agregar vehículo manda el vehículo a la entrada", async ({ page, back }) => {
+    back.simular(AGREGAR, OK);
+    // Lecturas con typo en el nombre: el candado las bloquearía. El catálogo de
+    // tipos, marcas y modelos que usa el modal es local (src/app/catalogo.json).
+    back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
+    back.simular("pase_de_acceso_use_api.py:catalago_estados", { success: true, response: { data: [] } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Agregar vehículo").click();
+    await elegir(page, "* Tipo de vehículo", "Autobús");
+    await elegir(page, "Marca", "AYATS");
+    await elegir(page, "Modelo", "Bravo");
+    await elegir(page, "Color", "Blanco");
+    await page.getByRole("dialog").getByLabel("Placas").fill("QA-123");
+    await page.getByRole("dialog").getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(AGREGAR);
+    expect(body.record_id).toBe("000000000000000000000001");
+    expect(body.vehiculo).toMatchObject({ tipo: "Autobús", marca: "AYATS", modelo: "Bravo", color: "Blanco", placas: "QA-123" });
+  });
+
+  // TF-045
+  test("agregar equipo manda el equipo a la entrada", { tag: "@bug-1704" }, async ({ page, back }) => {
+    back.simular(AGREGAR, OK);
+    // Tipos de equipo de la cuenta; "catalago" (con typo) no pasa como lectura.
+    back.simular("pase_de_acceso_use_api.py:catalago_tipo_equipo", { success: true, response: { data: ["Computo"] } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Agregar equipo").click();
+    await elegir(page, "* Tipo", "Computo");
+    const modal = page.getByRole("dialog");
+    await modal.getByPlaceholder("Nombre del equipo").fill("Laptop QA");
+    await modal.getByPlaceholder("Marca").fill("Dell");
+    await modal.getByPlaceholder("Modelo").fill("Latitude");
+    await modal.getByPlaceholder("No. de serie").fill("SERIE-QA-1");
+    await elegir(page, "Color", "Negro");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(AGREGAR);
+    expect(body.record_id).toBe("000000000000000000000001");
+    expect(body.equipo).toMatchObject({
+      tipo: "Computo",
+      nombre: "Laptop QA",
+      marca: "Dell",
+      modelo: "Latitude",
+      serie: "SERIE-QA-1",
+      color: "Negro",
+    });
+  });
+
+  // TF-046
+  test("la siguiente página pide los registros que siguen", async ({ page, back }) => {
+    const LISTA = "script_turnos.py:list_bitacora2";
+    // Con 250 registros hay tres páginas de 100.
+    back.simularDesde("bitacoras", ["script_turnos__list_bitacora2"], {
+      script_turnos__list_bitacora2: (data) => Object.assign(data, { total_records: 250, total_pages: 3 }),
+    });
+    await page.reload();
+    await expect(page.getByText(UNO, { exact: true })).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).some((body) => body.offset === 100), { timeout: 5_000 }).toBe(true);
+    const siguiente = back.llamadas(LISTA).find((body) => body.offset === 100);
+    expect(siguiente.limit).toBe(100);
   });
 });
