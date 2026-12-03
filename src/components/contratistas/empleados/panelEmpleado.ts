@@ -11,14 +11,23 @@ import { LARGO_CURP, LARGO_NSS, LARGO_RFC, etiquetaTipo, type TipoDocumentoEmple
 
 /* ---------------- Pestañas ---------------- */
 
-export type TabEmpleado = "generales" | "centros" | "documentos" | "configuraciones";
+export type TabEmpleado = "generales" | "centros" | "documentos" | "contratos" | "sanciones" | "configuraciones";
 
-/** `centros`: asignados (get_centros_empleado); mientras llega, su centro de trabajo. */
-export function tabsEmpleado(e: EmpleadoContratista, pendientes?: number, centros?: number) {
+/**
+ * `centros`: asignados (get_centros_empleado); mientras llega, su centro de trabajo.
+ * `contratos` y `sanciones` (ME-05): total de cada lista; Sanciones va en rojo como en el
+ * diseño (T de emplVals, ~8257). Sesiones no tiene tarea.
+ */
+export function tabsEmpleado(
+  e: EmpleadoContratista,
+  { pendientes, centros, contratos, sanciones }: { pendientes?: number; centros?: number; contratos?: number; sanciones?: number } = {},
+) {
   return [
     { k: "generales", etiqueta: "Generales" },
     { k: "centros", etiqueta: "Centros", cuenta: centros ?? (e.centro_trabajo ? 1 : 0) },
     { k: "documentos", etiqueta: "Documentos", ...(pendientes ? { cuenta: pendientes, alerta: true } : {}) },
+    { k: "contratos", etiqueta: "Contratos", ...(contratos != null ? { cuenta: contratos } : {}) },
+    { k: "sanciones", etiqueta: "Sanciones", ...(sanciones ? { cuenta: sanciones, alerta: true } : {}) },
     { k: "configuraciones", etiqueta: "Configuraciones" },
   ];
 }
