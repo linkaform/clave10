@@ -14,6 +14,7 @@ import { alternarUno, alternarVarios, cuantos, estadoDe, useAlAbrir, useGuardar 
 export interface ContratoLigar {
   folio: string;
   cliente: string;
+  /** Vacío si el contrato no tiene servicio: solo se muestra el objeto. */
   servicio: string;
   /** Objeto o nombre del contrato. */
   nombre: string;
@@ -93,7 +94,6 @@ export function ModalLigarContrato({
       <>
         {!editar && <Pasos pasos={PASOS} actual={1} />}
         <BarraBusqueda valor={q} onCambio={setQ} placeholder="Buscar contratista, objeto o folio" etiqueta="Buscar contrato" filtros={filtros} />
-        <span className="text-[13px] text-c10-meta">{cuantos(contratos.length, "contrato activo", "contratos activos")}</span>
       </>
     ) : (
       <>
@@ -113,9 +113,6 @@ export function ModalLigarContrato({
             />
           }
         />
-        <span className="text-[13px] tabular-nums text-c10-meta">
-          {sel.length} de {cuantos(K?.perfiles.length ?? 0, "perfil seleccionado", "perfiles seleccionados")}
-        </span>
       </>
     );
 
@@ -133,10 +130,10 @@ export function ModalLigarContrato({
       claseCuerpo="gap-2 px-6 py-4"
       pie={
         <>
-          <Boton variante="cancelar" flex onClick={atras} disabled={g.guardando}>
+          <Boton variante="cancelar" className="ml-auto w-40" onClick={atras} disabled={g.guardando}>
             {paso === 1 || editar ? "Cancelar" : "Atrás"}
           </Boton>
-          <Boton flex onClick={siguiente} disabled={!puede || g.guardando}>
+          <Boton className="w-40" onClick={siguiente} disabled={!puede || g.guardando}>
             {g.guardando && <Loader2 className="animate-spin" />}
             {editar ? "Guardar" : paso === 1 ? "Siguiente" : "Ligar Contrato"}
           </Boton>
@@ -180,8 +177,8 @@ export function ModalLigarContrato({
               {tiene(p) ? (
                 <span className="text-xs font-medium text-green-700">Ya está en sus perfiles</span>
               ) : (
-                <span className="flex items-start gap-1.5 text-xs text-c10-acc-h">
-                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+                <span className="mt-1 flex items-center gap-1.5 self-start rounded-lg bg-c10-acc-s px-2.5 py-1.5 text-xs text-c10-acc-h shadow-[inset_0_0_0_1px_var(--c10-acc-b)]">
+                  <Info className="size-3.5 shrink-0" aria-hidden />
                   No está en sus perfiles: se agregará al asignarlo.
                 </span>
               )}
@@ -199,13 +196,11 @@ export function ModalLigarContrato({
 function TituloContrato({ c }: { c: ContratoLigar }) {
   return (
     <>
-      <span className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold text-c10-title">{c.cliente}</span>
-        <ChipFolio folio={c.folio} />
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-c10-title" title={c.cliente}>{c.cliente}</span>
+        <ChipFolio folio={c.folio} className="shrink-0" />
       </span>
-      <span className="text-[13px] text-c10-secondary">
-        {c.servicio} · {c.nombre}
-      </span>
+      <span className="text-[13px] text-c10-secondary">{[c.servicio, c.nombre].filter(Boolean).join(" · ")}</span>
     </>
   );
 }

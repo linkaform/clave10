@@ -1221,7 +1221,7 @@ const handlers: Record<string, Handler> = {
           asignados: c.empleados.filter((y) => y.perfil.id === x.perfil.id).length,
           ya_lo_tiene: mios.has(x.perfil.id),
         }));
-        return { id: c.id, folio: c.folio, objeto: c.objeto, cliente: c.cliente, vigencia: { inicio: c.inicio, fin: c.fin },
+        return { id: c.id, folio: c.folio, objeto: c.objeto, cliente: c.cliente, servicios: c.servicios, vigencia: { inicio: c.inicio, fin: c.fin },
           estatus_contrato: c.estatus, perfiles, coincide: perfiles.filter((x) => x.ya_lo_tiene) };
       })
       .filter((i) => (p.cliente_id ? i.cliente.id === p.cliente_id : true) &&

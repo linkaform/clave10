@@ -330,6 +330,7 @@ export interface ContratoParaLigar {
   folio: string;
   objeto: string;
   cliente: EmpresaRef;
+  servicios: Ref[];
   vigencia: { inicio: string; fin: string };
   estatus_contrato: string;
   /** Perfiles que pide el contrato; `ya_lo_tiene` = "Ya está en sus perfiles". */

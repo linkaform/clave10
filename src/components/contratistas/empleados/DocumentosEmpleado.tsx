@@ -59,7 +59,14 @@ function descargarArchivo(a: Archivo) {
   l.click();
 }
 
-export function DocumentosEmpleado({ e, editable }: { e: EmpleadoContratista; editable: boolean }) {
+export function DocumentosEmpleado({
+  e, editable, origen,
+}: {
+  e: EmpleadoContratista;
+  editable: boolean;
+  /** Filtro de origen al abrir (ME-05: "N de M pendientes" → ["Contrato"]). */
+  origen?: string[];
+}) {
   const [sub, setSub] = useState<"generales" | "nomina">("generales");
   return (
     <div className="flex min-h-0 flex-col gap-4 md:flex-row">
@@ -82,7 +89,7 @@ export function DocumentosEmpleado({ e, editable }: { e: EmpleadoContratista; ed
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {sub === "generales" ? (
-          <Documentos e={e} editable={editable} />
+          <Documentos e={e} editable={editable} origen={origen} />
         ) : (
           <Nomina e={e} />
         )}
@@ -153,13 +160,14 @@ function Nomina({ e }: { e: EmpleadoContratista }) {
   );
 }
 
-function Documentos({ e, editable }: { e: EmpleadoContratista; editable: boolean }) {
+function Documentos({ e, editable, origen }: { e: EmpleadoContratista; editable: boolean; origen?: string[] }) {
   const qc = useQueryClient();
   const { empresa } = useContratistasContexto();
   const clave = ["contratistas", "empleados", "documentos", e.id];
   const q = useQuery({ queryKey: clave, queryFn: () => listDocumentosEmpleado(e.id, { limit: 1000 }) });
   const [busca, setBusca] = useState("");
-  const f = useFiltros({ estatus: [] as string[], origen: [] as string[] });
+  // Al llegar desde Contratos ("N de M pendientes") entra filtrado por origen.
+  const f = useFiltros({ estatus: [] as string[], origen: origen ?? ([] as string[]) });
   const v = f.valores;
   const [versiones, setVersiones] = useState<Set<string>>(() => new Set());
   const [destino, setDestino] = useState<DocumentoEmpleadoRenglon | null>(null);

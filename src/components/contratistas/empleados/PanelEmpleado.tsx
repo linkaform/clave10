@@ -12,15 +12,18 @@ import { BotonIcono, ChipEstado, ChipFolio, avisar } from "@/components/contrati
 import { PanelDetalle } from "@/components/contratistas/panel";
 import { colorAvatar, iniciales } from "@/components/contratistas/documento/formato";
 import {
-  changeStatusEmpleado, getCentrosEmpleado, getEmpleado, levantarVetoEmpleado, listDocumentosEmpleado, restaurarPasswordEmpleado, updateEmpleado,
+  changeStatusEmpleado, getCentrosEmpleado, getEmpleado, levantarVetoEmpleado, listContratosEmpleado, listDocumentosEmpleado, listSanciones,
+  restaurarPasswordEmpleado, updateEmpleado,
   updatePreferenciasEmpleado, vetarEmpleado,
 } from "@/services/contratistas";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import type { EmpleadoContratista, EmpleadoInput } from "@/types/contratistas";
 import { CentrosEmpleado } from "./CentrosEmpleado";
+import { ContratosEmpleado } from "./ContratosEmpleado";
 import { ConfigEmpleado, type AccionesConfig } from "./ConfigEmpleado";
 import type { EmpleadoAbierto } from "./DetalleEmpleado";
 import { DocumentosEmpleado } from "./DocumentosEmpleado";
+import { SancionesEmpleado } from "./SancionesEmpleado";
 import { Copiar, GeneralesEmpleado } from "./GeneralesEmpleado";
 import { tabsEmpleado, type TabEmpleado } from "./panelEmpleado";
 
@@ -39,7 +42,12 @@ export function PanelEmpleado({
   const qc = useQueryClient();
   const id = abierto?.e.id;
   const [tab, setTab] = useState<TabEmpleado>("generales");
-  useEffect(() => setTab("generales"), [id]);
+  // "N de M pendientes" en Contratos abre Documentos filtrado por origen Contrato.
+  const [origenDocs, setOrigenDocs] = useState<{ v: string[]; n: number }>({ v: [], n: 0 });
+  useEffect(() => {
+    setTab("generales");
+    setOrigenDocs({ v: [], n: 0 });
+  }, [id]);
 
   const detalleQ = useQuery({
     queryKey: ["contratistas", "empleados", "detalle", id],
@@ -55,6 +63,17 @@ export function PanelEmpleado({
   const centrosQ = useQuery({
     queryKey: ["contratistas", "empleados", "centros", id],
     queryFn: () => getCentrosEmpleado(id!),
+    enabled: !!id,
+  });
+  // Las listas de ME-05 usan estas mismas llaves: el conteo de la pestaña sale de caché.
+  const contratosQ = useQuery({
+    queryKey: ["contratistas", "empleados", "contratos", id],
+    queryFn: () => listContratosEmpleado(id!, { limit: 200 }),
+    enabled: !!id,
+  });
+  const sancionesQ = useQuery({
+    queryKey: ["contratistas", "empleados", "sanciones", id],
+    queryFn: () => listSanciones({ empleado_id: id!, sujeto_tipo: "Empleado", limit: 200 }),
     enabled: !!id,
   });
   const e = detalleQ.data ?? abierto?.e;
@@ -111,14 +130,34 @@ export function PanelEmpleado({
           </>
         )
       }
-      tabs={e ? tabsEmpleado(e, docsQ.data?.pendientes, centrosQ.data?.centros.filter((c) => c.asignado).length) : []}
+      tabs={
+        e
+          ? tabsEmpleado(e, {
+              pendientes: docsQ.data?.pendientes,
+              centros: centrosQ.data?.centros.filter((c) => c.asignado).length,
+              contratos: contratosQ.data?.total,
+              sanciones: sancionesQ.data?.total,
+            })
+          : []
+      }
       tab={tab}
       onTab={(k) => setTab(k as TabEmpleado)}
-      cargando={cargando && tab !== "documentos" && tab !== "centros"}
+      cargando={cargando && !["documentos", "centros", "contratos", "sanciones"].includes(tab)}
     >
       {e && tab === "generales" && <GeneralesEmpleado e={e} editable={editable} onGuardar={guardar} />}
       {e && tab === "centros" && <CentrosEmpleado e={e} editable={editable} />}
-      {e && tab === "documentos" && <DocumentosEmpleado e={e} editable={editable} />}
+      {e && tab === "documentos" && <DocumentosEmpleado key={origenDocs.n} e={e} editable={editable} origen={origenDocs.v} />}
+      {e && tab === "contratos" && (
+        <ContratosEmpleado
+          e={e}
+          editable={editable}
+          onVerRequerimientos={() => {
+            setOrigenDocs((o) => ({ v: ["Contrato"], n: o.n + 1 }));
+            setTab("documentos");
+          }}
+        />
+      )}
+      {e && tab === "sanciones" && <SancionesEmpleado e={e} />}
       {e && tab === "configuraciones" && <ConfigEmpleado e={e} editable={editable} acciones={acciones} />}
     </PanelDetalle>
   );

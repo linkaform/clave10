@@ -80,12 +80,14 @@ export interface ModalProps {
   cabecera?: ReactNode;
   /** Clases extra del cuerpo con scroll (p. ej. otro padding para una lista). */
   claseCuerpo?: string;
+  /** Botones de ícono junto a la "x" (p. ej. editar e imprimir en un detalle). */
+  acciones?: ReactNode;
 }
 
 /** Crear o editar: título y cerrar arriba, campos con scroll, pie fijo. */
 export function Modal({
   abierto, onCerrar, titulo, descripcion, ancho = 560, children, onGuardar, etiquetaGuardar = "Guardar", guardando, pie,
-  alto, cabecera, claseCuerpo,
+  alto, cabecera, claseCuerpo, acciones,
 }: ModalProps) {
   // Con pie (formulario) la cabecera lleva línea abajo; sin pie (modal de elegir, p. ej.
   // Invitar contratista) cabecera y cuerpo van juntos, como en el diseño.
@@ -129,9 +131,17 @@ export function Modal({
             <D.Title className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">{titulo}</D.Title>
             {descripcion && <D.Description className="m-0 text-sm text-c10-secondary [text-wrap:pretty]">{descripcion}</D.Description>}
           </div>
-          <D.Close asChild>
-            <BotonIcono titulo="Cerrar" icono={<X />} />
-          </D.Close>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {acciones && (
+              <>
+                {acciones}
+                <span className="mx-0.5 h-5 w-px bg-c10-line" aria-hidden />
+              </>
+            )}
+            <D.Close asChild>
+              <BotonIcono titulo="Cerrar" icono={<X />} />
+            </D.Close>
+          </div>
         </div>
         {cabecera && <div ref={cabeceraRef} className="contents">{cabecera}</div>}
       </div>
