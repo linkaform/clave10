@@ -41,6 +41,12 @@ async function llenarSegundaPersona(page: Page) {
   await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa@ejemplo.com");
 }
 
+/** Quita la ubicación precargada con la X del campo Ubicación. */
+async function quitarUbicacion(page: Page) {
+  await page.locator("div.bg-blue-50").filter({ hasText: UBICACION }).getByRole("button").first().click();
+  await expect(page.getByPlaceholder("Buscar ubicación...")).toBeVisible();
+}
+
 /** Elige el día 15 del mes que muestra el calendario abierto. */
 async function elegirDia15(page: Page) {
   await page.locator('[data-radix-popper-content-wrapper] button[name="day"]').filter({ hasText: /^15$/ }).first().click();
@@ -135,5 +141,19 @@ test.describe("pase-entrada-transportista · formulario", () => {
     ]);
     expect(material.documentos).toHaveLength(1);
     expect(material.documentos[0]).toMatchObject({ tipo: "Factura", no_doc: "FAC-QA-1" });
+  });
+
+  // TF-128
+  test("sin ubicación no deja enviar el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await quitarUbicacion(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Se da un momento para que abra la confirmación si la validación la deja pasar.
+    await page.waitForTimeout(2_000);
+    // Hoy la ubicación no se valida: abre la confirmación y el pase se crea sin ubicación.
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
   });
 });
