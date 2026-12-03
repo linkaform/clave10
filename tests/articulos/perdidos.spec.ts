@@ -205,4 +205,19 @@ test.describe("articulos · perdidos", () => {
     // Hoy el área de Planta Monterrey se queda y se manda con Planta Durango.
     expect(data_article.area_perdido).not.toBe("Recepción QA");
   });
+
+  // TF-120
+  test("después de elegir una categoría tipo de artículo sigue listando categorías", async ({ page, back }) => {
+    await abrirPerdidos(page, back);
+
+    await page.getByRole("button", { name: "Nuevo Artículo Perdido" }).click();
+    const modal = page.getByRole("dialog", { name: "Crear Artículo Perdido" });
+    await elegir(page, modal, "Tipo de artículo", "Electrónicos QA");
+    await expect.poll(() => back.llamadas("articulos_perdidos.py:catalogo_tipo_articulo").some((b) => b.tipo), { timeout: 10_000 }).toBe(true);
+
+    const tipo = modal.locator("div").filter({ has: page.getByText("Tipo de artículo", { exact: true }) }).filter({ has: page.getByRole("combobox") }).last();
+    await tipo.getByRole("combobox").click();
+    // Hoy "Tipo de artículo" y "Artículo" comparten la lista: ya solo salen los artículos.
+    await expect(page.getByRole("option", { name: "Electrónicos QA", exact: true })).toBeVisible();
+  });
 });
