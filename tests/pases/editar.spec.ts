@@ -1,0 +1,96 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * pases · editar: lo que manda "Editar pase de entrada" (lápiz de la lista) al
+ * guardar. La lista sale de las respuestas guardadas de tests/pases (pase
+ * PASE-QA-1, activo, en Planta QA), la ubicación y su configuración de las de
+ * tests/pase-entrada, y el guardado (update_full_pass) se simula.
+ */
+const LISTA = "pase_de_acceso__get_my_pases";
+const GUARDAR = "pase_de_acceso.py:update_full_pass";
+const ID = "0000000000000000000000a1";
+const OK = { success: true, response: { data: { status_code: 200, msg: "OK" } } };
+
+/** Abre la edición del pase; `cambios` modifica el pase guardado antes de responder. */
+async function editarPase(page: Page, back: Back, cambios?: (pase: any) => void) {
+  back.simularDesde("pases", [LISTA, "filters__pases"], cambios ? { [LISTA]: (data) => cambios(data.records[0]) } : {});
+  // Config que solo pide correo: el teléfono no es obligatorio.
+  back.simularDesde(
+    "pase-entrada",
+    ["pase_de_acceso__catalogos_pase_location", "pase_de_acceso_use_api__get_config_modulo_seguridad"],
+    { pase_de_acceso_use_api__get_config_modulo_seguridad: (data) => (data.requerimientos = ["correo"]) },
+  );
+  back.simular("pase_de_acceso.py:catalogos_pase_area", {
+    success: true,
+    response: { data: { areas_by_location: ["Recepción QA"] } },
+  });
+  await abrir(page, "pases");
+  const fila = page.getByRole("row").filter({ hasText: "Visitante QA Pase" });
+  await expect(fila).toBeVisible({ timeout: 45_000 });
+  await fila.getByTitle("Editar Pase").click();
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+}
+
+/** Guardar cambios → Editar pase, y regresa el body de update_full_pass. */
+async function guardar(page: Page, back: Back) {
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByRole("button", { name: "Editar pase", exact: true }).click();
+  await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+  return back.llamadas(GUARDAR)[0];
+}
+
+test.describe("pases · editar", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-040
+  test("editar un pase sin teléfono no le guarda la lada sola", { tag: "@bug-1693" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, (pase) => (pase.telefono = ""));
+
+    const body = await guardar(page, back);
+    // Hoy manda "+52": después Enviar SMS ya no pide el teléfono.
+    expect(body.access_pass.telefono_pase).toBe("");
+  });
+
+  // TF-041
+  test("agregar un área manda solo el nombre del área", { tag: "@bug-1694" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+
+    await page.getByRole("button", { name: "Áreas de acceso" }).click();
+    await page.getByRole("combobox").filter({ hasText: "Selecciona una área" }).click();
+    await page.getByRole("option", { name: /^Recepción QA/ }).click();
+    await page.getByRole("button", { name: "Agregar Área" }).click();
+
+    const body = await guardar(page, back);
+    // Hoy manda "Recepción QA — Planta QA", que no existe en el catálogo de áreas.
+    expect(body.access_pass.grupo_areas_acceso.map((a: any) => a.nombre_area)).toEqual(["Recepción QA"]);
+  });
+
+  // TF-042
+  test("guardar sin cambios manda el pase completo", async ({ page, back }) => {
+    const foto = [{ file_name: "auto-qa.jpg", file_url: "https://ejemplo.com/auto-qa.jpg" }];
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, (pase) => {
+      pase.grupo_vehiculos = [
+        { tipo: "Automóvil", marca: "Nissan", modelo: "Versa", placas: "QA-123", color: "Blanco", estado: "Nuevo León", foto_vehiculo: foto },
+      ];
+    });
+
+    const body = await guardar(page, back);
+    expect(body.folio).toBe("PASE-QA-1");
+    expect(body.qr_code).toBe(ID);
+    expect(body.access_pass).toMatchObject({
+      nombre_pase: "Visitante QA Pase",
+      email_pase: "visitante.qa@ejemplo.com",
+      empresa_pase: "Empresa QA",
+      ubicacion: ["Planta QA"],
+      visita_a: ["Usuario QA"],
+      link: { qr_code: ID },
+    });
+    // El front manda la foto del vehículo; conservarla le toca al back.
+    expect(body.access_pass.grupo_vehiculos[0]).toMatchObject({ placas: "QA-123", foto_vehiculo: foto });
+  });
+});
