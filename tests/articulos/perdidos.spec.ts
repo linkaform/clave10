@@ -180,7 +180,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-119
-  test("al cambiar la ubicación del alta no se queda el área de la anterior", async ({ page, back }) => {
+  test("al cambiar la ubicación del alta no se queda el área de la anterior", { tag: "@bug-1744" }, async ({ page, back }) => {
     back.simular(CREAR, OK);
     await abrirPerdidos(page, back);
     areasPorUbicacion(back);
@@ -207,7 +207,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-120
-  test("después de elegir una categoría tipo de artículo sigue listando categorías", async ({ page, back }) => {
+  test("después de elegir una categoría tipo de artículo sigue listando categorías", { tag: "@bug-1745" }, async ({ page, back }) => {
     await abrirPerdidos(page, back);
 
     await page.getByRole("button", { name: "Nuevo Artículo Perdido" }).click();
@@ -222,7 +222,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-121
-  test("editar con otra ubicación manda la ubicación nueva", async ({ page, back }) => {
+  test("editar con otra ubicación manda la ubicación nueva", { tag: "@bug-1746" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, OK);
     await abrirPerdidos(page, back);
     areasPorUbicacion(back);
@@ -243,7 +243,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-122
-  test("devolver sin foto ni identificación no deja guardar", async ({ page, back }) => {
+  test("devolver sin foto ni identificación no deja guardar", { tag: "@bug-1747" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, OK);
     await abrirPerdidos(page, back);
 
