@@ -308,7 +308,7 @@ const TurnStatus = ({
             </Button>
         )}
 
-     	<CloseShiftModal title="Confirmación" shift={shift} area={area} location={location} identificacion={identificacion} roles={rolesParaCierre} open={openCloseShift} setOpen={setOpenCloseShift} checkin_id={checkin_id}>
+     	<CloseShiftModal title="Confirmación" shift={shift} area={area} location={location} identificacion={identificacion} roles={rolesParaCierre} open={openCloseShift} setOpen={setOpenCloseShift} checkin_id={checkin_id} onClosed={() => setIdentificacion([])}>
       	</CloseShiftModal>
 
 		<>
