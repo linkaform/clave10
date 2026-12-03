@@ -106,4 +106,13 @@ test.describe("pases · formulario", () => {
     expect(skip).toBe(limit);
   });
 
+  // TF-135
+  test("activos pide solo los pases activos", async ({ page, back }) => {
+    back.simularDesde(RUTA, [LISTA, "filters__pases"]);
+    await abrir(page, `${RUTA}?status=activos`);
+
+    const lista = "pase_de_acceso.py:get_my_pases";
+    await expect.poll(() => back.llamadas(lista).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    expect(back.llamadas(lista).at(-1).tab_status).toBe("activos");
+  });
 });
