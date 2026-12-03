@@ -181,4 +181,24 @@ test.describe("accesos/transportista · formulario", () => {
     });
   });
 
+  // TF-137
+  test("si guardar documentos falla conserva la foto para reintentar", async ({ page, back }) => {
+    await abrirVisita(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "save_bitac_transportista_record") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo guardar la bitácora."] } } }),
+      });
+    });
+
+    await capturarDocumentoDeCarga(page);
+    await page.getByRole("button", { name: /Guardar documentos \(1\)/ }).click();
+
+    await expect(page.getByText("Error al guardar los documentos")).toBeVisible({ timeout: 10_000 });
+    // La foto sigue pendiente: se puede volver a guardar.
+    await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled();
+  });
 });
