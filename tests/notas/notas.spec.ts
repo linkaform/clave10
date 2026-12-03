@@ -139,7 +139,7 @@ test.describe("notas", () => {
     await page.getByRole("option", { name: "Personalizado" }).click();
     const desde = page.locator("div.space-y-1").filter({ hasText: "Desde" });
     await desde.getByRole("button").first().click();
-    await page.getByRole("grid").getByRole("button", { name: /^1$|\b1(st)?,/ }).first().click();
+    await page.getByRole("grid").getByRole("gridcell", { name: "1", exact: true }).first().click();
     await page.keyboard.press("Escape");
 
     // La lista se vuelve a pedir con el rango; los conteos del buscador ya mandan dateFrom.
