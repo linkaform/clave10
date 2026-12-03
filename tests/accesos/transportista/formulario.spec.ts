@@ -69,7 +69,8 @@ async function capturarDocumentoDeCarga(page: Page) {
   );
   await page.getByRole("button", { name: "Tomar foto a otro documento" }).click();
   await page.getByRole("button", { name: "Documento de carga" }).click();
-  await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "carta-porte-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
+  // El input de la captura es el único con capture="environment" (hay otro de imagen en la página).
+  await page.locator('input[type="file"][capture="environment"]').setInputFiles({ name: "carta-porte-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
   await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled({ timeout: 10_000 });
 }
 
