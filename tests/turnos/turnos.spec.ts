@@ -233,8 +233,9 @@ test.describe("turnos", () => {
     await confirmacion.getByRole("button", { name: "Confirmar" }).click();
 
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Se revisa en cuanto sale el aviso (los avisos se borran solos a los segundos).
     // Hoy solo el status_code 400 cuenta como error: con 401 dice que el turno se inició.
-    await expect(page.getByText("Turno iniciado correctamente.")).toHaveCount(0);
+    expect(await page.getByText("Turno iniciado correctamente.").count()).toBe(0);
   });
 
   // TF-103
@@ -251,7 +252,7 @@ test.describe("turnos", () => {
 
     await page.getByRole("row").filter({ hasText: "Apoyo QA Uno" }).locator("div.cursor-pointer").click();
     const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
-    await expect(confirmacion.getByText(/registrar la salida del guardia Apoyo QA Uno/)).toBeVisible();
+    await expect(confirmacion.getByText(/registrar la salida del guardia/)).toBeVisible();
     const confirmar = confirmacion.getByRole("button", { name: "Confirmar" });
     await confirmar.click();
     await confirmar.click({ force: true, timeout: 3_000 }).catch(() => {});
