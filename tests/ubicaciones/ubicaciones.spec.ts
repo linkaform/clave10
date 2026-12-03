@@ -305,4 +305,15 @@ test.describe("ubicaciones", () => {
 
     await expect(page.getByText(/La tolerancia de entrada previa debe ser un entero positivo/)).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-118
+  test("si el listado no carga avisa el error", async ({ page, back }) => {
+    simularLecturas(back);
+    // location_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
+    await fallarCon(page, "get_catalog_ubicaciones_formatted", "Error", "No se pudieron consultar las ubicaciones.");
+    await abrir(page, RUTA);
+
+    // Hoy solo dice "No se encontraron ubicaciones. Selecciona una ubicación en el menú superior.".
+    await expect(page.getByText(/No se pudieron consultar las ubicaciones/)).toBeVisible({ timeout: 45_000 });
+  });
 });
