@@ -166,4 +166,25 @@ test.describe("configuracion · menús", () => {
     expect(body.rol).toBe("Guardia QA");
     expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
   });
+
+  // TF-125
+  test("migrar todos manda los usuarios con configuración anterior", async ({ page, back }) => {
+    back.simular("migrate_legacy_menus.py:migrate", { success: true, response: { data: { migrated: 1, results: [] } } });
+    await abrirMenus(page, back, () => {
+      back.simular("menus_admin.py:list_users_missing_menu_config", { success: true, response: { data: [] } });
+      back.simular("menus_admin.py:list_users_only_in_legacy_accesos", {
+        success: true,
+        response: { data: [{ user_id: 102, nombre: "Legacy QA", username: "legacy.qa", email: "legacy.qa@ejemplo.com" }] },
+      });
+      back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+    });
+
+    await page.getByRole("tab", { name: "Diagnóstico" }).click();
+    await page.getByRole("button", { name: "Migrar Todos (1)" }).click();
+    const dialogo = page.getByRole("dialog", { name: "Migrar usuarios legacy" });
+    await dialogo.getByRole("button", { name: "Migrar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas("migrate_legacy_menus.py:migrate").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("migrate_legacy_menus.py:migrate")[0]).toMatchObject({ user_ids: [102], dry_run: false });
+  });
 });
