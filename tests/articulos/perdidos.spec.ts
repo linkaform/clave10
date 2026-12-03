@@ -241,4 +241,22 @@ test.describe("articulos · perdidos", () => {
     // Hoy al cambiar la ubicación el formulario se reinicia y manda la ubicación original.
     expect(data_article_update).toMatchObject({ ubicacion_perdido: "Planta Durango", area_perdido: "Andén Durango QA" });
   });
+
+  // TF-122
+  test("devolver sin foto ni identificación no deja guardar", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirPerdidos(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Devolver Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Devolver Artículo Perdido" });
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByPlaceholder("Teléfono...").fill("8112345678");
+    await modal.getByRole("button", { name: "Entregado", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver artículo" }).click();
+
+    // Hoy la validación revisa la lista de fotos vacía como si tuviera algo y se guarda.
+    await expect(modal.getByText("Foto es un campo requerido.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
 });
