@@ -62,4 +62,55 @@ test.describe("pase-entrada · formulario", () => {
     expect(body.access_pass.telefono).toContain("8112345678");
     expect(body.access_pass.fecha_desde_visita).toMatch(/^\d{4}-\d{2}-\d{2}/);
   });
+
+  // TF-037
+  test("sin responsable no deja confirmar el pase", { tag: "@bug-1689" }, async ({ page }) => {
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    // "Otro" con el nombre borrado deja el pase sin responsable (visita_a vacío).
+    await page.getByRole("button", { name: "Otro", exact: true }).click();
+    await page.getByPlaceholder("Escribe el nombre...").fill("Responsable");
+    await page.getByPlaceholder("Escribe el nombre...").fill("");
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+
+    // El back rechaza el pase sin visita_a ("Faltan campos requeridos: visita_a.").
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Confirma los detalles del pase")).toBeHidden();
+  });
+
+  // TF-038
+  test("con un teléfono incompleto no deja confirmar el pase", { tag: "@bug-1689" }, async ({ page }) => {
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByPlaceholder("Teléfono").fill("81123");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+
+    // El back exige 10 dígitos después de la lada (+52XXXXXXXXXX).
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Confirma los detalles del pase")).toBeHidden();
+  });
+
+  // TF-039
+  test("si el back rechaza el pase muestra su motivo", { tag: "@bug-1690" }, async ({ page }) => {
+    const motivo = "El telefono debe contener exactamente 10 digitos, sin letras ni simbolos.";
+    // Respuesta del runner cuando el script lanza la excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "create_access_pass") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [motivo] } } }),
+      });
+    });
+
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+    await page.getByRole("button", { name: "Crear pase" }).click();
+
+    await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
+  });
 });
