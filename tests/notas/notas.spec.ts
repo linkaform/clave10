@@ -14,10 +14,15 @@ const CREAR = "notes.py:new_notes";
 const ACTUALIZAR = "notes.py:update_note";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
-/** Abre la lista con las notas guardadas. */
-async function abrirNotas(page: Page, back: Back) {
-  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"]);
-  await abrir(page, RUTA);
+const LISTA = "notes.py:get_notes";
+
+/**
+ * Abre la lista con las notas guardadas. `ruta` permite entrar con ?status= y
+ * `lista` cambia la copia de get_notes (p. ej. para tener dos páginas).
+ */
+async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: any) => void) {
+  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"], { notes__get_notes: lista ?? (() => {}) });
+  await abrir(page, ruta);
   await expect(page.getByRole("row").filter({ hasText: "900-10" })).toBeVisible({ timeout: 45_000 });
 }
 
@@ -123,5 +128,23 @@ test.describe("notas", () => {
     expect(folio).toBe("900-10");
     // Hoy manda note_comments [""] y el back agrega una fila de comentario vacía.
     expect(data_update.note_comments ?? []).not.toContain("");
+  });
+
+  // TF-104
+  test("el rango de fechas del panel se manda a la lista", async ({ page, back }) => {
+    await abrirNotas(page, back);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: /Hoy|Todos|Fecha/ }).first().click();
+    await page.getByRole("option", { name: "Personalizado" }).click();
+    const desde = page.locator("div.space-y-1").filter({ hasText: "Desde" });
+    await desde.getByRole("button").first().click();
+    await page.getByRole("grid").getByRole("button", { name: /^1$|\b1(st)?,/ }).first().click();
+    await page.keyboard.press("Escape");
+
+    // La lista se vuelve a pedir con el rango; los conteos del buscador ya mandan dateFrom.
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.filterDate, { timeout: 10_000 }).toBe("range");
+    // Hoy la tabla manda dateFrom y dateTo fijos en "" y el back no filtra por fecha.
+    expect(back.llamadas(LISTA).at(-1)?.dateFrom).not.toBe("");
   });
 });
