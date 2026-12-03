@@ -231,4 +231,19 @@ test.describe("areas", () => {
     expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "imp-qa-1" });
     expect(back.llamadas(PDF)[0]).not.toHaveProperty("template_id");
   });
+
+  // TF-112
+  test("si crear la plantilla qr falla muestra el mensaje del back", async ({ page, back }) => {
+    back.simular("update_area_sdk.py:get_plantillas_impresion_qr", { success: true, response: { data: [] } });
+    await abrirAreas(page, back);
+    // update_area_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
+    await fallarCon(page, "create_impresion_qr", "Indica cuántas páginas quieres imprimir (mínimo 1).");
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+    const modal = page.getByRole("dialog", { name: "Imprimir plantilla QR" });
+    await modal.getByRole("button", { name: "Imprimir plantilla" }).click();
+
+    await expect(page.getByText(/Indica cu.ntas p.ginas quieres imprimir/)).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(PDF)).toHaveLength(0);
+  });
 });
