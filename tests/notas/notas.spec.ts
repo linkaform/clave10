@@ -177,4 +177,19 @@ test.describe("notas", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(10);
     expect(back.llamadas(LISTA).at(-1)?.limit).toBe(10);
   });
+
+  // TF-108
+  test("cerrar desde el detalle de una nota abierta manda el folio y el estatus cerrado", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-eye").click();
+    const detalle = page.getByRole("dialog", { name: "Ronda sin novedad QA" });
+    await detalle.getByRole("button", { name: "Cerrar Nota" }).click();
+    const cerrar = page.getByRole("dialog", { name: "Cerrar nota" });
+    await cerrar.getByRole("button", { name: "Cerrar nota" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({ folio: "900-10", data_update: { note_status: "cerrado" } });
+  });
 });
