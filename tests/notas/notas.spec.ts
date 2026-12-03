@@ -131,7 +131,7 @@ test.describe("notas", () => {
   });
 
   // TF-104
-  test("el rango de fechas del panel se manda a la lista", async ({ page, back }) => {
+  test("el rango de fechas del panel se manda a la lista", { tag: "@bug-1741" }, async ({ page, back }) => {
     await abrirNotas(page, back);
 
     await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
