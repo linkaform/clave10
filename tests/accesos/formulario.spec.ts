@@ -101,4 +101,19 @@ test.describe("accesos · formulario", () => {
     await expect(page.getByText("Error al realizar la salida:")).toBeVisible();
     await expect(page.getByText(mensaje)).toBeVisible();
   });
+
+  // TF-057
+  test("imprimir etiqueta pide la imagen del pase cargado", async ({ page, back }) => {
+    const ETIQUETA = "pase_de_acceso_use_api.py:get_pass_img";
+    // get_pass_img guarda la imagen en el pase aunque empiece con get_: se simula.
+    // Sin url el front avisa y no abre la impresión.
+    back.simular(ETIQUETA, { success: true, response: { data: "" } });
+    await escanearPase(page, back, "Entrada");
+
+    await page.getByRole("button", { name: "Imprimir Etiqueta" }).click();
+
+    await expect.poll(() => back.llamadas(ETIQUETA).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ETIQUETA);
+    expect(body.qr_code).toBe(QR);
+  });
 });
