@@ -164,4 +164,17 @@ test.describe("notas", () => {
 
     expect(back.llamadas(LISTA).at(-1)?.status).toBe("abierto");
   });
+
+  // TF-107
+  test("siguiente pide la segunda página", async ({ page, back }) => {
+    await abrirNotas(page, back, RUTA, (data) => {
+      data.total_records = 12;
+      data.total_pages = 2;
+    });
+
+    await page.getByRole("button", { name: "Siguiente" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(10);
+    expect(back.llamadas(LISTA).at(-1)?.limit).toBe(10);
+  });
 });
