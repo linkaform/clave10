@@ -190,7 +190,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-126
-  test("si actualizar el diagnóstico falla no avisa que se actualizó", async ({ page, back }) => {
+  test("si actualizar el diagnóstico falla no avisa que se actualizó", { tag: "@bug-1749" }, async ({ page, back }) => {
     let consultas = 0;
     await abrirMenus(page, back, () => {
       // La primera carga trae un usuario; al darle Actualizar la consulta falla.
@@ -214,7 +214,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-127
-  test("importar el catálogo no dice que se importó si el back reporta errores", async ({ page, back }, testInfo) => {
+  test("importar el catálogo no dice que se importó si el back reporta errores", { tag: "@bug-1750" }, async ({ page, back }, testInfo) => {
     // Así responde replace_menu_catalog cuando algún menú no se pudo crear: éxito con la lista de errores.
     back.simular("menus_admin.py:replace_menu_catalog", {
       success: true,
