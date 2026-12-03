@@ -156,4 +156,17 @@ test.describe("pase-entrada-transportista · formulario", () => {
     // Hoy la ubicación no se valida: abre la confirmación y el pase se crea sin ubicación.
     await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
   });
+
+  // TF-129
+  test("sin fecha hasta no deja enviar el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Se da un momento para que abra la confirmación si la validación la deja pasar.
+    await page.waitForTimeout(2_000);
+    // Hoy "Hasta *" no se valida: abre la confirmación sin vigencia final.
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+  });
 });
