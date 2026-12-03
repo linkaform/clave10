@@ -187,4 +187,28 @@ test.describe("configuracion · menús", () => {
     await expect.poll(() => back.llamadas("migrate_legacy_menus.py:migrate").length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas("migrate_legacy_menus.py:migrate")[0]).toMatchObject({ user_ids: [102], dry_run: false });
   });
+
+  // TF-126
+  test("si actualizar el diagnóstico falla no avisa que se actualizó", async ({ page, back }) => {
+    let consultas = 0;
+    await abrirMenus(page, back, () => {
+      // La primera carga trae un usuario; al darle Actualizar la consulta falla.
+      back.simular("menus_admin.py:list_users_missing_menu_config", () =>
+        ++consultas === 1
+          ? { success: true, response: { data: [{ user_id: 103, nombre: "Sin Menus QA", username: "sinmenus.qa", email: "" }] } }
+          : { success: false, response: {}, error: { exception: { msg: ["No se pudo consultar."] } } },
+      );
+      back.simular("menus_admin.py:list_users_only_in_legacy_accesos", { success: true, response: { data: [] } });
+      back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+    });
+
+    await page.getByRole("tab", { name: "Diagnóstico" }).click();
+    await expect(page.getByText("Sin Menus QA")).toBeVisible({ timeout: 10_000 });
+    await page.locator("div").filter({ hasText: "Usuarios sin menús" }).getByRole("button", { name: "Actualizar" }).first().click();
+
+    // La consulta reintenta antes de fallar; se revisa en cuanto sale el aviso.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 30_000 });
+    // Hoy handleRefetch no revisa el error: dice "Actualizado: 1 usuario(s) encontrados." con los datos viejos.
+    expect(await page.getByText(/^Actualizado:/).count()).toBe(0);
+  });
 });
