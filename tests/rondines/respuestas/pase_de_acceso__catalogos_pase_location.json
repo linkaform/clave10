@@ -2,11 +2,21 @@
   "success": true,
   "response": {
     "data": {
-      "ubicaciones_user": ["Planta QA"],
-      "ubicaciones_default": ["Planta QA"],
-      "ubicaciones_escritura": ["Planta QA"],
+      "ubicaciones_user": [
+        "Planta QA",
+        "Planta QA Norte"
+      ],
+      "ubicaciones_default": [
+        "Planta QA"
+      ],
+      "ubicaciones_escritura": [
+        "Planta QA"
+      ],
       "ubicaciones_detalle": [],
-      "roles_usuario": ["Guardia", "Rondinero"]
+      "roles_usuario": [
+        "Guardia",
+        "Rondinero"
+      ]
     }
   }
 }

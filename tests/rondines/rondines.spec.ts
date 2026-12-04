@@ -61,8 +61,9 @@ test.describe("rondines", () => {
     // Sin catálogo de roles el modal usa su lista por omisión: basta el primero.
     await page.getByRole("option").first().click();
     await modal.getByRole("button", { name: /Selecciona fecha y hora/ }).click();
-    await page.getByRole("gridcell", { name: "15", exact: true }).first().click();
-    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    // El calendario vive en un portal fuera del modal: Radix lo marca oculto para lectores.
+    await page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first().click();
+    await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
     await selector(page, "Selecciona una opción").click();
     await page.getByRole("option", { name: "Semanal", exact: true }).click();
     await modal.getByRole("button", { name: "Crear recorrido" }).click();
@@ -84,7 +85,7 @@ test.describe("rondines", () => {
     await page.getByRole("option", { name: "Ayer", exact: true }).click();
 
     // Hoy la tabla siempre pide get_bitacora con date_from y date_to vacíos.
-    await expect.poll(() => back.llamadas(BITACORA).some((l) => l.body.date_from), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => back.llamadas(BITACORA).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
   });
 
   // TF-154
