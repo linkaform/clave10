@@ -61,7 +61,7 @@ test.describe("accesos/transportista · inspección de materiales", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-148
-  test("con la esperada con unidad y las mismas buenas sale correcto", async ({ page, back }) => {
+  test("con la esperada con unidad y las mismas buenas sale correcto", { tag: "@bug-1756" }, async ({ page, back }) => {
     await abrirInspeccion(page, back, ["12 CH"]);
 
     await cantidad(page, "Buenas").fill("12");
