@@ -86,4 +86,20 @@ test.describe("rondines", () => {
     // Hoy la tabla siempre pide get_bitacora con date_from y date_to vacíos.
     await expect.poll(() => back.llamadas(BITACORA).some((l) => l.body.date_from), { timeout: 10_000 }).toBe(true);
   });
+
+  // TF-154
+  test("si generar incidencia falla en el back no dice que se creó", async ({ page, back }) => {
+    // Así regresa create_incidencia_by_rondin cuando LinkaForm no guarda el registro.
+    back.simular(GENERAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { error: "Registro QA rechazado" }, data: {} } } });
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "RON-QA-1" }).getByTitle("Información de la Incidencia").click();
+    await page.getByRole("button", { name: "Generar Incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(GENERAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook busca status == "error" y el back manda type: "error": lo da por creado.
+    expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
+  });
 });
