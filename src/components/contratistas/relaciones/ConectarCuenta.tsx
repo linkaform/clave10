@@ -2,7 +2,7 @@
 // El contratista abre la liga de invitación con sesión en SU cuenta de Clave10 y
 // acepta. Su back revisa la invitación con la cuenta del cliente, da de alta los
 // usuarios de relación de los dos lados y deja la Conexión Aceptada.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -17,12 +17,24 @@ export function ConectarCuenta() {
   const sp = useSearchParams();
   const cuenta = sp.get("c") ?? "";
   const conexion = sp.get("x") ?? "";
-  const token = sp.get("t") ?? "";
+  // El token llega en #t=; se guarda en sessionStorage y se quita de la barra.
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => {
+    const llave = `c10-invitacion-${conexion}`;
+    const t = new URLSearchParams(window.location.hash.slice(1)).get("t");
+    if (t) {
+      sessionStorage.setItem(llave, t);
+      // Diferido: el router de Next reescribe la URL después de los efectos del hijo.
+      setTimeout(() => window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search), 0);
+    }
+    setToken(t ?? sessionStorage.getItem(llave) ?? "");
+  }, [conexion]);
   const completa = !!(cuenta && conexion && token);
+  const leyendo = token === null;
 
   const q = useQuery({
     queryKey: ["contratistas", "invitacion", cuenta, conexion, token],
-    queryFn: () => revisarInvitacion(cuenta, conexion, token),
+    queryFn: () => revisarInvitacion(cuenta, conexion, token!),
     enabled: completa,
     retry: false,
   });
@@ -32,7 +44,8 @@ export function ConectarCuenta() {
   const aceptar = async () => {
     setAceptando(true);
     try {
-      await aceptarConexion(cuenta, conexion, token);
+      await aceptarConexion(cuenta, conexion, token!);
+      sessionStorage.removeItem(`c10-invitacion-${conexion}`);
       setListo(true);
     } catch (e) {
       avisar((e as Error).message || "No se pudo aceptar la invitación");
@@ -49,7 +62,9 @@ export function ConectarCuenta() {
           <Link2 className="size-5 text-c10-acc" />
           <h1 className="m-0 text-lg font-semibold text-c10-title">Conectar con un cliente</h1>
         </div>
-        {!completa ? (
+        {leyendo ? (
+          <Cargando />
+        ) : !completa ? (
           <p className="m-0 text-sm text-red-600">La liga está incompleta. Pide al cliente que te la mande otra vez.</p>
         ) : q.isLoading ? (
           <Cargando />

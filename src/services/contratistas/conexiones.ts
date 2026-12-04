@@ -53,6 +53,7 @@ export const estadoConexion = (conexion_id: Id, estado: "Aceptada" | "Suspendida
   callContratistas<{ conexion: Conexion; aviso: string | null }>("estado_conexion", { conexion_id, estado }, SCRIPT);
 
 /** Liga que el cliente copia y manda al contratista. */
+// El token va en el fragmento (#t=): el navegador no lo manda al servidor ni en el Referer.
 export const ligaInvitacion = (origen: string, inv: Invitacion) =>
   `${origen}/dashboard/contratistas/conectar?c=${encodeURIComponent(inv.cuenta)}` +
-  `&x=${encodeURIComponent(inv.conexion.id)}&t=${encodeURIComponent(inv.token)}`;
+  `&x=${encodeURIComponent(inv.conexion.id)}#t=${encodeURIComponent(inv.token)}`;
