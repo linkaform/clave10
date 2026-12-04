@@ -73,4 +73,17 @@ test.describe("rondines", () => {
     // Hoy obtenerDiaSemana corre un día: un miércoles lo manda como "martes".
     expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [dia] });
   });
+
+  // TF-153
+  test("el filtro de fecha de la bitácora manda las fechas", async ({ page, back }) => {
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+    await expect.poll(() => back.llamadas(BITACORA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: /Hoy|Todos|Fecha/ }).first().click();
+    await page.getByRole("option", { name: "Ayer", exact: true }).click();
+
+    // Hoy la tabla siempre pide get_bitacora con date_from y date_to vacíos.
+    await expect.poll(() => back.llamadas(BITACORA).some((l) => l.body.date_from), { timeout: 10_000 }).toBe(true);
+  });
 });
