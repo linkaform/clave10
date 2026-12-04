@@ -51,7 +51,7 @@ test.describe("rondines", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-152
-  test("programar un recorrido semanal manda el día de la semana de la fecha", async ({ page, back }) => {
+  test("programar un recorrido semanal manda el día de la semana de la fecha", { tag: "@bug-1767" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
     await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
     const modal = page.getByRole("dialog", { name: "Crear recorrido" });
@@ -82,7 +82,7 @@ test.describe("rondines", () => {
   });
 
   // TF-153
-  test("el filtro de fecha de la bitácora manda las fechas", async ({ page, back }) => {
+  test("el filtro de fecha de la bitácora manda las fechas", { tag: "@bug-1768" }, async ({ page, back }) => {
     await abrirRondines(page, back, `${RUTA}?tab=rondines`);
     await expect.poll(() => back.llamadas(BITACORA).length, { timeout: 45_000 }).toBeGreaterThan(0);
 
@@ -95,7 +95,7 @@ test.describe("rondines", () => {
   });
 
   // TF-154
-  test("si generar incidencia falla en el back no dice que se creó", async ({ page, back }) => {
+  test("si generar incidencia falla en el back no dice que se creó", { tag: "@bug-1769" }, async ({ page, back }) => {
     // Así regresa create_incidencia_by_rondin cuando LinkaForm no guarda el registro.
     back.simular(GENERAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { error: "Registro QA rechazado" }, data: {} } } });
     await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);
@@ -111,7 +111,7 @@ test.describe("rondines", () => {
   });
 
   // TF-155
-  test("cambiar la ubicación en el detalle del recorrido la manda al actualizar", async ({ page, back }) => {
+  test("cambiar la ubicación en el detalle del recorrido la manda al actualizar", { tag: "@bug-1770" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
     const ubicacion = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona ubicación" }) });
@@ -128,7 +128,7 @@ test.describe("rondines", () => {
   });
 
   // TF-156
-  test("check de áreas en la vista de fotos deja pasar de página", async ({ page, back }) => {
+  test("check de áreas en la vista de fotos deja pasar de página", { tag: "@bug-1771" }, async ({ page, back }) => {
     const checks = Array.from({ length: 25 }, (_, i) => ({
       _id: `0000000000000000000001${String(i).padStart(2, "0")}`,
       folio: `CHK-QA-${i + 1}`,
