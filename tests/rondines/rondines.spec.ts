@@ -1,0 +1,76 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * rondines: /dashboard/rondines (pestañas recorridos, rondines, check-areas,
+ * incidencias-rondines) y el detalle /dashboard/ver-recorrido/[id]. Las
+ * listas salen vacías salvo lo que cada test necesita; el recorrido REC-QA-1
+ * y la incidencia RON-QA-1 salen de respuestas guardadas. La caseta es "Caseta
+ * QA" de "Planta QA" (booth-storage). Los filtros y el catálogo de grupos se
+ * simulan porque el candado los bloquea por nombre. Todas las escrituras se
+ * simulan. rondines_sdk.py escribe la respuesta de Sanic tal cual: un error de
+ * LinkaForm llega como success:true con { status_code: 400, type: "error" }.
+ */
+const RUTA = "rondines";
+const UBICACION = "Planta QA";
+const ID = "0000000000000000000000b1";
+const CREAR = "rondines_sdk.py:create_rondin";
+const BITACORA = "rondines_sdk.py:get_bitacora";
+const ACTUALIZAR = "rondines_sdk.py:update_rondin";
+const GENERAR = "rondines_sdk.py:create_incidencia_by_rondin";
+const CHECKS = "rondines_sdk.py:get_all_checks";
+const VACIA = { success: true, response: { data: [] } };
+const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+
+/** Simula filtros, catálogos y listas vacías; fija la caseta y la ubicación; abre la ruta. */
+async function abrirRondines(page: Page, back: Back, ruta: string, archivos: string[] = []) {
+  back.simularDesde(RUTA, ["pase_de_acceso__catalogos_pase_location", ...archivos]);
+  for (const opcion of ["recorridos", "rondines", "check_areas", "incidencias_rondines"]) {
+    back.simular(`filters_sdk.py:${opcion}`, VACIA);
+  }
+  back.simular("rondines_sdk.py:catalago_grupos_recorridos", VACIA);
+  back.simular("rondines_sdk.py:catalogo_inspecciones", VACIA);
+  back.simular("rondines_sdk.py:get_catalog_areas", VACIA);
+  back.simular("script_turnos.py:catalogo_roles", { success: true, response: { data: ["Guardia QA"] } });
+  back.simular("rondines_sdk.py:get_recorridos", { success: true, response: { data: { records: [], total_records: 0 } } });
+  back.simular(BITACORA, { success: true, response: { data: { data: [], total_records: 0 } } });
+  await page.addInitScript((ubicacion) => {
+    localStorage.setItem("booth-storage", JSON.stringify({ state: { area: "Caseta QA", location: ubicacion, extra_locations: [] }, version: 0 }));
+    localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [ubicacion] }, version: 0 }));
+    localStorage.setItem("ubicaciones_soter", JSON.stringify([ubicacion, "Planta QA Norte"]));
+  }, UBICACION);
+  await abrir(page, ruta);
+}
+
+/** Control de un react-select por el texto que muestra (el input tapa el placeholder). */
+const selector = (page: Page, texto: string) =>
+  page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
+
+test.describe("rondines", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-152
+  test("programar un recorrido semanal manda el día de la semana de la fecha", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+    const modal = page.getByRole("dialog", { name: "Crear recorrido" });
+
+    await modal.getByPlaceholder("Nombre del recorrido").fill("Recorrido QA semanal");
+    await selector(page, "Selecciona uno o más roles").click();
+    // Sin catálogo de roles el modal usa su lista por omisión: basta el primero.
+    await page.getByRole("option").first().click();
+    await modal.getByRole("button", { name: /Selecciona fecha y hora/ }).click();
+    await page.getByRole("gridcell", { name: "15", exact: true }).first().click();
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await selector(page, "Selecciona una opción").click();
+    await page.getByRole("option", { name: "Semanal", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { rondin_data } = back.llamadas(CREAR)[0];
+    const dia = DIAS[new Date(rondin_data.fecha_hora_programada.replace(" ", "T")).getDay()];
+    // Hoy obtenerDiaSemana corre un día: un miércoles lo manda como "martes".
+    expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [dia] });
+  });
+});
