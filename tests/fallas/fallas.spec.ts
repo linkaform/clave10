@@ -101,4 +101,24 @@ test.describe("fallas", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/No se pudo consultar las fallas QA/);
   });
+
+  // TF-146
+  test("agregar seguimiento desde el detalle lo manda al back", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirFallas(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Información de la Falla").click();
+    await page.getByRole("button", { name: "Seguimientos fallas" }).click();
+    const modal = page.getByRole("dialog", { name: "Seguimiento Falla" });
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    await page.getByRole("gridcell", { name: "1", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+    await modal.getByPlaceholder("Acción realizada...").fill("Se cambió la lámpara QA");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    // Hoy la llamada está comentada: no manda nada y dice "Seguimiento agregado correctamente".
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(SEGUIMIENTO)[0]).toMatchObject({ folio: "FAL-QA-1" });
+  });
 });
