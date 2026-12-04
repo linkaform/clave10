@@ -123,4 +123,16 @@ test.describe("incidencias", () => {
     // Hoy la cantidad es texto y se concatena: "0100200" → $100,200.00.
     await expect(modal.getByText("$300.00")).toBeVisible();
   });
+
+  // TF-142
+  test("si la lista no carga avisa el error", async ({ page, back }) => {
+    await abrirIncidencias(page, back);
+    // Después de cargar las guardadas: la lista responde con el error de Sanic.
+    back.simular(LISTA, ERROR_SANIC);
+    await page.reload();
+
+    // Hoy la lista queda vacía ("No hay registros disponibles") sin ningún aviso.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText(/no respondi/);
+  });
 });
