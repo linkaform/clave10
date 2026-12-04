@@ -76,7 +76,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-139
-  test("si sanic falla al crear no avisa que se creó", async ({ page, back }) => {
+  test("si sanic falla al crear no avisa que se creó", { tag: "@bug-1757" }, async ({ page, back }) => {
     back.simular(CREAR, ERROR_SANIC);
     const modal = await llenarAlta(page, back, "Persona sospechosa");
     await modal.getByRole("button", { name: "Crear incidencia" }).click();
@@ -89,7 +89,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-140
-  test("borrar un seguimiento en el modal borra el que se eligió", async ({ page, back }) => {
+  test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
 
     await page.getByRole("button", { name: "Editar" }).first().click();
@@ -105,7 +105,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-141
-  test("el total de depósitos suma las cantidades", async ({ page, back }) => {
+  test("el total de depósitos suma las cantidades", { tag: "@bug-1759" }, async ({ page, back }) => {
     const modal = await llenarAlta(page, back, "Depósitos y retiros de valores");
 
     for (const [origen, cantidad] of [["Caja QA 1", "100"], ["Caja QA 2", "200"]]) {
@@ -125,7 +125,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-142
-  test("si la lista no carga avisa el error", async ({ page, back }) => {
+  test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
     // Después de cargar las guardadas: la lista responde con el error de Sanic.
     back.simular(LISTA, ERROR_SANIC);
