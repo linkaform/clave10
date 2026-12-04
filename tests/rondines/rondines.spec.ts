@@ -1,0 +1,146 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * rondines: /dashboard/rondines (pestañas recorridos, rondines, check-areas,
+ * incidencias-rondines) y el detalle /dashboard/ver-recorrido/[id]. Las
+ * listas salen vacías salvo lo que cada test necesita; el recorrido REC-QA-1
+ * y la incidencia RON-QA-1 salen de respuestas guardadas. La caseta es "Caseta
+ * QA" de "Planta QA" (booth-storage). Los filtros y el catálogo de grupos se
+ * simulan porque el candado los bloquea por nombre. Todas las escrituras se
+ * simulan. rondines_sdk.py escribe la respuesta de Sanic tal cual: un error de
+ * LinkaForm llega como success:true con { status_code: 400, type: "error" }.
+ */
+const RUTA = "rondines";
+const UBICACION = "Planta QA";
+const ID = "0000000000000000000000b1";
+const CREAR = "rondines_sdk.py:create_rondin";
+const BITACORA = "rondines_sdk.py:get_bitacora";
+const ACTUALIZAR = "rondines_sdk.py:update_rondin";
+const GENERAR = "rondines_sdk.py:create_incidencia_by_rondin";
+const CHECKS = "rondines_sdk.py:get_all_checks";
+const VACIA = { success: true, response: { data: [] } };
+const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+
+/** Simula filtros, catálogos y listas vacías; fija la caseta y la ubicación; abre la ruta. */
+async function abrirRondines(page: Page, back: Back, ruta: string, archivos: string[] = []) {
+  back.simularDesde(RUTA, ["pase_de_acceso__catalogos_pase_location", ...archivos]);
+  for (const opcion of ["recorridos", "rondines", "check_areas", "incidencias_rondines"]) {
+    back.simular(`filters_sdk.py:${opcion}`, VACIA);
+  }
+  back.simular("rondines_sdk.py:catalago_grupos_recorridos", VACIA);
+  back.simular("rondines_sdk.py:catalogo_inspecciones", VACIA);
+  back.simular("rondines_sdk.py:get_catalog_areas", VACIA);
+  back.simular("script_turnos.py:catalogo_roles", { success: true, response: { data: ["Guardia QA"] } });
+  back.simular("rondines_sdk.py:get_recorridos", { success: true, response: { data: { records: [], total_records: 0 } } });
+  back.simular(BITACORA, { success: true, response: { data: { data: [], total_records: 0 } } });
+  await page.addInitScript((ubicacion) => {
+    localStorage.setItem("booth-storage", JSON.stringify({ state: { area: "Caseta QA", location: ubicacion, extra_locations: [] }, version: 0 }));
+    localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [ubicacion] }, version: 0 }));
+    localStorage.setItem("ubicaciones_soter", JSON.stringify([ubicacion, "Planta QA Norte"]));
+  }, UBICACION);
+  await abrir(page, ruta);
+}
+
+/** Control de un react-select por el texto que muestra (el input tapa el placeholder). */
+const selector = (page: Page, texto: string) =>
+  page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
+
+test.describe("rondines", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-152
+  test("programar un recorrido semanal manda el día de la semana de la fecha", { tag: "@bug-1767" }, async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+    const modal = page.getByRole("dialog", { name: "Crear recorrido" });
+
+    await modal.getByPlaceholder("Nombre del recorrido").fill("Recorrido QA semanal");
+    await selector(page, "Selecciona uno o más roles").click();
+    // Sin catálogo de roles el modal usa su lista por omisión: basta el primero.
+    await page.getByRole("option").first().click();
+    // Cierra el menú de roles, que tapa el botón de la fecha.
+    await modal.getByRole("heading", { name: "Crear recorrido" }).click();
+    // El calendario vive en un portal fuera del modal: Radix lo marca oculto para lectores.
+    const dia = page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first();
+    await expect(async () => {
+      await modal.getByRole("button", { name: /Selecciona fecha y hora/ }).click();
+      await expect(dia).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await dia.click();
+    await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
+    await selector(page, "Selecciona una opción").click();
+    await page.getByRole("option", { name: "Semanal", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { rondin_data } = back.llamadas(CREAR)[0];
+    const diaSemana = DIAS[new Date(rondin_data.fecha_hora_programada.replace(" ", "T")).getDay()];
+    // Hoy obtenerDiaSemana corre un día: un miércoles lo manda como "martes".
+    expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [diaSemana] });
+  });
+
+  // TF-153
+  test("el filtro de fecha de la bitácora manda las fechas", { tag: "@bug-1768" }, async ({ page, back }) => {
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+    await expect.poll(() => back.llamadas(BITACORA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: /Hoy|Todos|Fecha/ }).first().click();
+    await page.getByRole("option", { name: "Ayer", exact: true }).click();
+
+    // Hoy la tabla siempre pide get_bitacora con date_from y date_to vacíos.
+    await expect.poll(() => back.llamadas(BITACORA).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-154
+  test("si generar incidencia falla en el back no dice que se creó", { tag: "@bug-1769" }, async ({ page, back }) => {
+    // Así regresa create_incidencia_by_rondin cuando LinkaForm no guarda el registro.
+    back.simular(GENERAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { error: "Registro QA rechazado" }, data: {} } } });
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "RON-QA-1" }).getByTitle("Información de la Incidencia").click();
+    await page.getByRole("button", { name: "Generar Incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(GENERAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook busca status == "error" y el back manda type: "error": lo da por creado.
+    expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
+  });
+
+  // TF-155
+  test("cambiar la ubicación en el detalle del recorrido la manda al actualizar", { tag: "@bug-1770" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const ubicacion = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona ubicación" }) });
+    await expect(ubicacion).toHaveValue(UBICACION, { timeout: 45_000 });
+
+    await ubicacion.selectOption("Planta QA Norte");
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, rondin_data } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("REC-QA-1");
+    // Hoy el select cambia pero handleActualizar no manda la ubicación.
+    expect(rondin_data.ubicacion).toBe("Planta QA Norte");
+  });
+
+  // TF-156
+  test("check de áreas en la vista de fotos deja pasar de página", { tag: "@bug-1771" }, async ({ page, back }) => {
+    const checks = Array.from({ length: 25 }, (_, i) => ({
+      _id: `0000000000000000000001${String(i).padStart(2, "0")}`,
+      folio: `CHK-QA-${i + 1}`,
+      rondin_area: ["Bodega QA"],
+      foto_evidencia_area: [],
+      created_at: "2026-12-03 10:00:00",
+    }));
+    back.simular(CHECKS, { success: true, response: { data: { data: checks, total_records: 60 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    // La vista de fotos es la que abre por omisión: hoy solo la tabla tiene Anterior/Siguiente.
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
+});
