@@ -60,9 +60,15 @@ test.describe("rondines", () => {
     await selector(page, "Selecciona uno o más roles").click();
     // Sin catálogo de roles el modal usa su lista por omisión: basta el primero.
     await page.getByRole("option").first().click();
-    await modal.getByRole("button", { name: /Selecciona fecha y hora/ }).click();
+    // Cierra el menú de roles, que tapa el botón de la fecha.
+    await modal.getByRole("heading", { name: "Crear recorrido" }).click();
     // El calendario vive en un portal fuera del modal: Radix lo marca oculto para lectores.
-    await page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first().click();
+    const dia = page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first();
+    await expect(async () => {
+      await modal.getByRole("button", { name: /Selecciona fecha y hora/ }).click();
+      await expect(dia).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await dia.click();
     await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
     await selector(page, "Selecciona una opción").click();
     await page.getByRole("option", { name: "Semanal", exact: true }).click();
@@ -70,9 +76,9 @@ test.describe("rondines", () => {
 
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     const { rondin_data } = back.llamadas(CREAR)[0];
-    const dia = DIAS[new Date(rondin_data.fecha_hora_programada.replace(" ", "T")).getDay()];
+    const diaSemana = DIAS[new Date(rondin_data.fecha_hora_programada.replace(" ", "T")).getDay()];
     // Hoy obtenerDiaSemana corre un día: un miércoles lo manda como "martes".
-    expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [dia] });
+    expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [diaSemana] });
   });
 
   // TF-153
