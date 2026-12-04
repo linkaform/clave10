@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -148,5 +149,96 @@ test.describe("configuracion · menús", () => {
     await expect.poll(() => back.llamadas(GUARDAR_CATALOGO).length, { timeout: 10_000 }).toBe(1);
     const keys = back.llamadas(GUARDAR_CATALOGO)[0].items.map((i: any) => i.key);
     expect(keys.filter((k: string) => k === "qa_nuevo")).toHaveLength(1);
+  });
+
+  // TF-124
+  test("guardar los menús de un rol manda el rol y sus menús", async ({ page, back }) => {
+    back.simular("menus_admin.py:save_rol_menu_items", { success: true, response: { data: { status_code: 200 } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("tab", { name: "Roles" }).click();
+    await page.locator("div").filter({ hasText: "Guardia QA" }).getByRole("button", { name: "Menús" }).last().click();
+    const editor = page.getByRole("dialog", { name: "Menús del rol" });
+    await editor.getByRole("checkbox", { name: "Asignar o quitar Salidas QA" }).click();
+    await editor.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas("menus_admin.py:save_rol_menu_items").length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas("menus_admin.py:save_rol_menu_items")[0];
+    expect(body.rol).toBe("Guardia QA");
+    expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
+  });
+
+  // TF-125
+  test("migrar todos manda los usuarios con configuración anterior", async ({ page, back }) => {
+    back.simular("migrate_legacy_menus.py:migrate", { success: true, response: { data: { migrated: 1, results: [] } } });
+    await abrirMenus(page, back, () => {
+      back.simular("menus_admin.py:list_users_missing_menu_config", { success: true, response: { data: [] } });
+      back.simular("menus_admin.py:list_users_only_in_legacy_accesos", {
+        success: true,
+        response: { data: [{ user_id: 102, nombre: "Legacy QA", username: "legacy.qa", email: "legacy.qa@ejemplo.com" }] },
+      });
+      back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+    });
+
+    await page.getByRole("tab", { name: "Diagnóstico" }).click();
+    await page.getByRole("button", { name: "Migrar Todos (1)" }).click();
+    const dialogo = page.getByRole("dialog", { name: "Migrar usuarios legacy" });
+    await dialogo.getByRole("button", { name: "Migrar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas("migrate_legacy_menus.py:migrate").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("migrate_legacy_menus.py:migrate")[0]).toMatchObject({ user_ids: [102], dry_run: false });
+  });
+
+  // TF-126
+  test("si actualizar el diagnóstico falla no avisa que se actualizó", { tag: "@bug-1749" }, async ({ page, back }) => {
+    let consultas = 0;
+    await abrirMenus(page, back, () => {
+      // La primera carga trae un usuario; al darle Actualizar la consulta falla.
+      back.simular("menus_admin.py:list_users_missing_menu_config", () =>
+        ++consultas === 1
+          ? { success: true, response: { data: [{ user_id: 103, nombre: "Sin Menus QA", username: "sinmenus.qa", email: "" }] } }
+          : { success: false, response: {}, error: { exception: { msg: ["No se pudo consultar."] } } },
+      );
+      back.simular("menus_admin.py:list_users_only_in_legacy_accesos", { success: true, response: { data: [] } });
+      back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+    });
+
+    await page.getByRole("tab", { name: "Diagnóstico" }).click();
+    await expect(page.getByText("Sin Menus QA")).toBeVisible({ timeout: 10_000 });
+    await page.locator("div").filter({ hasText: "Usuarios sin menús" }).getByRole("button", { name: "Actualizar" }).first().click();
+
+    // La consulta reintenta antes de fallar; se revisa en cuanto sale el aviso.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 30_000 });
+    // Hoy handleRefetch no revisa el error: dice "Actualizado: 1 usuario(s) encontrados." con los datos viejos.
+    expect(await page.getByText(/^Actualizado:/).count()).toBe(0);
+  });
+
+  // TF-127
+  test("importar el catálogo no dice que se importó si el back reporta errores", { tag: "@bug-1750" }, async ({ page, back }, testInfo) => {
+    // Así responde replace_menu_catalog cuando algún menú no se pudo crear: éxito con la lista de errores.
+    back.simular("menus_admin.py:replace_menu_catalog", {
+      success: true,
+      response: { data: { deleted: 2, created: 0, errors: [{ key: "qa_nuevo", error: "status_code 400" }], duplicates_removed: 0, cleaned_keys: 2 } },
+    });
+    await abrirMenus(page, back);
+
+    const hoja = XLSX.utils.json_to_sheet([
+      { "Menu Key": "accesos_qa", Menu: "Accesos QA", "Seccion Key": "bitacoras_qa", Seccion: "Bitácoras QA", Elemento: "Nuevo QA", Key: "qa_nuevo", Type: "option", Platforms: "web" },
+    ]);
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Menu Items");
+    const archivo = testInfo.outputPath("menus-qa.xlsx");
+    XLSX.writeFile(libro, archivo);
+
+    await page.getByTitle("Importar menús desde Excel").click();
+    const dialogo = page.getByRole("dialog", { name: "Importar catálogo" });
+    await dialogo.locator('input[type="file"]').setInputFiles(archivo);
+    await dialogo.getByRole("checkbox").click();
+    await dialogo.getByRole("button", { name: "Reemplazar catálogo" }).click();
+
+    await expect.poll(() => back.llamadas("menus_admin.py:replace_menu_catalog").length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa status_code 400/401: con errores avisa "Catálogo importado correctamente.".
+    expect(await page.getByText("Catálogo importado correctamente.").count()).toBe(0);
   });
 });
