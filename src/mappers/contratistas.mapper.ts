@@ -31,6 +31,7 @@ export const ESTATUS_CONTRATO_TONO: Record<EstatusContrato, Tono> = {
   Vencido: "danger",
   Pausado: "neutral",
   Cancelado: "neutral",
+  Pendiente: "warning",
 };
 
 export const ESTATUS_DOCUMENTO_TONO: Record<EstatusDocumento, Tono> = {

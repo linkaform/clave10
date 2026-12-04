@@ -4,6 +4,7 @@
 import type { AnalisisIA } from "@/types/contratistas/uploader";
 import { getValidToken } from "@/lib/login/get-valid-token";
 import { API_ENDPOINTS } from "@/config/api";
+import { CONTRATISTAS_SCRIPTS } from "./client";
 
 const USE_MOCKS = process.env.NEXT_PUBLIC_CONTRATISTAS_MOCKS !== "0";
 
@@ -15,7 +16,9 @@ export interface ArchivoSubido {
 
 /**
  * Sube el archivo reportando %. Usa XMLHttpRequest porque fetch no expone
- * progreso de subida. Endpoint y field_id/form_id: PENDIENTE de F0-11.
+ * progreso de subida. cloud_upload exige field_id y form_id (sin ellos responde
+ * 400 "Error en los parámetros"); solo arman la ruta en el bucket, así que van
+ * los mismos de lib/get-upload-image.tsx.
  */
 export function subirArchivo(
   file: File,
@@ -27,6 +30,8 @@ export function subirArchivo(
     const xhr = new XMLHttpRequest();
     const fd = new FormData();
     fd.append("File", file);
+    fd.append("field_id", UPLOAD_FIELD_ID);
+    fd.append("form_id", UPLOAD_FORM_ID);
     xhr.open("POST", UPLOAD_URL);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
@@ -40,7 +45,9 @@ export function subirArchivo(
     xhr.send(fd);
   });
 }
-const UPLOAD_URL = "https://app.linkaform.com/api/clave10/cloud_upload/"; // PENDIENTE F0-11
+const UPLOAD_URL = "https://app.linkaform.com/api/clave10/cloud_upload/";
+const UPLOAD_FIELD_ID = "660459dde2b2d414bce9cf8f";
+const UPLOAD_FORM_ID = "116852";
 
 export interface ContextoAnalisis {
   /** Requerimiento esperado si se sube desde una fila (ME-11, ME-07). */
@@ -60,15 +67,19 @@ export async function analizarDocumento(
     signal,
     headers: { "Content-Type": "application/json", ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}) },
     body: JSON.stringify({
-      script_name: "contratistas_sdk.py", // PENDIENTE F0-11
+      script_name: CONTRATISTAS_SCRIPTS.documentos, // F0-11: /documentos/analizar_documento
       option: "analizar_documento",
       archivo,
       ...ctx,
     }),
   });
   const data = await res.json();
-  if (!data?.success) throw new Error(data?.error || "Error al analizar el documento");
-  return data.response.data as AnalisisIA;
+  // Si la opción no existe, el runner responde success con `error` adentro.
+  const analisis = data?.response?.data;
+  if (!data?.success || data.error || !analisis) {
+    throw new Error(data?.error || data?.response?.error || "Error al analizar el documento");
+  }
+  return analisis as AnalisisIA;
 }
 
 /* ---------------- Mock (escenarios del diseño) ---------------- */

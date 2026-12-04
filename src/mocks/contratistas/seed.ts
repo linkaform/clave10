@@ -351,7 +351,7 @@ export const CONTRATOS: Contrato[] = [
     empleados: [
       { empleado: { id: "empl-p3", nombre: "Ana Torres Villarreal" }, perfil: { id: "prf-afanador", nombre: "Afanador" }, fecha_alta: "2026-04-01" },
     ],
-    estatus: "Activo",
+    estatus: "Pendiente", // lo mandó el cliente desde su cuenta; falta aceptarlo
     cumplimiento: cumplimientoVacio,
   },
 ];

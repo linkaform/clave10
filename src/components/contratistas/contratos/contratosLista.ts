@@ -5,7 +5,7 @@ import type { Contrato, EmpresaRef, EstatusContrato, Id } from "@/types/contrati
 import { coincide, rangoFecha, type ValorFecha } from "@/components/contratistas/filtros";
 import type { Lado, Modo } from "@/lib/contratistas/contexto";
 
-export const ESTATUS: EstatusContrato[] = ["Activo", "Por vencer", "En documentación", "Vencido", "Pausado", "Cancelado"];
+export const ESTATUS: EstatusContrato[] = ["Activo", "Por vencer", "En documentación", "Vencido", "Pausado", "Cancelado", "Pendiente"];
 
 /** La otra empresa del contrato vista desde la empresa activa. */
 export const contraparte = (c: Contrato, miEmpresa: Id | undefined): EmpresaRef =>

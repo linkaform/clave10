@@ -43,6 +43,10 @@ export const updateContrato = (contrato_id: Id, contrato: Partial<ContratoInput>
 export const changeStatusContrato = (contrato_id: Id, cambio: CambioEstatusContrato) =>
   callContratistas<Contrato>("change_status_contrato", { contrato_id, ...cambio }, SCRIPT);
 
+/** El contratista acepta un contrato Pendiente que le mandó el cliente (sync entre cuentas). */
+export const aceptarContrato = (contrato_id: Id) =>
+  callContratistas<Contrato>("aceptar_contrato", { contrato_id }, SCRIPT);
+
 export const getHistorialContrato = (contrato_id: Id) =>
   callContratistas<EventoContrato[]>("get_historial_contrato", { contrato_id }, SCRIPT);
 

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Ban, Banknote, Boxes, Building2, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ExternalLink,
+  Ban, Banknote, Check, Boxes, Building2, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ExternalLink,
   FilePlus, FileSignature, HardHat, ListChecks, MapPin, Pause, Play, Power, RefreshCw, ShieldCheck, Truck, UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -29,7 +29,7 @@ import {
 import { ModalEstatusContrato, type AccionEstatus } from "./ModalEstatusContrato";
 
 export function ContratoGenerales() {
-  const { contrato } = useContratistasContexto();
+  const { contrato, perspectiva } = useContratistasContexto();
   const [accion, setAccion] = useState<AccionEstatus | null>(null);
   const [railCerrado, setRailCerrado] = useState(false);
   if (!contrato) return <Esqueleto />;
@@ -41,7 +41,7 @@ export function ContratoGenerales() {
         railCerrado ? "min-[1100px]:grid-cols-[minmax(0,1fr)_56px]" : "min-[1100px]:grid-cols-[minmax(0,1fr)_360px]",
       )}
     >
-      <InformacionContrato c={contrato} onAccion={setAccion} />
+      <InformacionContrato c={contrato} somosCliente={perspectiva?.somosCliente ?? true} onAccion={setAccion} />
       {railCerrado ? <RailCerrado c={contrato} onAbrir={() => setRailCerrado(false)} /> : <Rail c={contrato} onCerrar={() => setRailCerrado(true)} />}
       {accion && <ModalEstatusContrato contrato={contrato} accion={accion} onCerrar={() => setAccion(null)} />}
     </div>
@@ -50,14 +50,18 @@ export function ContratoGenerales() {
 
 /* ---------------------------------------------------------------- cuerpo */
 
-function InformacionContrato({ c, onAccion }: { c: Contrato; onAccion: (a: AccionEstatus) => void }) {
+function InformacionContrato({
+  c, somosCliente, onAccion,
+}: { c: Contrato; somosCliente: boolean; onAccion: (a: AccionEstatus) => void }) {
+  // Pendiente = el cliente lo mandó desde su cuenta; solo el contratista lo acepta.
+  const pendiente = c.estatus === "Pendiente";
   return (
     // En < 1100 px el rail baja arriba (diseño: "en < 1100 px baja arriba").
     <section className="order-2 flex min-w-0 flex-col gap-4 rounded-xl bg-c10-surface p-5 shadow-[0_0_0_1px_var(--c10-line-card)] min-[1100px]:order-1">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="m-0 text-base font-semibold text-c10-title">Información del contrato</h2>
         <span className={cn(CLASE_CHIP, "bg-c10-acc-l tabular-nums text-c10-acc-h")}>#{c.folio}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Boton
             variante="contorno" tam="sm" icono={<ExternalLink />} disabled={!c.contrato_firmado}
             title={c.contrato_firmado ? "Ver contrato firmado" : "Sin contrato firmado"}
@@ -65,6 +69,11 @@ function InformacionContrato({ c, onAccion }: { c: Contrato; onAccion: (a: Accio
           >
             Ver contrato
           </Boton>
+          {pendiente && !somosCliente && (
+            <Boton tam="sm" icono={<Check />} onClick={() => onAccion("aceptar")}>
+              Aceptar contrato
+            </Boton>
+          )}
           <MenuEstatus c={c} onAccion={onAccion} />
         </div>
       </div>
@@ -84,17 +93,20 @@ function InformacionContrato({ c, onAccion }: { c: Contrato; onAccion: (a: Accio
 function MenuEstatus({ c, onAccion }: { c: Contrato; onAccion: (a: AccionEstatus) => void }) {
   const [abierto, setAbierto] = useState(false);
   const cancelado = c.estatus === "Cancelado";
+  const pendiente = c.estatus === "Pendiente";
   const pausado = c.estatus === "Pausado";
+  const bloqueado = cancelado || pendiente;
   const elegir = (a: AccionEstatus) => {
     setAbierto(false);
     onAccion(a);
   };
   const opcion = "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors [&_svg]:size-4";
   return (
-    <Popover open={abierto && !cancelado} onOpenChange={setAbierto}>
+    <Popover open={abierto && !bloqueado} onOpenChange={setAbierto}>
       <PopoverTrigger asChild>
         <BotonIcono
-          titulo={cancelado ? "El contrato está cancelado" : "Cambiar estatus"} icono={<Power />} disabled={cancelado}
+          titulo={cancelado ? "El contrato está cancelado" : pendiente ? "El contratista aún no acepta el contrato" : "Cambiar estatus"}
+          icono={<Power />} disabled={bloqueado}
           aria-label="Cambiar estatus" className={cn(abierto && "bg-c10-acc-l text-c10-acc")}
         />
       </PopoverTrigger>
