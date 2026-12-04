@@ -79,4 +79,14 @@ test.describe("accesos/transportista · inspección de materiales", () => {
     const [material] = await guardar(page, back);
     expect(material).toMatchObject({ cant_esperada: "12 CH", cant_fisica: "10", resultado: "con_diferencia" });
   });
+
+  // TF-150
+  test("con dañadas manda con diferencia aunque la suma cuadre", async ({ page, back }) => {
+    await abrirInspeccion(page, back, ["12 CH"]);
+
+    await cantidad(page, "Buenas").fill("10");
+    await cantidad(page, "Dañadas").fill("2");
+    const [material] = await guardar(page, back);
+    expect(material).toMatchObject({ cant_fisica: "12", cant_danada: "2", resultado: "con_diferencia" });
+  });
 });
