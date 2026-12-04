@@ -119,4 +119,21 @@ test.describe("rondines", () => {
     // Hoy el select cambia pero handleActualizar no manda la ubicación.
     expect(rondin_data.ubicacion).toBe("Planta QA Norte");
   });
+
+  // TF-156
+  test("check de áreas en la vista de fotos deja pasar de página", async ({ page, back }) => {
+    const checks = Array.from({ length: 25 }, (_, i) => ({
+      _id: `0000000000000000000001${String(i).padStart(2, "0")}`,
+      folio: `CHK-QA-${i + 1}`,
+      rondin_area: ["Bodega QA"],
+      foto_evidencia_area: [],
+      created_at: "2026-12-03 10:00:00",
+    }));
+    back.simular(CHECKS, { success: true, response: { data: { data: checks, total_records: 60 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    // La vista de fotos es la que abre por omisión: hoy solo la tabla tiene Anterior/Siguiente.
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
 });
