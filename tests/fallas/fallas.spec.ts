@@ -81,8 +81,11 @@ test.describe("fallas", () => {
 
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
+    await expect(page.getByText("Creando falla...")).toHaveCount(0);
+    await page.waitForTimeout(1_000);
     // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde lo capturado.
-    await expect(modal).toBeVisible();
+    expect(await modal.count()).toBe(1);
     await expect(modal.getByPlaceholder("Texto")).toHaveValue("Lámpara fundida en la caseta QA");
   });
 
