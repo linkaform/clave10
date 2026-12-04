@@ -73,7 +73,7 @@ test.describe("fallas", () => {
   });
 
   // TF-144
-  test("si linkaform rechaza la falla el modal se queda abierto con lo capturado", async ({ page, back }) => {
+  test("si linkaform rechaza la falla el modal se queda abierto con lo capturado", { tag: "@bug-1762" }, async ({ page, back }) => {
     // Así regresa post_forms_answers cuando LinkaForm rechaza el registro.
     back.simular(CREAR, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } });
     const modal = await llenarAlta(page, back);
@@ -90,7 +90,7 @@ test.describe("fallas", () => {
   });
 
   // TF-145
-  test("si la lista no carga avisa el error", async ({ page, back }) => {
+  test("si la lista no carga avisa el error", { tag: "@bug-1763" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
       if (route.request().postDataJSON()?.option !== "get_failures") return route.fallback();
       await route.fulfill({
@@ -107,7 +107,7 @@ test.describe("fallas", () => {
   });
 
   // TF-146
-  test("agregar seguimiento desde el detalle lo manda al back", async ({ page, back }) => {
+  test("agregar seguimiento desde el detalle lo manda al back", { tag: "@bug-1764" }, async ({ page, back }) => {
     back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirFallas(page, back);
 
@@ -127,7 +127,7 @@ test.describe("fallas", () => {
   });
 
   // TF-147
-  test("recargar después de elegir la pestaña fallas sigue en fallas", async ({ page, back }) => {
+  test("recargar después de elegir la pestaña fallas sigue en fallas", { tag: "@bug-1765" }, async ({ page, back }) => {
     await abrirFallas(page, back, "incidencias");
 
     await page.getByRole("tab", { name: "Fallas", exact: true }).click();
