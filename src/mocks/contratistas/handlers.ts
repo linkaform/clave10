@@ -1021,6 +1021,9 @@ const mapeoOut = (contratoId: string) => {
   };
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const mockConexiones: any[] = [];
+
 const handlers: Record<string, Handler> = {
   /* Empresa y empleados */
   get_mi_empresa: () => empresaOut(buscar(db.empresas, EMPRESA_ACTIVA, "Empresa")),
@@ -1263,6 +1266,33 @@ const handlers: Record<string, Handler> = {
       .map((r) => aFila(r, p.direccion))
       .filter((f) => coincide(f.contraparte.razon_social, p.search) || coincide(f.contraparte.rfc, p.search));
     return paginar(filas, p);
+  },
+  // Conexiones entre cuentas: en mocks no hay otra cuenta; solo el estado.
+  list_conexiones: ({ relacion_id }) =>
+    mockConexiones.filter((c) => !relacion_id || c.relacion_id === relacion_id),
+  invitar_conexion: ({ relacion_id, email }) => {
+    let c = mockConexiones.find((x) => x.relacion_id === relacion_id);
+    if (c && c.estado !== "Invitada") throw new MockError("Esta relación ya tiene una conexión con la cuenta del contratista.");
+    if (!c) {
+      c = { id: `cnx-${mockConexiones.length + 1}`, relacion_id, relacion: "", cuenta_remota: "", rol: "Cliente",
+            estado: "Invitada", email_invitado: email ?? "", token_vence: "" };
+      mockConexiones.push(c);
+    }
+    c.token_vence = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 19).replace("T", " ");
+    return { conexion: c, cuenta: "126", token: "token-de-prueba" };
+  },
+  revisar_invitacion: ({ cuenta }) => ({
+    cuenta, relacion_id: "rel-mock", relacion_folio: "R-0001", cliente: "Cliente de prueba", contratista: "Mi empresa",
+    ya_conectada: false,
+  }),
+  aceptar_conexion: ({ cuenta }) => ({
+    conexion: { id: "cnx-mock", relacion_id: "rel-mock", relacion: "Cliente de prueba → Mi empresa", cuenta_remota: cuenta,
+                rol: "Contratista", estado: "Aceptada", email_invitado: "", token_vence: "" },
+  }),
+  estado_conexion: ({ conexion_id, estado }) => {
+    const c = buscar(mockConexiones, conexion_id, "Conexión");
+    c.estado = estado;
+    return { conexion: c, aviso: null };
   },
   get_relacion: ({ relacion_id }) => {
     recalcular();

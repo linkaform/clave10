@@ -22,6 +22,7 @@ import { hrefPestana } from "@/lib/contratistas/contexto";
 import { cn } from "@/lib/utils";
 import { getEmpresa, getIncumplimientos, listCumplimiento, notificarIncumplimientos } from "@/services/contratistas";
 import type { Empresa, Relacion } from "@/types/contratistas";
+import { ConexionCuenta } from "./ConexionCuenta";
 import { estadoPendiente, totalIncumplimientos, tramosCumplimiento, type TramoCumplimiento } from "./relacionDetalle";
 
 /* ---------------------------------------------------------------- Generales */
@@ -42,12 +43,15 @@ export function RelacionGenerales() {
   // El panel de cumplimiento es solo del lado contratista (ctrDPend no revisa ctrKind; la tarea lo pide así).
   const conRail = !etiquetas.cli && !!relacion;
   const generales = (
-    <GeneralesEmpresa
-      empresa={empresaQ.data}
-      cargando={empresaQ.isLoading || !contraparte}
-      soloRepresentante
-      onVerEmpleados={() => router.push(hrefPestana(pathname, "empleados"), { scroll: false })}
-    />
+    <div className="flex flex-col gap-4">
+      {relacion && <ConexionCuenta relacion={relacion} deCliente={etiquetas.cli} />}
+      <GeneralesEmpresa
+        empresa={empresaQ.data}
+        cargando={empresaQ.isLoading || !contraparte}
+        soloRepresentante
+        onVerEmpleados={() => router.push(hrefPestana(pathname, "empleados"), { scroll: false })}
+      />
+    </div>
   );
 
   if (empresaQ.error) {

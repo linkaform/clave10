@@ -30,6 +30,8 @@ export const CONTRATISTAS_SCRIPTS = {
   activos: "activos_sdk.py",
   /** R-07 y ME-05 (sanciones de empleados y contratistas) */
   sanciones: "sanciones_sdk.py",
+  /** Conexiones entre cuentas (invitación y sync) */
+  conexiones: "conexiones_sdk.py",
 } as const;
 
 /**
