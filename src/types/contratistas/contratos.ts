@@ -181,7 +181,9 @@ export type EstatusContrato =
   | "En documentación"
   | "Vencido"
   | "Pausado"
-  | "Cancelado";
+  | "Cancelado"
+  /** Sync entre cuentas: esperando que el contratista lo acepte. */
+  | "Pendiente";
 
 export type EstatusUbicacionContrato = "Activa" | "En apertura" | "Inactiva";
 

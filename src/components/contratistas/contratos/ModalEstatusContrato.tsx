@@ -5,10 +5,10 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AreaTexto, Campo, Modal, avisar } from "@/components/contratistas/ui";
-import { changeStatusContrato } from "@/services/contratistas";
+import { aceptarContrato, changeStatusContrato } from "@/services/contratistas";
 import type { Contrato } from "@/types/contratistas";
 
-export type AccionEstatus = "pausar" | "reanudar" | "cancelar";
+export type AccionEstatus = "pausar" | "reanudar" | "cancelar" | "aceptar";
 
 const TEXTOS: Record<AccionEstatus, { titulo: string; descripcion: string; etiqueta: string; exito: string; error: string }> = {
   pausar: {
@@ -32,9 +32,19 @@ const TEXTOS: Record<AccionEstatus, { titulo: string; descripcion: string; etiqu
     exito: "Se canceló el contrato",
     error: "No se pudo cancelar el contrato",
   },
+  // Sync entre cuentas: el contratista acepta el contrato que le mandó el cliente.
+  aceptar: {
+    titulo: "¿Aceptar contrato?",
+    descripcion: "El contrato quedará activo en tu cuenta y en la del cliente, que verá que lo aceptaste.",
+    etiqueta: "Aceptar Contrato",
+    exito: "Se aceptó el contrato",
+    error: "No se pudo aceptar el contrato",
+  },
 };
 
 const ESTATUS_MANUAL = { pausar: "Pausado", cancelar: "Cancelado", reanudar: null } as const;
+/** Aceptar no pide motivo: el back deja el evento en el historial. */
+const PIDE_MOTIVO = (a: AccionEstatus) => a !== "aceptar";
 
 export function ModalEstatusContrato({
   contrato, accion, onCerrar,
@@ -47,10 +57,12 @@ export function ModalEstatusContrato({
 
   const guardar = async () => {
     setIntento(true);
-    if (!motivo.trim()) return;
+    if (PIDE_MOTIVO(accion) && !motivo.trim()) return;
     setGuardando(true);
     try {
-      const nuevo = await changeStatusContrato(contrato.id, { estatus_manual: ESTATUS_MANUAL[accion], motivo: motivo.trim() });
+      const nuevo = accion === "aceptar"
+        ? await aceptarContrato(contrato.id)
+        : await changeStatusContrato(contrato.id, { estatus_manual: ESTATUS_MANUAL[accion], motivo: motivo.trim() });
       qc.setQueryData(["contratistas", "contrato", contrato.id], nuevo);
       qc.invalidateQueries({ queryKey: ["contratistas", "contrato-historial", contrato.id] });
       qc.invalidateQueries({ queryKey: ["contratistas", "contratos"] });
@@ -71,12 +83,14 @@ export function ModalEstatusContrato({
       <div className="rounded-[10px] bg-c10-panel px-3.5 py-3 text-sm font-medium leading-snug text-c10-text">
         #{contrato.folio} · {contrato.objeto}
       </div>
-      <Campo etiqueta="Motivo" obligatorio error={intento && !motivo.trim() && "Escribe el motivo"}>
-        <AreaTexto
-          value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} autoFocus
-          placeholder="Queda en el historial de modificaciones"
-        />
-      </Campo>
+      {PIDE_MOTIVO(accion) && (
+        <Campo etiqueta="Motivo" obligatorio error={intento && !motivo.trim() && "Escribe el motivo"}>
+          <AreaTexto
+            value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} autoFocus
+            placeholder="Queda en el historial de modificaciones"
+          />
+        </Campo>
+      )}
     </Modal>
   );
 }

@@ -221,7 +221,7 @@ const todasLasFilas = (anio = new Date().getFullYear()) =>
   db.contratos.filter((c) => c.estatus !== "Cancelado").flatMap((c) => filasDeContrato(c, anio));
 
 const estatusContrato = (c: Contrato, filas: CumplimientoFila[]): EstatusContrato => {
-  if (c.estatus === "Cancelado" || c.estatus === "Pausado") return c.estatus;
+  if (c.estatus === "Cancelado" || c.estatus === "Pausado" || c.estatus === "Pendiente") return c.estatus;
   if (c.fin < hoyISO()) return "Vencido";
   if (filas.some((f) => f.limitante && f.estado !== "Cumplido" && f.estado !== "En ceros" && f.estado !== "No aplica" && f.estado !== "Por transcurrir" && f.estado !== "En plazo")) {
     return "En documentación";
@@ -1433,6 +1433,14 @@ const handlers: Record<string, Handler> = {
       registrarEvento(c.id, "Reanudación", motivo);
     }
     c.motivo_estatus = motivo;
+    recalcular();
+    return c;
+  },
+  aceptar_contrato: ({ contrato_id }) => {
+    const c = buscar(db.contratos, contrato_id, "Contrato");
+    if (c.estatus !== "Pendiente") throw new MockError("El contrato no está pendiente de aceptar.");
+    c.estatus = "Activo"; // recalcular() deja el estatus real (Activo, En documentación…)
+    registrarEvento(c.id, "Estatus", "Contrato aceptado por el contratista");
     recalcular();
     return c;
   },

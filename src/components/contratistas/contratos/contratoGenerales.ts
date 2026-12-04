@@ -62,6 +62,7 @@ export const PUNTO_ESTATUS: Record<EstatusContrato, { punto: string; anillo: str
   Vencido: { punto: "bg-red-600", anillo: "ring-4 ring-red-100" },
   Pausado: { punto: "bg-slate-400", anillo: "ring-4 ring-slate-100" },
   Cancelado: { punto: "bg-red-600", anillo: "ring-4 ring-red-100" },
+  Pendiente: { punto: "bg-amber-500", anillo: "ring-4 ring-amber-100" },
 };
 export const tituloEstatus = (e: EstatusContrato) => `Contrato ${e.toLowerCase()}`;
 
