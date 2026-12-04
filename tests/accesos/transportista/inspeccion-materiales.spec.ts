@@ -70,4 +70,13 @@ test.describe("accesos/transportista · inspección de materiales", () => {
     const [material] = await guardar(page, back);
     expect(material).toMatchObject({ cant_esperada: "12 CH", cant_fisica: "12", cant_buena: "12", resultado: "correcto" });
   });
+
+  // TF-149
+  test("con menos buenas que las esperadas manda con diferencia", async ({ page, back }) => {
+    await abrirInspeccion(page, back, ["12 CH"]);
+
+    await cantidad(page, "Buenas").fill("10");
+    const [material] = await guardar(page, back);
+    expect(material).toMatchObject({ cant_esperada: "12 CH", cant_fisica: "10", resultado: "con_diferencia" });
+  });
 });
