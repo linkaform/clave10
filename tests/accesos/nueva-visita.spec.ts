@@ -33,6 +33,18 @@ async function llenarVisita(page: Page) {
   await modal.getByRole("button", { name: "Auditor de Gobierno" }).click();
 }
 
+/**
+ * Las 19:00 de Monterrey (UTC-6, zona del usuario de prueba) más recientes:
+ * en UTC ya es el día siguiente. Se usa una hora pasada para que el token de
+ * la sesión siga vigente con el reloj fijo.
+ */
+function ultimas19EnMonterrey() {
+  const ahora = new Date(Date.now() - 6 * 3600_000);
+  if (ahora.getUTCHours() < 19) ahora.setUTCDate(ahora.getUTCDate() - 1);
+  const fecha = ahora.toISOString().slice(0, 10);
+  return { instante: new Date(`${fecha}T19:00:00-06:00`), fecha };
+}
+
 test.describe("accesos · nueva visita", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -70,5 +82,22 @@ test.describe("accesos · nueva visita", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     // Hoy el modal se cierra sin crear el pase y sin decir nada.
     await expect(page.getByText(mensaje)).toBeVisible();
+  });
+
+  // TF-152
+  test("sin vigencia hasta, después de las 18:00 el pase vence hoy en la zona del usuario", async ({ page, back }) => {
+    const { instante, fecha } = ultimas19EnMonterrey();
+    await page.clock.setFixedTime(instante);
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000c2" } } } });
+    await abrirNuevaVisita(page, back);
+
+    // "Vigencia hasta" se deja vacío.
+    await llenarVisita(page);
+    await page.getByRole("button", { name: "Crear Visita" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(CREAR);
+    expect(body.access_pass.fecha_desde_visita).toBe(`${fecha} 00:00:00`);
+    expect(body.access_pass.fecha_desde_hasta).toBe(`${fecha} 23:59:00`);
   });
 });
