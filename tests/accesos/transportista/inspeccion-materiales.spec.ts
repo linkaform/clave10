@@ -89,4 +89,14 @@ test.describe("accesos/transportista · inspección de materiales", () => {
     const [material] = await guardar(page, back);
     expect(material).toMatchObject({ cant_fisica: "12", cant_danada: "2", resultado: "con_diferencia" });
   });
+
+  // TF-151
+  test("un material sin capturar se manda pendiente", async ({ page, back }) => {
+    // Con un solo material sin capturar no hay cambios y Guardar queda deshabilitado.
+    await abrirInspeccion(page, back, ["12 CH", "5 CAS"]);
+
+    await cantidad(page, "Buenas", 0).fill("10");
+    const [, segundo] = await guardar(page, back);
+    expect(segundo).toMatchObject({ index: 1, cant_esperada: "5 CAS", cant_fisica: "", resultado: "pendiente" });
+  });
 });
