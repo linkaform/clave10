@@ -102,4 +102,21 @@ test.describe("rondines", () => {
     // Hoy el hook busca status == "error" y el back manda type: "error": lo da por creado.
     expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
   });
+
+  // TF-155
+  test("cambiar la ubicación en el detalle del recorrido la manda al actualizar", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const ubicacion = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona ubicación" }) });
+    await expect(ubicacion).toHaveValue(UBICACION, { timeout: 45_000 });
+
+    await ubicacion.selectOption("Planta QA Norte");
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, rondin_data } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("REC-QA-1");
+    // Hoy el select cambia pero handleActualizar no manda la ubicación.
+    expect(rondin_data.ubicacion).toBe("Planta QA Norte");
+  });
 });
