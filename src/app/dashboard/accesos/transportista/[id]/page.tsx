@@ -50,6 +50,7 @@ import {
   type MedidasLabels,
   type SelloClasificacionOption,
   type SelloVvttPunto,
+  type SelloFieldIds,
   type PuntoConId,
   type ContenedorFormResuelta,
 } from "@/hooks/transportistas/useInspeccionPuntosTransportista";
@@ -168,13 +169,15 @@ function Field({
 type SiNoVal = "sí" | "no" | null;
 type EvidenciaImg = { file_url: string; file_name?: string };
 interface PuntoInsp { value: SiNoVal; comentario: string; fotos: EvidenciaImg[]; }
-type FilaOpcion = "todos" | "suciedad" | "plagas" | "fauna";
+// "todos" o el value de una columna (opción del checkbox de la fila).
+type FilaOpcion = string;
 type FilaCelda = "sí" | "no" | null;
-interface FilaCont { suciedad: FilaCelda; plagas: FilaCelda; fauna: FilaCelda; }
+// Celda por value de columna: en la CTPAT default suciedad / plagas / fauna.
+type FilaCont = Record<string, FilaCelda>;
 interface ContenedorInspSection {
   evidencia: EvidenciaImg[];
   altura: string; ancho: string; longitud: string;
-  // Modo "filas" (CTPAT default): grid suciedad/plagas/fauna.
+  // Modo "filas" (ej. CTPAT default): una columna por opción del checkbox.
   filas: FilaCont[];
   // Modo "puntos" (ej. BASC, custom): radio Sí/No + comentario + evidencia
   // propios por punto, igual que tractor — cuál de los dos aplica lo decide
@@ -241,9 +244,43 @@ function InspeccionEntradaModal(props: InspeccionEntradaModalProps) {
       tractorFormId={puntos.tractorFormId}
       tractorComentarioFieldId={puntos.tractorComentarioFieldId}
       tractorEvidenciaFieldId={puntos.tractorEvidenciaFieldId}
+      tractorAdmiteEvidenciaGeneral={puntos.tractorAdmiteEvidenciaGeneral}
       contenedorPorSubtipo={puntos.contenedorPorSubtipo}
+      avisosConfig={puntos.avisos}
     />
   );
+}
+
+// Problemas de la configuración de inspecciones de la ubicación (ej. filas
+// duplicadas): se muestran en vez de resolverse en silencio.
+function AvisosConfigInspeccion({ avisos, className = "mx-5 mt-4" }: { avisos: string[]; className?: string }) {
+  if (!avisos.length) return null;
+  return (
+    <div className={cn("flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2", className)}>
+      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+      <div className="text-[11px] text-amber-700 space-y-0.5">
+        {avisos.map((a, i) => <p key={i}>{a}</p>)}
+      </div>
+    </div>
+  );
+}
+
+// Encabezado de bloque de la forma (campo `description`, ej. "Trailer") antes
+// del primer punto de ese bloque.
+function SeccionDePuntos({ titulo }: { titulo: string }) {
+  return (
+    <p className="pt-3 pb-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100">
+      {titulo}
+    </p>
+  );
+}
+
+// Marca la forma de inspección como vieja tras un error al guardar (el back
+// rechaza un form_id que ya no está configurado): al volver a abrir el modal se
+// pide la configuración de nuevo. No se refresca mientras el modal está abierto
+// porque el estado capturado depende de los puntos actuales.
+function marcarFormasInspeccionViejas(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["inspeccionPuntosTransportista"], refetchType: "none" });
 }
 
 function InspeccionEntradaModalContent({
@@ -257,14 +294,19 @@ function InspeccionEntradaModalContent({
   tractorFormId,
   tractorComentarioFieldId,
   tractorEvidenciaFieldId,
+  tractorAdmiteEvidenciaGeneral,
   contenedorPorSubtipo,
+  avisosConfig,
 }: InspeccionEntradaModalProps & {
   puntosTractor: PuntoConId[];
   tractorFormId: string;
   tractorComentarioFieldId: string | null;
   tractorEvidenciaFieldId: string | null;
+  tractorAdmiteEvidenciaGeneral: boolean;
   contenedorPorSubtipo: Record<"caja_seca" | "refrigerado", ContenedorFormResuelta>;
+  avisosConfig: string[];
 }) {
+  const queryClient = useQueryClient();
   // Forma resuelta para el contenedor de una unidad, según su subtipo real
   // (ver inferSubtipoContenedor) — cada unidad puede usar una forma distinta.
   const contenedorCfg = (u: UnidadItem): ContenedorFormResuelta =>
@@ -326,9 +368,11 @@ function InspeccionEntradaModalContent({
   const emptyPunto = (): PuntoInsp => ({ value: null, comentario: "", fotos: [] });
   const emptyContenedorSection = (cfg: ContenedorFormResuelta): ContenedorInspSection => ({
     evidencia: [], altura: "", ancho: "", longitud: "", comentarioGeneral: "",
-    filas: (cfg.modo === "filas" ? cfg.filas : []).map(() => ({ suciedad: null as FilaCelda, plagas: null as FilaCelda, fauna: null as FilaCelda })),
+    filas: (cfg.modo === "filas" ? cfg.filas : []).map((fila) =>
+      Object.fromEntries(fila.opciones.map((o) => [o.value, null as FilaCelda]))),
     puntos: (cfg.modo === "puntos" ? cfg.puntos : []).map(emptyPunto),
   });
+  const celdasDeFila = (f: FilaCont): FilaCelda[] => Object.values(f);
   const [tractorPuntos, setTractorPuntos] = useState<PuntoInsp[]>(puntosTractor.map(emptyPunto));
   // Comentario general de tractor — solo se usa/muestra cuando la forma es custom.
   const [comentarioGeneralTractor, setComentarioGeneralTractor] = useState("");
@@ -355,7 +399,7 @@ function InspeccionEntradaModalContent({
   const contenedorEval = (d: UnitInspData, cfg: ContenedorFormResuelta) =>
     cfg.modo === "puntos"
       ? (d.contenedor?.puntos ?? []).filter((p) => p.value !== null).length
-      : (d.contenedor?.filas ?? []).filter((f) => f.suciedad !== null || f.plagas !== null || f.fauna !== null).length;
+      : (d.contenedor?.filas ?? []).filter((f) => celdasDeFila(f).some((v) => v !== null)).length;
 
 
   const setTractorPunto = (i: number, val: SiNoVal) =>
@@ -403,11 +447,11 @@ function InspeccionEntradaModalContent({
             filas: u.contenedor.filas.map((f, j) => {
               if (j !== fi) return f;
               if (opcion === "todos") {
-                const allSi = f.suciedad === "sí" && f.plagas === "sí" && f.fauna === "sí";
+                const allSi = celdasDeFila(f).every((v) => v === "sí");
                 const next: FilaCelda = allSi ? null : "sí";
-                return { suciedad: next, plagas: next, fauna: next };
+                return Object.fromEntries(Object.keys(f).map((col) => [col, next]));
               }
-              return { ...f, [opcion]: cycleCelda(f[opcion]) };
+              return { ...f, [opcion]: cycleCelda(f[opcion] ?? null) };
             }),
           },
         };
@@ -479,7 +523,7 @@ function InspeccionEntradaModalContent({
       comentario_general_field_id: tractorComentarioFieldId,
       comentario_general: comentarioGeneralTractor,
       evidencia_general_field_id: tractorEvidenciaFieldId,
-      evidencias: tractorEvidencia,
+      evidencias: tractorAdmiteEvidenciaGeneral ? tractorEvidencia : [],
     });
 
     // Unidades
@@ -513,17 +557,18 @@ function InspeccionEntradaModalContent({
                   longitud: sec.longitud,
                 },
                 filas: cfg.filas.map((punto, fi) => {
-                  const f = sec.filas[fi];
+                  const f = sec.filas[fi] ?? {};
                   return {
                     field_id: punto.field_id,
-                    valores: (["suciedad", "plagas", "fauna"] as const).filter((col) => f[col] === "sí"),
+                    // Values reales de las opciones marcadas con "sí".
+                    valores: punto.opciones.map((o) => o.value).filter((col) => f[col] === "sí"),
                   };
                 }),
               }),
           comentario_general_field_id: cfg.comentarioGeneralFieldId,
           comentario_general: sec.comentarioGeneral,
           evidencia_general_field_id: cfg.evidenciaGeneralFieldId,
-          evidencias: sec.evidencia,
+          evidencias: cfg.admiteEvidenciaGeneral ? sec.evidencia : [],
         });
       }
     });
@@ -553,6 +598,7 @@ function InspeccionEntradaModalContent({
       onSaved?.();
       onClose();
     } catch {
+      marcarFormasInspeccionViejas(queryClient);
       toast.error("Error al guardar la inspección");
     } finally {
       setSaving(false);
@@ -872,17 +918,25 @@ function InspeccionEntradaModalContent({
     );
   };
 
+  // Puntos con el título de su bloque de la forma antes del primero de cada uno.
+  const renderPuntosConSecciones = (puntos: PuntoConId[], renderPunto: (punto: PuntoConId, i: number) => React.ReactNode) =>
+    puntos.map((punto, i) => (
+      <React.Fragment key={punto.field_id}>
+        {punto.seccion && punto.seccion !== puntos[i - 1]?.seccion && <SeccionDePuntos titulo={punto.seccion} />}
+        {renderPunto(punto, i)}
+      </React.Fragment>
+    ));
+
   const renderTractorTab = () => {
     const done = isDone("tractor");
-    // "Comentario general" solo aplica cuando NINGÚN punto trae su propio
-    // comentario/evidencia detectado por adyacencia (ver extractPuntos).
-    const tractorTieneComentarioPorPunto = puntosTractor.some((p) => p.comentarioFieldId);
     return (
       <div className="p-5 space-y-4">
         {renderDoneBanner("tractor")}
         {!done && (
           <>
-            {renderEvidence("Fotografías", "ev:tractor", tractorEvidencia, "Placa del vehículo · Tarjeta de circulación · Vista frontal · Vista lateral · Vista trasera")}
+            {/* Sin campo libre para fotos generales (ej. BASC, donde cada punto
+                trae su evidencia) no se ofrece: antes caían en el punto 1. */}
+            {tractorAdmiteEvidenciaGeneral && renderEvidence("Fotografías", "ev:tractor", tractorEvidencia, "Placa del vehículo · Tarjeta de circulación · Vista frontal · Vista lateral · Vista trasera")}
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
                 Inspección de {puntosTractor.length} puntos
@@ -893,7 +947,7 @@ function InspeccionEntradaModalContent({
               </span>
             </div>
             <div>
-              {puntosTractor.map((punto, i) =>
+              {renderPuntosConSecciones(puntosTractor, (punto, i) =>
                 renderSiNoRow(
                   punto.label, i, tractorPuntos[i],
                   (val) => setTractorPunto(i, val), (text) => setTractorComentario(i, text),
@@ -903,7 +957,7 @@ function InspeccionEntradaModalContent({
                 )
               )}
             </div>
-            {!tractorTieneComentarioPorPunto && tractorComentarioFieldId && (
+            {tractorComentarioFieldId && (
               <div>
                 <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Comentario general</p>
                 <textarea
@@ -955,12 +1009,11 @@ function InspeccionEntradaModalContent({
     // Modo "puntos" (ej. BASC, custom): mismo render que Tractor — radio
     // Sí/No + comentario + evidencia propios por punto.
     if (cfg.modo === "puntos") {
-      const tieneComentarioPorPunto = cfg.puntos.some((p) => p.comentarioFieldId);
       return (
         <div className="p-5 space-y-4">
           {renderDoneBanner("contenedor", unitIdx + 1)}
           {!done && <>
-          {renderEvidence("EVIDENCIA DEL CONTENEDOR · ENTRADA", `ev:contenedor:${unitIdx}`, sec.evidencia)}
+          {cfg.admiteEvidenciaGeneral && renderEvidence("EVIDENCIA DEL CONTENEDOR · ENTRADA", `ev:contenedor:${unitIdx}`, sec.evidencia)}
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
               Unidad {unitIdx + 1} · Contenedor · Inspección de {cfg.puntos.length} puntos
@@ -971,7 +1024,7 @@ function InspeccionEntradaModalContent({
             </span>
           </div>
           <div>
-            {cfg.puntos.map((punto, i) =>
+            {renderPuntosConSecciones(cfg.puntos, (punto, i) =>
               renderSiNoRow(
                 punto.label, i, sec.puntos[i],
                 (val) => setContenedorPunto(unitIdx, i, val), (text) => setContenedorPuntoComentario(unitIdx, i, text),
@@ -981,7 +1034,7 @@ function InspeccionEntradaModalContent({
               )
             )}
           </div>
-          {!tieneComentarioPorPunto && cfg.comentarioGeneralFieldId && (
+          {cfg.comentarioGeneralFieldId && (
             <div>
               <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Comentario general</p>
               <textarea
@@ -998,7 +1051,8 @@ function InspeccionEntradaModalContent({
       );
     }
 
-    // Modo "filas" (forma CTPAT default): grid de columnas fijas, sin cambios.
+    // Modo "filas" (ej. forma CTPAT default): una columna por opción de los
+    // checkbox de la forma (en la default: suciedad / plagas / fauna).
     return (
       <div className="p-5 space-y-4">
         {renderDoneBanner("contenedor", unitIdx + 1)}
@@ -1012,7 +1066,7 @@ function InspeccionEntradaModalContent({
             {eval_} / {cfg.filas.length} evaluados
           </span>
         </div>
-        {renderEvidence("EVIDENCIA DEL CONTENEDOR · ENTRADA", `ev:contenedor:${unitIdx}`, sec.evidencia)}
+        {cfg.admiteEvidenciaGeneral && renderEvidence("EVIDENCIA DEL CONTENEDOR · ENTRADA", `ev:contenedor:${unitIdx}`, sec.evidencia)}
         {renderMeasures(sec, (field, val) => setContenedorMeasure(unitIdx, field, val), cfg.medidasLabelsContenedor)}
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
@@ -1021,18 +1075,19 @@ function InspeccionEntradaModalContent({
                 <th className="text-[9px] font-bold text-gray-400 uppercase tracking-widest text-left pb-2 pr-3">
                   Punto de inspección
                 </th>
-                {["Todos", "Suciedad", "Plagas", "Fauna"].map((h) => (
-                  <th key={h} className="text-[9px] font-bold text-gray-400 uppercase tracking-widest pb-2 px-1.5 text-center w-14">
-                    {h}
+                {[{ value: "todos", label: "Todos" }, ...cfg.columnas].map((c) => (
+                  <th key={c.value} className="text-[9px] font-bold text-gray-400 uppercase tracking-widest pb-2 px-1.5 text-center w-14">
+                    {c.label}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {sec.filas.map((fila, fi) => {
-                const allSi = fila.suciedad === "sí" && fila.plagas === "sí" && fila.fauna === "sí";
-                const anyEval = fila.suciedad !== null || fila.plagas !== null || fila.fauna !== null;
-                const hasNo = fila.suciedad === "no" || fila.plagas === "no" || fila.fauna === "no";
+                const celdas = celdasDeFila(fila);
+                const allSi = celdas.length > 0 && celdas.every((v) => v === "sí");
+                const anyEval = celdas.some((v) => v !== null);
+                const hasNo = celdas.some((v) => v === "no");
                 return (
                   <tr key={fi} className={cn("border-t border-gray-50", hasNo && "bg-red-50/30", !hasNo && anyEval && "bg-green-50/30")}>
                     <td className="py-2 pr-3 text-xs text-gray-700 leading-snug">{cfg.filas[fi]?.label}</td>
@@ -1048,7 +1103,9 @@ function InspeccionEntradaModalContent({
                         {allSi && <Check className="w-3 h-3 text-white" />}
                       </button>
                     </td>
-                    {(["suciedad", "plagas", "fauna"] as const).map((col) => {
+                    {cfg.columnas.map(({ value: col }) => {
+                      // La fila no tiene esa opción en la forma: celda vacía.
+                      if (!(col in fila)) return <td key={col} />;
                       const v = fila[col];
                       return (
                         <td key={col} className="py-2 px-1.5 text-center">
@@ -1163,6 +1220,7 @@ function InspeccionEntradaModalContent({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
+          <AvisosConfigInspeccion avisos={avisosConfig} />
           {(() => {
             const tab = inspTabs[activeTab];
             if (!tab) return null;
@@ -1244,7 +1302,8 @@ function InspeccionEntradaModalContent({
 
 // ─── Inspección de Sello ──────────────────────────────────────────────────────
 
-interface SelloVVTT { view: boolean; verify: boolean; tug: boolean; twist: boolean; }
+// Acción verificada por value de la opción (en la default: view/verify/tug/twist).
+type SelloVVTT = Record<string, boolean>;
 type SelloClasificacion = string;
 interface SelloUnitData {
   noAplica: boolean;
@@ -1255,23 +1314,18 @@ interface SelloUnitData {
   comentario: string;
 }
 
-// Las 4 claves de VVTT y los 5 slots de evidencia son estructurales (así los
-// espera el backend en el payload) — solo su label/descripción es dinámico.
-const SELLO_VVTT_KEYS: (keyof SelloVVTT)[] = ["view", "verify", "tug", "twist"];
-const FALLBACK_VVTT_PUNTO: Record<keyof SelloVVTT, { sigla: string; label: string; descripcion: string }> = {
-  view:   { sigla: "V", label: "View",   descripcion: "Verificar visualmente el sello" },
-  verify: { sigla: "V", label: "Verify", descripcion: "Confirmar que el número coincide con documentos y sistemas" },
-  tug:    { sigla: "T", label: "Tug",    descripcion: "Jalar el sello para confirmar que está asegurado" },
-  twist:  { sigla: "T", label: "Twist",  descripcion: "Girar para detectar manipulación" },
-};
+// Las acciones VVTT son las opciones del checkbox de la forma de sello resuelta
+// (su value es la clave que se guarda). Los 5 slots de evidencia son
+// estructurales; la forma resuelta dice cuáles tiene y con qué label.
+const FALLBACK_VVTT_PUNTOS: SelloVvttPunto[] = [
+  { key: "view",   sigla: "V", label: "View",   descripcion: "Verificar visualmente el sello" },
+  { key: "verify", sigla: "V", label: "Verify", descripcion: "Confirmar que el número coincide con documentos y sistemas" },
+  { key: "tug",    sigla: "T", label: "Tug",    descripcion: "Jalar el sello para confirmar que está asegurado" },
+  { key: "twist",  sigla: "T", label: "Twist",  descripcion: "Girar para detectar manipulación" },
+];
 
-function resolveVvttPuntos(dynamic: SelloVvttPunto[]): { key: keyof SelloVVTT; sigla: string; label: string; descripcion: string }[] {
-  return SELLO_VVTT_KEYS.map((key) => {
-    const found = dynamic.find((d) => d.key === key);
-    return found
-      ? { key, sigla: found.sigla, label: found.label, descripcion: found.descripcion }
-      : { key, ...FALLBACK_VVTT_PUNTO[key] };
-  });
+function resolveVvttPuntos(dynamic: SelloVvttPunto[]): SelloVvttPunto[] {
+  return dynamic.length ? dynamic : FALLBACK_VVTT_PUNTOS;
 }
 
 const SELLO_EVIDENCIA_DEFAULTS: { key: string; label: string; icon: React.ElementType }[] = [
@@ -1282,8 +1336,11 @@ const SELLO_EVIDENCIA_DEFAULTS: { key: string; label: string; icon: React.Elemen
   { key: "identificacion_operador", label: "Identificación del operador",    icon: IdCard },
 ];
 
+// Solo los slots que la forma de sello resuelta tiene (labels trae uno por slot).
 function resolveEvidenciaSlots(labels: Record<string, string>): { key: string; label: string; icon: React.ElementType }[] {
-  return SELLO_EVIDENCIA_DEFAULTS.map((s) => ({ ...s, label: labels[s.key] ?? s.label }));
+  return SELLO_EVIDENCIA_DEFAULTS
+    .filter((s) => s.key in labels)
+    .map((s) => ({ ...s, label: labels[s.key] ?? s.label }));
 }
 
 interface InspeccionSelloModalProps {
@@ -1343,6 +1400,10 @@ function InspeccionSelloModal(props: InspeccionSelloModalProps) {
   return (
     <InspeccionSelloModalContent
       {...props}
+      selloFormId={puntos.selloFormId}
+      selloFieldIds={puntos.selloFieldIds}
+      selloFaltantes={puntos.selloFaltantes}
+      avisosConfig={puntos.avisos}
       selloClasificaciones={puntos.selloClasificaciones}
       selloVvttPuntos={resolveVvttPuntos(puntos.selloVvttPuntos)}
       selloEvidenciaSlots={resolveEvidenciaSlots(puntos.selloEvidenciaLabels)}
@@ -1360,15 +1421,24 @@ function InspeccionSelloModalContent({
   onSaved,
   onViewRecord,
   onEditarSelloEsperado,
+  selloFormId,
+  selloFieldIds,
+  selloFaltantes,
+  avisosConfig,
   selloClasificaciones,
   selloVvttPuntos,
   selloEvidenciaSlots,
 }: InspeccionSelloModalProps & {
+  selloFormId: string;
+  selloFieldIds: SelloFieldIds;
+  selloFaltantes: string[];
+  avisosConfig: string[];
   selloClasificaciones: SelloClasificacionOption[];
-  selloVvttPuntos: { key: keyof SelloVVTT; sigla: string; label: string; descripcion: string }[];
+  selloVvttPuntos: SelloVvttPunto[];
   selloEvidenciaSlots: { key: string; label: string; icon: React.ElementType }[];
 }) {
   useBodyScrollLock(true);
+  const queryClient = useQueryClient();
   const withPrefix = (tipo: string) => tipoPrefix ? `${tipoPrefix}_${tipo}` : tipo;
   const getDone = (unidad: number) => inspeccionesDone.find((i) => i.tipo === withPrefix(`sello_${unidad}`));
   const isDone = (unidad: number) => !!getDone(unidad);
@@ -1380,7 +1450,7 @@ function InspeccionSelloModalContent({
     noAplica: false,
     noSelloRevisado: "",
     clasificacion: null,
-    vvtt: { view: false, verify: false, tug: false, twist: false },
+    vvtt: Object.fromEntries(selloVvttPuntos.map((v) => [v.key, false])),
     evidencias: Object.fromEntries(selloEvidenciaSlots.map((s) => {
       if (s.key === "placas_economico" && fotoPlaca)
         return [s.key, { file_url: fotoPlaca.file_url, file_name: fotoPlaca.file_name }];
@@ -1436,7 +1506,7 @@ function InspeccionSelloModalContent({
   const updateUnit = (ui: number, patch: Partial<SelloUnitData>) =>
     setUnitsData((p) => p.map((d, i) => i !== ui ? d : { ...d, ...patch }));
 
-  const toggleVVTT = (ui: number, key: keyof SelloVVTT) =>
+  const toggleVVTT = (ui: number, key: string) =>
     setUnitsData((p) => p.map((d, i) => i !== ui ? d : { ...d, vvtt: { ...d.vvtt, [key]: !d.vvtt[key] } }));
 
   const triggerSlotUpload = (ui: number, slotKey: string) => {
@@ -1485,6 +1555,10 @@ function InspeccionSelloModalContent({
       return {
         tipo: withPrefix("sello"),
         unidad: i + 1,
+        // Forma de sello de la ubicación y el field_id de cada dato en ella
+        // (save_inspecciones_sello los usa si la forma es custom).
+        form_id: selloFormId,
+        field_ids: selloFieldIds,
         no_aplica: d.noAplica,
         ...(hayCaja ? { caja: { tipo: cajaLibre.tipo, no_caja: cajaLibre.noCaja, placas: cajaLibre.placas } } : {}),
         no_caja: noCaja,
@@ -1492,7 +1566,7 @@ function InspeccionSelloModalContent({
         // Con N/A no se manda nada del sello: el registro queda con aplica_sello + comentario.
         no_sello_revisado: d.noAplica ? "" : d.noSelloRevisado,
         clasificacion_iso: d.noAplica ? null : d.clasificacion,
-        vvtt: d.noAplica ? [] : selloVvttPuntos.map((v) => ({ punto: v.label, verificado: d.vvtt[v.key] })),
+        vvtt: d.noAplica ? [] : selloVvttPuntos.map((v) => ({ punto: v.label, valor: v.key, verificado: !!d.vvtt[v.key] })),
         evidencias: d.noAplica ? [] : selloEvidenciaSlots
           .filter((s) => d.evidencias[s.key])
           .map((s) => ({ slot: s.key, ...(d.evidencias[s.key] as EvidenciaImg) })),
@@ -1508,6 +1582,7 @@ function InspeccionSelloModalContent({
       onSaved?.();
       onClose();
     } catch {
+      marcarFormasInspeccionViejas(queryClient);
       toast.error("Error al guardar la inspección");
     } finally {
       setSaving(false);
@@ -1556,6 +1631,15 @@ function InspeccionSelloModalContent({
         )}
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <AvisosConfigInspeccion
+            className=""
+            avisos={[
+              ...avisosConfig,
+              ...(selloFaltantes.length
+                ? [`La forma de sello configurada no tiene dónde guardar: ${selloFaltantes.join(", ")}. Eso no se guardará.`]
+                : []),
+            ]}
+          />
           <div className="rounded-lg bg-gray-50 px-3 py-2">
             <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
               {sinCaja ? "Sin caja registrada" : activeTab === 0 ? "Remolque principal" : `Remolque #${activeTab + 1}`}
@@ -1737,7 +1821,7 @@ function InspeccionSelloModalContent({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Matriz VVTT — marca cada acción verificada</p>
-                  <span className="text-[10px] font-bold text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full">{vvttCompletos} / 4</span>
+                  <span className="text-[10px] font-bold text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full">{vvttCompletos} / {selloVvttPuntos.length}</span>
                 </div>
                 <div className="space-y-1.5">
                   {selloVvttPuntos.map((v) => {
@@ -3587,18 +3671,34 @@ export default function DetalleTransportistaPage() {
                   get_formas_inspeccion / useInspeccionPuntosTransportista).
                   Se oculta mientras carga para no mostrar "CTPAT" de más
                   (default transitorio del hook mientras resuelve). */}
-              {inspeccionPuntos && (
-                <span
-                  className={cn(
-                    "inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full",
-                    inspeccionPuntos.norma === "basc"
-                      ? "bg-indigo-100 text-indigo-700"
-                      : "bg-slate-100 text-slate-500",
-                  )}
-                  title="Norma de inspección de la ubicación de esta visita">
-                  {inspeccionPuntos.norma === "basc" ? "BASC" : "CTPAT"}
-                </span>
-              )}
+              {inspeccionPuntos && (() => {
+                // Norma de las formas que de verdad aplican: si solo una parte es
+                // BASC (ej. el sello sigue en la default) se dice "CTPAT + BASC".
+                const { normaResumen, normaPorTipo, avisos } = inspeccionPuntos;
+                const nombreNorma = (n: string) => n.toUpperCase();
+                const detalle = normaPorTipo
+                  ? `Tractor: ${nombreNorma(normaPorTipo.tractor)} · Contenedor caja seca: ${nombreNorma(normaPorTipo.caja_seca)} · Contenedor refrigerado: ${nombreNorma(normaPorTipo.refrigerado)} · Sello: ${nombreNorma(normaPorTipo.sello)}`
+                  : "Norma de inspección de la ubicación de esta visita";
+                return (
+                  <>
+                    <span
+                      className={cn(
+                        "inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full",
+                        normaResumen === "basc" && "bg-indigo-100 text-indigo-700",
+                        normaResumen === "mixta" && "bg-amber-100 text-amber-700",
+                        normaResumen === "ctpat" && "bg-slate-100 text-slate-500",
+                      )}
+                      title={detalle}>
+                      {normaResumen === "mixta" ? "CTPAT + BASC" : nombreNorma(normaResumen)}
+                    </span>
+                    {avisos.length > 0 && (
+                      <span title={avisos.join("\n")} className="inline-flex">
+                        <AlertTriangle className="w-4 h-4 text-amber-500" />
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
               <span
                 className={cn(
                   "inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full",

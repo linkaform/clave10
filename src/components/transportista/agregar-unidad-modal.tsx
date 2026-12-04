@@ -423,8 +423,10 @@ export const TIPOS_CONTENEDOR = ["20' Standard (20GP)", "40' Standard (40GP)", "
 // código corto entre paréntesis ("40RF"). Por eso "rf" se busca como
 // substring, sin límites de palabra — un dígito pegado a la letra ("40RF")
 // no cuenta como límite en regex y \brf\b nunca la habría detectado.
+// También cuentan el código del HC Reefer solo ("40HR", pegado a los pies) y el
+// tipo escrito libre en español ("Refrigerado", "Frigorífico").
 export function inferSubtipoContenedor(tipo: string): "caja_seca" | "refrigerado" {
-  return /reefer|rf/i.test(tipo) ? "refrigerado" : "caja_seca";
+  return /reefer|rf|\dhr\b|refriger|frigor/i.test(tipo) ? "refrigerado" : "caja_seca";
 }
 
 // ─── Agregar Unidad Modal ─────────────────────────────────────────────────────

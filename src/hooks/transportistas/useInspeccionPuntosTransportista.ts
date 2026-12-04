@@ -10,9 +10,14 @@ const CONTENEDOR_MEDIDA_FIELD_IDS = {
   longitud: "d7c19cbd2cfe6b19f848d697",
 };
 
-// field_id de los campos de la forma de Inspección de Sello.
+// field_id de los campos de la forma de Inspección de Sello default. Una forma de
+// sello custom se resuelve por estos ids o, si no los tiene, por tipo y label
+// (ver resolverSello).
 const SELLO_ISO_FIELD_ID = "1e534c51db80d867b1922c86";
 const SELLO_VVTT_FIELD_ID = "92ab37dbe06381e6100f88f0";
+const SELLO_FISICO_FIELD_ID = "ad57d9e43537244dc2f66280";
+const SELLO_ESPERADO_FIELD_ID = "22e2974e099b937e4c9c7094";
+const SELLO_COMENTARIOS_FIELD_ID = "0e009f7829544463cbf89e1e";
 const SELLO_EVIDENCIA_FIELD_IDS: Record<string, string> = {
   foto_sello: "1defc3e446a9ebd00c649dbc",
   sello_puertas: "26f5f07d55f304e9015ae64d",
@@ -81,7 +86,33 @@ export interface PuntoConId {
   // punto sin tocar nunca se bloquea por esto.
   comentarioRequired?: boolean;
   evidenciaRequired?: boolean;
+  // Título del bloque al que pertenece el punto: el último campo `description`
+  // que lo antecede en la forma (ej. "Trailer", "Contenedores Refrigerados").
+  seccion?: string;
 }
+
+// Fila del modo "filas": un checkbox cuyas opciones son las columnas.
+export interface FilaConOpciones extends PuntoConId {
+  opciones: { label: string; value: string }[];
+}
+
+export interface ColumnaFila {
+  value: string;
+  label: string;
+}
+
+// field_id que cumple cada dato de la inspección de sello en la forma resuelta.
+// Los nombres son los que espera save_inspecciones_sello.
+export interface SelloFieldIds {
+  numero_de_sello_fisico?: string;
+  numero_de_sello_esperado_revisado?: string;
+  tipo_de_sello_clasificacion_iso_17712?: string;
+  matriz_vttt_marca_cada_accion_verificada?: string;
+  comentarios?: string;
+  evidencias: Record<string, string>;
+}
+
+export type NormaInspeccion = "basc" | "ctpat";
 
 // Normaliza quitando acentos/mayúsculas para comparar "Sí"/"si"/"SI" como iguales.
 const MAPA_ACENTOS: Record<string, string> = {
@@ -108,6 +139,11 @@ function resolverSiNo(options: { label: string; value: string }[]): { siValue?: 
 //  - "puntos" (ej. formas BASC, custom): mismo patrón que tractor — radio
 //    Sí/No + comentario + evidencia propios por punto.
 //  - "filas" (forma CTPAT default): grid de columnas fijas suciedad/plagas/fauna.
+//
+// Comentario y evidencia "generales" son campos de la forma que no le
+// pertenecen a ningún punto. `admiteEvidenciaGeneral` dice si las fotos de la
+// sección tienen dónde guardarse: un campo de imágenes libre o, en la forma
+// default, su grupo "Fotos y Documentos" (lo escribe el back).
 export type ContenedorFormResuelta =
   | {
       formId: string;
@@ -115,33 +151,47 @@ export type ContenedorFormResuelta =
       puntos: PuntoConId[];
       comentarioGeneralFieldId: string | null;
       evidenciaGeneralFieldId: string | null;
+      admiteEvidenciaGeneral: boolean;
     }
   | {
       formId: string;
       modo: "filas";
-      filas: PuntoConId[];
+      filas: FilaConOpciones[];
+      columnas: ColumnaFila[];
       medidasLabelsContenedor: MedidasLabels;
       comentarioGeneralFieldId: string | null;
       evidenciaGeneralFieldId: string | null;
+      admiteEvidenciaGeneral: boolean;
     };
 
 interface InspeccionPuntos {
   puntosTractor: PuntoConId[];
-  // Indicador derivado de la ubicación (basc si tiene alguna fila con
-  // Norma=BASC configurada, ctpat si no tiene ninguna) — solo para mostrar en
-  // el front (badge en el detalle de la visita), no se usa para resolver forma.
-  norma: "basc" | "ctpat";
+  // Indicador de siempre (basc si alguna fila de la ubicación es BASC). Se
+  // conserva porque la app móvil lo usa igual; el badge usa normaResumen.
+  norma: NormaInspeccion;
+  // Norma de las formas que de verdad aplican (tractor, sello y contenedor de
+  // cada subtipo): basc, ctpat o mixta. Una forma default cuenta como CTPAT.
+  normaResumen: NormaInspeccion | "mixta";
+  // Norma por forma efectiva; null si el back aún no la regresa.
+  normaPorTipo: Record<"tractor" | "caja_seca" | "refrigerado" | "sello", NormaInspeccion> | null;
+  // Problemas de la configuración de la ubicación (ej. filas duplicadas).
+  avisos: string[];
+  selloFormId: string;
+  selloFieldIds: SelloFieldIds;
+  // Datos que la forma de sello resuelta no tiene dónde guardar.
+  selloFaltantes: string[];
   selloClasificaciones: SelloClasificacionOption[];
   selloVvttPuntos: SelloVvttPunto[];
+  // Solo los slots de evidencia que la forma de sello tiene.
   selloEvidenciaLabels: Record<string, string>;
   // Forma resuelta para esta ubicación (default de cuenta 10, o una custom
   // configurada en "Configuración de Flujo de Transportistas").
   tractorFormId: string;
-  // Candidatos de comentario/evidencia "general" (primer textarea/text y primer
-  // campo de imágenes de la forma) — solo se usan en la UI cuando NINGÚN punto
-  // trae su propio comentarioFieldId/evidenciaFieldId (ver page.tsx).
+  // Comentario/evidencia generales: campos libres de la forma (que no son
+  // comentario/evidencia de un punto). null si no tiene.
   tractorComentarioFieldId: string | null;
   tractorEvidenciaFieldId: string | null;
+  tractorAdmiteEvidenciaGeneral: boolean;
   // Una entrada resuelta por subtipo — cada unidad de contenedor de la visita
   // usa la que corresponda a su propio tipo (ver inferSubtipoContenedor en
   // agregar-unidad-modal.tsx). Ambos subtipos se resuelven siempre, no solo
@@ -157,7 +207,12 @@ interface InspeccionPuntos {
 // a que se agreguen/quiten/reordenen puntos en Linkaform.
 export function extractPuntos(fields: ApiFormField[]): PuntoConId[] {
   const puntos: PuntoConId[] = [];
+  let seccion: string | undefined;
   fields.forEach((f, i) => {
+    if (f.field_type === "description") {
+      seccion = f.label?.trim() || undefined;
+      return;
+    }
     if (f.field_type !== "radio") return;
     let comentarioFieldId: string | undefined;
     let evidenciaFieldId: string | undefined;
@@ -183,22 +238,115 @@ export function extractPuntos(fields: ApiFormField[]): PuntoConId[] {
       noValue,
       comentarioRequired,
       evidenciaRequired,
+      seccion,
     });
   });
   return puntos;
 }
 
-function extractFilas(fields: ApiFormField[]): PuntoConId[] {
+// "Todos" es la opción de marcar la fila completa: en la UI es su propia
+// columna y nunca se guarda como valor.
+const esOpcionTodos = (o: { label: string; value: string }) =>
+  normalizarTexto(o.value) === "todos" || normalizarTexto(o.label) === "todos";
+
+function extractFilas(fields: ApiFormField[]): FilaConOpciones[] {
   return fields
     .filter((f) => f.field_type === "checkbox")
-    .map((f) => ({ field_id: f.field_id, label: f.label }));
+    .map((f) => ({
+      field_id: f.field_id,
+      label: f.label,
+      opciones: (f.options ?? []).filter((o) => !esOpcionTodos(o)),
+    }));
 }
 
-// Campo de comentario/evidencia "general" candidato de una forma — se toma el
-// primer campo de texto/imágenes que traiga, ya que no hay una convención de
-// slug para identificarlos. Solo se usa cuando ningún punto tiene el suyo propio.
-function extractPrimerCampoDeTipo(fields: ApiFormField[], fieldTypes: string[]): string | null {
-  return fields.find((f) => fieldTypes.includes(f.field_type))?.field_id ?? null;
+// Columnas del modo filas: las opciones de los checkbox, en el orden en que
+// aparecen (en la CTPAT default: suciedad, plagas, fauna).
+function extractColumnas(filas: FilaConOpciones[]): ColumnaFila[] {
+  const columnas: ColumnaFila[] = [];
+  for (const fila of filas) {
+    for (const o of fila.opciones) {
+      if (!columnas.some((c) => c.value === o.value)) columnas.push({ value: o.value, label: o.label });
+    }
+  }
+  return columnas;
+}
+
+// Campos que un punto ya usa como su comentario o evidencia: nunca pueden ser
+// el comentario o la evidencia general (la foto general pisaba la del punto 1).
+function camposDePuntos(puntos: PuntoConId[]): Set<string> {
+  const usados = new Set<string>();
+  for (const p of puntos) {
+    if (p.comentarioFieldId) usados.add(p.comentarioFieldId);
+    if (p.evidenciaFieldId) usados.add(p.evidenciaFieldId);
+  }
+  return usados;
+}
+
+// Primer campo libre de esos tipos: no hay convención de slug para el
+// comentario o la evidencia general de una forma.
+function extractCampoGeneral(fields: ApiFormField[], fieldTypes: string[], excluir: Set<string>): string | null {
+  return fields.find((f) => fieldTypes.includes(f.field_type) && !excluir.has(f.field_id))?.field_id ?? null;
+}
+
+const SELLO_DATOS: { clave: Exclude<keyof SelloFieldIds, "evidencias">; nombre: string; defaultId: string; tipos: string[]; palabras: string[] }[] = [
+  { clave: "numero_de_sello_fisico", nombre: "No. de sello físico", defaultId: SELLO_FISICO_FIELD_ID, tipos: ["text"], palabras: ["fisico"] },
+  { clave: "numero_de_sello_esperado_revisado", nombre: "No. de sello esperado", defaultId: SELLO_ESPERADO_FIELD_ID, tipos: ["text"], palabras: ["esperado"] },
+  { clave: "tipo_de_sello_clasificacion_iso_17712", nombre: "Clasificación ISO 17712", defaultId: SELLO_ISO_FIELD_ID, tipos: ["radio", "select"], palabras: ["iso", "clasificacion"] },
+  { clave: "matriz_vttt_marca_cada_accion_verificada", nombre: "Matriz VVTT", defaultId: SELLO_VVTT_FIELD_ID, tipos: ["checkbox"], palabras: ["vttt", "vvtt", "verific"] },
+  { clave: "comentarios", nombre: "Comentarios", defaultId: SELLO_COMENTARIOS_FIELD_ID, tipos: ["textarea", "text"], palabras: ["comentario", "observacion"] },
+];
+
+// Qué campo de la forma de sello guarda cada dato. Primero por el field_id de
+// la forma default; si una forma custom no lo tiene, por tipo de campo y label.
+// Las fotos van por field_id default o, si no, por orden de los campos de
+// imágenes. Lo que no se encuentra queda en `faltantes` para avisarlo.
+function resolverSello(fields: ApiFormField[]): { fieldIds: SelloFieldIds; faltantes: string[]; labels: Record<string, string> } {
+  // Sin campos (no se pudo leer la forma) se usan los de la default, como antes.
+  if (!fields.length) {
+    return {
+      fieldIds: {
+        ...Object.fromEntries(SELLO_DATOS.map((d) => [d.clave, d.defaultId])),
+        evidencias: { ...SELLO_EVIDENCIA_FIELD_IDS },
+      },
+      faltantes: [],
+      labels: { ...FALLBACK_SELLO_EVIDENCIA_LABELS },
+    };
+  }
+  const usados = new Set<string>();
+  const fieldIds: SelloFieldIds = { evidencias: {} };
+  const faltantes: string[] = [];
+  for (const dato of SELLO_DATOS) {
+    const campo = fields.find((f) => f.field_id === dato.defaultId)
+      ?? fields.find((f) =>
+        !usados.has(f.field_id)
+        && dato.tipos.includes(f.field_type)
+        && dato.palabras.some((p) => normalizarTexto(f.label ?? "").includes(p)));
+    if (campo) {
+      usados.add(campo.field_id);
+      fieldIds[dato.clave] = campo.field_id;
+    } else {
+      faltantes.push(dato.nombre);
+    }
+  }
+  const imagenes = fields.filter((f) => f.field_type === "images");
+  const labels: Record<string, string> = {};
+  const slotsSinCampo: string[] = [];
+  for (const [slot, id] of Object.entries(SELLO_EVIDENCIA_FIELD_IDS)) {
+    const campo = imagenes.find((f) => f.field_id === id);
+    if (campo) fieldIds.evidencias[slot] = campo.field_id;
+    else slotsSinCampo.push(slot);
+  }
+  const libres = imagenes.filter((f) => !Object.values(fieldIds.evidencias).includes(f.field_id));
+  slotsSinCampo.forEach((slot, i) => {
+    if (libres[i]) fieldIds.evidencias[slot] = libres[i].field_id;
+    else faltantes.push(`Foto: ${FALLBACK_SELLO_EVIDENCIA_LABELS[slot]}`);
+  });
+  for (const [slot, id] of Object.entries(fieldIds.evidencias)) {
+    const label = imagenes.find((f) => f.field_id === id)?.label;
+    // El front ya antepone "N. " al pintar el slot — se quita el que trae la API.
+    labels[slot] = label ? label.replace(/^\d+\.\s*/, "") : FALLBACK_SELLO_EVIDENCIA_LABELS[slot];
+  }
+  return { fieldIds, faltantes, labels };
 }
 
 function extractMedidasLabels(
@@ -248,20 +396,6 @@ function extractSelloVvttPuntos(
   });
 }
 
-function extractSelloEvidenciaLabels(
-  fields: ApiFormField[],
-  fieldIdsByKey: Record<string, string>,
-  fallback: Record<string, string>,
-): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const [key, fieldId] of Object.entries(fieldIdsByKey)) {
-    const label = fields.find((f) => f.field_id === fieldId)?.label;
-    // El front ya antepone "N. " al pintar el slot — se quita el que trae la API.
-    result[key] = label ? label.replace(/^\d+\.\s*/, "") : fallback[key];
-  }
-  return result;
-}
-
 const FALLBACK_MEDIDAS_LABELS: MedidasLabels = {
   altura: "Altura Interior",
   ancho: "Ancho Interior",
@@ -309,14 +443,39 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
         contenedor?: string;
         sello?: string;
         contenedor_por_subtipo?: Record<string, string>;
-        norma?: "basc" | "ctpat";
+        norma?: NormaInspeccion;
+        norma_por_tipo?: {
+          tractor?: NormaInspeccion;
+          contenedor?: NormaInspeccion;
+          sello?: NormaInspeccion;
+          contenedor_por_subtipo?: Record<string, NormaInspeccion>;
+        };
+        norma_resumen?: NormaInspeccion | "mixta";
+        defaults?: { tractor?: string; contenedor?: string; sello?: string };
+        avisos?: string[];
       } | undefined;
       if (!formas?.tractor || !formas?.contenedor || !formas?.sello) {
         throw new Error("get_formas_inspeccion_transportista no regresó las formas de inspección");
       }
       const tractorFormId = formas.tractor;
       const selloFormId = formas.sello;
-      const norma: "basc" | "ctpat" = formas.norma || "ctpat";
+      const norma: NormaInspeccion = formas.norma || "ctpat";
+      const npt = formas.norma_por_tipo;
+      const normaPorTipo = npt
+        ? {
+            tractor: npt.tractor || "ctpat",
+            caja_seca: npt.contenedor_por_subtipo?.["caja_seca"] || npt.contenedor || "ctpat",
+            refrigerado: npt.contenedor_por_subtipo?.["refrigerado"] || npt.contenedor || "ctpat",
+            sello: npt.sello || "ctpat",
+          }
+        : null;
+      // Con un back anterior (sin norma_resumen) se usa el indicador de siempre.
+      const normaResumen = formas.norma_resumen || norma;
+      // La forma default guarda las fotos generales en su grupo "Fotos y
+      // Documentos" (lo escribe el back). Sin `defaults` (back anterior) se
+      // muestra la evidencia general como siempre.
+      const esDefault = (tipo: "tractor" | "contenedor" | "sello", formId: string) =>
+        formas.defaults ? formas.defaults[tipo] === formId : true;
       // Catch-all: fila de contenedor sin subtipo especificado, o la default de
       // la cuenta si no hay nada configurado para esta ubicación.
       const contenedorFormIdPorSubtipo: Record<string, string> = {
@@ -343,50 +502,64 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
       const resolverContenedor = (formId: string): ContenedorFormResuelta => {
         const fields = fieldsOf(formId);
         if (fields.some((f) => f.field_type === "radio")) {
+          const puntos = extractPuntos(fields);
+          const usados = camposDePuntos(puntos);
+          const evidenciaGeneralFieldId = extractCampoGeneral(fields, ["images"], usados);
           return {
             formId,
             modo: "puntos",
-            puntos: extractPuntos(fields),
-            comentarioGeneralFieldId: extractPrimerCampoDeTipo(fields, ["text", "textarea"]),
-            evidenciaGeneralFieldId: extractPrimerCampoDeTipo(fields, ["images"]),
+            puntos,
+            comentarioGeneralFieldId: extractCampoGeneral(fields, ["text", "textarea"], usados),
+            evidenciaGeneralFieldId,
+            admiteEvidenciaGeneral: esDefault("contenedor", formId) || !!evidenciaGeneralFieldId,
           };
         }
         // Se excluyen los 3 field_id de medidas — también son field_type "text"
         // y no deben confundirse con un campo de comentario general.
-        const fieldsSinMedidas = fields.filter(
-          (f) => !Object.values(CONTENEDOR_MEDIDA_FIELD_IDS).includes(f.field_id),
-        );
+        const medidas = new Set(Object.values(CONTENEDOR_MEDIDA_FIELD_IDS));
+        const filas = extractFilas(fields);
+        const evidenciaGeneralFieldId = extractCampoGeneral(fields, ["images"], new Set());
         return {
           formId,
           modo: "filas",
-          filas: extractFilas(fields),
+          filas,
+          columnas: extractColumnas(filas),
           medidasLabelsContenedor: extractMedidasLabels(fields, CONTENEDOR_MEDIDA_FIELD_IDS, FALLBACK_MEDIDAS_LABELS),
-          comentarioGeneralFieldId: extractPrimerCampoDeTipo(fieldsSinMedidas, ["text", "textarea"]),
-          evidenciaGeneralFieldId: extractPrimerCampoDeTipo(fields, ["images"]),
+          comentarioGeneralFieldId: extractCampoGeneral(fields, ["text", "textarea"], medidas),
+          evidenciaGeneralFieldId,
+          admiteEvidenciaGeneral: esDefault("contenedor", formId) || !!evidenciaGeneralFieldId,
         };
       };
 
+      const puntosTractor = extractPuntos(fieldsOf(tractorFormId));
+      const usadosTractor = camposDePuntos(puntosTractor);
+      const tractorEvidenciaFieldId = extractCampoGeneral(fieldsOf(tractorFormId), ["images"], usadosTractor);
+      const sello = resolverSello(fieldsOf(selloFormId));
+
       return {
-        puntosTractor: extractPuntos(fieldsOf(tractorFormId)),
+        puntosTractor,
         norma,
+        normaResumen,
+        normaPorTipo,
+        avisos: formas.avisos ?? [],
+        selloFormId,
+        selloFieldIds: sello.fieldIds,
+        selloFaltantes: sello.faltantes,
         selloClasificaciones: extractSelloClasificaciones(
           fieldsOf(selloFormId),
-          SELLO_ISO_FIELD_ID,
+          sello.fieldIds.tipo_de_sello_clasificacion_iso_17712 ?? SELLO_ISO_FIELD_ID,
           FALLBACK_SELLO_CLASIFICACIONES,
         ),
         selloVvttPuntos: extractSelloVvttPuntos(
           fieldsOf(selloFormId),
-          SELLO_VVTT_FIELD_ID,
+          sello.fieldIds.matriz_vttt_marca_cada_accion_verificada ?? SELLO_VVTT_FIELD_ID,
           FALLBACK_SELLO_VVTT_PUNTOS,
         ),
-        selloEvidenciaLabels: extractSelloEvidenciaLabels(
-          fieldsOf(selloFormId),
-          SELLO_EVIDENCIA_FIELD_IDS,
-          FALLBACK_SELLO_EVIDENCIA_LABELS,
-        ),
+        selloEvidenciaLabels: sello.labels,
         tractorFormId,
-        tractorComentarioFieldId: extractPrimerCampoDeTipo(fieldsOf(tractorFormId), ["text", "textarea"]),
-        tractorEvidenciaFieldId: extractPrimerCampoDeTipo(fieldsOf(tractorFormId), ["images"]),
+        tractorComentarioFieldId: extractCampoGeneral(fieldsOf(tractorFormId), ["text", "textarea"], usadosTractor),
+        tractorEvidenciaFieldId,
+        tractorAdmiteEvidenciaGeneral: esDefault("tractor", tractorFormId) || !!tractorEvidenciaFieldId,
         contenedorPorSubtipo: {
           caja_seca: resolverContenedor(contenedorFormIdPorSubtipo.caja_seca),
           refrigerado: resolverContenedor(contenedorFormIdPorSubtipo.refrigerado),
