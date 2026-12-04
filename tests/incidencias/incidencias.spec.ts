@@ -74,4 +74,17 @@ test.describe("incidencias", () => {
       comentario_incidencia: "Persona rondando la caseta QA",
     });
   });
+
+  // TF-139
+  test("si sanic falla al crear no avisa que se creó", async ({ page, back }) => {
+    back.simular(CREAR, ERROR_SANIC);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Se revisa en cuanto sale el aviso (los avisos se borran solos a los segundos).
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code: con { error } dice que se creó y cierra.
+    expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
+  });
 });
