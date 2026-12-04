@@ -103,4 +103,24 @@ test.describe("incidencias", () => {
     await expect(modal.getByText("Revisión QA de la mañana")).toHaveCount(0);
     await expect(modal.getByText("Revisión QA de la tarde")).toBeVisible();
   });
+
+  // TF-141
+  test("el total de depósitos suma las cantidades", async ({ page, back }) => {
+    const modal = await llenarAlta(page, back, "Depósitos y retiros de valores");
+
+    for (const [origen, cantidad] of [["Caja QA 1", "100"], ["Caja QA 2", "200"]]) {
+      // El "Agregar" de depósitos es un div (los de personas y acciones son botones).
+      await modal.locator("div.cursor-pointer").filter({ hasText: /^Agregar\s*$/ }).click();
+      const deposito = page.getByRole("dialog", { name: "Depositos" });
+      await deposito.getByRole("combobox").click();
+      await page.getByRole("option", { name: "Efectivo", exact: true }).click();
+      await deposito.getByPlaceholder("Origen...").fill(origen);
+      await deposito.getByPlaceholder("Cantidad...").fill(cantidad);
+      await deposito.getByRole("button", { name: "Agregar", exact: true }).click();
+      await expect(deposito).toBeHidden();
+    }
+
+    // Hoy la cantidad es texto y se concatena: "0100200" → $100,200.00.
+    await expect(modal.getByText("$300.00")).toBeVisible();
+  });
 });
