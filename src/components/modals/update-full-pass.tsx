@@ -189,7 +189,8 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 	const [areasList, setAreasList] = useState<Areas[]>(areasFormateadas);
 	const [isActiveFechaFija, setIsActiveFechaFija] = useState(dataPass.tipo_visita_pase === "fecha_fija");
 	const [isActiveRangoFecha, setIsActiveRangoFecha] = useState(dataPass.tipo_visita_pase === "rango_de_fechas");
-	const [isActivelimitarDias, setIsActiveLimitarDias] = useState(dataPass.config_limitar_acceso > 0);
+	// Default "Limitar accesos"; solo un pase guardado con 0 abre en "Accesos ilimitados".
+	const [isActivelimitarDias, setIsActiveLimitarDias] = useState(String(dataPass.config_limitar_acceso ?? "") !== "0");
 	const [isActiveCualquierDia, setIsActiveCualquierDia] = useState(dataPass.config_dia_de_acceso !== "limitar_días_de_acceso");
 	const [isActivelimitarDiasSemana, setIsActiveLimitarDiasSemana] = useState(dataPass.config_dia_de_acceso === "limitar_días_de_acceso");
 	const [isActiveAdvancedOptions, setIsActiveAdvancedOptions] = useState(dataPass.areas?.length > 0);
@@ -524,7 +525,8 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 			tipo_visita_pase: tipoVisita || "",
 			config_dia_de_acceso: config_dia_de_acceso === "limitar_días_de_acceso" ? config_dia_de_acceso : "cualquier_día",
 			config_dias_acceso: config_dias_acceso,
-			config_limitar_acceso: Number(data.config_limitar_acceso) || 1,
+			// Rango con "Accesos ilimitados" = 0 (el back no limita entradas).
+			config_limitar_acceso: tipoVisita === "rango_de_fechas" && !isActivelimitarDias ? 0 : Number(data.config_limitar_acceso) || 1,
 			areas: areasAEnviar,
 			comentarios: comentariosList,
 			enviar_pre_sms: { from: "enviar_pre_sms", mensaje: "prueba", numero: dataPass.telefono },
@@ -983,7 +985,18 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 													className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 border ${isActivelimitarDias ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-200" : "bg-white text-blue-600 border-blue-200 hover:border-blue-400 hover:bg-blue-50"}`}>
 													Limitar accesos
 												</Button>
+												<Button
+													type="button"
+													onClick={() => setIsActiveLimitarDias(!isActivelimitarDias)}
+													className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 border ${!isActivelimitarDias ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-200" : "bg-white text-blue-600 border-blue-200 hover:border-blue-400 hover:bg-blue-50"}`}>
+													Accesos ilimitados
+												</Button>
 											</div>
+											{!isActivelimitarDias && (
+												<p className="text-xs text-gray-400">
+													El visitante podrá entrar las veces que necesite mientras el pase esté vigente.
+												</p>
+											)}
 											{isActivelimitarDias && (
 												<div className="w-1/3">
 													<FormField

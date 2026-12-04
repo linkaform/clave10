@@ -52,6 +52,8 @@ export type Access_pass={
     config_dia_de_acceso: string,
     config_dias_acceso?: string[],
     config_limitar_acceso: number,
+    /** Solo al crear: el back guarda config_limitar_acceso en 0 (sin límite). */
+    accesos_ilimitados?: boolean,
     areas?: Areas[],
     comentarios?: Comentarios[],
     enviar_pre_sms:enviar_pre_sms,

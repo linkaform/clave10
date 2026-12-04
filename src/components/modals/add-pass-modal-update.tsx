@@ -240,10 +240,10 @@ export const EntryPassModalUpdate: React.FC<EntryPassModalUpdateProps> = ({
               ))}
             </div>
 
-            {dataPass?.config_limitar_acceso > 0 && (
+            {(dataPass?.config_limitar_acceso > 0 || dataPass?.config_limitar_acceso === 0) && (
               <div className="flex items-center justify-between p-3 bg-blue-50/50 rounded-xl border border-blue-100/50">
                 <p className="text-xs font-bold text-blue-800 uppercase tracking-tight">Límite de accesos</p>
-                <Badge className="bg-blue-600 text-white font-bold">{dataPass?.config_limitar_acceso}</Badge>
+                <Badge className="bg-blue-600 text-white font-bold">{dataPass?.config_limitar_acceso === 0 ? "Ilimitados" : dataPass?.config_limitar_acceso}</Badge>
               </div>
             )}
           </div>
