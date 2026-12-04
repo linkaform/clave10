@@ -121,4 +121,16 @@ test.describe("fallas", () => {
     await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(SEGUIMIENTO)[0]).toMatchObject({ folio: "FAL-QA-1" });
   });
+
+  // TF-147
+  test("recargar después de elegir la pestaña fallas sigue en fallas", async ({ page, back }) => {
+    await abrirFallas(page, back, "incidencias");
+
+    await page.getByRole("tab", { name: "Fallas", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Nueva Falla" })).toBeVisible({ timeout: 45_000 });
+    await page.reload();
+
+    // Hoy el clic deja ?tab=fallas y la página solo reconoce "falla": abre Incidencias.
+    await expect(page.getByRole("button", { name: "Nueva Falla" })).toBeVisible({ timeout: 45_000 });
+  });
 });
