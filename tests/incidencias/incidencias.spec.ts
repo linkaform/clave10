@@ -1,0 +1,77 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * incidencias: /dashboard/incidencias?tab=incidencia. La lista, el catálogo de
+ * tipos y las áreas salen de respuestas guardadas: incidencia INC-QA-1 con dos
+ * seguimientos (guardados en orden inverso a su fecha). La caseta es "Caseta
+ * QA" de "Planta QA" (booth-storage). Los filtros (incidencias y fallas) se
+ * simulan porque el candado los bloquea por nombre. Todas las escrituras se
+ * simulan. incidencias_sdk.py no convierte los errores de Sanic en 400: el
+ * runner responde success:true con { error } en lugar de data.
+ */
+const RUTA = "incidencias";
+const UBICACION = "Planta QA";
+const CASETA = "Caseta QA";
+const CREAR = "incidencias_sdk.py:nueva_incidencia";
+const LISTA = "incidencias_sdk.py:get_incidences";
+const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
+/** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
+const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
+
+/** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
+async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=incidencia`) {
+  back.simularDesde(RUTA, [
+    "incidencias_sdk__get_incidences",
+    "incidencias_sdk__get_incidence_permissions",
+    "incidencias_sdk__catalogo_incidencias_plano",
+    "pase_de_acceso__catalogos_pase_area",
+    "filters__incidencias",
+    "filters__fallas",
+    "fallas__get_search_fields",
+  ]);
+  await page.addInitScript(
+    ({ area, location }) => {
+      localStorage.setItem("booth-storage", JSON.stringify({ state: { area, location, extra_locations: [] }, version: 0 }));
+      localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [location] }, version: 0 }));
+    },
+    { area: CASETA, location: UBICACION },
+  );
+  await abrir(page, ruta);
+}
+
+/** Abre Nueva incidencia y elige el tipo, el área y la descripción. */
+async function llenarAlta(page: Page, back: Back, tipo: string) {
+  await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&action=nueva_incidencia`);
+  const modal = page.getByRole("dialog", { name: "Nueva incidencia" });
+  await modal.getByPlaceholder("Busca el tipo de incidencia").click();
+  await modal.getByRole("button", { name: new RegExp(`^${tipo}`) }).first().click();
+  await modal.getByRole("combobox").filter({ hasText: /Selecciona el .rea/ }).click();
+  await page.getByRole("option", { name: CASETA, exact: true }).click();
+  await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Persona rondando la caseta QA");
+  return modal;
+}
+
+test.describe("incidencias", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-138
+  test("crear incidencia manda el tipo, el área, la gravedad y la descripción", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Leve", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence).toMatchObject({
+      ubicacion_incidencia: UBICACION,
+      area_incidencia: CASETA,
+      incidencia: "Persona sospechosa",
+      categoria: "Seguridad",
+      sub_categoria: "Intrusión",
+      prioridad_incidencia: "Leve",
+      comentario_incidencia: "Persona rondando la caseta QA",
+    });
+  });
+});

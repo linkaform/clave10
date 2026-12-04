@@ -1,0 +1,42 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000d1",
+          "folio": "INC-QA-1",
+          "estatus": "Abierto",
+          "prioridad_incidencia": "Moderada",
+          "ubicacion_incidencia": "Planta QA",
+          "area_incidencia": "Caseta QA",
+          "categoria": "Seguridad",
+          "sub_categoria": "Intrusión",
+          "incidencia": "Persona sospechosa",
+          "comentario_incidencia": "Persona rondando la caseta QA",
+          "reporta_incidencia": "Guardia QA",
+          "fecha_hora_incidencia": "2026-12-01 09:00:00",
+          "tags": [],
+          "evidencia_incidencia": [],
+          "documento_incidencia": [],
+          "notificacion_incidencia": "no",
+          "tiempo_transcurrido_cierre": "",
+          "personas_involucradas_incidencia": [],
+          "acciones_tomadas_incidencia": [],
+          "acciones_correctivas_incidencia": [],
+          "afectacion_patrimonial_incidencia": [],
+          "seguimientos_incidencia": [
+            { "accion_correctiva_incidencia": "Revisión QA de la tarde", "incidencia_personas_involucradas": "Guardia QA", "fecha_inicio_seg": "2026-12-02 16:00:00", "tiempo_transcurrido": "", "incidencia_documento_solucion": [], "incidencia_evidencia_solucion": [], "registrado_por": "Guardia QA" },
+            { "accion_correctiva_incidencia": "Revisión QA de la mañana", "incidencia_personas_involucradas": "Guardia QA", "fecha_inicio_seg": "2026-12-01 10:00:00", "tiempo_transcurrido": "", "incidencia_documento_solucion": [], "incidencia_evidencia_solucion": [], "registrado_por": "Guardia QA" }
+          ],
+          "datos_deposito_incidencia": [],
+          "total_deposito_incidencia": 0
+        }
+      ],
+      "total_records": 1,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 1
+    }
+  }
+}
