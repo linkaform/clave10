@@ -44,7 +44,8 @@ async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla
 async function llenarAlta(page: Page, back: Back) {
   await abrirFallas(page, back, "incidencias?tab=falla&action=nueva_falla");
   const modal = page.getByRole("dialog", { name: "Crear falla" });
-  await modal.getByText("Reporta", { exact: true }).click();
+  // react-select: el input tapa el placeholder, el clic va al control.
+  await modal.locator("div[class*='-control']").filter({ has: page.getByText("Reporta", { exact: true }) }).click();
   await page.getByRole("option", { name: "Guardia QA", exact: true }).click();
   await modal.getByPlaceholder("Texto").fill("Lámpara fundida en la caseta QA");
   return modal;
