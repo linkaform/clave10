@@ -87,4 +87,20 @@ test.describe("incidencias", () => {
     // Hoy solo revisa success y data.status_code: con { error } dice que se creó y cierra.
     expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
   });
+
+  // TF-140
+  test("borrar un seguimiento en el modal borra el que se eligió", async ({ page, back }) => {
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click();
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("tab", { name: /Seguimiento/ }).click();
+    // La tabla va por fecha: primero el de la mañana (guardado en segundo lugar).
+    const fila = modal.getByRole("row").filter({ hasText: "Revisión QA de la mañana" });
+    await fila.getByTitle("Borrar").click();
+
+    // Hoy borra por el índice de la lista sin ordenar: se va el de la tarde.
+    await expect(modal.getByText("Revisión QA de la mañana")).toHaveCount(0);
+    await expect(modal.getByText("Revisión QA de la tarde")).toBeVisible();
+  });
 });
