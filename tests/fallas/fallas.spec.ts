@@ -84,4 +84,21 @@ test.describe("fallas", () => {
     await expect(modal).toBeVisible();
     await expect(modal.getByPlaceholder("Texto")).toHaveValue("Lámpara fundida en la caseta QA");
   });
+
+  // TF-145
+  test("si la lista no carga avisa el error", async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_failures") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo consultar las fallas QA."] } } }),
+      });
+    });
+    await abrirFallas(page, back);
+
+    // Hoy la lista sale vacía ("No se encontraron registros") sin ningún aviso.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText(/No se pudo consultar las fallas QA/);
+  });
 });
