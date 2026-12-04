@@ -70,4 +70,18 @@ test.describe("fallas", () => {
     });
     expect(data_failure.falla_fecha_hora).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
+
+  // TF-144
+  test("si linkaform rechaza la falla el modal se queda abierto con lo capturado", async ({ page, back }) => {
+    // Así regresa post_forms_answers cuando LinkaForm rechaza el registro.
+    back.simular(CREAR, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } });
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde lo capturado.
+    await expect(modal).toBeVisible();
+    await expect(modal.getByPlaceholder("Texto")).toHaveValue("Lámpara fundida en la caseta QA");
+  });
 });
