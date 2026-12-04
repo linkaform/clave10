@@ -85,7 +85,7 @@ test.describe("accesos · nueva visita", () => {
   });
 
   // TF-152
-  test("sin vigencia hasta, después de las 18:00 el pase vence hoy en la zona del usuario", async ({ page, back }) => {
+  test("sin vigencia hasta, después de las 18:00 el pase vence hoy en la zona del usuario", { tag: "@bug-1766" }, async ({ page, back }) => {
     const { instante, fecha } = ultimas19EnMonterrey();
     await page.clock.setFixedTime(instante);
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000c2" } } } });
