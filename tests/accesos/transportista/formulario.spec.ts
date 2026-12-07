@@ -165,6 +165,8 @@ test.describe("accesos/transportista · formulario", () => {
     });
 
     await page.getByRole("button", { name: "Realizar inspección de sello" }).click();
+    // El modal abre en el remolque principal, que ya tiene su sello y no ofrece el lápiz.
+    await page.getByRole("button", { name: "Remolque #2" }).click();
     await page.getByRole("button", { name: "Editar sello esperado" }).click();
     await page.getByLabel("Nuevo sello esperado").fill("SELLO-QA-9");
     await page.getByRole("button", { name: "Guardar sello esperado" }).click();
@@ -194,8 +196,8 @@ test.describe("accesos/transportista · formulario", () => {
     // Que el aviso que se espera no sea uno que ya estaba antes de subir la foto.
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
     const selector = page.waitForEvent("filechooser");
-    // Primer espacio de foto del remolque: el botón no tiene nombre, solo el ícono de cámara.
-    await page.getByRole("dialog").locator("button:has(svg.lucide-camera)").first().click();
+    // El botón del espacio de foto no tiene nombre: se busca junto a su título.
+    await page.getByText("1. Foto del sello", { exact: true }).locator("xpath=..").getByRole("button").click();
     // PNG de 1x1.
     await (await selector).setFiles({
       name: "sello-qa.png",
