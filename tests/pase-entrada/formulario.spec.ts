@@ -126,8 +126,9 @@ test.describe("pase-entrada · formulario", () => {
     await page.getByRole("button", { name: "Crear pase" }).click();
     await expect(page.getByText("El pase de entrada se ha generado correctamente.")).toBeVisible();
 
-    // La X del pase generado (va encima de la confirmación).
-    await page.getByRole("button", { name: "Close" }).last().click();
+    // La X del pase generado: tiene las mismas clases que la X de la confirmación,
+    // así que se busca dentro de la tarjeta del pase generado.
+    await page.locator("div.rounded-2xl.z-10 > button", { hasText: "Close" }).click();
     // Hoy la confirmación sigue abierta con "Crear pase" activo.
     const crear = page.getByRole("button", { name: "Crear pase" });
     if (await crear.isVisible()) await crear.click();
