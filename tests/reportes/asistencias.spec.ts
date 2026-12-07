@@ -111,10 +111,10 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByText("Empleado QA 1", { exact: true })).toBeVisible({ timeout: 45_000 });
     const buscador = page.getByPlaceholder("Buscar empleado, departamento, jornada...");
     await buscador.fill("Empleado QA 30");
-    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja se limpia.
+    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja pierde el placeholder.
     await expect(async () => {
-      await buscador.press("Enter");
-      await expect(buscador).toHaveValue("", { timeout: 1_000 });
+      if (await buscador.count()) await buscador.press("Enter");
+      await expect(buscador).toHaveCount(0, { timeout: 1_000 });
     }).toPass({ timeout: 10_000 });
 
     // Hoy el texto solo filtra los 25 registros de la página actual: "No se encontraron registros".
