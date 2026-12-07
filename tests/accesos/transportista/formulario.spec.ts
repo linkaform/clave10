@@ -183,7 +183,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-163
-  test("si falla la subida de la evidencia del sello lo avisa", async ({ page, back }) => {
+  test("si falla la subida de la evidencia del sello lo avisa", { tag: "@bug-1780" }, async ({ page, back }) => {
     await page.route("**/cloud_upload/**", (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo subir QA" }) }),
     );
