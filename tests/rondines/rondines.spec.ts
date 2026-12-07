@@ -50,7 +50,7 @@ const selector = (page: Page, texto: string) =>
 test.describe("rondines", () => {
   test.describe.configure({ timeout: 90_000 });
 
-  // TF-152
+  // TF-157
   test("programar un recorrido semanal manda el día de la semana de la fecha", { tag: "@bug-1767" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
     await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
