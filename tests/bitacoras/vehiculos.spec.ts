@@ -104,4 +104,18 @@ test.describe("bitacoras · vehículos", () => {
     await expect(page.getByText(DOS, { exact: true })).toBeHidden();
   });
 
+  // TF-156
+  test("regresar gafete desde Vehículos manda el id del registro", async ({ page, back }) => {
+    const GAFETE = "script_turnos.py:assing_gafete";
+    back.simular(GAFETE, { success: true, response: { data: { status_code: 202, json: {} } } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Regresar gafete").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(GAFETE);
+    // La fila del vehículo se arma con el id "<registro>-v-<n>", que no existe en el back.
+    expect(body.id_bitacora).toBe("000000000000000000000001");
+  });
 });
