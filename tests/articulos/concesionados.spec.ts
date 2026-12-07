@@ -121,4 +121,24 @@ test.describe("articulos · concesionados", () => {
     // Hoy se manda el estado `date`, que solo se fija al abrir el modal: va la fecha de hoy.
     expect(back.llamadas(CREAR)[0].data_article.fecha_concesion.substring(8, 10)).toBe("15");
   });
+
+  // TF-178
+  test("si el alta de la concesión falla el modal se queda abierto", async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "new_article") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["La fecha límite de devolución no es válida."] } } }),
+      });
+    });
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
+    await page.waitForTimeout(1_000);
+    // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde lo capturado.
+    expect(await modal.count()).toBe(1);
+  });
 });
