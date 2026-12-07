@@ -195,7 +195,7 @@ test.describe("bitacoras · formulario", () => {
   });
 
   // TF-153
-  test("si la lista no carga avisa el error", async ({ page }) => {
+  test("si la lista no carga avisa el error", { tag: "@bug-1777" }, async ({ page }) => {
     // Así contesta el runner cuando list_bitacora2 lanza LKFException.
     await page.route("**/scripts/run/", async (route) => {
       if (route.request().postDataJSON()?.option !== "list_bitacora2") return route.fallback();
