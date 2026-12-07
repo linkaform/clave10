@@ -68,7 +68,7 @@ test.describe("reportes/asistencias", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-164
-  test("si el reporte no carga avisa el error", async ({ page, back }) => {
+  test("si el reporte no carga avisa el error", { tag: "@bug-1782" }, async ({ page, back }) => {
     await fallarCon(page, "get_report");
     await abrirReporte(page, back);
 
@@ -77,7 +77,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-165
-  test("si la plantilla del tablero no carga avisa el error", async ({ page, back }) => {
+  test("si la plantilla del tablero no carga avisa el error", { tag: "@bug-1783" }, async ({ page, back }) => {
     await fallarCon(page, "get_plantilla");
     await abrirReporte(page, back);
 
@@ -89,7 +89,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-166
-  test("la búsqueda de la galería encuentra a alguien de otra página", async ({ page, back }) => {
+  test("la búsqueda de la galería encuentra a alguien de otra página", { tag: "@bug-1784" }, async ({ page, back }) => {
     const registros = Array.from({ length: 25 }, (_, i) => ({
       _id: `0000000000000000000002${String(i).padStart(2, "0")}`,
       folio: `ASI-QA-${i + 1}`,
@@ -122,7 +122,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-167
-  test("en la galería por ubicaciones el filtro de caseta tiene opciones", async ({ page, back }) => {
+  test("en la galería por ubicaciones el filtro de caseta tiene opciones", { tag: "@bug-1785" }, async ({ page, back }) => {
     back.simular(GALERIA, { success: true, response: { data: { records: [], total_records: 0, total_pages: 1, actual_page: 1, records_on_page: 0 } } });
     await abrirReporte(page, back);
 
@@ -136,7 +136,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-168
-  test("filtrar después de seleccionar actualiza la barra de selección", async ({ page, back }) => {
+  test("filtrar después de seleccionar actualiza la barra de selección", { tag: "@bug-1786" }, async ({ page, back }) => {
     await abrirReporte(page, back, [
       empleado(1, "Ana QA", "Ventas QA"),
       empleado(2, "Beto QA", "Operación QA"),
