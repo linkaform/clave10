@@ -121,4 +121,23 @@ test.describe("articulos · paqueteria", () => {
       .poll(async () => back.llamadas(ACTUALIZAR).length + (await page.getByText(/fecha/i).filter({ hasText: /requerid|obligatori|selecciona/i }).count()), { timeout: 10_000 })
       .toBeGreaterThan(0);
   });
+
+  // TF-173
+  test("si falla la entrega el modal se queda abierto con quien recibe", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, RECHAZADO);
+    const modal = await abrirEntrega(page, back);
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    await page.getByRole("gridcell", { name: "7", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+    await modal.getByRole("button", { name: "Entregar artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({
+      folio: "PAQ-QA-1",
+      data_paquete_actualizar: { estatus_paqueteria: ["entregado"], entregado_a_paqueteria: "Recibe QA" },
+    });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError cierra el modal y borra lo capturado.
+    await expect(modal.getByPlaceholder("Nombre de quien recibe...")).toHaveValue("Recibe QA");
+  });
 });
