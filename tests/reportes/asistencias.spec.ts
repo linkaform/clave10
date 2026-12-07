@@ -87,4 +87,31 @@ test.describe("reportes/asistencias", () => {
     // Hoy el 400 llega como plantilla vacía: "No hay plantilla configurada…".
     await expect(page.getByText("Error al cargar la plantilla")).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-164
+  test("la búsqueda de la galería encuentra a alguien de otra página", async ({ page, back }) => {
+    const registros = Array.from({ length: 25 }, (_, i) => ({
+      _id: `0000000000000000000002${String(i).padStart(2, "0")}`,
+      folio: `ASI-QA-${i + 1}`,
+      attendance_user_id: i + 1,
+      attendance_name: `Empleado QA ${i + 1}`,
+      attendance_location: "Planta QA",
+      attendance_area: "Caseta QA",
+      attendance_status: "presente",
+      attendance_start_time: `${HOY} 08:00:00`,
+      attendance_start_pic: [],
+      attendance_end_pic: [],
+    }));
+    // Página 1 de 3: "Empleado QA 30" está en la página 2.
+    back.simular(GALERIA, { success: true, response: { data: { records: registros, total_records: 60, total_pages: 3, actual_page: 1, records_on_page: 25 } } });
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de galería" }).click();
+    await expect(page.getByText("Empleado QA 1", { exact: true })).toBeVisible({ timeout: 45_000 });
+    await page.getByPlaceholder("Buscar empleado, departamento, jornada...").fill("Empleado QA 30");
+    await page.keyboard.press("Enter");
+
+    // Hoy el texto solo filtra los 25 registros de la página actual: "No se encontraron registros".
+    await expect(page.getByText("Empleado QA 30", { exact: true }).last()).toBeVisible({ timeout: 10_000 });
+  });
 });
