@@ -194,7 +194,7 @@ test.describe("bitacoras · formulario", () => {
     expect(siguiente.limit).toBe(100);
   });
 
-  // TF-153
+  // TF-158
   test("si la lista no carga avisa el error", { tag: "@bug-1777" }, async ({ page }) => {
     // Así contesta el runner cuando list_bitacora2 lanza LKFException.
     await page.route("**/scripts/run/", async (route) => {
@@ -212,7 +212,7 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/No se pudo consultar la bit/);
   });
 
-  // TF-154
+  // TF-159
   test("recibir gafete cierra el modal al guardar", { tag: "@bug-1776" }, async ({ page, back }) => {
     back.simular(GAFETE, OK);
 
