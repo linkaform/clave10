@@ -150,7 +150,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-162
-  test("editar el sello esperado conserva la inspección de materiales", async ({ page, back }) => {
+  test("editar el sello esperado conserva la inspección de materiales", { tag: "@bug-1781" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
     await abrirVisita(page, back, (visita) => {
       visita.remolques = [remolque(1), remolque(2)];
