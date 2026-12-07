@@ -93,4 +93,24 @@ test.describe("pases · editar", () => {
     // El front manda la foto del vehículo; conservarla le toca al back.
     expect(body.access_pass.grupo_vehiculos[0]).toMatchObject({ placas: "QA-123", foto_vehiculo: foto });
   });
+  // TF-175
+  test("si el back rechaza la edición del pase muestra su mensaje", async ({ page, back }) => {
+    const motivo = "No se pudo actualizar el pase QA.";
+    await editarPase(page, back);
+    // Así contesta el runner cuando update_full_pass lanza LKFException.
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "update_full_pass") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [motivo] } } }),
+      });
+    });
+
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await page.getByRole("button", { name: "Editar pase", exact: true }).click();
+
+    // Hoy el aviso dice "Cannot read properties of undefined (reading 'status_code')".
+    await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
+  });
 });
