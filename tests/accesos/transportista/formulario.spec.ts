@@ -180,4 +180,29 @@ test.describe("accesos/transportista · formulario", () => {
     });
   });
 
+  // TF-163
+  test("si falla la subida de la evidencia del sello lo avisa", async ({ page, back }) => {
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo subir QA" }) }),
+    );
+    await abrirVisita(page, back, (visita) => {
+      visita.remolques = [remolque(1), remolque(2)];
+    });
+
+    await page.getByRole("button", { name: "Realizar inspección de sello" }).click();
+    await page.getByRole("button", { name: "Siguiente · Remolque #2" }).click();
+    // Que el aviso que se espera no sea uno que ya estaba antes de subir la foto.
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
+    const selector = page.waitForEvent("filechooser");
+    // Primer espacio de foto del remolque: el botón no tiene nombre, solo el ícono de cámara.
+    await page.getByRole("dialog").locator("button:has(svg.lucide-camera)").first().click();
+    // PNG de 1x1.
+    await (await selector).setFiles({
+      name: "sello-qa.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+    });
+
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+  });
 });
