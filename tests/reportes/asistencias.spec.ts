@@ -67,7 +67,7 @@ async function fallarCon(page: Page, option: string) {
 test.describe("reportes/asistencias", () => {
   test.describe.configure({ timeout: 90_000 });
 
-  // TF-162
+  // TF-164
   test("si el reporte no carga avisa el error", async ({ page, back }) => {
     await fallarCon(page, "get_report");
     await abrirReporte(page, back);
@@ -76,7 +76,7 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByText("Error al cargar los datos")).toBeVisible({ timeout: 45_000 });
   });
 
-  // TF-163
+  // TF-165
   test("si la plantilla del tablero no carga avisa el error", async ({ page, back }) => {
     await fallarCon(page, "get_plantilla");
     await abrirReporte(page, back);
@@ -88,7 +88,7 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByText("Error al cargar la plantilla")).toBeVisible({ timeout: 45_000 });
   });
 
-  // TF-164
+  // TF-166
   test("la búsqueda de la galería encuentra a alguien de otra página", async ({ page, back }) => {
     const registros = Array.from({ length: 25 }, (_, i) => ({
       _id: `0000000000000000000002${String(i).padStart(2, "0")}`,
@@ -121,7 +121,7 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByText("Empleado QA 30", { exact: true }).last()).toBeVisible({ timeout: 10_000 });
   });
 
-  // TF-165
+  // TF-167
   test("en la galería por ubicaciones el filtro de caseta tiene opciones", async ({ page, back }) => {
     back.simular(GALERIA, { success: true, response: { data: { records: [], total_records: 0, total_pages: 1, actual_page: 1, records_on_page: 0 } } });
     await abrirReporte(page, back);
@@ -135,7 +135,7 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByRole("option", { name: /Caseta QA/ })).toBeVisible({ timeout: 10_000 });
   });
 
-  // TF-166
+  // TF-168
   test("filtrar después de seleccionar actualiza la barra de selección", async ({ page, back }) => {
     await abrirReporte(page, back, [
       empleado(1, "Ana QA", "Ventas QA"),
