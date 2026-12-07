@@ -114,4 +114,18 @@ test.describe("reportes/asistencias", () => {
     // Hoy el texto solo filtra los 25 registros de la página actual: "No se encontraron registros".
     await expect(page.getByText("Empleado QA 30", { exact: true }).last()).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-165
+  test("en la galería por ubicaciones el filtro de caseta tiene opciones", async ({ page, back }) => {
+    back.simular(GALERIA, { success: true, response: { data: { records: [], total_records: 0, total_pages: 1, actual_page: 1, records_on_page: 0 } } });
+    await abrirReporte(page, back);
+
+    // Primero la galería y después Ubicaciones: así el reporte por ubicaciones nunca se pidió.
+    await page.getByRole("tab", { name: "Vista de galería" }).click();
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+    await page.getByPlaceholder("Buscar caseta").click();
+
+    // Hoy get_report no se pide en Galería · Ubicaciones y el combo sale vacío.
+    await expect(page.getByRole("option", { name: /Caseta QA/ })).toBeVisible({ timeout: 10_000 });
+  });
 });
