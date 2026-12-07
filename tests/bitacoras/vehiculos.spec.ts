@@ -95,7 +95,7 @@ test.describe("bitacoras · vehículos", () => {
   });
 
   // TF-160
-  test("recargar después de elegir la pestaña Vehículos sigue en Vehículos", async ({ page }) => {
+  test("recargar después de elegir la pestaña Vehículos sigue en Vehículos", { tag: "@bug-1779" }, async ({ page }) => {
     await expect(tarjeta(page, UNO)).toBeVisible();
     await page.reload();
 
@@ -105,7 +105,7 @@ test.describe("bitacoras · vehículos", () => {
   });
 
   // TF-161
-  test("regresar gafete desde Vehículos manda el id del registro", async ({ page, back }) => {
+  test("regresar gafete desde Vehículos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
     const GAFETE = "script_turnos.py:assing_gafete";
     back.simular(GAFETE, { success: true, response: { data: { status_code: 202, json: {} } } });
 
