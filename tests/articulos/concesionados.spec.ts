@@ -104,4 +104,21 @@ test.describe("articulos · concesionados", () => {
     expect(data_article.caseta_concesion).toBe(data_article.area_concesion);
     expect(data_article.fecha_concesion).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
+
+  // TF-177
+  test("la fecha elegida en la concesión es la que se manda", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    // El selector de fecha ya trae la de hoy: se elige el día 15 del mes.
+    const fecha = modal.locator("div").filter({ has: page.getByText("Fecha y hora de la concesión", { exact: false }) }).getByRole("button").first();
+    await fecha.click();
+    await page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first().click();
+    await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy se manda el estado `date`, que solo se fija al abrir el modal: va la fecha de hoy.
+    expect(back.llamadas(CREAR)[0].data_article.fecha_concesion.substring(8, 10)).toBe("15");
+  });
 });
