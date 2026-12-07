@@ -136,4 +136,32 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(material.documentos).toHaveLength(1);
     expect(material.documentos[0]).toMatchObject({ tipo: "Factura", no_doc: "FAC-QA-1" });
   });
+  // TF-181
+  test("si falla la subida de un documento no deja enviar el pase sin él", async ({ page, back }) => {
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo subir QA" }) }),
+    );
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByPlaceholder("Buscar tipo...").fill("Factura");
+    await page.getByRole("button", { name: "Factura", exact: true }).click();
+    await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
+    await page.locator("label", { hasText: "Seleccionar archivo" }).locator('input[type="file"]').first().setInputFiles({
+      name: "factura-qa.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 QA"),
+    });
+    await expect(page.getByText("Subiendo...")).toBeHidden({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    const confirmar = page.getByRole("button", { name: "Confirmar y enviar" });
+    if (await confirmar.isVisible()) await confirmar.click();
+    await page.waitForTimeout(2_000);
+
+    // Hoy el pase sale con la factura sin archivo, sin decir que la subida falló.
+    for (const { payload } of back.llamadas(CREAR)) {
+      for (const doc of payload.material.documentos) expect(doc.file_url).toBeTruthy();
+    }
+  });
+
 });
