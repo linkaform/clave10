@@ -108,4 +108,17 @@ test.describe("articulos · paqueteria", () => {
     // Hoy el modal se cierra al terminar la llamada aunque falle y se pierden la foto y los datos.
     expect(await modal.count()).toBe(1);
   });
+
+  // TF-172
+  test("entregar sin elegir fecha avisa o manda una fecha", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, CREADO);
+    const modal = await abrirEntrega(page, back);
+
+    await modal.getByRole("button", { name: "Entregar artículo" }).click();
+
+    // Hoy la fecha empieza vacía y format(new Date("")) truena: no hay aviso ni llamada.
+    await expect
+      .poll(async () => back.llamadas(ACTUALIZAR).length + (await page.getByText(/fecha/i).filter({ hasText: /requerid|obligatori|selecciona/i }).count()), { timeout: 10_000 })
+      .toBeGreaterThan(0);
+  });
 });
