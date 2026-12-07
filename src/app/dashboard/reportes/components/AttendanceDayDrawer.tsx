@@ -30,7 +30,8 @@ const fechaCorta = (fecha: string) => {
 const firstPhoto = (value?: Photo[] | Photo | string) =>
   typeof value === "string" ? value || undefined : (Array.isArray(value) ? value[0] : value)?.file_url;
 
-const SIN_FOTOS = ["falta", "vacaciones", "incapacidad", "permiso", "por_llegar", "sin_registro"];
+// "falta" no va aquí: una falta por retardo sí tiene entrada (y fotos); sin entrada, hasRecord ya las oculta
+const SIN_FOTOS = ["vacaciones", "incapacidad", "permiso", "por_llegar", "sin_registro"];
 
 // Panel lateral con el detalle de un empleado en un día
 export const AttendanceDayDrawer: React.FC<AttendanceDayDrawerProps> = ({ selection, onClose, onViewMonth }) => {
@@ -69,7 +70,7 @@ export const AttendanceDayDrawer: React.FC<AttendanceDayDrawerProps> = ({ select
   const registroTxt =
     status === "dia_libre" && !hasRecord ? "Día no laboral"
     : status === "asueto" ? day?.asueto || "Asueto"
-    : status === "falta" ? "Sin registro"
+    : status === "falta" ? (hasRecord ? `Falta por retardo${registro ? ` · ${registro}` : ""}` : "Sin registro")
     : status === "por_llegar" ? (employee.jornada?.hora_entrada ? `Entrada a las ${hora(employee.jornada.hora_entrada)}` : undefined)
     : ["vacaciones", "incapacidad", "permiso", "home_office", "trabajo_fuera"].includes(status ?? "") ? "Justificado"
     : status === "dia_libre" ? `Trabajó en día de descanso${registro ? ` · ${registro}` : ""}`
