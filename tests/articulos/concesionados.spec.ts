@@ -149,4 +149,32 @@ test.describe("articulos · concesionados", () => {
     // A: 5 de 5 devueltos (pendiente 0) · B: 3 pendientes. Hoy A cuenta sus 5: dice 8.
     await expect(devolucion.getByText("Pendientes:").locator("xpath=following-sibling::span")).toHaveText("3", { timeout: 45_000 });
   });
+
+  // TF-180
+  test("la devolución parcial manda el equipo, las unidades, el estado y quien devuelve", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const devolucion = await abrirDevolucion(page, back);
+
+    await devolucion.getByText("Radio QA B", { exact: true }).first().click({ timeout: 45_000 });
+    await devolucion.locator('input[type="number"]').first().fill("2");
+    await devolucion.getByRole("button", { name: "Dañado", exact: true }).click();
+    await devolucion.getByRole("button", { name: /Agregar a devolución/ }).click();
+    await devolucion.getByRole("button", { name: "Otro", exact: true }).click();
+    await devolucion.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
+    await devolucion.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await devolucion.getByPlaceholder("Escribe tu firma...").fill("Visitante QA");
+    await expect(devolucion.getByText(/Subiendo (firma|foto)\.\.\./)).toHaveCount(0, { timeout: 10_000 });
+    await devolucion.getByRole("button", { name: "Devolver", exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar devolución" }).click();
+
+    await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
+    const cuerpo = back.llamadas(DEVOLVER)[0];
+    expect(cuerpo).toMatchObject({
+      record_id: "0000000000000000000000d9",
+      status: "parcial",
+      entregado_por: "otro",
+      equipos: [expect.objectContaining({ id_movimiento: "mov-qa-b", state: "damage" })],
+    });
+    expect(Number(cuerpo.equipos[0].cantidad_devuelta)).toBe(2);
+  });
 });
