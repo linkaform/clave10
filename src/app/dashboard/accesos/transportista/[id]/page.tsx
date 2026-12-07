@@ -95,6 +95,30 @@ import { CapturaFotosDocumentos, type FotoDocumento, type OpcionFoto } from "@/c
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// Cantidades de material: se capturan como texto libre y pueden traer la
+// unidad pegada ("360 EA", "12 pza") o separador de miles ("1,200"). Para
+// contar solo importan las unidades: "12 EA" y "12" son lo mismo. Devuelve
+// NaN si no hay ningún número, para que el llamador decida qué hacer.
+function cantidadUnidades(v: string | number | null | undefined): number {
+  if (v === null || v === undefined) return NaN;
+  const s = String(v).trim();
+  if (!s) return NaN;
+  const m = s.match(/-?\d[\d,]*(?:\.\d+)?/);
+  if (!m) return NaN;
+  // "1,200" → miles; "1,5" → decimal con coma.
+  const raw = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(m[0]) ? m[0].replace(/,/g, "") : m[0].replace(",", ".");
+  return parseFloat(raw);
+}
+const cantidadOCero = (v: string | number | null | undefined) => {
+  const n = cantidadUnidades(v);
+  return Number.isFinite(n) ? n : 0;
+};
+// Valor a guardar: solo el número si se pudo leer, si no el texto tal cual.
+const cantidadNormalizada = (v: string) => {
+  const n = cantidadUnidades(v);
+  return Number.isFinite(n) ? String(n) : v.trim();
+};
+
 // Orden estable para listar/pestañear inspecciones: Tractor / Cabezal primero
 // (sin número de unidad), luego Contenedor · Unidad 1, 2, 3... ascendente —
 // en vez del orden de captura real (`data.inspecciones`), que no es fiable.
@@ -2117,7 +2141,7 @@ function InspeccionCargaModal({
   const fisicaCalculada = (f: FilaCarga) => {
     if (!f.cantidad_buena.trim() && !f.cantidad_danada.trim() && !f.cantidad_faltante.trim()) return "";
     return String(
-      (Number(f.cantidad_buena) || 0) + (Number(f.cantidad_danada) || 0) + (Number(f.cantidad_faltante) || 0)
+      cantidadOCero(f.cantidad_buena) + cantidadOCero(f.cantidad_danada) + cantidadOCero(f.cantidad_faltante)
     );
   };
 
@@ -2154,8 +2178,8 @@ function InspeccionCargaModal({
           const faltante = f.cantidad_faltante.trim();
           const resultado =
             !buena && !danada && !faltante ? "pendiente"
-            : Number(danada || 0) > 0 || Number(faltante || 0) > 0 ? "con_diferencia"
-            : Number(buena || 0) === Number(f.cantidad_esperada || 0) ? "correcto"
+            : cantidadOCero(danada) > 0 || cantidadOCero(faltante) > 0 ? "con_diferencia"
+            : cantidadOCero(buena) === cantidadOCero(f.cantidad_esperada) ? "correcto"
             : "con_diferencia";
           return {
             index:         i,
@@ -2164,9 +2188,9 @@ function InspeccionCargaModal({
             lote:          f.lote,
             cant_esperada: f.cantidad_esperada,
             cant_fisica:   fisicaCalculada(f),
-            cant_buena:    f.cantidad_buena,
-            cant_danada:   f.cantidad_danada,
-            cant_faltante: f.cantidad_faltante,
+            cant_buena:    cantidadNormalizada(f.cantidad_buena),
+            cant_danada:   cantidadNormalizada(f.cantidad_danada),
+            cant_faltante: cantidadNormalizada(f.cantidad_faltante),
             peso:          materiales[i]?.peso ?? null,
             volumen:       materiales[i]?.volumen ?? null,
             resultado,
@@ -2258,7 +2282,7 @@ function InspeccionCargaModal({
                   <label className="text-[10px] text-gray-400 block mb-1">Cant. física</label>
                   {(() => {
                     const fisica = fisicaCalculada(f);
-                    const coincide = fisica !== "" && Number(fisica) === Number(f.cantidad_esperada || 0);
+                    const coincide = fisica !== "" && Number(fisica) === cantidadOCero(f.cantidad_esperada);
                     return (
                       <span className={cn(
                         "flex items-center justify-center gap-1 text-center text-xs font-semibold h-9 rounded-lg border",
@@ -2321,7 +2345,7 @@ function InspeccionCargaModal({
                 </div>
               </div>
 
-              {Number(f.cantidad_danada || 0) > 0 && (
+              {cantidadOCero(f.cantidad_danada) > 0 && (
                 <div className="mt-3 pt-3 border-t border-gray-200 space-y-2">
                   <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest">
                     Evidencia y comentario · Dañadas
