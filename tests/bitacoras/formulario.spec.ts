@@ -213,7 +213,7 @@ test.describe("bitacoras · formulario", () => {
   });
 
   // TF-154
-  test("recibir gafete cierra el modal al guardar", async ({ page, back }) => {
+  test("recibir gafete cierra el modal al guardar", { tag: "@bug-1776" }, async ({ page, back }) => {
     back.simular(GAFETE, OK);
 
     await tarjeta(page, UNO).hover();
