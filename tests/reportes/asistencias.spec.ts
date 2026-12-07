@@ -104,7 +104,8 @@ test.describe("reportes/asistencias", () => {
     }));
     // Página 1 de 3: "Empleado QA 30" está en la página 2.
     back.simular(GALERIA, { success: true, response: { data: { records: registros, total_records: 60, total_pages: 3, actual_page: 1, records_on_page: 25 } } });
-    await abrirReporte(page, back);
+    // El reporte trae a todos los empleados (el buscador solo sugiere nombres que conoce).
+    await abrirReporte(page, back, Array.from({ length: 30 }, (_, i) => empleado(i + 1, `Empleado QA ${i + 1}`, "Ventas QA")));
 
     await page.getByRole("tab", { name: "Vista de galería" }).click();
     await expect(page.getByText("Empleado QA 1", { exact: true })).toBeVisible({ timeout: 45_000 });
