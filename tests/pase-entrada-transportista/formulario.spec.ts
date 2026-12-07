@@ -46,6 +46,11 @@ async function elegirDia15(page: Page) {
   await page.locator('[data-radix-popper-content-wrapper] button[name="day"]').filter({ hasText: /^15$/ }).first().click();
 }
 
+/** Elige el día `dia` del mes que muestra el calendario abierto. */
+async function elegirDia(page: Page, dia: number) {
+  await page.locator('[data-radix-popper-content-wrapper] button[name="day"]').filter({ hasText: new RegExp(`^${dia}$`) }).first().click();
+}
+
 test.describe("pase-entrada-transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -164,4 +169,22 @@ test.describe("pase-entrada-transportista · formulario", () => {
     }
   });
 
+  // TF-182
+  test("con Desde después de Hasta no deja enviar el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByText("Rango de fechas").locator("..").getByRole("switch").click();
+    // Primero Hasta (día 15) y después Desde (día 20): Desde no tiene mínimo.
+    await page.getByRole("button", { name: "Selecciona una fecha" }).nth(1).click();
+    await elegirDia(page, 15);
+    await page.getByRole("button", { name: "Selecciona una fecha" }).first().click();
+    await elegirDia(page, 20);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    const confirmar = page.getByRole("button", { name: "Confirmar y enviar" });
+    if (await confirmar.isVisible()) await confirmar.click();
+    await page.waitForTimeout(2_000);
+
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
 });
