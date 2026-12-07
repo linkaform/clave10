@@ -96,7 +96,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-171
-  test("si linkaform rechaza el paquete el modal se queda abierto con lo capturado", async ({ page, back }) => {
+  test("si linkaform rechaza el paquete el modal se queda abierto con lo capturado", { tag: "@bug-1787" }, async ({ page, back }) => {
     back.simular(CREAR, RECHAZADO);
     const modal = await llenarAlta(page, back);
     await modal.getByRole("button", { name: "Guardar paquete" }).click();
@@ -110,7 +110,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-172
-  test("entregar sin elegir fecha avisa o manda una fecha", async ({ page, back }) => {
+  test("entregar sin elegir fecha avisa o manda una fecha", { tag: "@bug-1788" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, CREADO);
     const modal = await abrirEntrega(page, back);
 
@@ -123,7 +123,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-173
-  test("si falla la entrega el modal se queda abierto con quien recibe", async ({ page, back }) => {
+  test("si falla la entrega el modal se queda abierto con quien recibe", { tag: "@bug-1789" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, RECHAZADO);
     const modal = await abrirEntrega(page, back);
     await modal.getByRole("button", { name: /mm \/ dd/ }).click();
@@ -142,7 +142,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-174
-  test("editar, guardar y reabrir muestra los datos nuevos", async ({ page, back }) => {
+  test("editar, guardar y reabrir muestra los datos nuevos", { tag: "@bug-1790" }, async ({ page, back }) => {
     let editado = false;
     back.simular(ACTUALIZAR, () => {
       editado = true;
