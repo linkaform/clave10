@@ -66,7 +66,7 @@ test.describe("bitacoras · vehículos", () => {
   });
 
   // TF-049
-  test("registrar salida desde Vehículos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
+  test("registrar salida desde Vehículos manda el id del registro", async ({ page, back }) => {
     const DO_OUT = "script_turnos.py:do_out";
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
 
@@ -94,7 +94,7 @@ test.describe("bitacoras · vehículos", () => {
     expect(body.qr_code).toBe("0000000000000000000000a1");
   });
 
-  // TF-155
+  // TF-160
   test("recargar después de elegir la pestaña Vehículos sigue en Vehículos", async ({ page }) => {
     await expect(tarjeta(page, UNO)).toBeVisible();
     await page.reload();
@@ -104,7 +104,7 @@ test.describe("bitacoras · vehículos", () => {
     await expect(page.getByText(DOS, { exact: true })).toBeHidden();
   });
 
-  // TF-156
+  // TF-161
   test("regresar gafete desde Vehículos manda el id del registro", async ({ page, back }) => {
     const GAFETE = "script_turnos.py:assing_gafete";
     back.simular(GAFETE, { success: true, response: { data: { status_code: 202, json: {} } } });
