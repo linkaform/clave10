@@ -94,7 +94,7 @@ test.describe("pases · editar", () => {
     expect(body.access_pass.grupo_vehiculos[0]).toMatchObject({ placas: "QA-123", foto_vehiculo: foto });
   });
   // TF-175
-  test("si el back rechaza la edición del pase muestra su mensaje", async ({ page, back }) => {
+  test("si el back rechaza la edición del pase muestra su mensaje", { tag: "@bug-1791" }, async ({ page, back }) => {
     const motivo = "No se pudo actualizar el pase QA.";
     await editarPase(page, back);
     // Así contesta el runner cuando update_full_pass lanza LKFException.
