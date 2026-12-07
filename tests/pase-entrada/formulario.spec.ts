@@ -114,7 +114,7 @@ test.describe("pase-entrada · formulario", () => {
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
   });
   // TF-169
-  test("cerrar el pase generado y volver a dar Crear pase no lo duplica", async ({ page, back }) => {
+  test("cerrar el pase generado y volver a dar Crear pase no lo duplica", { tag: "@bug-1792" }, async ({ page, back }) => {
     back.simular(CREAR, {
       response: { data: { status_code: 201, json: { id: "000000000000000000000000" } } },
     });
