@@ -113,4 +113,25 @@ test.describe("pase-entrada · formulario", () => {
 
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
   });
+  // TF-169
+  test("cerrar el pase generado y volver a dar Crear pase no lo duplica", async ({ page, back }) => {
+    back.simular(CREAR, {
+      response: { data: { status_code: 201, json: { id: "000000000000000000000000" } } },
+    });
+
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByRole("button", { name: "Un solo día" }).click();
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+    await page.getByRole("button", { name: "Crear pase" }).click();
+    await expect(page.getByText("El pase de entrada se ha generado correctamente.")).toBeVisible();
+
+    // La X del pase generado (va encima de la confirmación).
+    await page.getByRole("button", { name: "Close" }).last().click();
+    // Hoy la confirmación sigue abierta con "Crear pase" activo.
+    const crear = page.getByRole("button", { name: "Crear pase" });
+    if (await crear.isVisible()) await crear.click();
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(CREAR)).toHaveLength(1);
+  });
 });
