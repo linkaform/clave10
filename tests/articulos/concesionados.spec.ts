@@ -141,4 +141,12 @@ test.describe("articulos · concesionados", () => {
     // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde lo capturado.
     expect(await modal.count()).toBe(1);
   });
+
+  // TF-179
+  test("pendientes cuenta solo las unidades que faltan", async ({ page, back }) => {
+    const devolucion = await abrirDevolucion(page, back);
+
+    // A: 5 de 5 devueltos (pendiente 0) · B: 3 pendientes. Hoy A cuenta sus 5: dice 8.
+    await expect(devolucion.getByText("Pendientes:").locator("xpath=following-sibling::span")).toHaveText("3", { timeout: 45_000 });
+  });
 });
