@@ -140,4 +140,39 @@ test.describe("articulos · paqueteria", () => {
     // Hoy onError cierra el modal y borra lo capturado.
     await expect(modal.getByPlaceholder("Nombre de quien recibe...")).toHaveValue("Recibe QA");
   });
+
+  // TF-174
+  test("editar, guardar y reabrir muestra los datos nuevos", async ({ page, back }) => {
+    let editado = false;
+    back.simular(ACTUALIZAR, () => {
+      editado = true;
+      return CREADO;
+    });
+    await abrirPaqueteria(page, back);
+    // Después de guardar, la lista ya trae la descripción nueva.
+    back.simular(LISTA, () => {
+      const registro = {
+        _id: "0000000000000000000000c7", folio: "PAQ-QA-1", estatus_paqueteria: "guardado",
+        ubicacion_paqueteria: "Planta Monterrey", area_paqueteria: "Recepción QA",
+        descripcion_paqueteria: editado ? "Caja QA editada" : "Caja QA original",
+        quien_recibe_paqueteria: "Empleado QA", guardado_en_paqueteria: "Locker QA 1",
+        fecha_recibido_paqueteria: "2026-12-07 09:00:00", fecha_entregado_paqueteria: "", entregado_a_paqueteria: "",
+        fotografia_paqueteria: [], proveedor: "",
+      };
+      return { success: true, response: { data: { records: [registro], total_records: 1, total_pages: 1, actual_page: 1, records_on_page: 1 } } };
+    });
+
+    await page.getByTitle("Editar Paquete").first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar Paqueteria" });
+    await modal.getByPlaceholder("Escribe una descripción...").fill("Caja QA editada");
+    const cargas = back.llamadas(LISTA).length;
+    await modal.getByRole("button", { name: "Editar paquetería" }).click();
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(modal).toBeHidden({ timeout: 10_000 });
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(cargas);
+
+    await page.getByTitle("Editar Paquete").first().click();
+    // Hoy reset() usa los defaultValues de la primera apertura y muestra la descripción vieja.
+    await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
+  });
 });
