@@ -75,4 +75,16 @@ test.describe("reportes/asistencias", () => {
     // Hoy el endpoint convierte el 400 en lista vacía y dice "No se encontraron registros".
     await expect(page.getByText("Error al cargar los datos")).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-163
+  test("si la plantilla del tablero no carga avisa el error", async ({ page, back }) => {
+    await fallarCon(page, "get_plantilla");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+    await page.getByRole("tab", { name: "Vista de tablero" }).click();
+
+    // Hoy el 400 llega como plantilla vacía: "No hay plantilla configurada…".
+    await expect(page.getByText("Error al cargar la plantilla")).toBeVisible({ timeout: 45_000 });
+  });
 });
