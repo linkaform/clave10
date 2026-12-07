@@ -166,7 +166,7 @@ test.describe("accesos/transportista · formulario", () => {
 
     await page.getByRole("button", { name: "Realizar inspección de sello" }).click();
     // El modal abre en el remolque principal, que ya tiene su sello y no ofrece el lápiz.
-    await page.getByRole("button", { name: "Remolque #2" }).click();
+    await page.getByRole("button", { name: "Remolque #2", exact: true }).click();
     await page.getByRole("button", { name: "Editar sello esperado" }).click();
     await page.getByLabel("Nuevo sello esperado").fill("SELLO-QA-9");
     await page.getByRole("button", { name: "Guardar sello esperado" }).click();
