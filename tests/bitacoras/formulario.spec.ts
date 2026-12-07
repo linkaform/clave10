@@ -212,4 +212,16 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/No se pudo consultar la bit/);
   });
 
+  // TF-154
+  test("recibir gafete cierra el modal al guardar", async ({ page, back }) => {
+    back.simular(GAFETE, OK);
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Regresar gafete").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
+    await expect(page.getByText("Gafete actualizado correctamente.")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 5_000 });
+  });
 });
