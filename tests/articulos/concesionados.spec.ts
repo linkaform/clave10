@@ -71,7 +71,10 @@ async function llenarAlta(page: Page, back: Back) {
   await equipo.getByRole("button", { name: "Agregar equipo", exact: true }).click();
   await expect(equipo).toBeHidden();
 
+  // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
+  const firma = page.waitForResponse("**/cloud_upload/**");
   await modal.getByPlaceholder("Escribe tu firma...").fill("Guardia QA");
+  await firma;
   await expect(modal.getByText("Subiendo firma...")).toHaveCount(0, { timeout: 10_000 });
   return modal;
 }
@@ -111,7 +114,9 @@ test.describe("articulos · concesionados", () => {
     const modal = await llenarAlta(page, back);
 
     // El selector de fecha ya trae la de hoy: se elige el día 15 del mes.
-    const fecha = modal.locator("div").filter({ has: page.getByText("Fecha y hora de la concesión", { exact: false }) }).getByRole("button").first();
+    // El div más interno que tiene la etiqueta y el selector: su primer botón abre el calendario.
+    const campo = modal.locator("div").filter({ has: page.getByText("Fecha y hora de la concesión", { exact: true }) }).filter({ has: page.locator("button") }).last();
+    const fecha = campo.getByRole("button").first();
     await fecha.click();
     await page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first().click();
     await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
@@ -161,8 +166,13 @@ test.describe("articulos · concesionados", () => {
     await devolucion.getByRole("button", { name: /Agregar a devolución/ }).click();
     await devolucion.getByRole("button", { name: "Otro", exact: true }).click();
     await devolucion.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
+    const foto = page.waitForResponse("**/cloud_upload/**");
     await devolucion.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await foto;
+    // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
+    const firma = page.waitForResponse("**/cloud_upload/**");
     await devolucion.getByPlaceholder("Escribe tu firma...").fill("Visitante QA");
+    await firma;
     await expect(devolucion.getByText(/Subiendo (firma|foto)\.\.\./)).toHaveCount(0, { timeout: 10_000 });
     await devolucion.getByRole("button", { name: "Devolver", exact: true }).click();
     await page.getByRole("button", { name: "Confirmar devolución" }).click();
