@@ -128,4 +128,24 @@ test.describe("reportes/asistencias", () => {
     // Hoy get_report no se pide en Galería · Ubicaciones y el combo sale vacío.
     await expect(page.getByRole("option", { name: /Caseta QA/ })).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-166
+  test("filtrar después de seleccionar actualiza la barra de selección", async ({ page, back }) => {
+    await abrirReporte(page, back, [
+      empleado(1, "Ana QA", "Ventas QA"),
+      empleado(2, "Beto QA", "Operación QA"),
+      empleado(3, "Caro QA", "Operación QA"),
+    ]);
+
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    await page.getByRole("checkbox", { name: "Seleccionar todos" }).click();
+    await expect(page.getByText("3 seleccionados", { exact: true })).toBeVisible({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Mostrar filtros" }).click();
+    await page.getByPlaceholder("Buscar departamento").click();
+    await page.getByRole("option", { name: /Ventas QA/ }).click();
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Beto QA" })).toHaveCount(0);
+
+    // Hoy la selección no se limpia al filtrar: sigue diciendo "3 seleccionados" y exporta 1.
+    await expect(page.getByText("1 seleccionado", { exact: true })).toBeVisible({ timeout: 10_000 });
+  });
 });
