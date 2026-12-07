@@ -207,8 +207,8 @@ test.describe("bitacoras · formulario", () => {
     });
     await page.reload();
 
-    // react-query reintenta 3 veces antes de dar el error.
-    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
+    // react-query reintenta 3 veces (unos 7 s) antes de dar el error.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/No se pudo consultar la bit/);
   });
 
