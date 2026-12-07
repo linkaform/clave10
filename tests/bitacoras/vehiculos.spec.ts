@@ -93,4 +93,15 @@ test.describe("bitacoras · vehículos", () => {
     const [body] = back.llamadas(PDF);
     expect(body.qr_code).toBe("0000000000000000000000a1");
   });
+
+  // TF-155
+  test("recargar después de elegir la pestaña Vehículos sigue en Vehículos", async ({ page }) => {
+    await expect(tarjeta(page, UNO)).toBeVisible();
+    await page.reload();
+
+    // El clic en la pestaña no queda en la URL (?tab=vehiculos).
+    await expect(page.getByRole("tab", { name: "Vehículos" })).toHaveAttribute("aria-selected", "true", { timeout: 20_000 });
+    await expect(page.getByText(DOS, { exact: true })).toBeHidden();
+  });
+
 });
