@@ -108,8 +108,13 @@ test.describe("reportes/asistencias", () => {
 
     await page.getByRole("tab", { name: "Vista de galería" }).click();
     await expect(page.getByText("Empleado QA 1", { exact: true })).toBeVisible({ timeout: 45_000 });
-    await page.getByPlaceholder("Buscar empleado, departamento, jornada...").fill("Empleado QA 30");
-    await page.keyboard.press("Enter");
+    const buscador = page.getByPlaceholder("Buscar empleado, departamento, jornada...");
+    await buscador.fill("Empleado QA 30");
+    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja se limpia.
+    await expect(async () => {
+      await buscador.press("Enter");
+      await expect(buscador).toHaveValue("", { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
 
     // Hoy el texto solo filtra los 25 registros de la página actual: "No se encontraron registros".
     await expect(page.getByText("Empleado QA 30", { exact: true }).last()).toBeVisible({ timeout: 10_000 });
@@ -123,7 +128,7 @@ test.describe("reportes/asistencias", () => {
     // Primero la galería y después Ubicaciones: así el reporte por ubicaciones nunca se pidió.
     await page.getByRole("tab", { name: "Vista de galería" }).click();
     await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
-    await page.getByPlaceholder("Buscar caseta").click();
+    await page.getByRole("textbox", { name: "Buscar caseta", exact: true }).click();
 
     // Hoy get_report no se pide en Galería · Ubicaciones y el combo sale vacío.
     await expect(page.getByRole("option", { name: /Caseta QA/ })).toBeVisible({ timeout: 10_000 });
