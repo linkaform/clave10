@@ -148,4 +148,36 @@ test.describe("accesos/transportista · formulario", () => {
     await page.waitForTimeout(2_000);
     expect(back.llamadas(GUARDAR)).toHaveLength(1);
   });
+
+  // TF-162
+  test("editar el sello esperado conserva la inspección de materiales", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => {
+      visita.remolques = [remolque(1), remolque(2)];
+      // Material ya inspeccionado: 8 buenas y 2 dañadas de 10.
+      Object.assign(visita.materiales[0], {
+        cantidad_fisica: "10",
+        cantidad_buena: "8",
+        cantidad_danada: "2",
+        cantidad_faltante: "0",
+        comentario: "Dos cajas golpeadas QA",
+      });
+    });
+
+    await page.getByRole("button", { name: "Realizar inspección de sello" }).click();
+    await page.getByRole("button", { name: "Editar sello esperado" }).click();
+    await page.getByLabel("Nuevo sello esperado").fill("SELLO-QA-9");
+    await page.getByRole("button", { name: "Guardar sello esperado" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    // El back reescribe cada fila de material completa: lo que no llega queda vacío.
+    expect(body.payload.materiales[0]).toMatchObject({
+      cant_buena: "8",
+      cant_danada: "2",
+      cant_faltante: "0",
+      comentario: "Dos cajas golpeadas QA",
+    });
+  });
+
 });
