@@ -129,8 +129,10 @@ test.describe("articulos · concesionados", () => {
 
   // TF-178
   test("si el alta de la concesión falla el modal se queda abierto", async ({ page, back }) => {
+    let enviado = false;
     await page.route("**/scripts/run/", async (route) => {
       if (route.request().postDataJSON()?.option !== "new_article") return route.fallback();
+      enviado = true;
       await route.fulfill({
         status: 400,
         contentType: "application/json",
@@ -140,6 +142,8 @@ test.describe("articulos · concesionados", () => {
     const modal = await llenarAlta(page, back);
     await modal.getByRole("button", { name: "Crear Consesión" }).click();
 
+    // Sin esto el test pasaría aunque la validación del front no dejara mandar el alta.
+    await expect.poll(() => enviado, { timeout: 10_000 }).toBe(true);
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
     await page.waitForTimeout(1_000);
