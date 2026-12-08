@@ -133,6 +133,26 @@ import { getValidToken } from "./login/get-valid-token";
         return data;
     };
   
+    // Un solo rondin con el mismo formato que la lista (para abrir su panel desde otra pantalla).
+    export const getBitacoraRondinRecord = async (record_id: string) => {
+        const payload = {
+            record_id,
+            limit: 1,
+            option: "get_bitacora",
+            script_name: "rondines_sdk.py",
+        };
+        const userJwt = await getValidToken();
+        const response = await fetch(API_ENDPOINTS.runScript, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${userJwt}`,
+            },
+            body: JSON.stringify(payload),
+        });
+        return response.json();
+    };
+
     export const crearRondin = async (rondin_data: InputCrearRondinCompleto | null)=> {
         const payload = {
             rondin_data,

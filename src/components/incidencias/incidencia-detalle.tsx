@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import { Check, CheckCircle2, ClipboardCheck, Download, Eye, Flag, Loader2, MessageSquare, Mic, Paperclip, RefreshCw, FileText, ImageIcon, Pencil, Plus, Printer, Trash2, Wallet } from "lucide-react";
 import { ResizableLogSheet } from "@/components/ScriptLogs/ResizableLogSheet";
+import { CopyableId } from "@/components/ScriptLogs/CopyableId";
 import { DetailPanelHeader, DetailTabs } from "@/components/common/DetailPanel";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatCurrency } from "@/lib/utils";
@@ -18,6 +19,7 @@ import { AfectacionPatrimonialModal } from "@/components/modals/add-afectacion-p
 import { AccionCorrectiva, AccionCorrectivaModal, CLASE_TIPO_TAREA, estatusTarea } from "@/components/modals/add-accion-correctiva";
 import { SeguimientoIncidenciaLista } from "@/components/modals/add-seguimientos";
 import { SeguimientoDetalleModal } from "./seguimiento-detalle-modal";
+import { OrigenIncidencia } from "./origen-incidencia";
 
 // Vista de detalle de una incidencia (panel lateral). Solo lectura: las
 // acciones de editar/imprimir/eliminar las resuelve quien la abre.
@@ -29,9 +31,8 @@ interface IncidenciaDetalleProps {
   onEditar?: (incidencia: any) => void;
   onImprimir?: (incidencia: any) => void;
   onEliminar?: (incidencia: any) => void;
-  /** Panel lateral junto a otro (p. ej. el del rondin, que se recorre a la izquierda): ancho fijo
-   *  (px), separado `rightOffset` del borde derecho y sin oscurecer la pantalla. */
-  lateral?: { rightOffset: number; width: number; onResize?: (width: number) => void; onDraggingChange?: (dragging: boolean) => void };
+  /** false cuando se abre desde el registro que la origino (p. ej. su rondin): el Origen queda como texto. */
+  origenVinculable?: boolean;
 }
 
 type Tab = "datos" | "afectacion" | "acciones" | "seguimiento" | "historial";
@@ -250,9 +251,39 @@ export const IncidenciaDetalle = ({
   onEditar,
   onImprimir,
   onEliminar,
-  lateral,
+  origenVinculable = true,
 }: IncidenciaDetalleProps) => {
+  // Una sola pagina larga: los tabs son anclas. tab solo marca la seccion visible.
   const [tab, setTab] = useState<Tab>("datos");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const secRefs = useRef<Record<Tab, HTMLElement | null>>({ datos: null, afectacion: null, acciones: null, seguimiento: null, historial: null });
+  // Alto visible: la ultima seccion (corta) lo usa como minimo para que su ancla llegue arriba.
+  const [viewH, setViewH] = useState(0);
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const measure = () => setViewH(Math.max(0, box.clientHeight - 40));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  });
+  const irASeccion = (t: Tab) => {
+    setTab(t);
+    secRefs.current[t]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const alScroll = () => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const top = box.getBoundingClientRect().top + 24;
+    let actual: Tab = "datos";
+    (["datos", "afectacion", "acciones", "seguimiento", "historial"] as Tab[]).forEach((t) => {
+      const el = secRefs.current[t];
+      if (el && el.getBoundingClientRect().top <= top) actual = t;
+    });
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) actual = "historial";
+    setTab((prev) => (prev === actual ? prev : actual));
+  };
   // Afectaciones y tareas se editan aquí mismo: se guarda solo
   // el grupo que cambió (update_incidence parcha las llaves que recibe).
   const [afectaciones, setAfectaciones] = useState<any[]>([]);
@@ -276,12 +307,13 @@ export const IncidenciaDetalle = ({
   const { dataAreas } = useCatalogoPaseAreaLocation(ubicacion, open && accionModal, !!ubicacion, { uso: "incidencias" });
   const { historial, isLoading: cargandoHistorial } = useHistorialIncidencia(
     String(incidencia?._id || ""),
-    open && tab === "historial",
+    open,
   );
 
   useEffect(() => {
     if (!open) return;
     setTab("datos");
+    scrollRef.current?.scrollTo({ top: 0 });
     setAfectaciones(incidencia?.afectacion_patrimonial_incidencia || []);
     setAcciones(incidencia?.acciones_correctivas_incidencia || []);
     setSeguimientos(incidencia?.seguimientos_incidencia || []);
@@ -427,14 +459,11 @@ export const IncidenciaDetalle = ({
       open={open}
       onOpenChange={onOpenChange}
       title={`Incidencia ${d.folio ?? ""}`}
-      keepOpenSelector="[data-ver-incidencia]"
-      forcedWidth={lateral ? lateral.width : null}
-      rightOffset={lateral?.rightOffset ?? 0}
-      onForcedResize={lateral?.onResize}
-      onDraggingChange={lateral?.onDraggingChange}>
+      keepOpenSelector="[data-ver-incidencia]">
         <DetailPanelHeader
-          title={d.folio}
-          subtitle={d.incidencia || d.incidente}
+          title={d.incidencia || d.incidente || d.folio}
+          subtitle={[d.categoria, subcategoria].filter(Boolean).join(" / ") || "Sin clasificar"}
+          ids={d.folio ? <CopyableId id={String(d.folio)} label="Folio" /> : null}
           badges={
             estatus ? (
               <span
@@ -466,12 +495,13 @@ export const IncidenciaDetalle = ({
               </>
             ) : undefined
           }
-          tabs={<DetailTabs tabs={tabs.map((t) => ({ key: t.key, label: t.label, count: t.n }))} value={tab} onChange={setTab} />}
+          tabs={<DetailTabs tabs={tabs.map((t) => ({ key: t.key, label: t.label, count: t.n }))} value={tab} onChange={irASeccion} />}
         />
 
         {/* Contenido */}
-        <div className="flex-1 space-y-4 overflow-y-auto bg-gray-50/50 px-6 py-5">
-          {tab === "datos" && (
+        <div ref={scrollRef} onScroll={alScroll} className="flex-1 space-y-4 overflow-y-auto bg-gray-50/50 px-6 py-5">
+          <section ref={(el) => { secRefs.current.datos = el; }} className="space-y-4 scroll-mt-2">
+          {(
             <>
               <Card titulo="Generales">
                 <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
@@ -490,6 +520,14 @@ export const IncidenciaDetalle = ({
                   <Dato label="Reporta">{d.reporta_incidencia}</Dato>
                   {/* Lo calcula el back al cerrar (desde la creación del registro). */}
                   <Dato label="Tiempo al cierre">{d.tiempo_transcurrido_cierre}</Dato>
+                  {(d.origen_incidencia || d.url_registro_padre) && (
+                    <div className="col-span-2">
+                      {/* Traceback: desde donde se genero (p. ej. el rondin) y liga al registro padre. */}
+                      <Dato label="Origen">
+                        <OrigenIncidencia origen={d.origen_incidencia} url={d.url_registro_padre} vinculable={origenVinculable} />
+                      </Dato>
+                    </div>
+                  )}
                 </div>
                 <hr className="my-4 border-gray-100" />
                 <p className={etiqueta}>Descripción</p>
@@ -582,8 +620,10 @@ export const IncidenciaDetalle = ({
               </Card>
             </>
           )}
+          </section>
 
-          {tab === "afectacion" && (
+          <section ref={(el) => { secRefs.current.afectacion = el; }} className="space-y-4 scroll-mt-2">
+          {(
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Resumen label="Monto estimado" valor={formatCurrency(afectaciones.reduce((t, a) => t + monto(a.monto_estimado), 0))} />
@@ -672,8 +712,10 @@ export const IncidenciaDetalle = ({
               </section>
             </>
           )}
+          </section>
 
-          {tab === "acciones" && (
+          <section ref={(el) => { secRefs.current.acciones = el; }} className="space-y-4 scroll-mt-2">
+          {(
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="mb-4 flex items-start justify-between gap-4">
                 <div>
@@ -779,8 +821,10 @@ export const IncidenciaDetalle = ({
               )}
             </section>
           )}
+          </section>
 
-          {tab === "seguimiento" && (
+          <section ref={(el) => { secRefs.current.seguimiento = el; }} className="space-y-4 scroll-mt-2">
+          {(
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="mb-4 flex items-center justify-between gap-4">
                 <div className="flex items-baseline gap-2">
@@ -827,8 +871,10 @@ export const IncidenciaDetalle = ({
               />
             </section>
           )}
+          </section>
 
-          {tab === "historial" && (
+          <section ref={(el) => { secRefs.current.historial = el; }} className="space-y-4 scroll-mt-2 pt-2" style={{ minHeight: viewH }}>
+          {(
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="mb-4 flex items-baseline gap-2">
                 <h3 className="text-base font-bold text-gray-900">Historial de cambios</h3>
@@ -879,6 +925,7 @@ export const IncidenciaDetalle = ({
               )}
             </section>
           )}
+          </section>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-4">
