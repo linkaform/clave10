@@ -52,9 +52,13 @@ export const IncidenciasActionButtons = ({
 }: IncidenciasActionButtonsProps) => (
   <PhotoGridActionButtons
       actions={[
-        <BotonAccion key="edit" tooltip="Editar" onClick={() => handleEditar(incidencia)}>
-          <Pencil className="w-4 h-4" />
-        </BotonAccion>,
+        ...(incidencia.puede_editar !== false
+          ? [
+              <BotonAccion key="edit" tooltip="Editar" onClick={() => handleEditar(incidencia)}>
+                <Pencil className="w-4 h-4" />
+              </BotonAccion>,
+            ]
+          : []),
         <BotonAccion key="seguimiento" tooltip="Agregar seguimiento" onClick={() => handleSeguimiento(incidencia)}>
           <MessageSquarePlus className="w-4 h-4" />
         </BotonAccion>,

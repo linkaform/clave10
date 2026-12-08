@@ -448,7 +448,7 @@ export const IncidenciaDetalle = ({
           badgeActions={
             onEditar || onImprimir || onEliminar ? (
               <>
-                {onEditar && (
+                {onEditar && d?.puede_editar !== false && (
                   <BotonHeader tooltip="Editar" onClick={() => onEditar(d)}>
                     <Pencil className="h-4 w-4" />
                   </BotonHeader>
