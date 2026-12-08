@@ -34,6 +34,10 @@ export interface InputPaqueteriaDevolver {
     estatus_paqueteria: string[],
     fecha_entregado_paqueteria: string,
     entregado_a_paqueteria:string,
+    /** Foto de la identificación de quien recibe. */
+    fotografia_entrega_paqueteria?: { file_url: string, file_name: string }[],
+    /** Firma de quien recibe, como imagen. */
+    firma_entrega_paqueteria?: { file_url: string, file_name: string }[],
 }
   
 export const getListPaqueteria  = async (
