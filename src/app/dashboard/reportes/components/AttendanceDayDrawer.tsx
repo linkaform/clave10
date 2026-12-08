@@ -2,6 +2,7 @@ import React from "react";
 import { CalendarDays } from "lucide-react";
 import { StatusChip, tipoDiaLibreLabel } from "./attendanceStatus";
 import { AutoCloseMark, Card, DrawerShell, EvidencePhotos, Field, Fields, Warn } from "./drawerParts";
+import { VELO_MODAL } from "./asistencia/estilos";
 import { useAttendanceDayDetail } from "../hooks/useAsistenciasReport";
 import { AttendanceDay, EmployeeAttendance, cierreDia, formatHoras, horaSalida, horasDia, horasSolicitud, horasTrabajadas } from "../reporte_asistencias/lib/employees";
 import { useNow } from "../reporte_asistencias/lib/useNow";
@@ -77,7 +78,7 @@ export const AttendanceDayDrawer: React.FC<AttendanceDayDrawerProps> = ({ select
     : registro;
 
   return (
-    <DrawerShell
+    <DrawerShell velo={VELO_MODAL}
       labelledBy="attendance-day-title"
       onClose={onClose}
       title={employee.nombre}

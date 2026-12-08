@@ -8,7 +8,8 @@ export type QuickPill = { key: string; label: string; count: number; icon: React
 // Por defecto se ocultan los que tienen 0. `todos` los muestra siempre (p. ej. mientras el
 // reporte aún no tiene datos y se quiere ver el diseño completo).
 // `pildora`: fondo gris y activo en azul sólido, como van dentro del panel de filtros.
-export const QuickFilters = ({ pills, active, onToggle, todos = false, pildora = false }: { pills: QuickPill[]; active: string[]; onToggle: (k: string) => void; todos?: boolean; pildora?: boolean }) => {
+// `claro` (con `pildora`): el activo en azul claro con texto azul en lugar de azul sólido.
+export const QuickFilters = ({ pills, active, onToggle, todos = false, pildora = false, claro = false }: { pills: QuickPill[]; active: string[]; onToggle: (k: string) => void; todos?: boolean; pildora?: boolean; claro?: boolean }) => {
   const shown = todos ? pills : pills.filter(p => p.count > 0 || active.includes(p.key));
   if (!shown.length) return null;
   return (
@@ -23,7 +24,7 @@ export const QuickFilters = ({ pills, active, onToggle, todos = false, pildora =
             onClick={() => onToggle(p.key)}
             className={`inline-flex h-[30px] items-center gap-1.5 rounded-full pl-[5px] pr-2 text-[13px] transition-colors duration-150 ${
               pildora
-                ? on ? "bg-button-primary font-semibold text-white" : "bg-c10-sunken font-medium text-c10-label hover:bg-c10-line"
+                ? on ? claro ? "bg-c10-blue-light font-semibold text-button-primary-hover" : "bg-button-primary font-semibold text-white" : "bg-c10-sunken font-medium text-c10-label hover:bg-c10-line"
                 : on ? "bg-c10-blue-light font-semibold text-button-primary-hover" : "bg-transparent font-normal text-c10-label hover:bg-c10-sunken"
             }`}
           >
@@ -31,7 +32,7 @@ export const QuickFilters = ({ pills, active, onToggle, todos = false, pildora =
             {p.label}
             <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${
               pildora
-                ? on ? "bg-c10-surface text-button-primary" : "bg-c10-blue-light text-button-primary-hover"
+                ? on ? claro ? "bg-button-primary text-white" : "bg-c10-surface text-button-primary" : "bg-c10-blue-light text-button-primary-hover"
                 : on ? "bg-button-primary text-white" : "bg-c10-blue-light text-button-primary"
             }`}>
               {p.count}

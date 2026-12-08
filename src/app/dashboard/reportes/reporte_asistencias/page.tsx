@@ -27,6 +27,7 @@ import { PlazasSelection, plantillaTurnoLabel, plazaQuickKey, resumenPlazas, tur
 import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 import { FechaPicker } from "../components/shared/periodo/FechaPicker";
 import { Seccion } from "../components/shared/filtros/Seccion";
+import { VELO_MODAL } from "../components/asistencia/estilos";
 
 const MODES: { mode: DisplayMode; label: string; icon: React.ReactNode }[] = [
   { mode: "cov", label: "Vista de tablero", icon: <LayoutDashboard size={16} aria-hidden="true" /> },
@@ -397,8 +398,9 @@ const ReportPage = () => {
   const enCurso = qTo >= new Date(new Date().toDateString());
 
   const filterPanel = (
-    <aside aria-label="Filtros" className={`flex w-[280px] flex-none flex-col gap-4 rounded-2xl bg-c10-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,.04),0_6px_20px_rgba(15,23,42,.04)] ${wide ? "sticky top-[84px] max-h-[calc(100vh-100px)] overflow-y-auto" : "fixed bottom-0 left-0 top-0 z-[58] overflow-auto rounded-none"}`}>
-      <div className="flex items-center justify-between gap-2">
+    <aside aria-label="Filtros" className={`flex w-[280px] flex-none flex-col gap-4 rounded-2xl bg-c10-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,.04),0_6px_20px_rgba(15,23,42,.04)] overflow-hidden ${wide ? "sticky top-[84px] max-h-[calc(100vh-100px)]" : "fixed bottom-0 left-0 top-0 z-[58] rounded-none"}`}>
+      {/* Encabezado fijo: solo lo de abajo hace scroll */}
+      <div className="flex flex-none items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <button type="button" title="Ocultar filtros" aria-label="Ocultar filtros" onClick={() => (wide ? setPanelOpen(false) : setNarrowOpen(false))} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-c10-sunken text-c10-secondary hover:bg-c10-blue-light hover:text-button-primary">
             <ChevronLeft size={16} />
@@ -408,81 +410,84 @@ const ReportPage = () => {
         </span>
         <button type="button" onClick={clearFilters} className="text-sm font-semibold text-button-primary hover:underline">Limpiar</button>
       </div>
-      {side && (
-        <div className="-mb-2 flex flex-col [&>div:last-child]:pb-0">
-          <Seccion titulo="Periodo">
-            <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1.5">
-              {PERIOD_VIEWS.filter(p => MODE_PERIODS[mode].includes(p.value)).map(p => {
-                const on = period === p.value;
-                return (
-                  <button key={p.value} type="button" aria-pressed={on} onClick={() => v.setPeriod(p.value)} className={`h-[30px] flex-none whitespace-nowrap rounded-full px-3 text-[13px] transition-colors ${on ? "bg-button-primary font-semibold text-white" : "bg-c10-sunken font-medium text-c10-label hover:bg-c10-line"}`}>
-                    {p.label}
+      <div className="-mx-4 -mb-4 flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-4 pb-4">
+        {side && (
+          <div className="-mb-2 flex flex-col [&>div:last-child]:pb-0">
+            <Seccion titulo="Periodo">
+              <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1.5">
+                {PERIOD_VIEWS.filter(p => MODE_PERIODS[mode].includes(p.value)).map(p => {
+                  const on = period === p.value;
+                  return (
+                    <button key={p.value} type="button" aria-pressed={on} onClick={() => v.setPeriod(p.value)} className={`h-[30px] flex-none whitespace-nowrap rounded-full px-3 text-[13px] transition-colors ${on ? "bg-c10-blue-light font-semibold text-button-primary-hover" : "bg-c10-sunken font-medium text-c10-label hover:bg-c10-line"}`}>
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </Seccion>
+            <Seccion titulo="Fecha">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1"><FechaPicker view={period} date={date} label={v.label} onPick={v.setDate} /></div>
+                {mode === "charts" && (
+                  <button
+                    type="button"
+                    title="Recargar"
+                    aria-label="Recargar"
+                    onClick={() => v.refetchReportAsistencias()}
+                    disabled={v.isFetching}
+                    className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-c10-sunken text-c10-secondary transition-colors hover:bg-c10-blue-light hover:text-button-primary disabled:opacity-40"
+                  >
+                    <RotateCw size={16} className={v.isFetching ? "animate-spin" : ""} />
                   </button>
-                );
-              })}
-            </div>
-          </Seccion>
-          <Seccion titulo="Fecha">
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1"><FechaPicker view={period} date={date} label={v.label} onPick={v.setDate} /></div>
-              {mode === "charts" && (
-                <button
-                  type="button"
-                  title="Recargar"
-                  aria-label="Recargar"
-                  onClick={() => v.refetchReportAsistencias()}
-                  disabled={v.isFetching}
-                  className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-c10-sunken text-c10-secondary transition-colors hover:bg-c10-blue-light hover:text-button-primary disabled:opacity-40"
-                >
-                  <RotateCw size={16} className={v.isFetching ? "animate-spin" : ""} />
-                </button>
-              )}
-            </div>
-          </Seccion>
-          {mode === "gallery" && galCounts && (galQuick.length > 0 || Object.values(galCounts).some(n => n > 0)) && (
-            <Seccion titulo="Estatus" cnt={galQuick.length}>
-              <QuickFilters
-                pildora
-                pills={GALLERY_QUICK.map(q => ({ key: q.key, label: q.label, count: galCounts[q.key] ?? 0, icon: <StatusIcon status={q.key} size={20} /> }))}
-                active={galQuick}
-                onToggle={k => setGalQuick(q => (q.includes(k) ? q.filter(x => x !== k) : [...q, k]))}
-              />
+                )}
+              </div>
             </Seccion>
-          )}
-          {mode === "charts" && !loading && pills.some(p => p.count > 0 || quick.includes(p.key)) && (
-            <Seccion titulo="Estatus" cnt={quick.length}>
-              <QuickFilters pildora pills={pills} active={quick} onToggle={k => setQuick(q => (q.includes(k) ? q.filter(x => x !== k) : [...q, k]))} />
-            </Seccion>
-          )}
-        </div>
-      )}
-      {side && <div className="border-t border-c10-sunken" />}
-      {!isEmployees && isCov ? (
-        <CoverageFilters turnos={covTurnos} turno={covKey} onTurno={setCovTurno} filter={covFilter} onFilter={setCovFilter} counts={covCounts} />
-      ) : isEmployees ? (
-        <>
-          <MultiCombo label="Empleado" placeholder="Buscar empleado" options={opts.emp} value={fEmp} onChange={setFEmp} />
-          <div className="border-t border-c10-sunken" />
-          <MultiCombo label="Departamento" placeholder="Buscar departamento" options={opts.dep} value={fDep} onChange={setFDep} />
-          <div className="border-t border-c10-sunken" />
-          <MultiCombo label="Jornada" placeholder="Buscar jornada" options={opts.jor} value={fJor} onChange={setFJor} />
-          <div className="border-t border-c10-sunken" />
-          {opts.rol.length > 0 || fRol.length > 0 ? (
-            <MultiCombo label="Rol" placeholder="Buscar rol" options={opts.rol} value={fRol} onChange={setFRol} />
-          ) : (
-            <div>
-              <span className="mb-1.5 block text-[13px] font-semibold text-c10-title">Rol</span>
-              <p className="m-0 text-xs text-c10-meta">Ningún check-in del periodo trae rol. Asigna roles a los usuarios para filtrar por rol.</p>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <MultiCombo label="Caseta" placeholder="Buscar caseta" options={opts.cas} value={fCas} onChange={setFCas} />
-          <div className="border-t border-c10-sunken" />
-          <MultiCombo label="Guardia" placeholder="Buscar guardia" options={opts.gua} value={fGua} onChange={setFGua} />
-        </>
-      )}
+            {mode === "gallery" && galCounts && (galQuick.length > 0 || Object.values(galCounts).some(n => n > 0)) && (
+              <Seccion titulo="Estatus" cnt={galQuick.length}>
+                <QuickFilters
+                  pildora
+                  claro
+                  pills={GALLERY_QUICK.map(q => ({ key: q.key, label: q.label, count: galCounts[q.key] ?? 0, icon: <StatusIcon status={q.key} size={20} /> }))}
+                  active={galQuick}
+                  onToggle={k => setGalQuick(q => (q.includes(k) ? q.filter(x => x !== k) : [...q, k]))}
+                />
+              </Seccion>
+            )}
+            {mode === "charts" && !loading && pills.some(p => p.count > 0 || quick.includes(p.key)) && (
+              <Seccion titulo="Estatus" cnt={quick.length}>
+                <QuickFilters pildora claro pills={pills} active={quick} onToggle={k => setQuick(q => (q.includes(k) ? q.filter(x => x !== k) : [...q, k]))} />
+              </Seccion>
+            )}
+          </div>
+        )}
+        {side && <div className="border-t border-c10-sunken" />}
+        {!isEmployees && isCov ? (
+          <CoverageFilters turnos={covTurnos} turno={covKey} onTurno={setCovTurno} filter={covFilter} onFilter={setCovFilter} counts={covCounts} />
+        ) : isEmployees ? (
+          <>
+            <MultiCombo claro label="Empleado" placeholder="Buscar empleado" options={opts.emp} value={fEmp} onChange={setFEmp} />
+            <div className="border-t border-c10-sunken" />
+            <MultiCombo claro label="Departamento" placeholder="Buscar departamento" options={opts.dep} value={fDep} onChange={setFDep} />
+            <div className="border-t border-c10-sunken" />
+            <MultiCombo claro label="Jornada" placeholder="Buscar jornada" options={opts.jor} value={fJor} onChange={setFJor} />
+            <div className="border-t border-c10-sunken" />
+            {opts.rol.length > 0 || fRol.length > 0 ? (
+              <MultiCombo claro label="Rol" placeholder="Buscar rol" options={opts.rol} value={fRol} onChange={setFRol} />
+            ) : (
+              <div>
+                <span className="mb-1.5 block text-[13px] font-semibold text-c10-title">Rol</span>
+                <p className="m-0 text-xs text-c10-meta">Ningún check-in del periodo trae rol. Asigna roles a los usuarios para filtrar por rol.</p>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <MultiCombo claro label="Caseta" placeholder="Buscar caseta" options={opts.cas} value={fCas} onChange={setFCas} />
+            <div className="border-t border-c10-sunken" />
+            <MultiCombo claro label="Guardia" placeholder="Buscar guardia" options={opts.gua} value={fGua} onChange={setFGua} />
+          </>
+        )}
+      </div>
     </aside>
   );
 
@@ -557,7 +562,7 @@ const ReportPage = () => {
       </div>
 
       <div className="flex items-start gap-4">
-        {showPanel && !wide && <div className="fixed inset-0 z-[57] bg-white/70" onClick={() => setNarrowOpen(false)} />}
+        {showPanel && !wide && <div className={`fixed inset-0 z-[57] animate-in fade-in duration-200 ${VELO_MODAL}`} onClick={() => setNarrowOpen(false)} />}
         <PanelAnim open={showPanel}>{filterPanel}</PanelAnim>
         {wide && !panelOpen && (
           <button
