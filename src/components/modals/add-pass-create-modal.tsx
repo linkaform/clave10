@@ -39,7 +39,14 @@ export type NuevoPaseWalkinData = {
   conservar_datos_por: string;
   firma_reglas_de_acceso?: { file_url: string; file_name: string };
   acepto_reglas_ingreso?: boolean;
+  /** "YYYY-MM-DD HH:mm:ss"; el back pone la vigencia hasta las 23:59:59 de ese día. */
+  fecha_visita?: string;
 };
+
+const fmtFechaVisita = (valor?: string) =>
+  valor
+    ? new Date(valor.replace(" ", "T")).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })
+    : "";
 
 interface EntryPassModalCreateProps {
   title: string;
@@ -120,6 +127,7 @@ export const EntryPassModalCreate: React.FC<EntryPassModalCreateProps> = ({
           equipos: data.equipos,
           vehiculos: data.vehiculos,
           motivo: data.motivo,
+          ...(data.fecha_visita ? { tipo_visita_pase: "fecha_fija", fecha_desde_visita: data.fecha_visita } : {}),
           created_from: "auto_registro",
           // El backend compara este valor contra el string literal "true"
           // (no "sí"/"no", no un booleano) — ver create_access_pass.
@@ -216,8 +224,11 @@ export const EntryPassModalCreate: React.FC<EntryPassModalCreateProps> = ({
               <LabelValue label="Email" value={data?.visita_email} />
               <LabelValue label="Teléfono" value={data?.visita_telefono} />
             </div>
-            <div className="pt-3 mt-3 border-t border-gray-50">
+            <div className="grid grid-cols-2 gap-4 pt-3 mt-3 border-t border-gray-50">
               <LabelValue label="Motivo" value={data?.motivo} />
+              {data?.fecha_visita && (
+                <LabelValue label="Fecha y hora de visita" value={fmtFechaVisita(data.fecha_visita)} />
+              )}
             </div>
           </div>
 
