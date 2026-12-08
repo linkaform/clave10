@@ -25,6 +25,8 @@ import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import AvisoPrivacidad from "@/components/modals/aviso-priv-eng";
 import FirmaReglasAcceso, { FirmaValue } from "@/components/reglas-de-acceso";
+import DateTimePicker from "@/components/dateTimerPicker";
+import { formatDateToString } from "@/lib/utils";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -165,6 +167,14 @@ const RegistroIngresoPage = () => {
     : "";
   const tieneReglasDeAcceso = Boolean(reglasAccesoPdfUrl || reglasAccesoVideoUrl);
 
+  // Fecha y hora de la visita: se llena con la hora actual al abrir la página
+  // (en el cliente, para no desfasar el render del servidor) y se puede cambiar.
+  const [fechaVisita, setFechaVisita] = useState<Date | undefined>();
+  const [errorFechaVisita, setErrorFechaVisita] = useState(false);
+  useEffect(() => {
+    setFechaVisita(new Date());
+  }, []);
+
   const [vehicles, setVehiculos] = useState<Vehiculo[]>([]);
   const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [modalData, setModalData] = useState<NuevoPaseWalkinData | null>(null);
@@ -238,10 +248,6 @@ const RegistroIngresoPage = () => {
   });
 
   useEffect(() => {
-    form.trigger();
-  }, [form, requireFoto, requireIden]);
-
-  useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const ub = (params.get("ubicacion") ?? "").replace(/"/g, "");
@@ -277,6 +283,7 @@ const RegistroIngresoPage = () => {
       vehiculos: vehicles,
       acepto_aviso_privacidad: data.acepto_aviso_privacidad,
       conservar_datos_por: radioSelected,
+      fecha_visita: fechaVisita ? formatDateToString(fechaVisita) : "",
     };
 
     if (tieneReglasDeAcceso) {
@@ -326,7 +333,8 @@ const RegistroIngresoPage = () => {
     // con lo que pongan; si no lo encuentra, el guardia lo elige al escanear):
     // solo se valida el formato del correo y del teléfono, y el motivo.
     const ok = await form.trigger(["visita_email", "visita_telefono", "motivo"]);
-    if (!ok) {
+    setErrorFechaVisita(!fechaVisita);
+    if (!ok || !fechaVisita) {
       avisarCamposIncompletos();
       return;
     }
@@ -344,13 +352,6 @@ const RegistroIngresoPage = () => {
   const handleRemoveEquipo = (index: number) => {
     setEquipos((prev) => prev.filter((_, i) => i !== index));
   };
-
-  useEffect(() => {
-    if (form.formState.isSubmitted && !form.formState.isValid) {
-      avisarCamposIncompletos();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.formState.submitCount]);
 
   if (mostrarAviso) {
     return (
@@ -498,7 +499,7 @@ const RegistroIngresoPage = () => {
           </div>
         </div>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit, avisarCamposIncompletos)} className="space-y-6">
           {paso === "visita" ? (
             <>
               <h5 className="font-bold text-lg text-slate-800 border-b-2 border-blue-600 pb-2">
@@ -563,7 +564,7 @@ const RegistroIngresoPage = () => {
 
               <div>
                 <label className="block font-semibold text-sm text-slate-700 mb-1">
-                  Especifica el motivo *
+                  Especifica el motivo <span className="text-red-500">*</span>
                 </label>
                 <input
                   {...form.register("motivo")}
@@ -574,6 +575,24 @@ const RegistroIngresoPage = () => {
                   <p className="text-red-500 text-xs mt-1">
                     {form.formState.errors.motivo.message}
                   </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-semibold text-sm text-slate-700 mb-1">
+                  Fecha y hora de visita <span className="text-red-500">*</span>
+                </label>
+                <DateTimePicker
+                  date={fechaVisita}
+                  setDate={(d) => {
+                    setFechaVisita(d);
+                    if (d) setErrorFechaVisita(false);
+                  }}
+                  allowPast={false}
+                  use12Hour
+                />
+                {errorFechaVisita && (
+                  <p className="text-red-500 text-xs mt-1">Campo requerido</p>
                 )}
               </div>
 
@@ -605,7 +624,7 @@ const RegistroIngresoPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-sm text-slate-700 mb-1">
-                    Nombre Completo *
+                    Nombre Completo <span className="text-red-500">*</span>
                   </label>
                   <input
                     {...form.register("nombre")}
@@ -621,7 +640,7 @@ const RegistroIngresoPage = () => {
 
                 <div>
                   <label className="block font-semibold text-sm text-slate-700 mb-1">
-                    Empresa *
+                    Empresa <span className="text-red-500">*</span>
                   </label>
                   <input
                     {...form.register("empresa")}
