@@ -28,6 +28,9 @@ export interface Incidencia_record {
   incidencia: string;
   folio: string;
   reporta_incidencia: string;
+  // Usuario del catálogo Usuarios que atiende la incidencia (2612-1774).
+  asignado_a?: string;
+  asignado_a_id?: number | null;
   prioridad_incidencia: string;
   area_incidencia: string;
   fecha_hora_incidencia: string;
@@ -255,6 +258,16 @@ export const getIncidenciasColumns = (
     cell: ({ row }: { row: Row<Incidencia_record> }) => (
       <span className="block max-w-[150px] truncate" title={row.getValue("reporta_incidencia")}>
         {row.getValue("reporta_incidencia")}
+      </span>
+    ),
+    enableSorting: true,
+  },
+  {
+    accessorKey: "asignado_a",
+    header: "Asignado a",
+    cell: ({ row }: { row: Row<Incidencia_record> }) => (
+      <span className="block max-w-[150px] truncate" title={row.original.asignado_a || ""}>
+        {row.original.asignado_a || "-"}
       </span>
     ),
     enableSorting: true,

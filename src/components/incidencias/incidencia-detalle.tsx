@@ -488,6 +488,7 @@ export const IncidenciaDetalle = ({
                   <Dato label="Área">{d.area_incidencia}</Dato>
                   <Dato label="Fecha y hora">{fechaCorta(d.fecha_hora_incidencia)}</Dato>
                   <Dato label="Reporta">{d.reporta_incidencia}</Dato>
+                  <Dato label="Asignado a">{d.asignado_a}</Dato>
                   {/* Lo calcula el back al cerrar (desde la creación del registro). */}
                   <Dato label="Tiempo al cierre">{d.tiempo_transcurrido_cierre}</Dato>
                 </div>

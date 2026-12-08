@@ -58,6 +58,7 @@ import { useForm } from "react-hook-form";
 import { Textarea } from "../ui/textarea";
 import { useEffect, useState } from "react";
 import { useCatalogoAreaEmpleado } from "@/hooks/useCatalogoAreaEmpleado";
+import { SelectorAsignado } from "@/components/incidencias/selector-asignado";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import {
@@ -486,6 +487,8 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
   const [selectedNotificacion, setSelectedNotification] = useState(false);
   // Gravedad fija en el front (mismos valores que guardaba el slider).
   const [gravedad, setGravedad] = useState("Moderada");
+  // "Asignado a" (2612-1774): id del usuario del catálogo Usuarios.
+  const [asignadoId, setAsignadoId] = useState<number | null>(null);
   // "Reportar como falla": por ahora solo visual, no se manda al back.
   const [reportarFalla, setReportarFalla] = useState(false);
   const [intentoGuardar, setIntentoGuardar] = useState(false);
@@ -609,6 +612,7 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
     setSeguimientos([]);
     setUbicacionSeleccionada(location ?? "");
     setGravedad("Moderada");
+    setAsignadoId(null);
     setReportarFalla(false);
     setIntentoGuardar(false);
     setAccionesCorrectivas([]);
@@ -623,6 +627,7 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
       const fecha = d.fecha_hora_incidencia ? new Date(d.fecha_hora_incidencia) : null;
       setDate(fecha && !isNaN(fecha.getTime()) ? fecha : new Date());
       setGravedad(normalizarGravedad(d.prioridad_incidencia));
+      setAsignadoId(d.asignado_a_id ?? null);
       setEvidencia(d.evidencia_incidencia || []);
       setDocumento(d.documento_incidencia || []);
       setTagsSeleccionados(d.tags || []);
@@ -694,6 +699,7 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
         evidencia_incidencia: evidencia || [],
         documento_incidencia: documento || [],
         prioridad_incidencia: gravedad,
+        asignado_a_id: asignadoId,
         notificacion_incidencia: selectedNotificacion ? "sí" : "no",
         datos_deposito_incidencia: depositos,
         tags: tagsSeleccionados,
@@ -912,6 +918,18 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
                               </button>
                             ))}
                           </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                        <div>
+                          <p className={etiqueta}>Asignado a</p>
+                          <SelectorAsignado
+                            enabled={isOpen}
+                            value={asignadoId}
+                            nombreActual={editando ? incidencia?.asignado_a : undefined}
+                            onChange={setAsignadoId}
+                          />
                         </div>
                       </div>
 

@@ -71,6 +71,33 @@ export const getCatIncidenciasPlano = async (): Promise<TipoIncidenciaCatalogo[]
   return Array.isArray(data?.response?.data) ? data.response.data : [];
 };
 
+// Usuarios del catálogo Usuarios para "Asignado a" (2612-1774).
+export interface UsuarioAsignable {
+  id: number;
+  nombre: string;
+}
+
+export const getUsuariosAsignables = async (): Promise<UsuarioAsignable[]> => {
+  const payload = {
+    option: "catalogo_usuarios",
+    script_name: "incidencias_sdk.py",
+  };
+
+  const userJwt = await getValidToken();
+
+  const response = await fetch(API_ENDPOINTS.runScript, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${userJwt}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json();
+  return Array.isArray(data?.response?.data) ? data.response.data : [];
+};
+
 export interface Depositos {
   tipo_deposito: string;
   origen: string;
