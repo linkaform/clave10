@@ -23,6 +23,8 @@ export type Incidencia = {
 };
 
 export interface Incidencia_record {
+  // El back lo manda: solo quien la creó o un admin edita los datos (2612-1773).
+  puede_editar?: boolean;
   incidencia: string;
   folio: string;
   reporta_incidencia: string;
@@ -96,9 +98,11 @@ export const OptionsCell: React.FC<{
         <Eye className="w-4 h-4" />
       </BotonAccion>
       <LoadingModal isOpen={showLoadingModal} text="Cargando..." />
-      <BotonAccion tooltip="Editar" onClick={() => onEditarClick(incidencia)}>
-        <Pencil className="w-4 h-4" />
-      </BotonAccion>
+      {incidencia.puede_editar !== false && (
+        <BotonAccion tooltip="Editar" onClick={() => onEditarClick(incidencia)}>
+          <Pencil className="w-4 h-4" />
+        </BotonAccion>
+      )}
       <BotonAccion tooltip="Agregar seguimiento" onClick={() => onSeguimientoClick(incidencia)}>
         <MessageSquarePlus className="w-4 h-4" />
       </BotonAccion>
