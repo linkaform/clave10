@@ -3,7 +3,7 @@
 // MX-04 (empleado × requerimiento) y MX-05 (asignación con casillas).
 // El motor no sabe de documentos ni de periodos: recibe filas, columnas y el
 // estado de cada celda; qué entra y qué acciones hay lo decide cada pantalla.
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 /** Estados de celda (ST en el diseño). */
 export type EstadoCelda =
@@ -15,7 +15,11 @@ export type EstadoCelda =
   | "falta"  // No entregado
   | "na"     // No aplica
   | "par"    // Parcial (la celda agrupa varios periodos y no todos cumplen)
-  | "fut";   // Por transcurrir (periodo futuro)
+  | "fut"    // Por transcurrir (periodo futuro)
+  // Asistencia a sesiones (Mi empresa › Cumplimiento › Sesiones):
+  | "asis"   // Asistencia (cuenta como cumplida)
+  | "aus"    // Falta
+  | "prog";  // Programado (aún no se registra asistencia; no entra al %)
 
 export interface MatrizFila {
   id: string;
@@ -33,8 +37,12 @@ export interface MatrizFila {
 export interface MatrizColumna {
   id: string;
   etiqueta: string;
-  /** Si viene, el encabezado es clicable (p. ej. abrir la vista por requerimiento). */
-  onClick?: () => void;
+  /** Tooltip del encabezado (p. ej. tipo, vigencia y descripción del requerimiento). */
+  titulo?: string;
+  /** Si viene, el encabezado es clicable (p. ej. abrir la vista por requerimiento o un popover). */
+  onClick?: (ev: MouseEvent<HTMLButtonElement>) => void;
+  /** Encabezado resaltado (su popover está abierto). */
+  activa?: boolean;
 }
 
 export interface MatrizCelda {
@@ -75,6 +83,10 @@ export interface PopoverAccion {
 export interface ContenidoPopover {
   titulo: string;
   subtitulo?: string;
+  /** Ícono junto al título (por defecto, documento). */
+  icono?: ReactNode;
+  /** Párrafo bajo el título (p. ej. descripción de la sesión). */
+  descripcion?: string;
   /** Texto junto al chip de estado (periodo, "Ejercicio 2026 · 3 de 5 meses aceptados"). */
   periodo?: string;
   desglose?: PopoverPeriodo[];

@@ -43,8 +43,13 @@ export function useVista(clave: string, inicial: Vista = "cards") {
   return [vista, cambiar] as const;
 }
 
-/** Botones de 40px unidos: cards compactas → lista de cards → tabla. */
-export function SelectorVista({ vista, onCambio, vistas = ["cards", "lista", "tabla"] }: { vista: Vista; onCambio: (v: Vista) => void; vistas?: Vista[] }) {
+/**
+ * Botones de 40px unidos: cards compactas → lista de cards → tabla. `deshabilitado` (con
+ * `vista` null, ninguno marcado): se ve apagado y no cambia de vista, como en Cumplimiento.
+ */
+export function SelectorVista({
+  vista, onCambio, vistas = ["cards", "lista", "tabla"], deshabilitado,
+}: { vista: Vista | null; onCambio?: (v: Vista) => void; vistas?: Vista[]; deshabilitado?: boolean }) {
   return (
     <div role="tablist" aria-label="Modo de visualización" className="flex shrink-0 overflow-hidden rounded-lg shadow-[0_0_0_1px_var(--c10-line)]">
       {VISTAS.filter((v) => vistas.includes(v.k)).map(({ k, etiqueta, Icono }, i) => (
@@ -55,11 +60,13 @@ export function SelectorVista({ vista, onCambio, vistas = ["cards", "lista", "ta
           aria-selected={vista === k}
           aria-label={etiqueta}
           title={etiqueta}
-          onClick={() => onCambio(k)}
+          disabled={deshabilitado}
+          onClick={() => onCambio?.(k)}
           className={cn(
             "flex size-10 items-center justify-center transition-colors duration-150",
             i > 0 && "border-l border-c10-line",
-            vista === k ? "bg-c10-acc text-white" : "bg-c10-surface text-c10-secondary hover:text-c10-acc",
+            vista === k ? "bg-c10-acc text-white" : "bg-c10-surface text-c10-secondary",
+            deshabilitado ? "cursor-not-allowed opacity-40" : vista !== k && "hover:text-c10-acc",
           )}
         >
           <Icono className="size-4" aria-hidden />

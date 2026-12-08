@@ -30,7 +30,7 @@ import { tabsEmpleado, type TabEmpleado } from "./panelEmpleado";
 const error = (err: unknown, otro: string) => avisar(err instanceof Error && err.message ? err.message : otro, "error");
 
 export function PanelEmpleado({
-  abierto, onCerrar, editable: editableLista, onEditar, onEliminar,
+  abierto, onCerrar, editable: editableLista, onEditar, onEliminar, tabInicial = "generales",
 }: {
   abierto: EmpleadoAbierto | null;
   onCerrar: () => void;
@@ -38,16 +38,18 @@ export function PanelEmpleado({
   editable: boolean;
   onEditar?: (e: EmpleadoContratista) => void;
   onEliminar?: (e: EmpleadoContratista) => void;
+  /** Pestaña con la que abre (MX-04 abre en Documentos). */
+  tabInicial?: TabEmpleado;
 }) {
   const qc = useQueryClient();
   const id = abierto?.e.id;
-  const [tab, setTab] = useState<TabEmpleado>("generales");
+  const [tab, setTab] = useState<TabEmpleado>(tabInicial);
   // "N de M pendientes" en Contratos abre Documentos filtrado por origen Contrato.
   const [origenDocs, setOrigenDocs] = useState<{ v: string[]; n: number }>({ v: [], n: 0 });
   useEffect(() => {
-    setTab("generales");
+    setTab(tabInicial);
     setOrigenDocs({ v: [], n: 0 });
-  }, [id]);
+  }, [id, tabInicial]);
 
   const detalleQ = useQuery({
     queryKey: ["contratistas", "empleados", "detalle", id],

@@ -5,6 +5,9 @@
 import { celdaCsv } from "@/lib/contratistas/matriz";
 import type { EmpleadoContratista } from "@/types/contratistas";
 
+/** Consulta de los empleados de Mi empresa (ME-03); MX-04 la comparte para no pedirlos dos veces. */
+export const CLAVE_EMPLEADOS_EMPRESA = ["contratistas", "empleados", "empresa"];
+
 export const CUMPLIMIENTO = ["Completo", "Incompleto"] as const;
 
 /** Sin requerimientos cuenta como Completo (no le falta nada). */

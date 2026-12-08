@@ -16,13 +16,41 @@ export const paginasVisibles = (actual: number, total: number): (number | "…")
 const BOTON = "inline-flex size-8 items-center justify-center rounded-lg text-sm tabular-nums transition-colors duration-150";
 
 export function Paginacion<T>({ tabla, opciones = POR_PAGINA }: { tabla: Table<T>; opciones?: readonly number[] }) {
-  const total = tabla.getPrePaginationRowModel().rows.length;
-  if (!total) return null;
   const { pageIndex, pageSize } = tabla.getState().pagination;
-  const actual = pageIndex + 1;
-  const paginas = Math.max(1, tabla.getPageCount());
-  const desde = pageIndex * pageSize + 1;
-  const hasta = Math.min(actual * pageSize, total);
+  return (
+    <PiePaginacion
+      total={tabla.getPrePaginationRowModel().rows.length}
+      pagina={pageIndex + 1}
+      porPagina={pageSize}
+      opciones={opciones}
+      onPagina={(n) => tabla.setPageIndex(n - 1)}
+      onPorPagina={(n) => {
+        tabla.setPageSize(n);
+        tabla.setPageIndex(0);
+      }}
+    />
+  );
+}
+
+/**
+ * La misma paginación sin tabla de TanStack (p. ej. la matriz de MX-04): la pantalla
+ * guarda página y tamaño. `pagina` empieza en 1.
+ */
+export function PiePaginacion({
+  total, pagina, porPagina, onPagina, onPorPagina, opciones = POR_PAGINA,
+}: {
+  total: number;
+  pagina: number;
+  porPagina: number;
+  onPagina: (n: number) => void;
+  onPorPagina: (n: number) => void;
+  opciones?: readonly number[];
+}) {
+  if (!total) return null;
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const actual = Math.min(Math.max(1, pagina), paginas);
+  const desde = (actual - 1) * porPagina + 1;
+  const hasta = Math.min(actual * porPagina, total);
 
   return (
     <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3 pt-3.5">
@@ -33,11 +61,8 @@ export function Paginacion<T>({ tabla, opciones = POR_PAGINA }: { tabla: Table<T
           arriba
           etiqueta="Registros por página"
           opciones={opciones.map((n) => ({ valor: String(n), etiqueta: String(n) }))}
-          valor={String(pageSize)}
-          onCambio={(v) => {
-            tabla.setPageSize(Number(v));
-            tabla.setPageIndex(0);
-          }}
+          valor={String(porPagina)}
+          onCambio={(v) => onPorPagina(Number(v))}
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -49,8 +74,8 @@ export function Paginacion<T>({ tabla, opciones = POR_PAGINA }: { tabla: Table<T
             type="button"
             title="Página anterior"
             aria-label="Página anterior"
-            onClick={() => tabla.previousPage()}
-            disabled={!tabla.getCanPreviousPage()}
+            onClick={() => onPagina(actual - 1)}
+            disabled={actual <= 1}
             className={cn(BOTON, "text-c10-label hover:bg-c10-sunken disabled:pointer-events-none disabled:opacity-40")}
           >
             <ChevronLeft className="size-4" />
@@ -65,7 +90,7 @@ export function Paginacion<T>({ tabla, opciones = POR_PAGINA }: { tabla: Table<T
                 key={n}
                 type="button"
                 aria-current={n === actual ? "page" : undefined}
-                onClick={() => tabla.setPageIndex(n - 1)}
+                onClick={() => onPagina(n)}
                 className={cn(BOTON, n === actual ? "bg-c10-acc font-semibold text-white" : "text-c10-label hover:bg-c10-sunken")}
               >
                 {n}
@@ -76,8 +101,8 @@ export function Paginacion<T>({ tabla, opciones = POR_PAGINA }: { tabla: Table<T
             type="button"
             title="Página siguiente"
             aria-label="Página siguiente"
-            onClick={() => tabla.nextPage()}
-            disabled={!tabla.getCanNextPage()}
+            onClick={() => onPagina(actual + 1)}
+            disabled={actual >= paginas}
             className={cn(BOTON, "text-c10-label hover:bg-c10-sunken disabled:pointer-events-none disabled:opacity-40")}
           >
             <ChevronRight className="size-4" />

@@ -24,6 +24,9 @@ export const ESTADOS: Record<EstadoCelda, EstiloEstado> = {
   na:    { etiqueta: "No aplica",       plural: "No aplica",     bg: "transparent", fg: "#64748B", texto: "#475569", punto: "#94A3B8" },
   par:   { etiqueta: "Parcial",         plural: "Parciales",     bg: "rgba(245,158,11,.14)", fg: "#F59E0B", texto: "#B45309", punto: "#F59E0B" },
   fut:   { etiqueta: "Por transcurrir", plural: "Por transcurrir", bg: "#F8FAFC", fg: "#CBD5E1", texto: "#94A3B8", punto: "#CBD5E1" },
+  asis:  { etiqueta: "Asistencia",      plural: "Asistencia",    bg: "#DCFCE7", fg: "#16A34A", texto: "#15803D", punto: "#16A34A" },
+  aus:   { etiqueta: "Falta",           plural: "Falta",         bg: "#FEE2E2", fg: "#DC2626", texto: "#B91C1C", punto: "#DC2626" },
+  prog:  { etiqueta: "Programado",      plural: "Programado",    bg: "#F1F5F9", fg: "#64748B", texto: "#475569", punto: "#94A3B8" },
 };
 
 /** Chips por defecto, en el orden del diseño. */
@@ -32,7 +35,7 @@ export const ESTADOS_CHIPS: EstadoCelda[] = ["ok", "rev", "pend", "rech", "venc"
 /** Peor primero: decide el estado de una celda que agrupa periodos. */
 const PRIORIDAD: EstadoCelda[] = ["rech", "venc", "falta", "rev", "pend", "ok"];
 
-export const esIncumplimiento = (e: EstadoCelda) => e === "falta" || e === "rech" || e === "venc";
+export const esIncumplimiento = (e: EstadoCelda) => e === "falta" || e === "rech" || e === "venc" || e === "aus";
 
 export const estadosDe = (c: MatrizCelda | undefined): EstadoCelda[] =>
   !c ? [] : c.estados?.length ? c.estados : [c.estado];
@@ -60,8 +63,8 @@ export function agruparPeriodos(estados: EstadoCelda[]): MatrizCelda {
   };
 }
 
-/** Una celda aplica si no es "No aplica" ni "Por transcurrir". */
-export const aplica = (c: MatrizCelda | undefined) => !!c && c.estado !== "na" && c.estado !== "fut";
+/** Una celda aplica si no es "No aplica", "Por transcurrir" ni "Programado". */
+export const aplica = (c: MatrizCelda | undefined) => !!c && c.estado !== "na" && c.estado !== "fut" && c.estado !== "prog";
 
 export interface Cumplimiento {
   cumplidas: number;
@@ -72,7 +75,7 @@ export interface Cumplimiento {
 
 export function cumplimiento(celdas: (MatrizCelda | undefined)[]): Cumplimiento {
   const ap = celdas.filter(aplica);
-  const ok = ap.filter((c) => c!.estado === "ok").length;
+  const ok = ap.filter((c) => c!.estado === "ok" || c!.estado === "asis").length;
   return { cumplidas: ok, aplican: ap.length, pct: ap.length ? Math.round((ok / ap.length) * 100) : null };
 }
 

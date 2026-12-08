@@ -15,15 +15,18 @@ import { ActivosEmpresa } from "@/components/contratistas/empresa/ActivosEmpresa
 import { CumplimientoDocumental } from "@/components/contratistas/empresa/CumplimientoDocumental";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
 import { GeneralesMiEmpresa } from "@/components/contratistas/empresa/GeneralesMiEmpresa";
+import { SeccionesCumplimiento } from "@/components/contratistas/empresa/SeccionesCumplimiento";
 import { UbicacionesEmpresa } from "@/components/contratistas/empresa/UbicacionesEmpresa";
-import { EmpleadosContratistas, EmpleadosEmpresa, EmpleadosRelacion } from "@/components/contratistas/empleados";
+import {
+  CumplimientoEmpleados, EmpleadosContratistas, EmpleadosEmpresa, EmpleadosRelacion, SesionesEmpleados,
+} from "@/components/contratistas/empleados";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionSubcontratistas } from "@/components/contratistas/relaciones/RelacionSubcontratistas";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
-import { BASE, hrefPestana, nombreCorto } from "@/lib/contratistas/contexto";
+import { BASE, CUMPLIMIENTO, CUMPLIMIENTO_EMPLEADOS, CUMPLIMIENTO_SESIONES, hrefPestana, nombreCorto } from "@/lib/contratistas/contexto";
 import type { Tono } from "@/mappers/contratistas.mapper";
 
 const TONO_PILL: Record<Tono, string> = {
@@ -56,6 +59,11 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
   const { modo, etiquetas, pestanas, pestana, acento, contraparte, contrato, relacion } = ctx;
 
   const desdeContrato = modo === "contrato" ? ctx.desde : undefined;
+  // Cumplimiento de Mi empresa (Empresa y Empleados) usa la misma cabecera de una fila que las
+  // listas: KPI junto al título, buscador a la izquierda de las tabs y vista a la derecha.
+  const cumplimientoPropio =
+    modo === "propio" && [CUMPLIMIENTO, CUMPLIMIENTO_EMPLEADOS, CUMPLIMIENTO_SESIONES].includes(pestana.activa.key);
+  const conHuecos = modo === "lista" || cumplimientoPropio;
   // Huecos de la cabecera de una sola fila (CabeceraLista).
   const [huecoAntes, setHuecoAntes] = useState<HTMLElement | null>(null);
   const [huecoKpi, setHuecoKpi] = useState<HTMLElement | null>(null);
@@ -87,7 +95,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 {migaBase.label}
               </Link>
               <ChevronRight className="h-3.5 w-3.5 text-c10-faint" aria-hidden />
-              <span className="font-medium text-c10-label">{pestana.activa.label}</span>
+              <span className="font-medium text-c10-label">{pestana.activa.miga ?? pestana.activa.label}</span>
             </nav>
 
             {modo === "detalle" && (
@@ -135,7 +143,10 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
             )}
 
             {modo === "propio" && (
-              <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">Mi empresa</h1>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">Mi empresa</h1>
+                {cumplimientoPropio && <span ref={setHuecoKpi} className="flex items-center gap-1" />}
+              </div>
             )}
 
             {/* Contratistas / Clientes: una sola fila (UI spec §2). El título es el de la pestaña y
@@ -152,7 +163,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
           </div>
 
           <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
-            {modo === "lista" && <div ref={setHuecoAcciones} className="flex flex-wrap items-center gap-2 empty:hidden" />}
+            {conHuecos && <div ref={setHuecoAcciones} className="flex flex-wrap items-center gap-2 empty:hidden" />}
             <div
               role="tablist"
               aria-label="Secciones"
@@ -176,8 +187,8 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 );
               })}
             </div>
-            {(ctx.verCumplimiento || modo === "propio") && (
-              // R-05 (detalle de contratista) y ME-07 (Mi empresa); en Clientes no hay acciones de cumplimiento.
+            {ctx.verCumplimiento && (
+              // R-05: solo en el detalle de un contratista. En Mi empresa Cumplimiento es pestaña.
               <Link
                 href={hrefPestana(pathname, "cumplimiento")}
                 scroll={false}
@@ -193,7 +204,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 <FolderCheck aria-hidden />
               </Link>
             )}
-            {modo === "lista" && <div ref={setHuecoVista} className="flex items-center empty:hidden" />}
+            {conHuecos && <div ref={setHuecoVista} className="flex items-center empty:hidden" />}
             {modo === "lista" && !etiquetas.cli && <ModosContratistas />}
           </div>
         </div>
@@ -203,7 +214,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
             No se pudo cargar: {ctx.error.message}
           </div>
         ) : (
-          <ProveedorCabecera value={modo === "lista" ? huecos : null}>{children ?? <Pestana />}</ProveedorCabecera>
+          <ProveedorCabecera value={conHuecos ? huecos : null}>{children ?? <Pestana />}</ProveedorCabecera>
         )}
       </main>
     </div>
@@ -218,8 +229,16 @@ function Pestana() {
   if (modo === "propio" && key === "generales") return <GeneralesMiEmpresa />;
   if (modo === "propio" && key === "documentos") return <DocumentosEmpresa />;
   if (modo === "propio" && key === "empleados") return <EmpleadosEmpresa />;
-  // ME-07: cumplimiento documental de la empresa activa (el del contratista en R-05 sigue pendiente).
-  if (modo === "propio" && key === "cumplimiento") return <CumplimientoDocumental />;
+  // Cumplimiento con sus pestañas laterales: Empresa (ME-07, el del contratista en R-05 sigue
+  // pendiente), Empleados (MX-04, empleado × requerimiento de ámbito Persona) y Sesiones
+  // (MX-04, empleado × sesión con su asistencia).
+  if (modo === "propio" && (key === CUMPLIMIENTO || key === CUMPLIMIENTO_EMPLEADOS || key === CUMPLIMIENTO_SESIONES)) {
+    return (
+      <SeccionesCumplimiento activa={key}>
+        {key === CUMPLIMIENTO ? <CumplimientoDocumental /> : key === CUMPLIMIENTO_EMPLEADOS ? <CumplimientoEmpleados /> : <SesionesEmpleados />}
+      </SeccionesCumplimiento>
+    );
+  }
   // ME-08: activos de la empresa activa (los de un contratista en R-05 siguen pendientes).
   if (modo === "propio" && key === "activos") return <ActivosEmpresa />;
   // ME-02: las pantallas de Ubicaciones y Áreas de la cuenta, dentro de Mi empresa.

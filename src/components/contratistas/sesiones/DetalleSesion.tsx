@@ -27,8 +27,9 @@ export function DetalleSesion({
   id: string | null;
   enTabla?: boolean;
   onCerrar: () => void;
-  onEditar: AbrirEditor;
-  onEliminar: (s: Sesion) => void;
+  /** Sin onEditar ni onEliminar el panel es de consulta (Mi empresa › Cumplimiento › Sesiones). */
+  onEditar?: AbrirEditor;
+  onEliminar?: (s: Sesion) => void;
 }) {
   const q = useQuery({ queryKey: [...CLAVE_SESIONES, id], queryFn: () => getSesion(id!), enabled: !!id });
   const s = q.data;
@@ -57,7 +58,7 @@ export function DetalleSesion({
           <ChipModalidad modalidad={s.modalidad} />
         </>
       )}
-      acciones={s && (
+      acciones={s && onEditar && onEliminar && (
         <>
           <BotonIcono titulo="Editar" icono={<Pencil />} disabled={s.estatus === "Cancelada"} onClick={() => onEditar(s)} />
           {s.estatus === "Programada" && <BotonIcono titulo="Cancelar sesión" icono={<Ban />} peligro onClick={() => setCancelar(true)} />}
