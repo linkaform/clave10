@@ -113,6 +113,7 @@ test.describe("pase-entrada · formulario", () => {
 
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
   });
+
   // TF-169
   test("cerrar el pase generado y volver a dar Crear pase no lo duplica", { tag: "@bug-1792" }, async ({ page, back }) => {
     back.simular(CREAR, {
@@ -134,5 +135,31 @@ test.describe("pase-entrada · formulario", () => {
     if (await crear.isVisible()) await crear.click();
     await page.waitForTimeout(2_000);
     expect(back.llamadas(CREAR)).toHaveLength(1);
+  });
+
+  // TF-133
+  test("con rango de fechas manda la vigencia hasta el final del día elegido", async ({ page, back }) => {
+    back.simular(CREAR, {
+      response: { data: { status_code: 201, json: { id: "000000000000000000000000" } } },
+    });
+
+    await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+    await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+    await page.getByPlaceholder("Teléfono").fill("8112345678");
+    await page.getByRole("button", { name: "Rango de fechas" }).click();
+    // Hasta: el día 15 del mes siguiente (siempre en el futuro).
+    await page.getByRole("button", { name: "Selecciona vigencia hasta" }).click();
+    await page.getByRole("button", { name: /next month/i }).click();
+    await page.getByRole("grid").getByRole("gridcell", { name: "15", exact: true }).first().click();
+    await page.getByRole("button", { name: "Siguiente →" }).click();
+
+    await expect(page.getByText("Confirma los detalles del pase")).toBeVisible();
+    await page.getByRole("button", { name: "Crear pase" }).click();
+    await expect(page.getByText("El pase de entrada se ha generado correctamente.")).toBeVisible();
+
+    const [body] = back.llamadas(CREAR);
+    expect(body.access_pass.tipo_visita_pase).toBe("rango_de_fechas");
+    expect(body.access_pass.fecha_desde_visita).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(body.access_pass.fecha_desde_hasta).toMatch(/^\d{4}-\d{2}-15 23:59:00$/);
   });
 });
