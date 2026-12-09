@@ -2134,15 +2134,15 @@ function InspeccionCargaModal({
   const setFila = (i: number, patch: Partial<FilaCarga>) =>
     setFilas((p) => p.map((f, idx) => (idx === i ? { ...f, ...patch } : f)));
 
-  // La física ya no se captura a mano: es todo lo que se pudo contabilizar en
-  // la inspección — buenas + dañadas + faltantes — para que una discrepancia
-  // real (ni buena, ni dañada, ni marcada como faltante) sea visible al
-  // comparar contra "Esperada", en vez de quedar oculta.
+  // La física no se captura a mano: es lo que se recibió, y solo cuenta como
+  // recibido lo que llegó en buen estado — las buenas. Dañadas y faltantes
+  // quedan fuera, así que cualquiera de ellas deja la física por debajo de
+  // "Esperada" y la diferencia se ve en vez de quedar oculta (29 buenas +
+  // 1 dañada contra 30 esperadas es 29, no 30). Con algo capturado pero sin
+  // buenas es "0", no vacío, para que el material cuente como inspeccionado.
   const fisicaCalculada = (f: FilaCarga) => {
     if (!f.cantidad_buena.trim() && !f.cantidad_danada.trim() && !f.cantidad_faltante.trim()) return "";
-    return String(
-      cantidadOCero(f.cantidad_buena) + cantidadOCero(f.cantidad_danada) + cantidadOCero(f.cantidad_faltante)
-    );
+    return String(cantidadOCero(f.cantidad_buena));
   };
 
   const handleEvidenciaFileChange = async (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
