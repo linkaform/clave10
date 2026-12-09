@@ -58,6 +58,22 @@ async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => vo
   await expect(page.getByText("BT-QA-1").first()).toBeVisible({ timeout: 45_000 });
 }
 
+/** Imagen mínima para la captura sin cámara; la subida a cloud_upload se simula. */
+const FOTO_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const FOTO_SUBIDA = { file: "https://f001.backblazeb2.com/file/qa/carta-porte-qa.png", file_name: "carta-porte-qa.png" };
+
+/** Toma una foto de "Documento de carga" subiendo una imagen (el navegador de pruebas no tiene cámara). */
+async function capturarDocumentoDeCarga(page: Page) {
+  await page.route("**/cloud_upload/", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FOTO_SUBIDA) }),
+  );
+  await page.getByRole("button", { name: "Tomar foto a otro documento" }).click();
+  await page.getByRole("button", { name: "Documento de carga" }).click();
+  // El input de la captura es el único con capture="environment" (hay otro de imagen en la página).
+  await page.locator('input[type="file"][capture="environment"]').setInputFiles({ name: "carta-porte-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
+  await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled({ timeout: 10_000 });
+}
+
 test.describe("accesos/transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -147,6 +163,44 @@ test.describe("accesos/transportista · formulario", () => {
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(2_000);
     expect(back.llamadas(GUARDAR)).toHaveLength(1);
+  });
+
+  // TF-136
+  test("guardar documentos manda la foto con su tipo", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back);
+
+    await capturarDocumentoDeCarga(page);
+    await page.getByRole("button", { name: /Guardar documentos \(1\)/ }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.record_id).toBe(ID);
+    expect(body.seccion).toBe("documentos");
+    expect(body.payload).toEqual({
+      documentos_adicionales: [{ file_url: FOTO_SUBIDA.file, file_name: FOTO_SUBIDA.file_name, tipo: "factura_orden_compra", index: null }],
+    });
+  });
+
+  // TF-137
+  test("si guardar documentos falla conserva la foto para reintentar", async ({ page, back }) => {
+    await abrirVisita(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "save_bitac_transportista_record") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo guardar la bitácora."] } } }),
+      });
+    });
+
+    await capturarDocumentoDeCarga(page);
+    await page.getByRole("button", { name: /Guardar documentos \(1\)/ }).click();
+
+    await expect(page.getByText("Error al guardar los documentos")).toBeVisible({ timeout: 10_000 });
+    // La foto sigue pendiente: se puede volver a guardar.
+    await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled();
   });
 
   // TF-162
