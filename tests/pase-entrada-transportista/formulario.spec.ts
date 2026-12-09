@@ -142,7 +142,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(material.documentos[0]).toMatchObject({ tipo: "Factura", no_doc: "FAC-QA-1" });
   });
   // TF-181
-  test("si falla la subida de un documento no deja enviar el pase sin él", async ({ page, back }) => {
+  test("si falla la subida de un documento no deja enviar el pase sin él", { tag: "@bug-1661" }, async ({ page, back }) => {
     await page.route("**/cloud_upload/**", (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo subir QA" }) }),
     );
@@ -170,7 +170,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-182
-  test("con Desde después de Hasta no deja enviar el pase", async ({ page, back }) => {
+  test("con Desde después de Hasta no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
     await llenarSegundaPersona(page);
