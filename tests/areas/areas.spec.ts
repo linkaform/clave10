@@ -19,6 +19,11 @@ const EDITAR = "update_area_sdk.py:update_full_area";
 const ESTADO = "rondines_sdk.py:update_area_estado";
 const DETALLE = "rondines_sdk.py:get_area_by_id";
 const OK = { success: true, response: { data: { status: "ok", msg: "ok", record_id: "rec-area-qa-1" } } };
+const LISTA = "rondines_sdk.py:get_catalog_areas_formatted";
+const DISPONIBILIDAD = "rondines_sdk.py:update_area_disponibilidad";
+const CREAR_IMPRESION = "update_area_sdk.py:create_impresion_qr";
+const PDF = "rondines_sdk.py:get_area_pdf";
+const PDF_QA = "https://f001.backblazeb2.com/file/qa/plantilla-qa.pdf";
 
 /** Simula las lecturas de la sección y deja "Planta QA" como ubicación del header. */
 async function prepararAreas(page: Page, back: Back) {
@@ -169,5 +174,89 @@ test.describe("areas", () => {
     await expect(panel.getByText("Revisión de Bodega QA sin novedad")).toBeVisible({ timeout: 20_000 });
     // Hoy get_all_checks no filtra por área y el front tampoco: sale el check de Recepción QA.
     await expect(panel.getByText("Revisión de Recepción QA sin novedad")).toHaveCount(0);
+  });
+
+  // TF-109
+  test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
+    await abrirAreas(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(0);
+
+    // Navegación del menú dentro de la app (sin recargar la página).
+    await page.evaluate(() => {
+      const router = (window as any).next?.router;
+      if (router) router.push("/dashboard/areas?status=disponible");
+      else window.history.pushState(null, "", "/dashboard/areas?status=disponible");
+    });
+    await expect(page.getByRole("heading", { name: "Áreas disponibles" })).toBeVisible({ timeout: 10_000 });
+
+    // Hoy los filtros iniciales se aplican solo al montar: cambia el título pero no el filtro.
+    await expect
+      .poll(() => (back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "disponibilidad"), { timeout: 10_000 })
+      .toBe(true);
+  });
+
+  // TF-110
+  test("cambiar la disponibilidad desde el detalle manda el área y la disponibilidad", async ({ page, back }) => {
+    back.simular(DISPONIBILIDAD, { success: true, response: { data: { status_code: 202, json: {} } } });
+    const panel = await abrirDetalle(page, back);
+    // Las opciones del menú salen de filters_sdk.py (areas).
+    back.simular("filters_sdk.py:areas", {
+      success: true,
+      response: { data: [{ key: "disponibilidad", label: "Disponibilidad", type: "multiple", options: [{ label: "Disponible", value: "disponible" }, { label: "Ocupada", value: "ocupada" }] }] },
+    });
+
+    await panel.getByTitle("Cambiar disponibilidad").last().click();
+    await page.getByRole("menuitem", { name: "Ocupada" }).click();
+
+    await expect.poll(() => back.llamadas(DISPONIBILIDAD).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DISPONIBILIDAD)[0]).toMatchObject({ record_id: "rec-area-qa-1", disponibilidad: "ocupada" });
+  });
+
+  // TF-111
+  test("imprimir plantilla qr crea la impresión y pide su pdf", async ({ page, back }) => {
+    back.simular(CREAR_IMPRESION, { success: true, response: { data: { status: "ok", record_id: "imp-qa-1" } } });
+    back.simular("update_area_sdk.py:get_plantillas_impresion_qr", { success: true, response: { data: [] } });
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: { download_url: PDF_QA } } } });
+    await page.route(PDF_QA, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4\n%QA\n" }));
+    await abrirAreas(page, back);
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+    const modal = page.getByRole("dialog", { name: "Imprimir plantilla QR" });
+    await modal.locator("#plantilla-qr-paginas").fill("3");
+    await modal.getByRole("button", { name: "Imprimir plantilla" }).click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_IMPRESION)[0]).toMatchObject({ paginas: 3 });
+    // Con la plantilla "Predeterminada" no se manda template_id.
+    expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "imp-qa-1" });
+    expect(back.llamadas(PDF)[0]).not.toHaveProperty("template_id");
+  });
+
+  // TF-112
+  test("si crear la plantilla qr falla muestra el mensaje del back", async ({ page, back }) => {
+    back.simular("update_area_sdk.py:get_plantillas_impresion_qr", { success: true, response: { data: [] } });
+    await abrirAreas(page, back);
+    // update_area_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
+    await fallarCon(page, "create_impresion_qr", "Indica cuántas páginas quieres imprimir (mínimo 1).");
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+    const modal = page.getByRole("dialog", { name: "Imprimir plantilla QR" });
+    await modal.getByRole("button", { name: "Imprimir plantilla" }).click();
+
+    await expect(page.getByText(/Indica cu.ntas p.ginas quieres imprimir/)).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(PDF)).toHaveLength(0);
+  });
+
+  // TF-113
+  test("con cero páginas no deja imprimir la plantilla", async ({ page, back }) => {
+    back.simular("update_area_sdk.py:get_plantillas_impresion_qr", { success: true, response: { data: [] } });
+    await abrirAreas(page, back);
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+    const modal = page.getByRole("dialog", { name: "Imprimir plantilla QR" });
+    await modal.locator("#plantilla-qr-paginas").fill("0");
+
+    await expect(modal.getByText("Ingresa un número de páginas mayor a 0.")).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Imprimir plantilla" })).toBeDisabled();
   });
 });
