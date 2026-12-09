@@ -1,4 +1,4 @@
-import { apiPost } from "@/lib/api";
+import { apiPost, mensajeDelBack } from "@/lib/api";
 import { API_ENDPOINTS } from "@/config/api";
 import type { ApiResponse } from "@/types/api";
 import { handleMock } from "@/mocks/contratistas/handlers";
@@ -62,7 +62,7 @@ export async function callContratistas<T>(
     ...params,
   });
   if (!data?.success || data.error) {
-    throw new ContratistasError(data?.error || `Error en ${option}`);
+    throw new ContratistasError(mensajeDelBack(data) || `Error en ${option}`);
   }
   return data.response?.data as T;
 }

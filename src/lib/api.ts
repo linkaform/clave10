@@ -12,6 +12,18 @@ interface ApiPostOptions {
   showToast?: boolean;
 }
 
+/**
+ * Texto del error que manda el back cuando no trae `message`: los scripts
+ * responden `{error: {exception: {msg: [...]}}}` (LKFException) o `{error: "..."}`.
+ */
+export function mensajeDelBack(data: unknown): string | undefined {
+  const err = (data as { error?: unknown } | null)?.error;
+  if (typeof err === "string" && err.trim()) return err;
+  const msg = (err as { exception?: { msg?: unknown } } | null)?.exception?.msg;
+  const texto = [msg].flat().filter((m) => typeof m === "string" && m.trim()).join(" ");
+  return texto || undefined;
+}
+
 export async function apiPost<TData>(
   url: string,
   body: Record<string, unknown>,
@@ -35,7 +47,7 @@ export async function apiPost<TData>(
   }).then(async (res) => {
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data?.message ?? `Error ${res.status}`);
+      throw new Error(data?.message ?? mensajeDelBack(data) ?? `Error ${res.status}`);
     }
     return res.json() as Promise<TData>;
   });
