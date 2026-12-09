@@ -247,7 +247,7 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
     const materialesContenedor = [...materialesRemolque, ...materialesSuelto];
 
     const contenedorData: ContenedorData = {
-      tipo: suelto.tipo, noSello: suelto.noSello, noContenedor: suelto.noContenedor,
+      tipo: suelto.tipo, noSello: suelto.noSello, origenSello: suelto.origenSello, noContenedor: suelto.noContenedor,
       noCaja: suelto.noCaja, color: suelto.color, comentarios: suelto.comentarios,
       materiales: materialesContenedor.length > 0 ? materialesContenedor : suelto.materiales,
     };
@@ -427,6 +427,7 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
           ...u.remolque,
           tipo:        r.tipo        ?? "",
           noSello:     r.no_sello    ?? "",
+          origenSello: r.no_sello ? "ia" : undefined,
           noCaja:      r.no_caja     ?? "",
           placas:      r.placas      ?? "",
           color:       r.color       ?? "",
@@ -441,6 +442,7 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
         ...emptyContenedorData(),
         tipo:         c.tipo         ?? "",
         noSello:      c.no_sello     ?? "",
+        origenSello:  c.no_sello ? "ia" : undefined,
         noContenedor: c.no_contenedor ?? "",
         noCaja:       c.no_caja      ?? "",
         color:        c.color        ?? "",
@@ -474,11 +476,11 @@ export function NuevoAccesoTransportistaModal({ open, onClose }: Props) {
       ) {
         // Correspondencia 1:1 sin ambigüedad (0-1 remolque real, resto duplicado) — se ligan automáticamente
         contenedoresParaLigar.forEach((c, i) => {
-          const { tipo, noSello, noContenedor, noCaja, color, comentarios, materiales } = c;
+          const { tipo, noSello, origenSello, noContenedor, noCaja, color, comentarios, materiales } = c;
           unidadesFromAI[i] = {
             ...unidadesFromAI[i],
             config: "remolque_contenedor",
-            contenedor: { tipo, noSello, noContenedor, noCaja, color, comentarios, materiales },
+            contenedor: { tipo, noSello, origenSello, noContenedor, noCaja, color, comentarios, materiales },
           };
         });
       }

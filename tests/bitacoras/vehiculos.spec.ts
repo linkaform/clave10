@@ -93,4 +93,29 @@ test.describe("bitacoras · vehículos", () => {
     const [body] = back.llamadas(PDF);
     expect(body.qr_code).toBe("0000000000000000000000a1");
   });
+
+  // TF-160
+  test("recargar después de elegir la pestaña Vehículos sigue en Vehículos", { tag: "@bug-1779" }, async ({ page }) => {
+    await expect(tarjeta(page, UNO)).toBeVisible();
+    await page.reload();
+
+    // El clic en la pestaña no queda en la URL (?tab=vehiculos).
+    await expect(page.getByRole("tab", { name: "Vehículos" })).toHaveAttribute("aria-selected", "true", { timeout: 20_000 });
+    await expect(page.getByText(DOS, { exact: true })).toBeHidden();
+  });
+
+  // TF-161
+  test("regresar gafete desde Vehículos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
+    const GAFETE = "script_turnos.py:assing_gafete";
+    back.simular(GAFETE, { success: true, response: { data: { status_code: 202, json: {} } } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Regresar gafete").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
+    const [body] = back.llamadas(GAFETE);
+    // La fila del vehículo se arma con el id "<registro>-v-<n>", que no existe en el back.
+    expect(body.id_bitacora).toBe("000000000000000000000001");
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IncidenciaDetalleConAcciones } from "@/components/incidencias/incidencia-detalle-acciones";
 import { useIncidenciaById } from "@/hooks/Rondines/useIncidenciaById";
 import Image from "next/image";
@@ -66,60 +66,24 @@ interface Props {
   mapData?: MapItem[];
   /** Acciones extra del encabezado (ej. imprimir); recibe el registro si es funcion. */
   action?: React.ReactNode | ((record: any) => React.ReactNode);
-  /** Panel al lado (p. ej. lista de rondines a la izquierda): ancho fijo de este panel y su callback de arrastre. */
-  sideWidth?: number | null;
-  onSideResize?: (width: number) => void;
-  /** Avisa cuando la incidencia se abre al lado (pantalla en 3), para que el panel de la izquierda se aparte. */
-  onSplitChange?: (dividido: boolean) => void;
-  /** Con la incidencia al lado, anchos (px) del rondin y de la incidencia, para que otro panel a la izquierda ocupe el resto. */
-  onSplitWidths?: (rondin: number, incidencia: number) => void;
 }
 
 // Panel lateral con el detalle de una bitacora de rondin. Igual que el de usuarios:
 // ResizableLogSheet + DetailPanelHeader + secciones; el contenido se remonta por registro.
-const tercioPantalla = () => (typeof window === "undefined" ? 0 : Math.max(420, Math.round(window.innerWidth / 3)));
-
-export function RondinPanel({ record, open, onOpenChange, mapData, action, sideWidth = null, onSideResize, onSplitChange, onSplitWidths }: Props) {
-  // Con la incidencia abierta al lado la pantalla se divide: tabla | rondin | incidencia.
-  // Cada panel arranca en 1/3 y se redimensiona arrastrando su borde izquierdo.
-  const [dividido, setDividido] = useState(false);
-  const [anchoRondin, setAnchoRondin] = useState(0);
-  const [anchoInc, setAnchoInc] = useState(0);
-  const [arrastrando, setArrastrando] = useState(false);
-  // Estable: el efecto del contenido depende de esta funcion y, si cambiara en cada render,
-  // reiniciaria los anchos a 1/3 en cada movimiento del arrastre (no dejaba redimensionar).
-  const alDividir = useCallback((d: boolean) => {
-    if (d) {
-      setAnchoRondin(tercioPantalla());
-      setAnchoInc(tercioPantalla());
-    }
-    setDividido(d);
-    onSplitChange?.(d);
-  }, [onSplitChange]);
-  useEffect(() => {
-    if (dividido) onSplitWidths?.(anchoRondin, anchoInc);
-  }, [dividido, anchoRondin, anchoInc, onSplitWidths]);
+export function RondinPanel({ record, open, onOpenChange, mapData, action }: Props) {
+  // Si se abre la incidencia (u otro panel) al lado, ResizableLogSheet divide la pantalla en columnas.
   return (
     <ResizableLogSheet
       open={open && !!record}
-      onOpenChange={(o) => { if (!o) { setDividido(false); onSplitChange?.(false); } onOpenChange(o); }}
+      onOpenChange={onOpenChange}
       title="Detalle del rondín"
       keepOpenSelector={KEEP_OPEN_SELECTOR}
-      forcedWidth={dividido ? anchoRondin : sideWidth}
-      rightOffset={dividido ? anchoInc : 0}
-      onForcedResize={dividido ? setAnchoRondin : (onSideResize ?? setAnchoRondin)}
-      onDraggingChange={setArrastrando}
-      suspendTransition={arrastrando}
     >
       {record && (
         <RondinPanelContent
           key={record.id ?? record.folio}
           record={record}
           mapData={mapData ?? EMPTY_MAP}
-          onDividido={alDividir}
-          anchoInc={anchoInc}
-          onAnchoInc={setAnchoInc}
-          onArrastrando={setArrastrando}
           action={typeof action === "function" ? action(record) : action}
         />
       )}
@@ -131,19 +95,10 @@ function RondinPanelContent({
   record,
   mapData,
   action,
-  onDividido,
-  anchoInc,
-  onAnchoInc,
-  onArrastrando,
 }: {
   record: any;
   mapData: MapItem[];
   action?: React.ReactNode;
-  anchoInc: number;
-  onAnchoInc: (w: number) => void;
-  onArrastrando: (d: boolean) => void;
-  /** Avisa al contenedor que la incidencia esta abierta al lado (pantalla en 3). */
-  onDividido: (dividido: boolean) => void;
 }) {
   // Una sola pagina larga: los tabs son anclas. mainTab solo marca la seccion visible.
   const [mainTab, setMainTab] = useState<MainTab>("generales");
@@ -195,10 +150,8 @@ function RondinPanelContent({
   // Panel de la incidencia creada (la misma vista del listado de Incidencias).
   const [incidenciaVerId, setIncidenciaVerId] = useState("");
   const incidenciaVer = useIncidenciaById(incidenciaVerId);
-  // Con la incidencia abierta la pantalla se divide en 3: tabla | incidencia | rondin.
+  // Con la incidencia abierta se abre a la derecha del rondin (columnas de ResizableLogSheet).
   const incidenciaAbierta = !!incidenciaVerId && !!incidenciaVer.data;
-  const tercio = tercioPantalla();
-  useEffect(() => { onDividido(incidenciaAbierta); }, [incidenciaAbierta, onDividido]);
   const abrirIncidenciaCreada = (url: string) => setIncidenciaVerId(url.split("/").filter(Boolean).pop() || "");
   const incidencias = asList(raw.incidencias, record.incidencias).map((it: any, i: number) => ({
     ...it,
@@ -582,7 +535,7 @@ function RondinPanelContent({
         incidencia={incidenciaVer.data ?? null}
         open={incidenciaAbierta}
         onOpenChange={(o) => { if (!o) setIncidenciaVerId(""); }}
-        lateral={{ rightOffset: 0, width: anchoInc || tercio, onResize: onAnchoInc, onDraggingChange: onArrastrando }}
+        origenVinculable={false}
       />
 
       <GaleriaFotosModal

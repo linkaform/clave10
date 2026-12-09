@@ -174,10 +174,17 @@ export const DevolucionPaqModal: React.FC<DevPaqModalProps> = ({
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     const formattedDate = format(new Date(date), "yyyy-MM-dd HH:mm:ss");
+    const fotoEntrega = idImagen.flatMap((img) =>
+      img.file_url ? [{ file_url: img.file_url, file_name: img.file_name ?? "" }] : [],
+    );
     const formatData = {
       estatus_paqueteria: ["entregado"],
       fecha_entregado_paqueteria: formattedDate ?? "",
       entregado_a_paqueteria: values.entregado_a_paqueteria ?? "",
+      ...(fotoEntrega.length ? { fotografia_entrega_paqueteria: fotoEntrega } : {}),
+      ...(values.firma?.file_url
+        ? { firma_entrega_paqueteria: [{ file_url: values.firma.file_url, file_name: values.firma.file_name }] }
+        : {}),
     };
     devolverPaqueteriaMutation.mutate(
       { data_paquete_actualizar: formatData, folio: data.folio },

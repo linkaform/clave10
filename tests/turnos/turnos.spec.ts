@@ -14,7 +14,15 @@ const RUTA = "turnos";
 const CASETA = "Caseta QA";
 const UBICACION = "Planta QA";
 const INICIAR = "script_turnos.py:checkin";
+const CERRAR = "script_turnos.py:checkout";
 const OK = { success: true, response: { data: { status_code: 201, json: { id: "ci-qa-1" }, registro_de_asistencia: "Correcto" } } };
+
+/** Deja el turno abierto en la caseta, con su checkin_id. */
+const turnoAbierto = (data: any) => {
+  data.guard.status_turn = "Turno Abierto";
+  data.guard.checkin_date = "2026-12-02 08:00:00";
+  data.booth_status = { ...data.booth_status, status: "Abierta", checkin_id: "ci-qa-1" };
+};
 
 /**
  * Simula las lecturas y abre la pantalla. `turno` cambia la copia de load_shift
@@ -112,11 +120,7 @@ test.describe("turnos", () => {
 
   // TF-097
   test("si el back rechaza al guardia de apoyo muestra su mensaje", { tag: "@bug-1734" }, async ({ page, back }) => {
-    await abrirTurnos(page, back, (data) => {
-      data.guard.status_turn = "Turno Abierto";
-      data.guard.checkin_date = "2026-12-02 08:00:00";
-      data.booth_status = { ...data.booth_status, status: "Abierta", checkin_id: "ci-qa-1" };
-    });
+    await abrirTurnos(page, back, turnoAbierto);
     await fallarCon(page, "update_guards", "El usuario con id [990013]. Se encuentra actualmente registrado en una caseta.");
 
     await page.getByRole("button", { name: "Guardia Apoyo" }).click();
@@ -143,5 +147,88 @@ test.describe("turnos", () => {
       { user_id: 990011, name: "Apoyo QA Uno" },
       { user_id: 990012, name: "Apoyo QA Dos" },
     ]);
+  });
+
+  // TF-099
+  test("cerrar turno manda la caseta, la ubicación y el checkin_id", async ({ page, back }) => {
+    back.simular(CERRAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirTurnos(page, back, turnoAbierto);
+
+    await page.getByRole("button", { name: "Cerrar Turno" }).click();
+    await page.getByRole("dialog", { name: "Tomar Fotografía" }).getByRole("button", { name: "Continuar sin foto" }).click();
+    const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
+    await expect(confirmacion.getByText(/Est.s a punto de cerrar el turno/)).toBeVisible();
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(CERRAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CERRAR)[0]).toMatchObject({
+      area: CASETA,
+      location: UBICACION,
+      checkin_id: "ci-qa-1",
+      fotografia: [],
+      option: "checkout",
+      script_name: "script_turnos.py",
+    });
+    await expect(page.getByText("Turno cerrado correctamente.")).toBeVisible();
+  });
+
+  // TF-101
+  test("editar el suplente manda el nombre nuevo al iniciar turno", async ({ page, back }) => {
+    back.simular(INICIAR, OK);
+    back.simular("script_turnos.py:update_delete_suplente", { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirTurnos(page, back, (data) => {
+      data.guard.nombre_suplente = "Suplente QA";
+    });
+
+    const suplente = page.locator("div").filter({ has: page.getByText("Suplente QA", { exact: true }) }).filter({ has: page.locator("svg.lucide-pencil") }).last();
+    await suplente.locator("button:has(svg.lucide-pencil)").click();
+    const editar = page.getByRole("dialog", { name: "Editar Suplente" });
+    await editar.getByPlaceholder("Nombre del suplente").fill("Suplente QA Nuevo");
+    await editar.getByRole("button", { name: "Confirmar" }).click();
+    await expect(page.getByText("Suplente QA Nuevo", { exact: true })).toBeVisible();
+
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INICIAR)[0].nombre_suplente).toBe("Suplente QA Nuevo");
+  });
+
+  // TF-102
+  test("si el inicio de turno regresa un error que no es 400 no avisa que se inició", { tag: "@bug-1739" }, async ({ page, back }) => {
+    // Así regresa do_checkin la respuesta de LKF cuando no es 201 (p. ej. sin permisos).
+    back.simular(INICIAR, { success: true, response: { data: { status_code: 401, json: { error: "El guardia no tiene permisos sobre el formulario" } } } });
+    await abrirTurnos(page, back);
+
+    const confirmacion = await iniciarTurno(page);
+    await confirmacion.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Se revisa en cuanto sale el aviso (los avisos se borran solos a los segundos).
+    // Hoy solo el status_code 400 cuenta como error: con 401 dice que el turno se inició.
+    expect(await page.getByText("Turno iniciado correctamente.").count()).toBe(0);
+  });
+
+  // TF-103
+  test("confirmar la salida de un guardia la manda una sola vez", async ({ page, back }) => {
+    await abrirTurnos(page, back, turnoAbierto);
+    // El back tarda en responder, como en producción: da tiempo a un segundo clic.
+    let salidas = 0;
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "checkout") return route.fallback();
+      salidas += 1;
+      await new Promise((r) => setTimeout(r, 1_500));
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, response: { data: [{ status_code: 202 }] } }) });
+    });
+
+    await page.getByRole("row").filter({ hasText: "Apoyo QA Uno" }).locator("div.cursor-pointer").click();
+    const confirmacion = page.getByRole("dialog", { name: "Confirmación" });
+    await expect(confirmacion.getByText(/registrar la salida del guardia/)).toBeVisible();
+    const confirmar = confirmacion.getByRole("button", { name: "Confirmar" });
+    await confirmar.click();
+    await confirmar.click({ force: true, timeout: 3_000 }).catch(() => {});
+
+    await expect(page.getByText("Checkout de guardias realizado correctamente.").first()).toBeVisible({ timeout: 10_000 });
+    expect(salidas).toBe(1);
   });
 });

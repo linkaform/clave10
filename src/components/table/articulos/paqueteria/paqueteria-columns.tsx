@@ -28,6 +28,8 @@ export interface Paquete_record {
   fecha_entregado_paqueteria: string,
   estatus_paqueteria: string, 
   entregado_a_paqueteria: string,
+  fotografia_entrega_paqueteria?: Imagen[],
+  firma_entrega_paqueteria?: Imagen[],
   proveedor: string
 }
 

@@ -857,7 +857,10 @@ const PaseEntradaPage = () => {
           ? config_dia_de_acceso
           : "cualquier_día",
       config_dias_acceso: config_dias_acceso,
-      config_limitar_acceso: Number(data.config_limitar_acceso) || 0,
+      // Rango con "Accesos ilimitados": 0 + bandera; el back solo guarda 0 con ella.
+      ...(accesosIlimitados
+        ? { config_limitar_acceso: 0, accesos_ilimitados: true }
+        : { config_limitar_acceso: Number(data.config_limitar_acceso) || 0 }),
       // Con "Todas las áreas" no se manda la selección parcial previa de areasList.
       areas: todasAreas
         ? areasDisponiblesPorUbicacion.map((nombre) => ({ nombre_area: nombre, commentario_area: "" }))
@@ -1020,6 +1023,9 @@ const PaseEntradaPage = () => {
   const handleToggleLimitarDias = () => {
     setIsActiveLimitarDias(!isActivelimitarDias);
   };
+  // Ilimitados solo aplica a rango de fechas: fecha fija es un solo día.
+  const accesosIlimitados =
+    tipoVisita === "rango_de_fechas" && !isActivelimitarDias;
 
   const handleFechaDesdeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     console.log(e);
@@ -1781,7 +1787,19 @@ const PaseEntradaPage = () => {
                       className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 border ${isActivelimitarDias ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-200" : "bg-white text-blue-600 border-blue-200 hover:border-blue-400 hover:bg-blue-50"}`}>
                       Limitar accesos
                     </Button>
+                    <Button
+                      type="button"
+                      onClick={() => handleToggleLimitarDias()}
+                      className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 border ${!isActivelimitarDias ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-200" : "bg-white text-blue-600 border-blue-200 hover:border-blue-400 hover:bg-blue-50"}`}>
+                      Accesos ilimitados
+                    </Button>
                   </div>
+                  {!isActivelimitarDias && (
+                    <p className="text-xs text-gray-400 mt-2">
+                      El visitante podrá entrar las veces que necesite mientras
+                      el pase esté vigente.
+                    </p>
+                  )}
                   {isActivelimitarDias && (
                     <div className="w-1/3 mt-3">
                       <FormField

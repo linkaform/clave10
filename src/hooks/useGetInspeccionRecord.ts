@@ -329,6 +329,16 @@ function buildCustomSections(
   const sections: InspeccionSection[] = [];
   const fotosSueltas: InspeccionField[] = [];
 
+  // Cada bloque de la página termina en el siguiente campo `description`
+  // (ej. "Trailer", "Contenedores Refrigerados"), que da el título del que sigue.
+  const pushSeccion = (titulo: string, campos: InspeccionField[]) => {
+    fotosSueltas.push(...campos.filter((c) => c.value.kind === "photos"));
+    const resto = campos.filter((c) => c.value.kind !== "photos");
+    if (!resto.length) return;
+    const repetido = sections.filter((sec) => sec.titulo === titulo || sec.titulo.startsWith(`${titulo} (`)).length;
+    sections.push({ titulo: repetido ? `${titulo} (${repetido + 1})` : titulo, campos: resto });
+  };
+
   for (const page of pages) {
     const fields = page.fields ?? [];
     const puntos = extractPuntos(fields);
@@ -340,8 +350,17 @@ function buildCustomSections(
       if (p.evidenciaFieldId) usados.add(p.evidenciaFieldId);
     }
 
-    const campos: InspeccionField[] = [];
+    // "Página N" es el nombre genérico que Linkaform pone por default.
+    const nombre = page.page_name?.trim() ?? "";
+    let titulo = !nombre || /^p[áa]gina\s*\d+$/i.test(nombre) ? "Puntos de inspección" : nombre;
+    let campos: InspeccionField[] = [];
     for (const field of fields) {
+      if (field.field_type === "description") {
+        pushSeccion(titulo, campos);
+        campos = [];
+        titulo = field.label?.trim() || titulo;
+        continue;
+      }
       if (usados.has(field.field_id)) continue;
       const raw = answers[field.field_id];
       if (!hasValue(raw)) continue;
@@ -377,19 +396,11 @@ function buildCustomSections(
       }
     }
 
-    // Las fotos sueltas se juntan al final en "Evidencia fotográfica" (título
-    // exacto que SectionBlock pinta como tarjetas de foto).
-    fotosSueltas.push(...campos.filter((c) => c.value.kind === "photos"));
-    const resto = campos.filter((c) => c.value.kind !== "photos");
-    // "Página N" es el nombre genérico que Linkaform pone por default.
-    const nombre = page.page_name?.trim() ?? "";
-    const titulo = !nombre || /^p[áa]gina\s*\d+$/i.test(nombre) ? "Puntos de inspección" : nombre;
-    if (resto.length) {
-      const repetido = sections.filter((sec) => sec.titulo === titulo || sec.titulo.startsWith(`${titulo} (`)).length;
-      sections.push({ titulo: repetido ? `${titulo} (${repetido + 1})` : titulo, campos: resto });
-    }
+    pushSeccion(titulo, campos);
   }
 
+  // Las fotos sueltas se juntan al final en "Evidencia fotográfica" (título
+  // exacto que SectionBlock pinta como tarjetas de foto).
   if (fotosSueltas.length) sections.push({ titulo: "Evidencia fotográfica", campos: fotosSueltas });
   return sections;
 }
