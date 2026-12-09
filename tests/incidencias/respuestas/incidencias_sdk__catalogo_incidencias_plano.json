@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "response": {
+    "data": [
+      { "incidente": "Persona sospechosa", "categoria": "Seguridad", "sub_categoria": "Intrusión" },
+      { "incidente": "Depósitos y retiros de valores", "categoria": "Valores", "sub_categoria": "Depósitos" }
+    ]
+  }
+}
