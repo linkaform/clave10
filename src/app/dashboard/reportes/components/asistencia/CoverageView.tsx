@@ -192,10 +192,10 @@ export const CoverageFilters = ({ turnos, turno, onTurno, filter, onFilter, coun
               type="button"
               aria-pressed={on}
               onClick={() => onFilter(k)}
-              className={`inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${on ? "bg-button-primary font-semibold text-white" : "bg-c10-sunken font-medium text-c10-label hover:bg-c10-blue-light"}`}
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${on ? "bg-c10-blue-light font-semibold text-button-primary-hover" : "bg-c10-sunken font-medium text-c10-label hover:bg-c10-blue-light"}`}
             >
               {l}
-              <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${on ? "bg-white/25 text-white" : "bg-c10-surface text-c10-secondary"}`}>{counts[k]}</span>
+              <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${on ? "bg-button-primary text-white" : "bg-c10-surface text-c10-secondary"}`}>{counts[k]}</span>
             </button>
           );
         })}

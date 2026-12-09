@@ -8,7 +8,9 @@ import { getConfigFlujoTransportista } from "@/services/endpoints";
 // Valores tal cual quedaron las opciones del checkbox `etapas_activas` en Linkaform.
 // 'inspeccion_materiales' no es una etapa del kanban — es un sub-toggle de carga/descarga
 // (¿exige inspeccionar cantidad física de materiales, o es solo un estatus informativo?).
-const FALLBACK_ETAPAS_ACTIVAS = ["inspeccion_de_entrada", "carga_/_descarga", "inspeccion_salida", "inspeccion_materiales"];
+// 'desglose_materiales' tampoco es etapa — es un sub-toggle de inspeccion_materiales:
+// ¿se pide el desglose de empaque antes de capturar las cantidades físicas?
+const FALLBACK_ETAPAS_ACTIVAS = ["inspeccion_de_entrada", "carga_/_descarga", "inspeccion_salida", "inspeccion_materiales", "desglose_materiales"];
 
 // Qué columnas del kanban se muestran — puramente visual, no afecta el flujo/estatus
 // real (a diferencia de `etapas_activas`). Fail-open: todas visibles si la cuenta

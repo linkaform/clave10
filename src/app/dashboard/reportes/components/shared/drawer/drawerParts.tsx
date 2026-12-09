@@ -23,7 +23,8 @@ const readWidth = () => {
 
 // Panel lateral derecho: entra deslizándose, ancho ajustable arrastrando el borde izquierdo (480–1440 px).
 // lead: algo a la izquierda del título (p. ej. un avatar); sin él, el encabezado es el de siempre.
-export const DrawerShell = ({ title, subtitle, chips, onClose, children, labelledBy, lead }: {
+// velo: clases del fondo que oscurece la página detrás del panel (por defecto, el de siempre).
+export const DrawerShell = ({ title, subtitle, chips, onClose, children, labelledBy, lead, velo = "bg-slate-900/20" }: {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   chips?: React.ReactNode;
@@ -31,6 +32,7 @@ export const DrawerShell = ({ title, subtitle, chips, onClose, children, labelle
   children: React.ReactNode;
   labelledBy: string;
   lead?: React.ReactNode;
+  velo?: string;
 }) => {
   const [width, setWidth] = useState(640);
   useEffect(() => setWidth(readWidth()), []);
@@ -56,7 +58,7 @@ export const DrawerShell = ({ title, subtitle, chips, onClose, children, labelle
   };
   return (
     <>
-      <div className="fixed inset-0 z-[55] animate-in fade-in bg-slate-900/20 duration-200" onClick={onClose} />
+      <div className={`fixed inset-0 z-[55] animate-in fade-in ${velo} duration-200`} onClick={onClose} />
       <aside
         role="dialog"
         aria-labelledby={labelledBy}

@@ -303,7 +303,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
     const materialesContenedor = [...materialesRemolque, ...materialesSuelto];
 
     const contenedorData: ContenedorData = {
-      tipo: suelto.tipo, noSello: suelto.noSello, noContenedor: suelto.noContenedor,
+      tipo: suelto.tipo, noSello: suelto.noSello, origenSello: suelto.origenSello, noContenedor: suelto.noContenedor,
       noCaja: suelto.noCaja, color: suelto.color, comentarios: suelto.comentarios,
       materiales: materialesContenedor.length > 0 ? materialesContenedor : suelto.materiales,
     };
@@ -492,6 +492,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
           ...u.remolque,
           tipo:        r.tipo        ?? "",
           noSello:     r.no_sello    ?? "",
+          origenSello: r.no_sello ? "ia" : undefined,
           noCaja:      r.no_caja     ?? "",
           placas:      r.placas      ?? "",
           color:       r.color       ?? "",
@@ -506,6 +507,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
         ...emptyContenedorData(),
         tipo:         c.tipo         ?? "",
         noSello:      c.no_sello     ?? "",
+        origenSello:  c.no_sello ? "ia" : undefined,
         noContenedor: c.no_contenedor ?? "",
         noCaja:       c.no_caja      ?? "",
         color:        c.color        ?? "",
@@ -537,11 +539,11 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
       ) {
         // Correspondencia 1:1 sin ambigüedad — se ligan automáticamente
         contenedoresParaLigar.forEach((c, i) => {
-          const { tipo, noSello, noContenedor, noCaja, color, comentarios, materiales } = c;
+          const { tipo, noSello, origenSello, noContenedor, noCaja, color, comentarios, materiales } = c;
           unidadesFromAI[i] = {
             ...unidadesFromAI[i],
             config: "remolque_contenedor",
-            contenedor: { tipo, noSello, noContenedor, noCaja, color, comentarios, materiales },
+            contenedor: { tipo, noSello, origenSello, noContenedor, noCaja, color, comentarios, materiales },
           };
         });
       }
@@ -644,7 +646,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
         contenedores: { numero?: string; sello?: string; tipo?: string }[];
         materiales: {
           tipo?: string; cantidad?: string; volumen?: string; peso?: string;
-          producto?: string; lote?: string; no_referencia?: string; contenedor?: string;
+          producto?: string; lote?: string; no_referencia?: string; contenedor?: string; sello?: string;
         }[];
       }>;
 
@@ -691,7 +693,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
       const unidadesIniciales: UnidadItem[] = contenedoresPase.map((c) => {
         const u = emptyUnidad();
         u.config = "remolque_contenedor";
-        u.contenedor = { ...u.contenedor, tipo: c.tipo || "", noSello: c.sello || "", noContenedor: c.numero || "", materiales: [] };
+        u.contenedor = { ...u.contenedor, tipo: c.tipo || "", noSello: c.sello || "", origenSello: c.sello ? "logistica" : undefined, noContenedor: c.numero || "", materiales: [] };
         return u;
       });
 
@@ -712,6 +714,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
           volumen: m.volumen || "",
         };
         const contenedorNombre = (m.contenedor || "").trim();
+        const selloMaterial = (m.sello || "").trim();
         if (contenedorNombre) {
           let target = buscarUnidadPorContenedor(contenedorNombre);
           if (!target) {
@@ -721,6 +724,11 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
             unidadesIniciales.push(target);
           }
           target.contenedor.materiales.push(materialCarga);
+          // Logística captura el sello en el renglón de material del pase: es
+          // el sello esperado del contenedor si el transportista no mandó otro.
+          if (selloMaterial && !target.contenedor.noSello.trim()) {
+            target.contenedor = { ...target.contenedor, noSello: selloMaterial, origenSello: "logistica" };
+          }
         } else {
           if (!unidadGeneral) {
             unidadGeneral = emptyUnidad();
@@ -728,6 +736,9 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
             unidadesIniciales.push(unidadGeneral);
           }
           unidadGeneral.remolque.materiales.push(materialCarga);
+          if (selloMaterial && !unidadGeneral.remolque.noSello.trim()) {
+            unidadGeneral.remolque = { ...unidadGeneral.remolque, noSello: selloMaterial, origenSello: "logistica" };
+          }
         }
       });
 

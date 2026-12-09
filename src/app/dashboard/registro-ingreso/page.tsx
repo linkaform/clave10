@@ -25,6 +25,8 @@ import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import AvisoPrivacidad from "@/components/modals/aviso-priv-eng";
 import FirmaReglasAcceso, { FirmaValue } from "@/components/reglas-de-acceso";
+import DateTimePicker from "@/components/dateTimerPicker";
+import { formatDateToString } from "@/lib/utils";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -75,13 +77,6 @@ const createSchema = (requireFoto: boolean, requireIden: boolean) =>
         ctx.addIssue({
           path: ["visita_telefono"],
           message: "Teléfono inválido",
-          code: z.ZodIssueCode.custom,
-        });
-      }
-      if (!data.visita_nombre && !data.visita_email && !data.visita_telefono) {
-        ctx.addIssue({
-          path: ["visita_nombre"],
-          message: "Debes llenar al menos uno: Nombre, Email o Teléfono",
           code: z.ZodIssueCode.custom,
         });
       }
@@ -173,6 +168,14 @@ const RegistroIngresoPage = () => {
     : "";
   const tieneReglasDeAcceso = Boolean(reglasAccesoPdfUrl || reglasAccesoVideoUrl);
 
+  // Fecha y hora de la visita: se llena con la hora actual al abrir la página
+  // (en el cliente, para no desfasar el render del servidor) y se puede cambiar.
+  const [fechaVisita, setFechaVisita] = useState<Date | undefined>();
+  const [errorFechaVisita, setErrorFechaVisita] = useState(false);
+  useEffect(() => {
+    setFechaVisita(new Date());
+  }, []);
+
   const [vehicles, setVehiculos] = useState<Vehiculo[]>([]);
   const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [modalData, setModalData] = useState<NuevoPaseWalkinData | null>(null);
@@ -246,10 +249,6 @@ const RegistroIngresoPage = () => {
   });
 
   useEffect(() => {
-    form.trigger();
-  }, [form, requireFoto, requireIden]);
-
-  useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const ub = (params.get("ubicacion") ?? "").replace(/"/g, "");
@@ -285,6 +284,7 @@ const RegistroIngresoPage = () => {
       vehiculos: vehicles,
       acepto_aviso_privacidad: data.acepto_aviso_privacidad,
       conservar_datos_por: radioSelected,
+      fecha_visita: fechaVisita ? formatDateToString(fechaVisita) : "",
     };
 
     if (tieneReglasDeAcceso) {
@@ -313,6 +313,35 @@ const RegistroIngresoPage = () => {
     setIsSuccess(true);
   };
 
+  // El formulario va en dos pantallas, igual que en web: primero a quién
+  // visita (y el motivo) y después todo lo del visitante (datos, foto,
+  // identificación, vehículos y equipos). Los campos no se desregistran al
+  // cambiar de pantalla, así que lo capturado se conserva al ir y volver.
+  const [paso, setPaso] = useState<"visita" | "visitante">("visita");
+
+  const avisarCamposIncompletos = () =>
+    toast.error("Por favor completa los campos obligatorios correctamente.", {
+      style: { background: "#dc2626", color: "#fff", border: "none" },
+    });
+
+  const cambiarPaso = (siguiente: "visita" | "visitante") => {
+    setPaso(siguiente);
+    window.scrollTo({ top: 0 });
+  };
+
+  const irAVisitante = async () => {
+    // Los datos de a quién visita son opcionales (el back busca al empleado
+    // con lo que pongan; si no lo encuentra, el guardia lo elige al escanear):
+    // solo se valida el formato del correo y del teléfono, y el motivo.
+    const ok = await form.trigger(["visita_email", "visita_telefono", "motivo"]);
+    setErrorFechaVisita(!fechaVisita);
+    if (!ok || !fechaVisita) {
+      avisarCamposIncompletos();
+      return;
+    }
+    cambiarPaso("visitante");
+  };
+
   const closeModal = () => {
     setIsSuccess(false);
   };
@@ -324,15 +353,6 @@ const RegistroIngresoPage = () => {
   const handleRemoveEquipo = (index: number) => {
     setEquipos((prev) => prev.filter((_, i) => i !== index));
   };
-
-  useEffect(() => {
-    if (form.formState.isSubmitted && !form.formState.isValid) {
-      toast.error("Por favor completa los campos obligatorios correctamente.", {
-        style: { background: "#dc2626", color: "#fff", border: "none" },
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.formState.submitCount]);
 
   if (mostrarAviso) {
     return (
@@ -480,456 +500,495 @@ const RegistroIngresoPage = () => {
           </div>
         </div>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <h5 className="font-bold text-lg text-slate-800 border-b-2 border-blue-600 pb-2">
-            Información Personal
-          </h5>
+        <form onSubmit={form.handleSubmit(onSubmit, avisarCamposIncompletos)} className="space-y-6">
+          {paso === "visita" ? (
+            <>
+              <h5 className="font-bold text-lg text-slate-800 border-b-2 border-blue-600 pb-2">
+                Visita a
+              </h5>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Nombre Completo *
-              </label>
-              <input
-                {...form.register("nombre")}
-                placeholder="Nombre completo"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
-              />
-              {form.formState.errors.nombre && (
-                <p className="text-red-500 text-xs mt-1">
-                  {form.formState.errors.nombre.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Empresa *
-              </label>
-              <input
-                {...form.register("empresa")}
-                placeholder="Nombre de la empresa"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
-              />
-              {form.formState.errors.empresa && (
-                <p className="text-red-500 text-xs mt-1">
-                  {form.formState.errors.empresa.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Email
-              </label>
-              <input
-                type="email"
-                {...form.register("email")}
-                placeholder="correo@ejemplo.com"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
-              />
-              {form.formState.errors.email && (
-                <p className="text-red-500 text-xs mt-1">
-                  {form.formState.errors.email.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Teléfono
-              </label>
-              <Controller
-                control={form.control}
-                name="telefono"
-                render={({ field }) => (
-                  <div className="w-full border border-gray-300 rounded-lg px-3 py-2 focus-within:ring-2 focus-within:ring-blue-300">
-                    <PhoneInput
-                      defaultCountry="MX"
-                      international
-                      value={field.value}
-                      onChange={(value) => field.onChange(value || "")}
-                      className="w-full [&_.PhoneInputInput]:bg-transparent [&_.PhoneInputInput]:border-none [&_.PhoneInputInput]:outline-none [&_.PhoneInputInput]:text-sm [&_.PhoneInputInput]:w-full"
-                    />
-                  </div>
-                )}
-              />
-              {form.formState.errors.telefono && (
-                <p className="text-red-500 text-xs mt-1">
-                  {form.formState.errors.telefono.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {loadingConfig ? (
-            <div className="flex items-center justify-center gap-3 py-8">
-              <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-              <span className="text-gray-500 text-sm">Cargando configuración...</span>
-            </div>
-          ) : (
-            (requireFoto || requireIden) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {requireFoto && (
-                  <Controller
-                    control={form.control}
-                    name="walkin_fotografia"
-                    render={({ field, fieldState }) => (
-                      <div className="flex gap-1">
-                        <span className="text-red-500 mt-1">*</span>
-                        <div className="w-full">
-                          <LoadImage
-                            id="fotografia"
-                            titulo="Fotografía"
-                            showWebcamOption={true}
-                            imgArray={field.value || []}
-                            setImg={field.onChange}
-                            facingMode="user"
-                            tipoOcr="persona"
-                            accountId={accountId || undefined}
-                          />
-                          {fieldState.error && form.formState.isSubmitted && (
-                            <span className="text-red-500 text-xs mt-1 block">
-                              {fieldState.error.message}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Nombre <span className="text-gray-400 font-normal">(opcional)</span>
+                  </label>
+                  <input
+                    {...form.register("visita_nombre")}
+                    placeholder="Nombre completo"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
                   />
-                )}
-
-                {requireIden && (
-                  <Controller
-                    control={form.control}
-                    name="walkin_identificacion"
-                    render={({ field, fieldState }) => (
-                      <div className="flex gap-1">
-                        <span className="text-red-500 mt-1">*</span>
-                        <div className="w-full">
-                          <LoadImage
-                            id="identificacion"
-                            titulo="Identificación"
-                            imgArray={field.value || []}
-                            setImg={field.onChange}
-                            showWebcamOption={true}
-                            facingMode="environment"
-                            tipoOcr="id"
-                            accountId={accountId || undefined}
-                          />
-                          {fieldState.error && form.formState.isSubmitted && (
-                            <span className="text-red-500 text-xs mt-1 block">
-                              {fieldState.error.message}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  />
-                )}
-              </div>
-            )
-          )}
-
-          <h5 className="font-bold text-lg text-slate-800 border-b-2 border-blue-600 pb-2 mt-8">
-            Información de Visita
-          </h5>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Nombre <span className="text-gray-400 font-normal">(opcional)</span>
-              </label>
-              <input
-                {...form.register("visita_nombre")}
-                placeholder="Nombre completo"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Email <span className="text-gray-400 font-normal">(opcional)</span>
-              </label>
-              <input
-                type="email"
-                {...form.register("visita_email")}
-                placeholder="correo@ejemplo.com"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
-              />
-              {form.formState.errors.visita_email && (
-                <p className="text-red-500 text-xs mt-1">
-                  {form.formState.errors.visita_email.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block font-semibold text-sm text-slate-700 mb-1">
-                Teléfono <span className="text-gray-400 font-normal">(opcional)</span>
-              </label>
-              <Controller
-                control={form.control}
-                name="visita_telefono"
-                render={({ field }) => (
-                  <div className="w-full border border-gray-300 rounded-lg px-3 py-2 focus-within:ring-2 focus-within:ring-blue-300">
-                    <PhoneInput
-                      defaultCountry="MX"
-                      international
-                      value={field.value}
-                      onChange={(value) => field.onChange(value || "")}
-                      className="w-full [&_.PhoneInputInput]:bg-transparent [&_.PhoneInputInput]:border-none [&_.PhoneInputInput]:outline-none [&_.PhoneInputInput]:text-sm [&_.PhoneInputInput]:w-full"
-                    />
-                  </div>
-                )}
-              />
-              {form.formState.errors.visita_telefono && (
-                <p className="text-red-500 text-xs mt-1">
-                  {form.formState.errors.visita_telefono.message}
-                </p>
-              )}
-            </div>
-          </div>
-          {form.formState.errors.visita_nombre && (
-            <p className="text-red-500 text-sm">
-              {form.formState.errors.visita_nombre.message}
-            </p>
-          )}
-
-          <div>
-            <label className="block font-semibold text-sm text-slate-700 mb-1">
-              Especifica el motivo *
-            </label>
-            <input
-              {...form.register("motivo")}
-              placeholder="Escribe el motivo"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
-            />
-            {form.formState.errors.motivo && (
-              <p className="text-red-500 text-xs mt-1">
-                {form.formState.errors.motivo.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                Vehículos <span className="text-gray-400 font-normal text-sm">(Opcional)</span>
-              </span>
-              <VehicleLocalPassModal
-                title="Nuevo Vehiculo"
-                vehicles={vehicles}
-                setVehiculos={setVehiculos}
-                isAccesos={false}
-                fetch={false}
-                account_id= {accountId}
-              >
-                <button
-                  type="button"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border-2 border-blue-400 text-blue-600 hover:bg-blue-50 transition-colors"
-                >
-                  <Car size={15} />
-                  <span className="hidden sm:block">Agregar</span>
-                  <span className="sm:hidden font-bold">+</span>
-                </button>
-              </VehicleLocalPassModal>
-            </div>
-
-            <AccordionPrimitive.Root type="multiple" className="w-full">
-              {vehicles.map((vehiculo, index) => (
-                <AccordionPrimitive.Item
-                  key={index}
-                  value={`vehiculo-${index}`}
-                  className="border-b border-gray-100 my-2"
-                >
-                  <div className="flex items-center justify-between bg-gray-50 hover:bg-blue-50 rounded-lg px-3 py-2 transition-colors">
-                    <AccordionPrimitive.Trigger className="flex items-center gap-2 text-sm font-medium text-slate-700 flex-1 text-left">
-                      <Car size={14} className="text-blue-400 shrink-0" />
-                      <span>{vehiculo.tipo || "Vehículo sin tipo"}</span>
-                    </AccordionPrimitive.Trigger>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveVehicle(index)}
-                      className="w-5 h-5 rounded-full bg-red-200 hover:bg-red-300 flex items-center justify-center transition-colors shrink-0 ml-2"
-                      title="Eliminar"
-                    >
-                      <X size={11} className="text-red-600" />
-                    </button>
-                  </div>
-                  <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                    <div className="px-3 pt-1 pb-3 text-xs text-slate-600">
-                      {(vehiculo.foto_vehiculo?.length ?? 0) > 0 ? (
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <p><strong>Tipo:</strong> {vehiculo.tipo}</p>
-                            <p><strong>Marca:</strong> {vehiculo.marca}</p>
-                            <p><strong>Modelo:</strong> {vehiculo.modelo}</p>
-                            <p><strong>Placas:</strong> {vehiculo.placas}</p>
-                            <p><strong>Estado:</strong> {vehiculo.estado}</p>
-                            <p><strong>Color:</strong> {vehiculo.color}</p>
-                          </div>
-                          <div className="flex flex-col items-center justify-center border rounded-md p-1 bg-white">
-                            <Image
-                              src={vehiculo.foto_vehiculo?.[0]?.file_url || "/nouser.svg"}
-                              alt="Foto vehículo"
-                              width={100}
-                              height={100}
-                              className="rounded-sm object-cover max-h-[80px] w-auto"
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                          <p><strong>Tipo:</strong> {vehiculo.tipo}</p>
-                          <p><strong>Marca:</strong> {vehiculo.marca}</p>
-                          <p><strong>Modelo:</strong> {vehiculo.modelo}</p>
-                          <p><strong>Placas:</strong> {vehiculo.placas}</p>
-                          <p><strong>Estado:</strong> {vehiculo.estado}</p>
-                          <p><strong>Color:</strong> {vehiculo.color}</p>
-                        </div>
-                      )}
-                    </div>
-                  </AccordionPrimitive.Content>
-                </AccordionPrimitive.Item>
-              ))}
-              {vehicles.length === 0 && (
-                <p className="text-xs text-gray-400 py-2">No se han agregado vehículos.</p>
-              )}
-            </AccordionPrimitive.Root>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                Equipos <span className="text-gray-400 font-normal text-sm">(Opcional)</span>
-              </span>
-              <EqipmentLocalPassModal
-                title="Nuevo Equipo"
-                equipos={equipos}
-                setEquipos={setEquipos}
-                isAccesos={false}
-                userId={accountId}
-              >
-                <button
-                  type="button"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border-2 border-blue-400 text-blue-600 hover:bg-blue-50 transition-colors"
-                >
-                  <Laptop size={15} />
-                  <span className="hidden sm:block">Agregar</span>
-                  <span className="sm:hidden font-bold">+</span>
-                </button>
-              </EqipmentLocalPassModal>
-            </div>
-
-            <AccordionPrimitive.Root type="multiple" className="w-full">
-              {equipos.map((equipo, index) => (
-                <AccordionPrimitive.Item
-                  key={index}
-                  value={`equipo-${index}`}
-                  className="border-b border-gray-100 my-2"
-                >
-                  <div className="flex items-center justify-between bg-gray-50 hover:bg-blue-50 rounded-lg px-3 py-2 transition-colors">
-                    <AccordionPrimitive.Trigger className="flex items-center gap-2 text-sm font-medium text-slate-700 flex-1 text-left">
-                      <Laptop size={14} className="text-blue-400 shrink-0" />
-                      <span>{equipo.tipo || "Equipo sin tipo"}</span>
-                    </AccordionPrimitive.Trigger>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveEquipo(index)}
-                      className="w-5 h-5 rounded-full bg-red-200 hover:bg-red-300 flex items-center justify-center transition-colors shrink-0 ml-2"
-                      title="Eliminar"
-                    >
-                      <X size={11} className="text-red-600" />
-                    </button>
-                  </div>
-                  <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                    <div className="px-3 pt-1 pb-3 text-xs text-slate-600">
-                      {(equipo.foto_equipo?.length ?? 0) > 0 ? (
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <p><strong>Tipo:</strong> {equipo.tipo}</p>
-                            <p><strong>Nombre:</strong> {equipo.nombre}</p>
-                            <p><strong>Marca:</strong> {equipo.marca}</p>
-                            <p><strong>Modelo:</strong> {equipo.modelo}</p>
-                            <p><strong>No. Serie:</strong> {equipo.serie}</p>
-                            <p><strong>Color:</strong> {equipo.color}</p>
-                          </div>
-                          <div className="flex flex-col items-center justify-center border rounded-md p-1 bg-white">
-                            <Image
-                              src={equipo.foto_equipo?.[0]?.file_url || "/nouser.svg"}
-                              alt="Foto equipo"
-                              width={100}
-                              height={100}
-                              className="rounded-sm object-cover max-h-[80px] w-auto"
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                          <p><strong>Tipo:</strong> {equipo.tipo}</p>
-                          <p><strong>Nombre:</strong> {equipo.nombre}</p>
-                          <p><strong>Marca:</strong> {equipo.marca}</p>
-                          <p><strong>Modelo:</strong> {equipo.modelo}</p>
-                          <p><strong>No. Serie:</strong> {equipo.serie}</p>
-                          <p><strong>Color:</strong> {equipo.color}</p>
-                        </div>
-                      )}
-                    </div>
-                  </AccordionPrimitive.Content>
-                </AccordionPrimitive.Item>
-              ))}
-              {equipos.length === 0 && (
-                <p className="text-xs text-gray-400 py-2">No se han agregado equipos.</p>
-              )}
-            </AccordionPrimitive.Root>
-          </div>
-
-          <Controller
-            control={form.control}
-            name="acepto_aviso_privacidad"
-            render={({ field, fieldState }) => (
-              <div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    id="aviso"
-                  />
-                  <Label htmlFor="aviso" className="text-sm text-slate-500">
-                    <span className="text-red-500 mr-1">*</span>
-                    He leído y acepto el{" "}
-                    <button
-                      type="button"
-                      onClick={openAviso}
-                      className="text-blue-600 underline hover:text-blue-800"
-                    >
-                      aviso de privacidad
-                    </button>
-                  </Label>
                 </div>
-                {fieldState.error && form.formState.isSubmitted && (
-                  <span className="text-red-500 text-xs mt-1 block">
-                    {fieldState.error.message}
-                  </span>
+
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Email <span className="text-gray-400 font-normal">(opcional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    {...form.register("visita_email")}
+                    placeholder="correo@ejemplo.com"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  />
+                  {form.formState.errors.visita_email && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {form.formState.errors.visita_email.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Teléfono <span className="text-gray-400 font-normal">(opcional)</span>
+                  </label>
+                  <Controller
+                    control={form.control}
+                    name="visita_telefono"
+                    render={({ field }) => (
+                      <div className="w-full border border-gray-300 rounded-lg px-3 py-2 focus-within:ring-2 focus-within:ring-blue-300">
+                        <PhoneInput
+                          defaultCountry="MX"
+                          international
+                          value={field.value}
+                          onChange={(value) => field.onChange(value || "")}
+                          className="w-full [&_.PhoneInputInput]:bg-transparent [&_.PhoneInputInput]:border-none [&_.PhoneInputInput]:outline-none [&_.PhoneInputInput]:text-sm [&_.PhoneInputInput]:w-full"
+                        />
+                      </div>
+                    )}
+                  />
+                  {form.formState.errors.visita_telefono && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {form.formState.errors.visita_telefono.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-sm text-slate-700 mb-1">
+                  Especifica el motivo <span className="text-red-500">*</span>
+                </label>
+                <input
+                  {...form.register("motivo")}
+                  placeholder="Escribe el motivo"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                />
+                {form.formState.errors.motivo && (
+                  <p className="text-red-500 text-xs mt-1">
+                    {form.formState.errors.motivo.message}
+                  </p>
                 )}
               </div>
-            )}
-          />
 
-          <div className="text-center pt-4">
-            <Button
-              type="submit"
-              disabled={!configResuelta}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-base font-bold px-10 py-6 rounded-xl shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {configResuelta ? (
-                "Continuar"
+              <div>
+                <label className="block font-semibold text-sm text-slate-700 mb-1">
+                  Fecha y hora de visita <span className="text-red-500">*</span>
+                </label>
+                <DateTimePicker
+                  date={fechaVisita}
+                  setDate={(d) => {
+                    setFechaVisita(d);
+                    if (d) setErrorFechaVisita(false);
+                  }}
+                  allowPast={false}
+                  use12Hour
+                />
+                {errorFechaVisita && (
+                  <p className="text-red-500 text-xs mt-1">Campo requerido</p>
+                )}
+              </div>
+
+              <div className="text-center pt-4">
+                <Button
+                  type="button"
+                  onClick={irAVisitante}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-base font-bold px-10 py-6 rounded-xl shadow-lg"
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => cambiarPaso("visita")}
+                className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Volver
+              </button>
+
+              <h5 className="font-bold text-lg text-slate-800 border-b-2 border-blue-600 pb-2">
+                Información Personal
+              </h5>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Nombre Completo <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...form.register("nombre")}
+                    placeholder="Nombre completo"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  />
+                  {form.formState.errors.nombre && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {form.formState.errors.nombre.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Empresa <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...form.register("empresa")}
+                    placeholder="Nombre de la empresa"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  />
+                  {form.formState.errors.empresa && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {form.formState.errors.empresa.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    {...form.register("email")}
+                    placeholder="correo@ejemplo.com"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  />
+                  {form.formState.errors.email && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {form.formState.errors.email.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-sm text-slate-700 mb-1">
+                    Teléfono
+                  </label>
+                  <Controller
+                    control={form.control}
+                    name="telefono"
+                    render={({ field }) => (
+                      <div className="w-full border border-gray-300 rounded-lg px-3 py-2 focus-within:ring-2 focus-within:ring-blue-300">
+                        <PhoneInput
+                          defaultCountry="MX"
+                          international
+                          value={field.value}
+                          onChange={(value) => field.onChange(value || "")}
+                          className="w-full [&_.PhoneInputInput]:bg-transparent [&_.PhoneInputInput]:border-none [&_.PhoneInputInput]:outline-none [&_.PhoneInputInput]:text-sm [&_.PhoneInputInput]:w-full"
+                        />
+                      </div>
+                    )}
+                  />
+                  {form.formState.errors.telefono && (
+                    <p className="text-red-500 text-xs mt-1">
+                      {form.formState.errors.telefono.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {loadingConfig ? (
+                <div className="flex items-center justify-center gap-3 py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+                  <span className="text-gray-500 text-sm">Cargando configuración...</span>
+                </div>
               ) : (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin inline" /> Cargando configuración...</>
+                (requireFoto || requireIden) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    {requireFoto && (
+                      <Controller
+                        control={form.control}
+                        name="walkin_fotografia"
+                        render={({ field, fieldState }) => (
+                          <div className="flex gap-1">
+                            <span className="text-red-500 mt-1">*</span>
+                            <div className="w-full">
+                              <LoadImage
+                                id="fotografia"
+                                titulo="Fotografía"
+                                showWebcamOption={true}
+                                imgArray={field.value || []}
+                                setImg={field.onChange}
+                                facingMode="user"
+                                tipoOcr="persona"
+                                accountId={accountId || undefined}
+                              />
+                              {fieldState.error && form.formState.isSubmitted && (
+                                <span className="text-red-500 text-xs mt-1 block">
+                                  {fieldState.error.message}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      />
+                    )}
+
+                    {requireIden && (
+                      <Controller
+                        control={form.control}
+                        name="walkin_identificacion"
+                        render={({ field, fieldState }) => (
+                          <div className="flex gap-1">
+                            <span className="text-red-500 mt-1">*</span>
+                            <div className="w-full">
+                              <LoadImage
+                                id="identificacion"
+                                titulo="Identificación"
+                                imgArray={field.value || []}
+                                setImg={field.onChange}
+                                showWebcamOption={true}
+                                facingMode="environment"
+                                tipoOcr="id"
+                                accountId={accountId || undefined}
+                              />
+                              {fieldState.error && form.formState.isSubmitted && (
+                                <span className="text-red-500 text-xs mt-1 block">
+                                  {fieldState.error.message}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      />
+                    )}
+                  </div>
+                )
               )}
-            </Button>
-          </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700">
+                    Vehículos <span className="text-gray-400 font-normal text-sm">(Opcional)</span>
+                  </span>
+                  <VehicleLocalPassModal
+                    title="Nuevo Vehiculo"
+                    vehicles={vehicles}
+                    setVehiculos={setVehiculos}
+                    isAccesos={false}
+                    fetch={false}
+                    account_id= {accountId}
+                  >
+                    <button
+                      type="button"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border-2 border-blue-400 text-blue-600 hover:bg-blue-50 transition-colors"
+                    >
+                      <Car size={15} />
+                      <span className="hidden sm:block">Agregar</span>
+                      <span className="sm:hidden font-bold">+</span>
+                    </button>
+                  </VehicleLocalPassModal>
+                </div>
+
+                <AccordionPrimitive.Root type="multiple" className="w-full">
+                  {vehicles.map((vehiculo, index) => (
+                    <AccordionPrimitive.Item
+                      key={index}
+                      value={`vehiculo-${index}`}
+                      className="border-b border-gray-100 my-2"
+                    >
+                      <div className="flex items-center justify-between bg-gray-50 hover:bg-blue-50 rounded-lg px-3 py-2 transition-colors">
+                        <AccordionPrimitive.Trigger className="flex items-center gap-2 text-sm font-medium text-slate-700 flex-1 text-left">
+                          <Car size={14} className="text-blue-400 shrink-0" />
+                          <span>{vehiculo.tipo || "Vehículo sin tipo"}</span>
+                        </AccordionPrimitive.Trigger>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveVehicle(index)}
+                          className="w-5 h-5 rounded-full bg-red-200 hover:bg-red-300 flex items-center justify-center transition-colors shrink-0 ml-2"
+                          title="Eliminar"
+                        >
+                          <X size={11} className="text-red-600" />
+                        </button>
+                      </div>
+                      <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <div className="px-3 pt-1 pb-3 text-xs text-slate-600">
+                          {(vehiculo.foto_vehiculo?.length ?? 0) > 0 ? (
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <p><strong>Tipo:</strong> {vehiculo.tipo}</p>
+                                <p><strong>Marca:</strong> {vehiculo.marca}</p>
+                                <p><strong>Modelo:</strong> {vehiculo.modelo}</p>
+                                <p><strong>Placas:</strong> {vehiculo.placas}</p>
+                                <p><strong>Estado:</strong> {vehiculo.estado}</p>
+                                <p><strong>Color:</strong> {vehiculo.color}</p>
+                              </div>
+                              <div className="flex flex-col items-center justify-center border rounded-md p-1 bg-white">
+                                <Image
+                                  src={vehiculo.foto_vehiculo?.[0]?.file_url || "/nouser.svg"}
+                                  alt="Foto vehículo"
+                                  width={100}
+                                  height={100}
+                                  className="rounded-sm object-cover max-h-[80px] w-auto"
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                              <p><strong>Tipo:</strong> {vehiculo.tipo}</p>
+                              <p><strong>Marca:</strong> {vehiculo.marca}</p>
+                              <p><strong>Modelo:</strong> {vehiculo.modelo}</p>
+                              <p><strong>Placas:</strong> {vehiculo.placas}</p>
+                              <p><strong>Estado:</strong> {vehiculo.estado}</p>
+                              <p><strong>Color:</strong> {vehiculo.color}</p>
+                            </div>
+                          )}
+                        </div>
+                      </AccordionPrimitive.Content>
+                    </AccordionPrimitive.Item>
+                  ))}
+                  {vehicles.length === 0 && (
+                    <p className="text-xs text-gray-400 py-2">No se han agregado vehículos.</p>
+                  )}
+                </AccordionPrimitive.Root>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700">
+                    Equipos <span className="text-gray-400 font-normal text-sm">(Opcional)</span>
+                  </span>
+                  <EqipmentLocalPassModal
+                    title="Nuevo Equipo"
+                    equipos={equipos}
+                    setEquipos={setEquipos}
+                    isAccesos={false}
+                    userId={accountId}
+                  >
+                    <button
+                      type="button"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border-2 border-blue-400 text-blue-600 hover:bg-blue-50 transition-colors"
+                    >
+                      <Laptop size={15} />
+                      <span className="hidden sm:block">Agregar</span>
+                      <span className="sm:hidden font-bold">+</span>
+                    </button>
+                  </EqipmentLocalPassModal>
+                </div>
+
+                <AccordionPrimitive.Root type="multiple" className="w-full">
+                  {equipos.map((equipo, index) => (
+                    <AccordionPrimitive.Item
+                      key={index}
+                      value={`equipo-${index}`}
+                      className="border-b border-gray-100 my-2"
+                    >
+                      <div className="flex items-center justify-between bg-gray-50 hover:bg-blue-50 rounded-lg px-3 py-2 transition-colors">
+                        <AccordionPrimitive.Trigger className="flex items-center gap-2 text-sm font-medium text-slate-700 flex-1 text-left">
+                          <Laptop size={14} className="text-blue-400 shrink-0" />
+                          <span>{equipo.tipo || "Equipo sin tipo"}</span>
+                        </AccordionPrimitive.Trigger>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveEquipo(index)}
+                          className="w-5 h-5 rounded-full bg-red-200 hover:bg-red-300 flex items-center justify-center transition-colors shrink-0 ml-2"
+                          title="Eliminar"
+                        >
+                          <X size={11} className="text-red-600" />
+                        </button>
+                      </div>
+                      <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <div className="px-3 pt-1 pb-3 text-xs text-slate-600">
+                          {(equipo.foto_equipo?.length ?? 0) > 0 ? (
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <p><strong>Tipo:</strong> {equipo.tipo}</p>
+                                <p><strong>Nombre:</strong> {equipo.nombre}</p>
+                                <p><strong>Marca:</strong> {equipo.marca}</p>
+                                <p><strong>Modelo:</strong> {equipo.modelo}</p>
+                                <p><strong>No. Serie:</strong> {equipo.serie}</p>
+                                <p><strong>Color:</strong> {equipo.color}</p>
+                              </div>
+                              <div className="flex flex-col items-center justify-center border rounded-md p-1 bg-white">
+                                <Image
+                                  src={equipo.foto_equipo?.[0]?.file_url || "/nouser.svg"}
+                                  alt="Foto equipo"
+                                  width={100}
+                                  height={100}
+                                  className="rounded-sm object-cover max-h-[80px] w-auto"
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                              <p><strong>Tipo:</strong> {equipo.tipo}</p>
+                              <p><strong>Nombre:</strong> {equipo.nombre}</p>
+                              <p><strong>Marca:</strong> {equipo.marca}</p>
+                              <p><strong>Modelo:</strong> {equipo.modelo}</p>
+                              <p><strong>No. Serie:</strong> {equipo.serie}</p>
+                              <p><strong>Color:</strong> {equipo.color}</p>
+                            </div>
+                          )}
+                        </div>
+                      </AccordionPrimitive.Content>
+                    </AccordionPrimitive.Item>
+                  ))}
+                  {equipos.length === 0 && (
+                    <p className="text-xs text-gray-400 py-2">No se han agregado equipos.</p>
+                  )}
+                </AccordionPrimitive.Root>
+              </div>
+
+              <Controller
+                control={form.control}
+                name="acepto_aviso_privacidad"
+                render={({ field, fieldState }) => (
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        id="aviso"
+                      />
+                      <Label htmlFor="aviso" className="text-sm text-slate-500">
+                        <span className="text-red-500 mr-1">*</span>
+                        He leído y acepto el{" "}
+                        <button
+                          type="button"
+                          onClick={openAviso}
+                          className="text-blue-600 underline hover:text-blue-800"
+                        >
+                          aviso de privacidad
+                        </button>
+                      </Label>
+                    </div>
+                    {fieldState.error && form.formState.isSubmitted && (
+                      <span className="text-red-500 text-xs mt-1 block">
+                        {fieldState.error.message}
+                      </span>
+                    )}
+                  </div>
+                )}
+              />
+
+
+              <div className="text-center pt-4">
+                <Button
+                  type="submit"
+                  disabled={!configResuelta}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-base font-bold px-10 py-6 rounded-xl shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {configResuelta ? (
+                    "Continuar"
+                  ) : (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin inline" /> Cargando configuración...</>
+                  )}
+                </Button>
+              </div>
+            </>
+          )}
         </form>
       </div>
     </div>

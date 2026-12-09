@@ -1,0 +1,26 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "folio": "REC-QA-1",
+      "nombre_del_rondin": "Recorrido QA",
+      "ubicacion": "Planta QA",
+      "estatus_rondin": "Programado",
+      "tipo_rondin": "qr",
+      "duracion_esperada_rondin": "30 minutos",
+      "fecha_inicio_rondin": "2026-12-10 08:00:00",
+      "se_repite_cada": "diario",
+      "que_dias_de_la_semana": [],
+      "en_que_semana_sucede": "",
+      "cada_cuantas_horas_se_repite": null,
+      "tipo_asignacion": "responsable_en_turno",
+      "asignado_a": "responsable_en_turno",
+      "roles": ["Guardia"],
+      "empleados_asignado": [],
+      "grupo_asignado": "",
+      "dag_id": "",
+      "areas": [],
+      "map_data": []
+    }
+  }
+}
