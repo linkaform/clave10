@@ -21,7 +21,7 @@ import { fmtFecha } from "@/components/contratistas/documento/formato";
 import { UploaderIA, type UploaderIAHandle } from "@/components/contratistas/uploader/UploaderIA";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { ESTATUS_DOCUMENTO_TONO } from "@/mappers/contratistas.mapper";
-import { commentDocumento, getDocumento, listDocumentos, listEmpleados, listRequerimientos, uploadDocumento } from "@/services/contratistas";
+import { commentDocumento, getDocumento, listCumplimiento, listDocumentos, listEmpleados, listRequerimientos, uploadDocumento } from "@/services/contratistas";
 import type { Documento, EmpresaRef, Id } from "@/types/contratistas";
 import type { ResultadoUploader } from "@/types/contratistas/uploader";
 import { CargaMasivaDocumentos } from "./CargaMasivaDocumentos";
@@ -46,6 +46,9 @@ export function DocumentosEmpresa({ contratoId, dueno, soloLectura }: { contrato
   });
   const empleadosQ = useQuery({ queryKey: ["contratistas", "empleados", "activos"], queryFn: () => listEmpleados({ estatus: "Activo", limit: 1000 }), enabled: editable });
   const reqsQ = useQuery({ queryKey: ["contratistas", "requerimientos", "activos"], queryFn: () => listRequerimientos({ estatus: "Activo", limit: 1000 }), enabled: editable });
+  // Los requerimientos de los clientes no están en el catálogo de esta cuenta:
+  // llegan en las filas de cumplimiento de sus contratos.
+  const cumQ = useQuery({ queryKey: ["contratistas", "cumplimiento", "mapeo"], queryFn: () => listCumplimiento(), enabled: editable });
 
   const [q, setQ] = useState("");
   const [vista, setVista] = useVista(contratoId ? "contrato-documentos" : "empresa-documentos", "cards");
@@ -157,7 +160,10 @@ export function DocumentosEmpresa({ contratoId, dueno, soloLectura }: { contrato
     () => (empresa ? [{ id: empresa.id, nombre: empresa.razon_social, sub: "Empresa" }, ...empleados.map((e) => ({ id: e.id, nombre: e.nombre, sub: "Empleado" }))] : []),
     [empresa?.id, empleados], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const opcionesMapeo = useMemo(() => (reqsQ.data?.items ?? []).map((r) => ({ id: r.id, nombre: r.nombre })), [reqsQ.data]);
+  const opcionesMapeo = useMemo(() => {
+    const todos = [...(reqsQ.data?.items ?? []), ...(cumQ.data ?? []).map((f) => f.requerimiento)];
+    return [...new Map(todos.filter((r) => r?.id).map((r) => [r.id, { id: r.id, nombre: r.nombre }])).values()];
+  }, [reqsQ.data, cumQ.data]);
   const existentes = useMemo(() => base.map((d) => ({ id: d.id, folio: d.folio, nombre: d.nombre, archivo_nombre: d.archivo.name })), [base]);
 
   /* ---------- Vista ---------- */
