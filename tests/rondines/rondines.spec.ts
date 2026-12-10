@@ -188,7 +188,7 @@ test.describe("rondines", () => {
   });
 
   // TF-196
-  test("la selección de la bitácora no pasa a otro rondín al cambiar de página", async ({ page, back }) => {
+  test("la selección de la bitácora no pasa a otro rondín al cambiar de página", { tag: "@bug-1830" }, async ({ page, back }) => {
     const rondin = (n: number) => ({
       id: `0000000000000000000002${String(n).padStart(2, "0")}`,
       folio: `BIT-QA-${n}`,
