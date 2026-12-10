@@ -20,6 +20,7 @@ const BITACORA = "rondines_sdk.py:get_bitacora";
 const ACTUALIZAR = "rondines_sdk.py:update_rondin";
 const GENERAR = "rondines_sdk.py:create_incidencia_by_rondin";
 const CHECKS = "rondines_sdk.py:get_all_checks";
+const PAUSAR = "rondines_sdk.py:pause_or_play_rondin";
 const VACIA = { success: true, response: { data: [] } };
 const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 
@@ -221,5 +222,23 @@ test.describe("rondines", () => {
     await expect(otraPagina).toBeVisible({ timeout: 10_000 });
     // Hoy la selección va por posición: queda marcada la primera fila de la página nueva.
     await expect(otraPagina.getByRole("checkbox")).not.toBeChecked();
+  });
+
+  // TF-197
+  test("si linkaform rechaza pausar el recorrido el aviso es de error", async ({ page, back }) => {
+    // Así regresa pause_or_play_rondin cuando patch_multi_record no responde 200/201/202.
+    back.simular(PAUSAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { status_code: 400, json: { error: "Registro QA bloqueado" } }, data: {} } } });
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+      rondines_sdk__get_rondin_by_id: (data) => { data.estatus_rondin = "Corriendo"; },
+    });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+
+    await page.getByRole("button", { name: "Pausar" }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(PAUSAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(PAUSAR)[0]).toMatchObject({ record_id: ID, paused: true });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError usa toast.success: "Error al intentar pausar un rondin." sale en verde, como éxito.
+    expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
   });
 });
