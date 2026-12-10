@@ -70,4 +70,21 @@ test.describe("users · formulario", () => {
     // Hoy la página no lee el error: tras los reintentos solo dice "No se encontraron registros".
     await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
   });
+
+  // TF-184
+  test("escribir un estatus en el buscador filtra por el estatus completo", async ({ page, back }) => {
+    await abrirUsuarios(page, back, (body: any) => pagina((body.status ?? []).includes("activado") || !(body.status ?? []).length ? [ANA] : []));
+    await expect(page.getByText("ana.qa").first()).toBeVisible({ timeout: 45_000 });
+
+    const buscador = page.getByPlaceholder("Buscar por nombre, email, username o estatus...");
+    await buscador.fill("activ");
+    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja pierde el placeholder.
+    await expect(async () => {
+      if (await buscador.count()) await buscador.press("Enter");
+      await expect(buscador).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+
+    // Hoy se manda status ["activ"] y el back compara exacto: 0 registros.
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.status, { timeout: 10_000 }).toEqual(["activado"]);
+  });
 });
