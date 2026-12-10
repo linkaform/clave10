@@ -24,7 +24,13 @@ const VACIA = { success: true, response: { data: [] } };
 const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 
 /** Simula filtros, catálogos y listas vacías; fija la caseta y la ubicación; abre la ruta. */
-async function abrirRondines(page: Page, back: Back, ruta: string, archivos: string[] = []) {
+async function abrirRondines(
+  page: Page,
+  back: Back,
+  ruta: string,
+  archivos: string[] = [],
+  bitacora: unknown = { success: true, response: { data: { data: [], total_records: 0 } } },
+) {
   back.simularDesde(RUTA, ["pase_de_acceso__catalogos_pase_location", ...archivos]);
   for (const opcion of ["recorridos", "rondines", "check_areas", "incidencias_rondines"]) {
     back.simular(`filters_sdk.py:${opcion}`, VACIA);
@@ -34,7 +40,7 @@ async function abrirRondines(page: Page, back: Back, ruta: string, archivos: str
   back.simular("rondines_sdk.py:get_catalog_areas", VACIA);
   back.simular("script_turnos.py:catalogo_roles", { success: true, response: { data: ["Guardia QA"] } });
   back.simular("rondines_sdk.py:get_recorridos", { success: true, response: { data: { records: [], total_records: 0 } } });
-  back.simular(BITACORA, { success: true, response: { data: { data: [], total_records: 0 } } });
+  back.simular(BITACORA, bitacora as any);
   await page.addInitScript((ubicacion) => {
     localStorage.setItem("booth-storage", JSON.stringify({ state: { area: "Caseta QA", location: ubicacion, extra_locations: [] }, version: 0 }));
     localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [ubicacion] }, version: 0 }));
@@ -176,5 +182,44 @@ test.describe("rondines", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     // Hoy las ramas de obtenerRecurrencia están intercambiadas: manda "configurable" sin el número de meses.
     expect(back.llamadas(CREAR)[0].rondin_data).toMatchObject({ se_repite_cada: "mes", cada_cuantos_meses_se_repite: 2 });
+  });
+
+  // TF-196
+  test("la selección de la bitácora no pasa a otro rondín al cambiar de página", async ({ page, back }) => {
+    const rondin = (n: number) => ({
+      id: `0000000000000000000002${String(n).padStart(2, "0")}`,
+      folio: `BIT-QA-${n}`,
+      nombre_recorrido: "Recorrido QA",
+      ubicacion: UBICACION,
+      asignado_a: "Ana QA",
+      tipo_rondin: "qr",
+      estatus_recorrido: "realizado",
+      fecha_hora_programada_inicio: "2026-12-09 08:00:00",
+      fecha_hora_inicio: "2026-12-09 08:02:00",
+      duracion_rondin: 20,
+      porcentaje_avance: 100,
+      cantidad_areas_inspeccionadas: 0,
+      total_checks: 0,
+      areas: [],
+      incidencias: [],
+      comentarios_generales: [],
+    });
+    // 30 rondines: la primera página trae 25 y la segunda 5, según el offset.
+    const bitacora = (body: any) => {
+      const inicio = body.offset ?? 0;
+      const filas = Array.from({ length: inicio === 0 ? 25 : 5 }, (_, i) => rondin(inicio + i + 1));
+      return { success: true, response: { data: { data: filas, total_records: 30 } } };
+    };
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`, [], bitacora);
+    // La pestaña abre en vista de lista: se cambia a la tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+
+    await page.getByRole("row").filter({ hasText: /BIT-QA-1(?!\d)/ }).getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Siguiente" }).click();
+
+    const otraPagina = page.getByRole("row").filter({ hasText: "BIT-QA-26" });
+    await expect(otraPagina).toBeVisible({ timeout: 10_000 });
+    // Hoy la selección va por posición: queda marcada la primera fila de la página nueva.
+    await expect(otraPagina.getByRole("checkbox")).not.toBeChecked();
   });
 });
