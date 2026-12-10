@@ -47,6 +47,25 @@ async function abrirRondines(page: Page, back: Back, ruta: string, archivos: str
 const selector = (page: Page, texto: string) =>
   page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
 
+/** Llena nombre, rol, fecha (día 15) y recurrencia del modal Crear recorrido; regresa el modal. */
+async function llenarRecorrido(page: Page, nombre: string, recurrencia: string) {
+  const modal = page.getByRole("dialog", { name: "Crear recorrido" });
+  await modal.getByPlaceholder("Nombre del recorrido").fill(nombre);
+  await selector(page, "Selecciona uno o más roles").click();
+  await page.getByRole("option").first().click();
+  await modal.getByRole("heading", { name: "Crear recorrido" }).click();
+  const dia = page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first();
+  await expect(async () => {
+    await modal.getByRole("button", { name: /Selecciona fecha y hora/ }).click();
+    await expect(dia).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await dia.click();
+  await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
+  await selector(page, "Selecciona una opción").click();
+  await page.getByRole("option", { name: recurrencia, exact: true }).click();
+  return modal;
+}
+
 test.describe("rondines", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -142,5 +161,20 @@ test.describe("rondines", () => {
 
     // La vista de fotos es la que abre por omisión: hoy solo la tabla tiene Anterior/Siguiente.
     await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-195
+  test("programar un recorrido mensual cada x meses manda cuántos meses", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+    const modal = await llenarRecorrido(page, "Recorrido QA mensual", "Mensual");
+
+    await modal.getByRole("button", { name: "Repetir cada X mes" }).click();
+    await modal.locator('input[type="number"][max="12"]').fill("2");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy las ramas de obtenerRecurrencia están intercambiadas: manda "configurable" sin el número de meses.
+    expect(back.llamadas(CREAR)[0].rondin_data).toMatchObject({ se_repite_cada: "mes", cada_cuantos_meses_se_repite: 2 });
   });
 });
