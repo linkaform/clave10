@@ -211,6 +211,9 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 	console.log(visitas,fechaDesde)
 	const { grupoRequisitos } = useMenuStore();
 	const [defaultCountry, setDefaultCountry] = useState<CountryCode  | undefined>(undefined);
+	// Minutos después de la hora de visita en que vence un pase de fecha fija
+	// (config de la ubicación), igual que al crearlo en pase-entrada.
+	const [toleranciaEntrada, setToleranciaEntrada] = useState<number>(0);
 
 	const normalizeImageField = (value: unknown): Imagen[] | undefined => {
 		if (!value) return undefined;
@@ -238,6 +241,7 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 	} else {
 		setDefaultCountry(undefined);
 	}
+	setToleranciaEntrada(requisito?.tolerancia_de_entrada_posterior ?? 0);
 	}, [ubicacionesSeleccionadas, grupoRequisitos]);
 	// Estados para áreas dinámicas
 	const [areasTodas, setAreasTodas] = useState<any[]>([]);
@@ -479,7 +483,24 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 		return localDate.toISOString().split("T")[0];
 	};
 
-	const onSubmit = (data: z.infer<typeof formSchema>) => {
+	// Vigencia de un pase de fecha fija. Si no se movió la fecha/hora de visita
+	// se conserva la que ya tenía (editar el motivo no debe alargar el pase);
+	// si se movió, se recalcula como en pase-entrada: hora de visita +
+	// tolerancia de entrada posterior de la ubicación.
+	const vigenciaFechaFija = (): string => {
+		if (!date) return "";
+		const nuevaVisita = formatDateToString(date);
+		const mismaVisita =
+			dataPass.tipo_visita_pase === "fecha_fija" &&
+			!!dataPass.fecha_desde_visita &&
+			nuevaVisita.slice(0, 16) === String(dataPass.fecha_desde_visita).slice(0, 16);
+		if (mismaVisita && dataPass.fecha_desde_hasta) return dataPass.fecha_desde_hasta;
+		const d = new Date(date);
+		d.setMinutes(d.getMinutes() + toleranciaEntrada);
+		return formatDateToString(d);
+	};
+
+	const onSubmit =(data: z.infer<typeof formSchema>) => {
 		if (!ubicacionesSeleccionadas || ubicacionesSeleccionadas.length === 0) {
 			form.setError("ubicacion", { type: "manual", message: "Selecciona al menos una ubicación." });
 			return;
@@ -531,7 +552,7 @@ const UpdateFullPassModal: React.FC<updatedFullPassModalProps> = ({ dataPass, se
 			fechaFija: date ? formatDateToString(date) : "",
 			fecha_desde_visita: tipoVisita === "fecha_fija" ? (date ? formatDateToString(date) : "") : (data.fecha_desde_visita || ""),
 			fecha_desde_hasta: tipoVisita === "fecha_fija"
-				? (date ? (() => { const d = new Date(date); d.setHours(23, 59, 59, 0); return formatDateToString(d); })() : "")
+				? vigenciaFechaFija()
 				: (data.fecha_desde_hasta ? (() => { const d = new Date(data.fecha_desde_hasta.split(" ")[0] + "T00:00:00"); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} 23:59:59`; })() : ""),
 			grupo_equipos: dataPass.grupo_equipos,
 			grupo_vehiculos: dataPass.grupo_vehiculos,
