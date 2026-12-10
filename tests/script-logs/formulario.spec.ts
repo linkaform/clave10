@@ -57,4 +57,17 @@ test.describe("script-logs · formulario", () => {
     // Hoy el hook no ve el error y la tabla dice "No se encontraron registros".
     await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
   });
+
+  // TF-191
+  test("si no se pudo bajar el log el panel avisa el error", async ({ page, back }) => {
+    back.simular(CONTENIDO, ERROR_SANIC);
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    await expect.poll(() => back.llamadas(CONTENIDO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CONTENIDO)[0]).toMatchObject({ log_url: FILA.log_url });
+    // Hoy el panel dice "(log vacío)" con Descargar y Copiar deshabilitados.
+    await expect(panel.getByText(/Linkaform no respondio a tiempo/)).toBeVisible({ timeout: 10_000 });
+  });
 });
