@@ -1,0 +1,194 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * articulos · concesionados: la pestaña Concesionados de /dashboard/articulos.
+ * La lista sale de respuestas guardadas: concesión CON-QA-1 parcial con
+ * "Radio QA A" (5 de 5 devueltos, pendiente 0, como lo deja el back) y
+ * "Radio QA B" (1 de 4 devuelto, 3 pendientes). El catálogo de equipos, la
+ * disponibilidad y los filtros se simulan (el candado bloquea los que no son
+ * lecturas por nombre); la subida de la firma y la foto (cloud_upload) se
+ * intercepta. Todas las escrituras se simulan. articulos_consecionados.py
+ * corre en addons: si el script lanza una excepción el runner responde 400.
+ */
+const RUTA = "articulos";
+const CREAR = "articulos_consecionados.py:new_article";
+const DEVOLVER = "articulos_consecionados.py:update_article";
+const CREADO = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000da" } } } };
+const FOTO = { name: "identificacion.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
+
+/** Simula lecturas, catálogos y subidas; fija la caseta; abre la ruta. */
+async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=articulos_concesionados`) {
+  back.simularDesde(RUTA, [
+    "articulos_consecionados__get_articles",
+    "articulos_perdidos__get_articles",
+    "filters__perdidos",
+    "filters__paqueteria",
+    "filters__concesionados",
+    "pase_de_acceso__catalogos_pase_location",
+    "pase_de_acceso__catalogos_pase_area",
+  ]);
+  back.simular("paqueteria.py:get_paquetes", { success: true, response: { data: { records: [], total_records: 0 } } });
+  back.simular("fallas.py:catalogo_area_empleado_apoyo", { success: true, response: { data: ["Empleado QA"] } });
+  // Sin tipo regresa las categorías; con tipo, los equipos de esa categoría.
+  back.simular("articulos_consecionados.py:catalogo_tipo_concesion", (body: any) => ({
+    success: true,
+    response: { data: body.tipo ? [{ article_name: "Radio QA", article_cost: 100, article_plazo: 24, article_image: [] }] : ["Comunicación QA"] },
+  }));
+  back.simular("articulos_consecionados.py:revisar_disponibilidad_art_concesionado", { success: true, response: { data: [] } });
+  await page.route("**/cloud_upload/**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/firma-qa.png", file_name: "firma-qa.png" }),
+    }),
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem("booth-storage", JSON.stringify({ state: { area: "Recepción QA", location: "Planta Monterrey", extra_locations: [] }, version: 0 }));
+    localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: ["Planta Monterrey"] }, version: 0 }));
+  });
+  await abrir(page, ruta);
+}
+
+/** Control de un react-select dentro de `scope` por el texto que muestra. */
+const selector = (page: Page, texto: string) =>
+  page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
+
+/** Abre Nueva Concesión con solicitante "Otro", un equipo (2 Radio QA) y la firma. */
+async function llenarAlta(page: Page, back: Back) {
+  await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
+  const modal = page.getByRole("dialog", { name: "Nueva Concesión" });
+  await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+  await modal.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
+
+  await modal.getByRole("button", { name: /Agregar equipo/ }).click();
+  const equipo = page.getByRole("dialog", { name: "Nuevo Equipo" });
+  await selector(page, "Selecciona una categoría").click();
+  await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
+  await equipo.locator("div[class*='-control']").nth(1).click();
+  await page.getByRole("option", { name: "Radio QA", exact: true }).click();
+  await equipo.getByPlaceholder("0").fill("2");
+  await equipo.getByRole("button", { name: "Agregar equipo", exact: true }).click();
+  await expect(equipo).toBeHidden();
+
+  // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
+  const firma = page.waitForResponse("**/cloud_upload/**");
+  await modal.getByPlaceholder("Escribe tu firma...").fill("Guardia QA");
+  await firma;
+  await expect(modal.getByText("Subiendo firma...")).toHaveCount(0, { timeout: 10_000 });
+  return modal;
+}
+
+/** Abre el seguimiento (devolución) de CON-QA-1 desde la vista de tabla. */
+async function abrirDevolucion(page: Page, back: Back) {
+  await abrirConcesionados(page, back);
+  await page.locator("button:has(svg.lucide-sheet)").first().click({ timeout: 45_000 });
+  await page.getByRole("row").filter({ hasText: "CON-QA-1" }).locator("svg.lucide-arrow-left-right").click();
+  return page.getByRole("dialog").filter({ hasText: "Pendientes:" });
+}
+
+test.describe("articulos · concesionados", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-176
+  test("crear una concesión manda el alta completa", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article).toMatchObject({
+      status_concesion: "abierto",
+      persona_nombre_otro: "Visitante QA",
+      equipos: [expect.objectContaining({ nombre_equipo: "Radio QA", categoria_equipo_concesion: "Comunicación QA", cantidad_equipo_concesion: 2 })],
+      firma: expect.objectContaining({ file_url: "https://f001.backblazeb2.com/file/qa/firma-qa.png" }),
+    });
+    expect(data_article.caseta_concesion).toBe(data_article.area_concesion);
+    expect(data_article.fecha_concesion).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
+
+  // TF-177
+  test("la fecha elegida en la concesión es la que se manda", { tag: "@bug-1810" }, async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    // El selector de fecha ya trae la de hoy: se elige el día 15 del mes.
+    // El div más interno que tiene la etiqueta y el selector: su primer botón abre el calendario.
+    const campo = modal.locator("div").filter({ has: page.getByText("Fecha y hora de la concesión", { exact: true }) }).filter({ has: page.locator("button") }).last();
+    const fecha = campo.getByRole("button").first();
+    await fecha.click();
+    await page.getByRole("gridcell", { name: "15", exact: true, includeHidden: true }).first().click();
+    await page.getByRole("button", { name: "Guardar", exact: true, includeHidden: true }).click();
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy se manda el estado `date`, que solo se fija al abrir el modal: va la fecha de hoy.
+    expect(back.llamadas(CREAR)[0].data_article.fecha_concesion.substring(8, 10)).toBe("15");
+  });
+
+  // TF-178
+  test("si el alta de la concesión falla el modal se queda abierto", { tag: "@bug-1811" }, async ({ page, back }) => {
+    let enviado = false;
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "new_article") return route.fallback();
+      enviado = true;
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["La fecha límite de devolución no es válida."] } } }),
+      });
+    });
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    // Sin esto el test pasaría aunque la validación del front no dejara mandar el alta.
+    await expect.poll(() => enviado, { timeout: 10_000 }).toBe(true);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
+    await page.waitForTimeout(1_000);
+    // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde lo capturado.
+    expect(await modal.count()).toBe(1);
+  });
+
+  // TF-179
+  test("pendientes cuenta solo las unidades que faltan", { tag: "@bug-1812" }, async ({ page, back }) => {
+    const devolucion = await abrirDevolucion(page, back);
+
+    // A: 5 de 5 devueltos (pendiente 0) · B: 3 pendientes. Hoy A cuenta sus 5: dice 8.
+    await expect(devolucion.getByText("Pendientes:").locator("xpath=following-sibling::span")).toHaveText("3", { timeout: 45_000 });
+  });
+
+  // TF-180
+  test("la devolución parcial manda el equipo, las unidades, el estado y quien devuelve", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const devolucion = await abrirDevolucion(page, back);
+
+    await devolucion.getByText("Radio QA B", { exact: true }).first().click({ timeout: 45_000 });
+    await devolucion.locator('input[type="number"]').first().fill("2");
+    await devolucion.getByRole("button", { name: "Dañado", exact: true }).click();
+    await devolucion.getByRole("button", { name: /Agregar a devolución/ }).click();
+    await devolucion.getByRole("button", { name: "Otro", exact: true }).click();
+    await devolucion.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
+    const foto = page.waitForResponse("**/cloud_upload/**");
+    await devolucion.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await foto;
+    // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
+    const firma = page.waitForResponse("**/cloud_upload/**");
+    await devolucion.getByPlaceholder("Escribe tu firma...").fill("Visitante QA");
+    await firma;
+    await expect(devolucion.getByText(/Subiendo (firma|foto)\.\.\./)).toHaveCount(0, { timeout: 10_000 });
+    await devolucion.getByRole("button", { name: "Devolver", exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar devolución" }).click();
+
+    await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
+    const cuerpo = back.llamadas(DEVOLVER)[0];
+    expect(cuerpo).toMatchObject({
+      record_id: "0000000000000000000000d9",
+      status: "parcial",
+      entregado_por: "otro",
+      equipos: [expect.objectContaining({ id_movimiento: "mov-qa-b", state: "damage" })],
+    });
+    expect(Number(cuerpo.equipos[0].cantidad_devuelta)).toBe(2);
+  });
+});
