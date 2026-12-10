@@ -122,7 +122,17 @@ export const RELACIONES: Relacion[] = [
     contratista: { id: "emp-propia", razon_social: "Grupo Ejemplo SA de CV", rfc: "GEJ010101AB1" },
     relacion_padre: null,
     nivel: 1,
-    requerimientos_asignados: [],
+    // ME-07: Delta le exige a la empresa propia las obligaciones sin acuse (las de acuse salen solas),
+    // para que Mi empresa › Cumplimiento tenga las pestañas del diseño.
+    requerimientos_asignados: [
+      { id: "req-sipare", nombre: "SIPARE / pago IMSS" },
+      { id: "req-isr-ret", nombre: "Declaración ISR retenciones" },
+      { id: "req-iva", nombre: "Declaración IVA" },
+      { id: "req-infonavit-bim", nombre: "Pago de aportaciones INFONAVIT" },
+      { id: "req-repse", nombre: "Registro REPSE" },
+      { id: "req-acta", nombre: "Acta constitutiva" },
+      { id: "req-poder", nombre: "Poder del representante legal" },
+    ],
     estatus: "Activo",
     fecha_alta: "2025-11-01",
     num_contratos: 0,
@@ -143,6 +153,27 @@ export const RELACIONES: Relacion[] = [
     cumplimiento_pct: 0,
     ultima_notificacion: null,
   },
+];
+
+/** Obligación de ámbito Empresa para ME-07 (las del diseño: Mi empresa › Cumplimiento). */
+const obligacion = (
+  id: string, nombre: string, plataforma: Requerimiento["plataforma"], extra: Partial<Requerimiento>,
+): Requerimiento => ({
+  id, nombre, tipo: "Documento", ambito: "Empresa", plataforma, vigencia_modo: "periodo", periodicidad: "Mensual",
+  dia_limite: 17, requiere_acuse: false, limitante: false, criterios: [], estatus: "Activo", ...extra,
+});
+
+const OBLIGACIONES_EMPRESA: Requerimiento[] = [
+  obligacion("req-sipare", "SIPARE / pago IMSS", "IMSS", {}),
+  obligacion("req-cfdi-nomina", "CFDI de nómina", "SAT", { requiere_acuse: true }),
+  obligacion("req-isr-ret", "Declaración ISR retenciones", "SAT", {}),
+  obligacion("req-iva", "Declaración IVA", "SAT", {}),
+  obligacion("req-infonavit", "Opinión de cumplimiento INFONAVIT", "INFONAVIT", { requiere_acuse: true }),
+  obligacion("req-diot", "DIOT", "SAT", { requiere_acuse: true }),
+  obligacion("req-infonavit-bim", "Pago de aportaciones INFONAVIT", "INFONAVIT", { periodicidad: "Bimestral" }),
+  obligacion("req-repse", "Registro REPSE", "STPS", { vigencia_modo: "vigencia", periodicidad: undefined, dia_limite: undefined, vigencia: { n: 3, unidad: "años" } }),
+  obligacion("req-acta", "Acta constitutiva", "Registro Público de Comercio", { vigencia_modo: "vigencia", periodicidad: undefined, dia_limite: undefined, vigencia: null }),
+  obligacion("req-poder", "Poder del representante legal", "Registro Público de Comercio", { vigencia_modo: "vigencia", periodicidad: undefined, dia_limite: undefined, vigencia: null }),
 ];
 
 export const REQUERIMIENTOS: Requerimiento[] = [
@@ -250,6 +281,7 @@ export const REQUERIMIENTOS: Requerimiento[] = [
     inspeccion: "Inspección de unidad",
     estatus: "Activo",
   },
+  ...OBLIGACIONES_EMPRESA,
 ];
 
 const req = (id: string) => {
@@ -377,6 +409,86 @@ export const HISTORIAL: EventoContrato[] = [
 
 const propia = { id: "emp-propia", nombre: "Grupo Ejemplo SA de CV" };
 
+/* ME-07: documentos de la empresa propia que revisa Delta (R-0003), para que Mi empresa ›
+   Cumplimiento se vea como el diseño: casi todo aceptado, con algunos rechazos y huecos. */
+const delta = { id: "emp-cliente", nombre: "Corporativo Industrial Delta SA de CV" };
+type Decision = "Aprobado" | "Rechazado" | "Pendiente";
+
+const docPropio = (
+  n: number, reqId: string, archivo: string, decision: Decision, fecha: string,
+  extra: { periodo?: DocumentoBase["periodo"]; vigencia?: [string, string]; motivo?: string } = {},
+): DocumentoBase => {
+  const r = req(reqId);
+  const estatus = decision === "Aprobado" ? "Aceptado" : decision === "Rechazado" ? "Rechazado" : "Por revisar";
+  return {
+    id: `doc-p${n}`,
+    folio: `D-${String(100 + n).padStart(4, "0")}`,
+    nombre: extra.periodo ? `${r.nombre} ${extra.periodo.clave}` : r.nombre,
+    categoria: "Fiscal",
+    requerimiento: r,
+    dueno: { tipo: "Empresa", empresa: propia },
+    ...(extra.periodo ? { periodo: extra.periodo } : {}),
+    ...(extra.vigencia ? { vigencia_inicio: extra.vigencia[0], vigencia_fin: extra.vigencia[1] } : {}),
+    en_ceros: false,
+    archivo: pdf(archivo),
+    estatus,
+    compartido_con: [delta],
+    contratos: [{ id: "cto-delta", nombre: "C-0003" }],
+    origen: "Carga",
+    versiones: [{ numero: 1, archivo: pdf(archivo), estatus, subido_por: "Ana Torres Villarreal", fecha, ...(extra.motivo ? { motivo_rechazo: extra.motivo } : {}) }],
+    comentarios: [],
+    aprobaciones: [{
+      cliente: delta, decision,
+      ...(decision === "Pendiente" ? {} : { revisor: "Laura Méndez", fecha }),
+      ...(extra.motivo ? { motivo: extra.motivo } : {}),
+    }],
+  };
+};
+
+/** Mensuales de enero a octubre del año en curso: rechazos y meses sin entregar por obligación. */
+const HUECOS_MENSUALES: Record<string, { rechazados?: number[]; sinEntregar?: number[] }> = {
+  "req-sipare": { rechazados: [3] },
+  "req-cfdi-nomina": { rechazados: [1], sinEntregar: [4] },
+  "req-isr-ret": { rechazados: [9] },
+  "req-iva": { rechazados: [8], sinEntregar: [2] },
+  "req-32d": {},
+  "req-imss": { sinEntregar: [1] },
+  "req-infonavit": { rechazados: [5] },
+  "req-diot": { rechazados: [5], sinEntregar: [1] },
+};
+
+const documentosPropios = (): DocumentoBase[] => {
+  const anio = new Date().getFullYear();
+  const dd = (x: number) => String(x).padStart(2, "0");
+  const docs: DocumentoBase[] = [];
+  Object.entries(HUECOS_MENSUALES).forEach(([reqId, h]) => {
+    for (let m = 1; m <= 10; m++) {
+      if (h.sinEntregar?.includes(m)) continue;
+      const clave = `${anio}-${dd(m)}`;
+      const periodo = { clave, inicio: `${clave}-01`, fin: `${clave}-${dd(new Date(anio, m, 0).getDate())}` };
+      const subida = `${anio}-${dd(m + 1)}-10 10:00:00`;
+      // Octubre aún lo está revisando Delta.
+      const decision: Decision = m === 10 ? "Pendiente" : h.rechazados?.includes(m) ? "Rechazado" : "Aprobado";
+      docs.push(docPropio(docs.length + 1, reqId, `${reqId.slice(4)}-${clave}.pdf`, decision, subida, {
+        periodo, ...(decision === "Rechazado" ? { motivo: "El documento no corresponde al periodo" } : {}),
+      }));
+    }
+  });
+  // Bimestrales B1–B4 y cuatrimestrales C1–C2 aceptados; B5 sin entregar (el pendiente del diseño).
+  const fin = (m: number) => `${anio}-${dd(m)}-${dd(new Date(anio, m, 0).getDate())}`;
+  [1, 2, 3, 4].forEach((b) => {
+    const periodo = { clave: `${anio}-B${b}`, inicio: `${anio}-${dd(b * 2 - 1)}-01`, fin: fin(b * 2) };
+    docs.push(docPropio(docs.length + 1, "req-infonavit-bim", `infonavit-${periodo.clave}.pdf`, "Aprobado", `${anio}-${dd(b * 2 + 1)}-12 10:00:00`, { periodo }));
+  });
+  [1, 2].forEach((c) => {
+    const periodo = { clave: `${anio}-C${c}`, inicio: `${anio}-${dd(c * 4 - 3)}-01`, fin: fin(c * 4) };
+    docs.push(docPropio(docs.length + 1, "req-icsoe", `icsoe-${periodo.clave}.pdf`, "Aprobado", `${anio}-${dd(c * 4 + 1)}-14 10:00:00`, { periodo }));
+  });
+  docs.push(docPropio(docs.length + 1, "req-repse", "repse.pdf", "Aprobado", `${anio}-02-15 09:00:00`, { vigencia: [`${anio - 1}-03-01`, `${anio + 2}-03-01`] }));
+  docs.push(docPropio(docs.length + 1, "req-acta", "acta-constitutiva.pdf", "Aprobado", `${anio}-01-20 12:00:00`));
+  return docs;
+};
+
 export const DOCUMENTOS: DocumentoBase[] = [
   {
     id: "doc-1",
@@ -434,7 +546,45 @@ export const DOCUMENTOS: DocumentoBase[] = [
     comentarios: [],
     aprobaciones: [{ cliente: propia, decision: "Rechazado", revisor: "Laura Méndez", fecha: "2026-11-03 12:00:00", motivo: "Falta reverso" }],
   },
+  ...documentosPropios(),
 ];
+
+/* MX-04 · Sesiones del año con empleados de la empresa propia y su asistencia, para la matriz
+   de Mi empresa › Cumplimiento › Sesiones (asistencia, faltas, programadas y no inscritos). */
+const sesionPropia = (
+  id: string, nombre: string, tipo: Sesion["tipo"], fecha: string, horas: [string, string], instructor: string,
+  descripcion: string, extra: Partial<Sesion>, participantes: [string, string, Record<string, "Asistió" | "Faltó">][],
+): Sesion => ({
+  id, nombre, descripcion, tipo, instructor, fecha_inicio: fecha, fecha_fin: fecha, hora_inicio: horas[0], hora_fin: horas[1],
+  lugar: "Sala de capacitación, Planta Monterrey", modalidad: "Presencial", areas: [{ id: "area-cap", nombre: "Sala de capacitación" }],
+  cupo: 20, examenes: [], otorgados: [], recursos: [], temario: [], estatus: "Programada",
+  participantes: participantes.map(([eid, enombre, asistencia]) => ({ empleado: { id: eid, nombre: enombre }, asistencia })),
+  ...extra,
+});
+
+const sesionesPropias = (): Sesion[] => {
+  const a = new Date().getFullYear();
+  const pedro = "Pedro Salinas Ruiz", ana = "Ana Torres Villarreal", ricardo = "Ricardo Garza Leal", laura = "Laura Méndez Garza";
+  return [
+    sesionPropia("ses-p1", "Inducción a planta para personal de nuevo ingreso", "Inducción", `${a}-01-05`, ["08:00", "10:00"], "Ricardo Salinas Ortega",
+      "Recorrido por instalaciones, reglas de acceso, rutas de evacuación y uso de EPP.",
+      { examenes: [req("req-examen-seguridad")] },
+      [["empl-p2", pedro, { [`${a}-01-05`]: "Asistió" }], ["empl-p3", ana, { [`${a}-01-05`]: "Asistió" }], ["empl-p4", ricardo, { [`${a}-01-05`]: "Faltó" }]]),
+    sesionPropia("ses-p2", "Uso y cuidado del equipo de protección personal", "Capacitación", `${a}-03-12`, ["09:00", "12:00"], "Ing. Raúl Pérez",
+      "Selección, ajuste, limpieza y reemplazo del EPP según el puesto.", {},
+      [["empl-p3", ana, { [`${a}-03-12`]: "Asistió" }], ["empl-p4", ricardo, { [`${a}-03-12`]: "Asistió" }]]),
+    sesionPropia("ses-p3", "Manejo de residuos peligrosos", "Plática", `${a}-06-20`, ["10:00", "11:00"], "Ing. Raúl Pérez",
+      "Separación, etiquetado y almacenamiento temporal de residuos peligrosos.", {},
+      [["empl-p2", pedro, { [`${a}-06-20`]: "Faltó" }], ["empl-p4", ricardo, { [`${a}-06-20`]: "Asistió" }], ["empl-p1", laura, { [`${a}-06-20`]: "Asistió" }]]),
+    sesionPropia("ses-p4", "Plática de 5 minutos de seguridad", "Plática", `${a}-09-08`, ["07:30", "07:45"], "Supervisor de turno",
+      "Repaso de los incidentes de la semana y medidas preventivas.", {},
+      [["empl-p2", pedro, { [`${a}-09-08`]: "Asistió" }], ["empl-p3", ana, { [`${a}-09-08`]: "Asistió" }]]),
+    sesionPropia("ses-p5", "Brigada contra incendios", "Capacitación", `${a}-12-15`, ["08:00", "14:00"], "Protección Civil Monterrey",
+      "Uso de extintores, combate de conatos y coordinación de la brigada.",
+      { otorgados: [req("req-dc3")] },
+      [["empl-p2", pedro, {}], ["empl-p3", ana, {}]]),
+  ];
+};
 
 export const SESIONES: Sesion[] = [
   {
@@ -463,6 +613,7 @@ export const SESIONES: Sesion[] = [
     ],
     estatus: "Programada",
   },
+  ...sesionesPropias(),
 ];
 
 /* ME-08: activos de la empresa propia (EMPRESA_ACTIVA de los mocks). */

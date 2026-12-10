@@ -36,9 +36,14 @@ export interface Pestana {
   label: string;
   /** Tarea del plan que construye esta pestaña (se muestra mientras no exista). */
   tarea: string;
+  /** Texto de la miga cuando no es el de la pestaña ("Cumplimiento documental"). */
+  miga?: string;
 }
 
-/** Pestañas de Mi empresa (EMP_TABS sin Cumplimiento, que se abre desde Generales o Empleados). */
+/** Key de Cumplimiento en Mi empresa: matriz documental de la empresa (ME-07). */
+export const CUMPLIMIENTO = "cumplimiento";
+
+/** Pestañas de Mi empresa. Cumplimiento va al final, como en el diseño de Claude Design. */
 const EMP: Pestana[] = [
   { key: "generales", label: "Generales", tarea: "ME-01" },
   { key: "ubicaciones", label: "Ubicaciones", tarea: "ME-02" },
@@ -46,6 +51,7 @@ const EMP: Pestana[] = [
   { key: "documentos", label: "Documentos", tarea: "ME-06" },
   { key: "activos", label: "Activos", tarea: "ME-08" },
   { key: "contratos", label: "Contratos", tarea: "ME-09" },
+  { key: CUMPLIMIENTO, label: "Cumplimiento", tarea: "ME-07", miga: "Cumplimiento documental" },
 ];
 
 const CTO: Pestana[] = [
@@ -68,6 +74,10 @@ const listaPestanas = (lado: Lado): Pestana[] =>
         { key: "empleados", label: "Empleados", tarea: "R-06" },
       ];
 
+/** Key de la matriz de cumplimiento de empleados de Mi empresa (MX-04). */
+export const CUMPLIMIENTO_EMPLEADOS = "cumplimiento-empleados";
+export const CUMPLIMIENTO_SESIONES = "cumplimiento-sesiones";
+
 /**
  * Pestañas que no van en la barra pero sí existen: se abren desde otra y
  * resaltan a su "dueña" (en el diseño, `on` de empTabs).
@@ -78,7 +88,11 @@ interface Oculta extends Pestana {
 
 const ocultas = (modo: Modo, lado: Lado | null): Oculta[] => {
   if (modo === "propio") {
-    return [{ key: "cumplimiento", label: "Cumplimiento documental", tarea: "ME-07", resalta: "generales" }];
+    return [
+      // MX-04: sección lateral "Empleados" de Cumplimiento.
+      { key: CUMPLIMIENTO_EMPLEADOS, label: "Cumplimiento de empleados", tarea: "MX-04", resalta: CUMPLIMIENTO },
+      { key: CUMPLIMIENTO_SESIONES, label: "Cumplimiento de sesiones", tarea: "MX-04", resalta: CUMPLIMIENTO },
+    ];
   }
   if (modo === "detalle" && lado === "ctr") {
     // R-05: "Ver cumplimiento" del contratista (matriz de ME-07 acotada a él).
@@ -103,9 +117,10 @@ export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   if (modo === "propio") return EMP;
   if (modo === "contrato") return CTO;
   if (modo === "lista") return listaPestanas(lado ?? "ctr");
-  // detalle: lo de Mi empresa sin Ubicaciones, en solo lectura (R-05). Empleados y
-  // Activos siguen a cargo de su tarea de Mi empresa; Contratos es ME-09.
-  const detalle = EMP.filter((p) => p.key !== "ubicaciones").map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
+  // detalle: lo de Mi empresa sin Ubicaciones ni Cumplimiento (que se abre con "Ver
+  // cumplimiento"), en solo lectura (R-05). Empleados y Activos siguen a cargo de su
+  // tarea de Mi empresa; Contratos es ME-09.
+  const detalle = EMP.filter((p) => p.key !== "ubicaciones" && p.key !== CUMPLIMIENTO).map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
   return lado === "ctr" ? [...detalle, SUBCONTRATISTAS] : detalle;
 };
 

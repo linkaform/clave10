@@ -17,8 +17,9 @@ import { EmpleadosLista } from "./EmpleadosLista";
 import { FormularioEmpleado } from "./FormularioEmpleado";
 import { ModalNuevoEmpleado } from "./ModalNuevoEmpleado";
 import { PanelEmpleado } from "./PanelEmpleado";
+import { CLAVE_EMPLEADOS_EMPRESA } from "./empleados";
 
-const CLAVE = ["contratistas", "empleados", "empresa"];
+const CLAVE = CLAVE_EMPLEADOS_EMPRESA;
 
 type Abierto = { m: "elegir" } | { m: "alta" } | { m: "editar"; e: EmpleadoContratista } | { m: "masiva" } | null;
 

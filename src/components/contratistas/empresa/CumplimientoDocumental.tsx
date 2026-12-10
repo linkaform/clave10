@@ -4,14 +4,16 @@
 // descarga masiva y, en el popover, la pestaña Aprobación por cliente (MX-02).
 // Ficha: lkf-claude, contratistas_me07_cumplimiento.md. Diseño: plataforma.dc.html,
 // cmTab (~3019–3142) y cmVals (~6127). Datos: ME-07-B (cumplimiento_sdk.py).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Download, ExternalLink, Eye, FileArchive, RotateCw, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, Eye, FileArchive, FileCheck, FileDown, FileMinus, RotateCw, Trash2, Upload } from "lucide-react";
 import {
-  Boton, BotonFlotante, BotonIcono, ChipEstado, EstadoVacio, Modal, ModalConfirmar, Paginacion, Selector, Tabla, avisar, tipoVacio, useTabla,
+  Boton, BotonFlotante, BotonIcono, Buscador, ChipEstado, EstadoVacio, Modal, ModalConfirmar, Paginacion, SelectorVista, Tabla, avisar, tipoVacio, useTabla,
 } from "@/components/contratistas/ui";
-import { Matriz, fmtPct, type MatrizColumna, type MatrizFila } from "@/components/contratistas/matriz";
+import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
+import { normal } from "@/components/contratistas/filtros";
+import { Matriz, SelectorPeriodo, type MatrizColumna, type MatrizFila } from "@/components/contratistas/matriz";
 import { AprobacionDeDocumento, PanelDocumento } from "@/components/contratistas/documento";
 import { fmtFecha } from "@/components/contratistas/documento/formato";
 import {
@@ -36,7 +38,22 @@ export function CumplimientoDocumental() {
   const datos = q0.data;
 
   const [tabSel, setTabSel] = useState<string | null>(null);
-  const tab = datos?.pestanas.find((t) => t.pestana === tabSel) ?? datos?.pestanas[0];
+  const tabActiva = datos?.pestanas.find((t) => t.pestana === tabSel) ?? datos?.pestanas[0];
+  // Filtros de las filas de la pestaña (Claude Design): el buscador de la cabecera ("Buscar
+  // obligación") y, en las matrices por periodo, los chips Con acuse / Sin acuse.
+  const [q, setQ] = useState("");
+  const [filtroAcuse, setFiltroAcuse] = useState<FiltroAcuse | null>(null);
+  const { tab, cuentaAcuse } = useMemo(() => {
+    const t = normal(q.trim());
+    const conAcuse = (f: { requerimiento: ObligacionDocumental }) => !!f.requerimiento.requiere_acuse;
+    const coincide = (f: { requerimiento: ObligacionDocumental }) => !t || normal(f.requerimiento.nombre).includes(t);
+    if (!tabActiva) return { tab: tabActiva, cuentaAcuse: { si: 0, no: 0 } };
+    if (!esPeriodica(tabActiva)) return { tab: { ...tabActiva, filas: tabActiva.filas.filter(coincide) }, cuentaAcuse: { si: 0, no: 0 } };
+    const buscadas = tabActiva.filas.filter(coincide);
+    const si = buscadas.filter(conAcuse).length;
+    const filas = filtroAcuse ? buscadas.filter((f) => conAcuse(f) === (filtroAcuse === "si")) : buscadas;
+    return { tab: { ...tabActiva, filas }, cuentaAcuse: { si, no: buscadas.length - si } };
+  }, [tabActiva, q, filtroAcuse]);
 
   const [acuse, setAcuse] = useState<InicialAcuse | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
@@ -83,51 +100,55 @@ export function CumplimientoDocumental() {
     }
   };
 
-  const cabecera = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5">
-        <h2 className="m-0 text-xl font-semibold tracking-[-0.02em] text-c10-title">Cumplimiento documental</h2>
-        {tab && <span className="text-sm font-medium tabular-nums text-c10-meta">{fmtPct(tab.cumplimiento_pct)}</span>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Selector
-          compacto etiqueta="Ejercicio" valor={String(anio)} onCambio={(v) => setAnio(Number(v))}
-          opciones={ejercicios(hoy).map((a) => ({ valor: String(a), etiqueta: `Ejercicio ${a}` }))}
-        />
-        <Boton variante="contorno" icono={<Download />} onClick={() => setDescargar(true)} disabled={!datos?.pestanas.length}>
-          Descargar Cumplimiento
-        </Boton>
-      </div>
-    </div>
-  );
-
-  const pestanas = datos && datos.pestanas.length > 0 && (
-    <div role="tablist" aria-label="Periodicidad" className="flex max-w-full overflow-x-auto rounded-lg bg-c10-surface ring-1 ring-c10-line">
-      {datos.pestanas.map((t, i) => {
-        const on = t.pestana === tab?.pestana;
-        return (
-          <button key={t.pestana} type="button" role="tab" aria-selected={on} onClick={() => elegirTab(t)}
-            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap px-4 text-sm transition-colors ${i ? "border-l border-c10-line" : ""} ${
-              on ? "bg-c10-acc font-semibold text-white" : "font-medium text-c10-secondary hover:bg-c10-sunken"}`}>
-            {t.pestana}
-            {t.pendientes > 0 && (
-              <span title={`${t.pendientes} pendientes`}
-                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${on ? "bg-white/25 text-white" : "bg-red-100 text-red-700"}`}>
-                {t.pendientes}
-              </span>
-            )}
+  // Barra de la tarjeta (Claude Design): ejercicio a la izquierda; descarga masiva y pestañas
+  // de periodicidad con su contador de pendientes a la derecha. Solo salen las periodicidades
+  // con obligaciones (ficha ME-07), en el orden del back.
+  const encabezado = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <SelectorPeriodo anio={anio} anioActual={hoy} onAnio={setAnio} anios={ejercicios(hoy)} />
+      {datos && datos.pestanas.length > 0 && (
+        <div className="ml-auto flex max-w-full items-center gap-3">
+          <button type="button" onClick={() => setDescargar(true)} title="Descarga de cumplimiento masivo" aria-label="Descarga de cumplimiento masivo"
+            className="grid size-10 shrink-0 place-items-center rounded-lg bg-green-600 text-white transition-colors duration-150 hover:bg-green-700">
+            <FileDown className="size-[18px]" aria-hidden />
           </button>
-        );
-      })}
+          <div role="tablist" aria-label="Periodicidad"
+            className="flex h-10 max-w-full overflow-x-auto overflow-y-hidden rounded-lg border border-c10-line bg-c10-surface [scrollbar-width:none]">
+            {datos.pestanas.map((t, i) => {
+              const on = t.pestana === tab?.pestana;
+              return (
+                <button key={t.pestana} type="button" role="tab" aria-selected={on} onClick={() => elegirTab(t)}
+                  className={`flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-4 text-sm transition-colors duration-150 hover:text-c10-acc ${
+                    i === 0 ? "rounded-l-lg" : ""} ${i === datos.pestanas.length - 1 ? "rounded-r-lg" : ""} ${on ? "text-c10-acc" : "text-c10-secondary"}`}
+                  style={{ boxShadow: on ? "inset 0 0 0 1px var(--c10-acc,#2F80ED)" : i ? "inset 1px 0 0 var(--c10-line)" : "none" }}>
+                  {t.pestana}
+                  {t.pendientes > 0 && (
+                    <span title={`${t.pendientes} ${t.pendientes === 1 ? "pendiente" : "pendientes"}`}
+                      className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold tabular-nums text-white">
+                      {t.pendientes}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 
   let cuerpo;
   if (q0.isLoading) {
-    cuerpo = <div className="flex min-h-[240px] items-center justify-center rounded-xl bg-c10-surface text-sm text-c10-meta ring-1 ring-c10-line">Cargando…</div>;
+    cuerpo = (
+      <div className="rounded-xl bg-c10-surface ring-1 ring-c10-line">
+        <div className="border-b border-c10-line px-4 py-3">{encabezado}</div>
+        <div className="flex min-h-[240px] items-center justify-center text-sm text-c10-meta">Cargando…</div>
+      </div>
+    );
   } else if (q0.error || !tab) {
     cuerpo = (
       <div className="rounded-xl bg-c10-surface ring-1 ring-c10-line">
+        <div className="border-b border-c10-line px-4 py-3">{encabezado}</div>
         <EstadoVacio
           tipo={tipoVacio({ error: q0.error })}
           titulo={q0.error ? undefined : "Sin obligaciones de empresa"}
@@ -137,15 +158,25 @@ export function CumplimientoDocumental() {
       </div>
     );
   } else if (esPeriodica(tab)) {
-    cuerpo = <MatrizPeriodo key={`${tab.pestana}-${anio}`} tab={tab} anio={anio} onVer={setDocId} onSubir={setAcuse} onGenerar={generar} />;
+    cuerpo = (
+      <MatrizPeriodo
+        key={`${tab.pestana}-${anio}`} tab={tab} anio={anio} onVer={setDocId} onSubir={setAcuse} onGenerar={generar}
+        encabezado={encabezado}
+        filtroAcuse={<ChipsAcuse cuenta={cuentaAcuse} activo={filtroAcuse} onCambio={setFiltroAcuse} />}
+      />
+    );
   } else {
-    cuerpo = <TablaVigencia key={tab.pestana} tab={tab} onVer={setDocId} onSubir={setAcuse} onEliminar={setEliminar} />;
+    cuerpo = <TablaVigencia key={tab.pestana} tab={tab} onVer={setDocId} onSubir={setAcuse} onEliminar={setEliminar} encabezado={encabezado} />;
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {cabecera}
-      {pestanas}
+      <CabeceraLista
+        titulo="Cumplimiento documental" kpi={tab?.filas.length ?? 0} onRecargar={refrescar}
+        vista={<SelectorVista vista={null} deshabilitado />}
+      >
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar obligación" className="w-[260px]" />
+      </CabeceraLista>
       {cuerpo}
 
       {datos && <BotonFlotante etiqueta="Subir acuse" icono={<Upload />} onClick={() => setAcuse({})} />}
@@ -174,10 +205,12 @@ export function CumplimientoDocumental() {
 /* ---------- Matriz por periodo ---------- */
 
 function MatrizPeriodo({
-  tab, anio, onVer, onSubir, onGenerar,
+  tab, anio, onVer, onSubir, onGenerar, encabezado, filtroAcuse,
 }: {
   tab: PestanaPeriodo;
   anio: number;
+  encabezado: ReactNode;
+  filtroAcuse: ReactNode;
   onVer: (id: string) => void;
   onSubir: (i: InicialAcuse) => void;
   onGenerar: (r: ObligacionDocumental, col: PestanaPeriodo["columnas"][number]) => void;
@@ -226,6 +259,7 @@ function MatrizPeriodo({
   return (
     <Matriz
       filas={filas} columnas={columnas} celda={celda} popover={popover}
+      encabezado={encabezado} chipsIzquierda trasChips={filtroAcuse}
       etiquetaFila="Obligación"
       etiquetaPie={tab.pestana === "Mensuales" ? "Cumplimiento por mes" : "Cumplimiento por periodo"}
       unidadPie="obligaciones"
@@ -234,12 +268,53 @@ function MatrizPeriodo({
   );
 }
 
+/* ---------- Filtro Con acuse / Sin acuse ---------- */
+
+type FiltroAcuse = "si" | "no";
+
+/** Chips del diseño tras los de estatus: uno a la vez, se quita al tocarlo otra vez. */
+function ChipsAcuse({
+  cuenta, activo, onCambio,
+}: {
+  cuenta: Record<FiltroAcuse, number>;
+  activo: FiltroAcuse | null;
+  onCambio: (a: FiltroAcuse | null) => void;
+}) {
+  const opciones: { k: FiltroAcuse; etiqueta: string; icono: ReactNode }[] = [
+    { k: "si", etiqueta: "Con acuse", icono: <FileCheck className="size-[13px]" /> },
+    { k: "no", etiqueta: "Sin acuse", icono: <FileMinus className="size-[13px]" /> },
+  ];
+  return (
+    <div role="group" aria-label="Filtrar por acuse" className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 h-5 w-px bg-c10-line-strong" aria-hidden />
+      {opciones.map(({ k, etiqueta, icono }) => {
+        const on = activo === k;
+        return (
+          <button key={k} type="button" role="checkbox" aria-checked={on} onClick={() => onCambio(on ? null : k)}
+            className={`flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full pl-[5px] pr-2 text-[13px] transition-colors duration-150 ${
+              on ? "bg-c10-acc-l font-semibold text-c10-acc-h" : "font-medium text-c10-title hover:bg-c10-sunken"}`}>
+            <span className={`grid size-5 place-items-center rounded-full ${k === "si" ? "bg-c10-acc-l text-c10-acc" : "bg-c10-sunken text-c10-faint"}`}>
+              {icono}
+            </span>
+            {etiqueta}
+            <span className={`grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] font-bold tabular-nums ${
+              on ? "bg-c10-acc text-white" : "bg-c10-acc-l text-c10-acc-h"}`}>
+              {cuenta[k]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ---------- Por vigencia / Sin vencimiento ---------- */
 
 function TablaVigencia({
-  tab, onVer, onSubir, onEliminar,
+  tab, onVer, onSubir, onEliminar, encabezado,
 }: {
   tab: PestanaVigencia;
+  encabezado: ReactNode;
   onVer: (id: string) => void;
   onSubir: (i: InicialAcuse) => void;
   onEliminar: (f: FilaVigencia) => void;
@@ -272,6 +347,7 @@ function TablaVigencia({
   const tabla = useTabla({ datos: tab.filas, columnas, getId: (f) => f.requerimiento.id, porPagina: 25 });
   return (
     <div className="flex flex-col gap-4">
+      <div className="rounded-xl bg-c10-surface px-4 py-3 ring-1 ring-c10-line">{encabezado}</div>
       <Tabla
         tabla={tabla} fijarPrincipal anchoPrincipal={320} claveAncho="cumplimiento-vigencia" vacio={<EstadoVacio tipo="sin-registros" />}
         nombreFila={(f) => f.requerimiento.nombre}

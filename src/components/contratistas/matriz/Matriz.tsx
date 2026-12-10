@@ -1,17 +1,18 @@
 "use client";
 // F0-12 · Motor de matriz (variante de estados). Fila × columna con estados,
 // columna de cumplimiento, chips con contador, pie de %, popover de celda,
-// selección con Descargar Registros y Notificar Incumplimientos.
+// selección con Descargar Registros y Notificar Incumplimientos. MX-04 la usa sin
+// selección, con ojo por fila y la campana habilitada con cualquier pendiente.
 //
 // Qué no hace (lo pone la pantalla): qué filas/columnas entran, el periodo
 // (pasa <SelectorPeriodo> en `barra`), las acciones del popover, la
 // paginación y el estado vacío de F0-05 (`paginacion`, `vacio`).
 import { useCallback, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDown01, ArrowDown10, ArrowDownAZ, ArrowDownZA, ArrowUpDown, Bell, Download } from "lucide-react";
+import { ArrowDown01, ArrowDown10, ArrowDownAZ, ArrowDownZA, ArrowUpDown, Bell, Download, Eye } from "lucide-react";
 import { useMatriz } from "@/hooks/Contratistas/useMatriz";
 import {
-  ESTADOS, colorAvatar, colorPct, csvMatriz, descargarCsv, fmtPct, iniciales, posicionPopover,
+  ESTADOS, colorAvatar, colorPct, csvMatriz, descargarCsv, esIncumplimiento, estadosDe, fmtPct, iniciales, posicionPopover,
 } from "@/lib/contratistas/matriz";
 import type {
   ContenidoPopover, EstadoCelda, MatrizCelda, MatrizColumna, MatrizFila, OrdenDir,
@@ -34,18 +35,39 @@ export interface MatrizProps {
   estadosChips?: EstadoCelda[];
   /** Lado izquierdo de la barra superior (selector de periodo, volver…). */
   barra?: ReactNode;
+  /** Fila propia encima de la de chips (ME-07: ejercicio, descarga y pestañas de periodicidad). */
+  encabezado?: ReactNode;
+  /** Chips pegados a la izquierda en vez de a la derecha (ME-07). */
+  chipsIzquierda?: boolean;
+  /** Después de los chips (ME-07: filtro Con acuse / Sin acuse). */
+  trasChips?: ReactNode;
   /** Contenido del popover; null = la celda no abre popover. */
   popover?: (fila: MatrizFila, columna: MatrizColumna, celda: MatrizCelda, cerrar: () => void) => ContenidoPopover | null;
   /** Campana por fila y "Notificar Incumplimientos". Sin esto no hay campana (Asignación). */
   onNotificar?: (filaIds: string[]) => void;
+  /**
+   * Cuándo se habilita la campana de una fila. Por defecto, con algún incumplimiento
+   * (Rechazado, Vencido, No entregado); MX-04 la habilita con cualquier celda no aceptada.
+   */
+  notificable?: (celdas: (MatrizCelda | undefined)[]) => boolean;
+  /** Tooltips de la campana habilitada y deshabilitada. */
+  textosCampana?: { activa: string; inactiva: string };
+  /** Casillas por fila y barra con Descargar Registros (por defecto sí; MX-04 no lleva). */
+  seleccion?: boolean;
+  /** Ojo por fila en Acciones (MX-04: Ver empleado). */
+  onVer?: (fila: MatrizFila) => void;
+  tituloVer?: string;
   onFilaClick?: (fila: MatrizFila) => void;
   /** Nombre del CSV sin extensión. */
   nombreCsv: string;
   /** Paginación controlada (F0-05). Sin esto se muestran todas las filas. */
   pagina?: number;
   porPagina?: number;
-  /** Debajo de la matriz: paginación de F0-05. Recibe el total de filas visibles. */
-  paginacion?: (total: number) => ReactNode;
+  /**
+   * Debajo de la matriz: paginación de F0-05. Recibe el total de filas visibles y la
+   * página que se muestra (la pedida, recortada a las que hay tras filtrar con los chips).
+   */
+  paginacion?: (total: number, pagina: number) => ReactNode;
   /** Estado vacío (F0-05). Por defecto, un texto simple. */
   vacio?: ReactNode;
   /** Offset del encabezado pegajoso (alto del header de la app). */
@@ -58,6 +80,9 @@ const IcOrden = ({ d, num }: { d: OrdenDir; num?: boolean }) => {
   return <I className="size-3.5" style={{ color: d ? "var(--c10-acc,#2F80ED)" : "#94A3B8" }} />;
 };
 
+const BOTON_FILA =
+  "grid size-8 shrink-0 place-items-center rounded-lg bg-[#F1F5F9] text-[#475569] transition-colors duration-150 hover:bg-[#E2E8F0] hover:text-[#0F172A] disabled:cursor-not-allowed disabled:opacity-40";
+
 const th = "flex items-center px-3 py-2.5 text-xs font-semibold uppercase tracking-[.05em] text-[#475569] whitespace-nowrap";
 
 export function Matriz(p: MatrizProps) {
@@ -65,15 +90,19 @@ export function Matriz(p: MatrizProps) {
   const a = m.acciones;
   const hdRef = useRef<HTMLDivElement>(null);
   const conCampana = !!p.onNotificar;
-  const anchoAcc = conCampana ? 92 : 52;
+  const conSeleccion = p.seleccion !== false;
+  // Botones de 32px separados 4px con 12px a cada lado; la casilla deja 52 de base (diseño: 92 con campana).
+  const botones = (conCampana ? 1 : 0) + (p.onVer ? 1 : 0);
+  const anchoAcc = conSeleccion ? 52 + 40 * botones : Math.max(52, 24 + 36 * botones - 4);
+  const notificable = p.notificable ?? ((cs: (MatrizCelda | undefined)[]) => cs.some((c) => estadosDe(c).some(esIncumplimiento)));
+  const campana = p.textosCampana ?? { activa: "Notificar incumplimiento", inactiva: "Sin incumplimientos" };
   const nCols = Math.max(1, m.columnasVisibles.length);
   const grid = `${anchoAcc}px ${m.ancho}px 128px repeat(${nCols}, minmax(120px, 1fr))`;
   const minW = anchoAcc + m.ancho + 128 + nCols * 120;
 
   const total = m.visibles.length;
-  const filasPagina = p.porPagina
-    ? m.visibles.slice(((p.pagina ?? 1) - 1) * p.porPagina, (p.pagina ?? 1) * p.porPagina)
-    : m.visibles;
+  const pagina = p.porPagina ? Math.min(Math.max(1, p.pagina ?? 1), Math.max(1, Math.ceil(total / p.porPagina))) : 1;
+  const filasPagina = p.porPagina ? m.visibles.slice((pagina - 1) * p.porPagina, pagina * p.porPagina) : m.visibles;
 
   const redimensionar = (ev: React.MouseEvent<HTMLSpanElement>) => {
     ev.preventDefault(); ev.stopPropagation();
@@ -94,7 +123,8 @@ export function Matriz(p: MatrizProps) {
     toast.success(sel.length === 1 ? "Se descargó 1 registro" : `Se descargaron ${sel.length} registros`);
   };
 
-  const conIncumplimiento = m.seleccionadas.filter((x) => x.incumplimientos > 0).map((x) => x.fila.id);
+  // La misma regla que la campana de cada fila (por defecto: algún incumplimiento).
+  const conIncumplimiento = m.seleccionadas.filter((x) => notificable(x.celdas)).map((x) => x.fila.id);
 
   // Popover abierto
   const po = m.popover;
@@ -111,9 +141,13 @@ export function Matriz(p: MatrizProps) {
   return (
     <section className="relative flex min-w-0 flex-col">
       {/* Barra superior: periodo (de la pantalla) + chips */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-xl border border-b-0 border-[#E2E8F0] bg-white px-4 py-3">
-        {p.barra}
-        <ChipsEstado chips={m.chips} onAlternar={a.alternarChip} onLimpiar={a.limpiarFiltro} />
+      <div className="flex flex-col gap-3 rounded-t-xl border border-b-0 border-[#E2E8F0] bg-white px-4 py-3">
+        {p.encabezado}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {p.barra}
+          <ChipsEstado chips={m.chips} onAlternar={a.alternarChip} onLimpiar={a.limpiarFiltro} izquierda={p.chipsIzquierda} />
+          {p.trasChips}
+        </div>
       </div>
 
       <div className="border-x border-[#E2E8F0] bg-white">
@@ -122,9 +156,11 @@ export function Matriz(p: MatrizProps) {
           <div ref={hdRef} className="overflow-hidden bg-[var(--c10-acc-l,#DBEAFE)]">
             <div style={{ minWidth: minW }}>
               <div className="grid min-h-[52px] bg-[var(--c10-acc-l,#DBEAFE)]" style={{ gridTemplateColumns: grid }}>
-                <span className="sticky left-0 z-[2] flex items-center bg-[var(--c10-acc-l,#DBEAFE)] px-3">
-                  <Casilla marcada={m.todasSeleccionadas} mixto={!m.todasSeleccionadas && m.seleccionadas.length > 0}
-                    titulo="Seleccionar todos" onClick={a.alternarTodas} deshabilitada={!total} />
+                <span className={`sticky left-0 z-[2] bg-[var(--c10-acc-l,#DBEAFE)] ${conSeleccion ? "flex items-center px-3" : th}`}>
+                  {conSeleccion ? (
+                    <Casilla marcada={m.todasSeleccionadas} mixto={!m.todasSeleccionadas && m.seleccionadas.length > 0}
+                      titulo="Seleccionar todos" onClick={a.alternarTodas} deshabilitada={!total} />
+                  ) : "Acciones"}
                 </span>
                 <span className={`${th} sticky z-[2] bg-[var(--c10-acc-l,#DBEAFE)] shadow-[1px_0_0_var(--c10-acc-b,#BFDBFE)]`} style={{ left: anchoAcc }}>
                   <button type="button" onClick={a.ordenarNombre} className="flex items-center gap-1.5 uppercase"
@@ -141,9 +177,14 @@ export function Matriz(p: MatrizProps) {
                   </button>
                 </span>
                 {m.columnasVisibles.map(({ columna: c }) => (
-                  <span key={c.id} className="flex min-w-0 items-center justify-center px-1.5 py-2 text-center text-xs font-semibold uppercase leading-[1.25] tracking-[.05em] text-[#475569]">
+                  <span key={c.id} title={c.titulo} className="flex min-w-0 items-center justify-center px-1.5 py-2 text-center text-xs font-semibold uppercase leading-[1.25] tracking-[.05em] text-[#475569]">
                     {c.onClick
-                      ? <button type="button" onClick={c.onClick} className="uppercase hover:text-[var(--c10-acc,#2F80ED)] hover:underline">{c.etiqueta}</button>
+                      ? (
+                        <button type="button" onClick={c.onClick} aria-expanded={c.activa}
+                          className={`uppercase hover:text-[var(--c10-acc,#2F80ED)] hover:underline ${c.activa ? "text-[var(--c10-acc,#2F80ED)] underline" : ""}`}>
+                          {c.etiqueta}
+                        </button>
+                      )
                       : c.etiqueta}
                   </span>
                 ))}
@@ -156,17 +197,23 @@ export function Matriz(p: MatrizProps) {
         <div className="overflow-x-auto" onScroll={sincronizar}>
           <div style={{ minWidth: minW }}>
             {filasPagina.map((x) => {
-              const f = x.fila, sel = m.seleccion.has(f.id), puede = x.incumplimientos > 0;
+              const f = x.fila, sel = conSeleccion && m.seleccion.has(f.id), puede = conCampana && notificable(x.celdas);
               const cp = x.cumplimiento;
               return (
                 <div key={f.id} className="grid items-center border-t border-[#F1F5F9] transition-colors duration-150"
                   style={{ gridTemplateColumns: grid, background: sel ? "var(--c10-acc-s,#EFF6FF)" : "#FFFFFF" }}>
                   <div className="sticky left-0 z-[2] flex items-center gap-1 self-stretch bg-inherit px-3 py-2">
-                    <Casilla marcada={sel} titulo="Seleccionar" onClick={() => a.alternarFila(f.id)} />
+                    {conSeleccion && <Casilla marcada={sel} titulo="Seleccionar" onClick={() => a.alternarFila(f.id)} />}
+                    {p.onVer && (
+                      <button type="button" onClick={() => p.onVer!(f)} title={p.tituloVer ?? "Ver detalle"} aria-label={p.tituloVer ?? "Ver detalle"}
+                        className={BOTON_FILA}>
+                        <Eye className="size-4" />
+                      </button>
+                    )}
                     {conCampana && (
                       <button type="button" onClick={() => puede && p.onNotificar!([f.id])} disabled={!puede}
-                        title={puede ? "Notificar incumplimiento" : "Sin incumplimientos"} aria-label="Notificar incumplimiento"
-                        className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#F1F5F9] text-[#475569] transition-colors duration-150 hover:bg-[#E2E8F0] hover:text-[#0F172A] disabled:cursor-not-allowed disabled:opacity-40">
+                        title={puede ? campana.activa : campana.inactiva} aria-label={campana.activa}
+                        className={BOTON_FILA}>
                         <Bell className="size-4" />
                       </button>
                     )}
@@ -248,10 +295,10 @@ export function Matriz(p: MatrizProps) {
       </div>
 
       <div className={`rounded-b-xl border border-[#E2E8F0] border-t-[#F1F5F9] bg-white ${p.paginacion ? "px-4 py-3" : "h-3"}`}>
-        {p.paginacion?.(total)}
+        {p.paginacion?.(total, pagina)}
       </div>
 
-      {m.seleccionadas.length > 0 && (
+      {conSeleccion && m.seleccionadas.length > 0 && (
         <BarraFlotante etiqueta={m.seleccionadas.length === 1 ? "1 seleccionado" : `${m.seleccionadas.length} seleccionados`} onQuitar={a.limpiarSeleccion}>
           <BotonBarra onClick={a.alternarTodas}>
             <IconoTodas todas={m.todasSeleccionadas} />{m.todasSeleccionadas ? "Quitar selección" : `Seleccionar todos (${total})`}

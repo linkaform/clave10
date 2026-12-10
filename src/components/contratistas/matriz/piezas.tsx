@@ -5,7 +5,7 @@
 // respaldo para tomar el color del modo cuando llegue F0-03.
 import type { ReactNode } from "react";
 import {
-  CalendarX, Check, CheckCheck, CircleAlert, Clock, FileClock, FileX, Minus, SquareMinus, X,
+  CalendarClock, CalendarX, Check, CheckCheck, CircleAlert, Clock, FileClock, FileX, Minus, SquareMinus, X,
   type LucideIcon,
 } from "lucide-react";
 import { ESTADOS } from "@/lib/contratistas/matriz";
@@ -13,6 +13,7 @@ import type { EstadoCelda, MatrizCelda } from "@/types/contratistas/matriz";
 
 const ICONOS: Record<EstadoCelda, LucideIcon> = {
   ok: Check, rev: Clock, rech: FileX, venc: CalendarX, pend: FileClock, falta: X, na: Minus, par: CircleAlert, fut: Minus,
+  asis: Check, aus: X, prog: CalendarClock,
 };
 
 export function IconoEstado({ estado, className = "size-4" }: { estado: EstadoCelda; className?: string }) {
@@ -71,13 +72,18 @@ export function Casilla({
 
 /** Chips de estado con contador: filtran la matriz y atenúan las celdas de otros estados. */
 export function ChipsEstado({
-  chips, onAlternar, onLimpiar,
-}: { chips: { estado: EstadoCelda; cuenta: number; activo: boolean }[]; onAlternar: (e: EstadoCelda) => void; onLimpiar: () => void }) {
+  chips, onAlternar, onLimpiar, izquierda,
+}: {
+  chips: { estado: EstadoCelda; cuenta: number; activo: boolean }[];
+  onAlternar: (e: EstadoCelda) => void;
+  onLimpiar: () => void;
+  izquierda?: boolean;
+}) {
   return (
-    <div role="group" aria-label="Filtrar por estatus" className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+    <div role="group" aria-label="Filtrar por estatus" className={`flex flex-wrap items-center gap-1.5 ${izquierda ? "" : "ml-auto justify-end"}`}>
       {chips.map(({ estado, cuenta, activo }) => {
         const S = ESTADOS[estado];
-        const gris = estado === "na" || estado === "pend";
+        const gris = estado === "na" || estado === "pend" || estado === "prog";
         return (
           <button
             key={estado} type="button" role="checkbox" aria-checked={activo} onClick={() => onAlternar(estado)}

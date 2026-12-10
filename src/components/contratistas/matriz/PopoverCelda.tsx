@@ -11,7 +11,8 @@ import { IconoEstado } from "./piezas";
 
 interface Props {
   pos: PosPopover;
-  estado: EstadoCelda;
+  /** Sin estado (popover de un encabezado de columna) no se pinta el chip. */
+  estado?: EstadoCelda;
   contenido: ContenidoPopover;
   onCerrar: () => void;
 }
@@ -39,7 +40,7 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
   }, [onCerrar]);
 
   if (typeof document === "undefined") return null;
-  const S = ESTADOS[estado];
+  const S = estado ? ESTADOS[estado] : null;
   const primarias = c.acciones?.filter((a) => a.primaria) ?? [];
   const secundarias = c.acciones?.filter((a) => !a.primaria) ?? [];
 
@@ -64,7 +65,7 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
         />
 
         <div className="flex items-start gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#F1F5F9] text-[#475569]"><FileText className="size-4" /></span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#F1F5F9] text-[#475569] [&_svg]:size-4">{c.icono ?? <FileText />}</span>
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-semibold text-[#0F172A]">{c.titulo}</span>
             {c.subtitulo && <span className="truncate text-xs text-[#64748B]">{c.subtitulo}</span>}
@@ -84,13 +85,19 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
         )}
         {c.aprobacion && tab === "aprobacion" ? <div className="min-w-0">{c.aprobacion}</div> : <>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-[9px] text-[11px] font-semibold"
-            style={{ background: S.bg === "transparent" ? "#F1F5F9" : S.bg, color: S.texto }}>
-            <span className="size-1.5 rounded-full" style={{ background: S.punto }} />{S.etiqueta}
-          </span>
-          {c.periodo && <span className="text-xs tabular-nums text-[#64748B]">{c.periodo}</span>}
-        </div>
+        {c.descripcion && <p className="m-0 text-[13px] leading-[1.45] text-[#64748B]">{c.descripcion}</p>}
+
+        {(S || c.periodo) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {S && (
+              <span className="inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-[9px] text-[11px] font-semibold"
+                style={{ background: S.bg === "transparent" ? "#F1F5F9" : S.bg, color: S.texto }}>
+                <span className="size-1.5 rounded-full" style={{ background: S.punto }} />{S.etiqueta}
+              </span>
+            )}
+            {c.periodo && <span className="text-xs tabular-nums text-[#64748B]">{c.periodo}</span>}
+          </div>
+        )}
 
         {!!c.desglose?.length && (
           <>

@@ -11,7 +11,7 @@ export { avisar, tipoDe, type TipoAviso } from "./Toast";
 export { PREFIJO_FOLIO, folio, textoFolio, type EntidadFolio } from "./folio";
 export { PRIORIDAD_TONO, TONO, type Prioridad, type Tono } from "./tonos";
 export { Tabla, type TablaProps } from "./tabla/Tabla";
-export { Paginacion, paginasVisibles } from "./tabla/Paginacion";
+export { Paginacion, PiePaginacion, paginasVisibles } from "./tabla/Paginacion";
 export { POR_PAGINA, useTabla } from "./tabla/useTabla";
 export {
   BarraSeleccion, BotonBarra, BotonFlotante, EstadoVacio, SelectorVista, Tarjeta, VISTAS, tipoVacio, useVista,
