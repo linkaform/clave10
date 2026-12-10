@@ -154,4 +154,53 @@ test.describe("reportes/asistencias", () => {
     // Hoy la selección no se limpia al filtrar: sigue diciendo "3 seleccionados" y exporta 1.
     await expect(page.getByText("1 seleccionado", { exact: true })).toBeVisible({ timeout: 10_000 });
   });
+  // TF-188
+  test("cambiar las ubicaciones del encabezado regresa la galería a la página 1", { tag: "@bug-1824" }, async ({ page, back }) => {
+    const registros = Array.from({ length: 25 }, (_, i) => ({
+      _id: `0000000000000000000003${String(i).padStart(2, "0")}`,
+      folio: `ASI-QA-${i + 1}`,
+      attendance_user_id: i + 1,
+      attendance_name: `Empleado QA ${i + 1}`,
+      attendance_location: "Planta QA",
+      attendance_area: "Caseta QA",
+      attendance_status: "presente",
+      attendance_start_time: `${HOY} 08:00:00`,
+      attendance_start_pic: [],
+      attendance_end_pic: [],
+    }));
+    back.simular(GALERIA, { success: true, response: { data: { records: registros, total_records: 75, total_pages: 3, actual_page: 1, records_on_page: 25 } } });
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de galería" }).click();
+    await expect(page.getByText("Empleado QA 1", { exact: true })).toBeVisible({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Página siguiente" }).click();
+    await page.getByRole("button", { name: "Página siguiente" }).click();
+    await expect.poll(() => back.llamadas(GALERIA).at(-1)?.offset, { timeout: 10_000 }).toBe(50);
+
+    // Elige la primera ubicación del encabezado (antes vacío = todas).
+    await page.getByTitle("Seleccionar Ubicación").click();
+    await page.getByRole("menuitem").first().click();
+    await page.keyboard.press("Escape");
+
+    // Hoy la página se queda en 3: pide offset 50 con menos ubicaciones y la lista sale vacía.
+    await expect.poll(() => back.llamadas(GALERIA).at(-1)?.locations?.length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GALERIA).at(-1).offset).toBe(0);
+  });
+
+  // TF-189
+  test("si el detalle del turno no carga avisa en lugar de decir sin foto", { tag: "@bug-1825" }, async ({ page, back }) => {
+    await fallarCon(page, "get_attendance_day_detail");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    const detalle = page.waitForResponse((r) => r.request().postDataJSON()?.option === "get_attendance_day_detail");
+    await page.getByRole("row").filter({ hasText: "Caseta QA" }).first().click({ timeout: 45_000 });
+    await detalle;
+    // Que el panel termine de pintarse con la respuesta antes de revisar (si no, pasaría en falso).
+    await page.waitForTimeout(2_000);
+
+    // Hoy el error se toma como detalle vacío: "Inicio sin foto" / "Cierre sin foto".
+    await expect(page.getByText("Inicio sin foto")).toHaveCount(0, { timeout: 5_000 });
+  });
 });
