@@ -218,7 +218,9 @@ test.describe("rondines", () => {
     await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
 
     await page.getByRole("row").filter({ hasText: /BIT-QA-1(?!\d)/ }).getByRole("checkbox").click();
-    await page.getByRole("button", { name: "Siguiente" }).click();
+    // Con filas seleccionadas la barra fija de "seleccionado" tapa Siguiente: se llega con el teclado.
+    await page.getByRole("button", { name: "Siguiente" }).focus();
+    await page.keyboard.press("Enter");
 
     const otraPagina = page.getByRole("row").filter({ hasText: "BIT-QA-26" });
     await expect(otraPagina).toBeVisible({ timeout: 10_000 });
