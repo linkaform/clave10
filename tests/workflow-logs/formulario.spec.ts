@@ -40,7 +40,7 @@ test.describe("workflow-logs · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-194
-  test("si el detalle no carga el panel avisa el error", async ({ page, back }) => {
+  test("si el detalle no carga el panel avisa el error", { tag: "@bug-1823" }, async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
     back.simular(FILTROS, {
       success: true,

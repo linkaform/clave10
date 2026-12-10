@@ -53,7 +53,7 @@ test.describe("script-logs · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-190
-  test("si la lista de logs no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de logs no carga avisa el error", { tag: "@bug-1819" }, async ({ page, back }) => {
     await abrirScriptLogs(page, back, ERROR_SANIC);
 
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
@@ -62,7 +62,7 @@ test.describe("script-logs · formulario", () => {
   });
 
   // TF-191
-  test("si no se pudo bajar el log el panel avisa el error", async ({ page, back }) => {
+  test("si no se pudo bajar el log el panel avisa el error", { tag: "@bug-1820" }, async ({ page, back }) => {
     back.simular(CONTENIDO, ERROR_SANIC);
     await abrirScriptLogs(page, back);
 
@@ -75,7 +75,7 @@ test.describe("script-logs · formulario", () => {
   });
 
   // TF-192
-  test("si el runner falla al bajar el log el panel muestra el motivo", async ({ page, back }) => {
+  test("si el runner falla al bajar el log el panel muestra el motivo", { tag: "@bug-1821" }, async ({ page, back }) => {
     // El script truena al leer como JSON una respuesta que no lo es (p. ej. un 502 en HTML del proxy).
     back.simular(CONTENIDO, errorDelRunner("Expecting value: line 1 column 1 (char 0)"));
     await abrirScriptLogs(page, back);
@@ -89,7 +89,7 @@ test.describe("script-logs · formulario", () => {
   });
 
   // TF-193
-  test("actualizar con el filtro este mes busca hasta la hora actual", async ({ page, back }) => {
+  test("actualizar con el filtro este mes busca hasta la hora actual", { tag: "@bug-1822" }, async ({ page, back }) => {
     // Reloj controlado desde la hora real, para poder adelantarlo sin vencer la sesión.
     await page.clock.install();
     await abrirScriptLogs(page, back, pagina([]));
