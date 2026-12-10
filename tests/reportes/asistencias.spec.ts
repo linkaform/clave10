@@ -187,4 +187,20 @@ test.describe("reportes/asistencias", () => {
     expect(back.llamadas(GALERIA).at(-1).offset).toBe(0);
   });
 
+  // TF-189
+  test("si el detalle del turno no carga avisa en lugar de decir sin foto", async ({ page, back }) => {
+    await fallarCon(page, "get_attendance_day_detail");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    const detalle = page.waitForResponse((r) => r.request().postDataJSON()?.option === "get_attendance_day_detail");
+    await page.getByRole("row").filter({ hasText: "Caseta QA" }).first().click({ timeout: 45_000 });
+    await detalle;
+    // Que el panel termine de pintarse con la respuesta antes de revisar (si no, pasaría en falso).
+    await page.waitForTimeout(2_000);
+
+    // Hoy el error se toma como detalle vacío: "Inicio sin foto" / "Cierre sin foto".
+    await expect(page.getByText("Inicio sin foto")).toHaveCount(0, { timeout: 5_000 });
+  });
 });
