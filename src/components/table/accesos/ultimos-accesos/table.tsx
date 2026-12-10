@@ -23,14 +23,34 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { UltimosAccesosColumns } from "./ultimos-accesos-columns";
+import { ComentarioAcceso, UltimosAccesosColumns } from "./ultimos-accesos-columns";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface TableProps {
   ultimosAccesos: any[] | undefined;
+  // Instrucciones del pase (grupo_instrucciones_pase). En cada entrada el front
+  // las copia a la bitácora junto con los comentarios nuevos; se quitan de la
+  // columna para no repetirlas en cada fila (ya salen en "Comentarios").
+  comentariosPase?: { comentario_pase?: string }[];
 }
 
-export const UltimosAccesosTable: React.FC<TableProps> = ({ ultimosAccesos }) => {
+export const UltimosAccesosTable: React.FC<TableProps> = ({ ultimosAccesos, comentariosPase }) => {
+  const accesos = React.useMemo(() => {
+    const delPase = new Set(
+      (comentariosPase || []).map((c) => (c?.comentario_pase || "").trim()).filter(Boolean)
+    );
+    return (ultimosAccesos || []).map((acceso) => ({
+      ...acceso,
+      comentarios: (Array.isArray(acceso?.comentarios) ? acceso.comentarios : []).filter(
+        (c: ComentarioAcceso) => {
+          const texto = (c?.comentario || "").trim();
+          if (!texto) return false;
+          return c.tipo_comentario?.toLowerCase() === "salida" || !delPase.has(texto);
+        }
+      ),
+    }));
+  }, [ultimosAccesos, comentariosPase]);
+
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
@@ -42,7 +62,7 @@ export const UltimosAccesosTable: React.FC<TableProps> = ({ ultimosAccesos }) =>
   const [globalFilter, setGlobalFilter] = React.useState("");
 
   const table = useReactTable({
-    data: ultimosAccesos || [],
+    data: accesos,
 
     columns: UltimosAccesosColumns,
     onSortingChange: setSorting,
