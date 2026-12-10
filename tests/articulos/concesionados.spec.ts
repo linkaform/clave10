@@ -109,7 +109,7 @@ test.describe("articulos · concesionados", () => {
   });
 
   // TF-177
-  test("la fecha elegida en la concesión es la que se manda", async ({ page, back }) => {
+  test("la fecha elegida en la concesión es la que se manda", { tag: "@bug-1810" }, async ({ page, back }) => {
     back.simular(CREAR, CREADO);
     const modal = await llenarAlta(page, back);
 
@@ -128,7 +128,7 @@ test.describe("articulos · concesionados", () => {
   });
 
   // TF-178
-  test("si el alta de la concesión falla el modal se queda abierto", async ({ page, back }) => {
+  test("si el alta de la concesión falla el modal se queda abierto", { tag: "@bug-1811" }, async ({ page, back }) => {
     let enviado = false;
     await page.route("**/scripts/run/", async (route) => {
       if (route.request().postDataJSON()?.option !== "new_article") return route.fallback();
@@ -152,7 +152,7 @@ test.describe("articulos · concesionados", () => {
   });
 
   // TF-179
-  test("pendientes cuenta solo las unidades que faltan", async ({ page, back }) => {
+  test("pendientes cuenta solo las unidades que faltan", { tag: "@bug-1812" }, async ({ page, back }) => {
     const devolucion = await abrirDevolucion(page, back);
 
     // A: 5 de 5 devueltos (pendiente 0) · B: 3 pendientes. Hoy A cuenta sus 5: dice 8.
