@@ -21,6 +21,7 @@ const ACTUALIZAR = "rondines_sdk.py:update_rondin";
 const GENERAR = "rondines_sdk.py:create_incidencia_by_rondin";
 const CHECKS = "rondines_sdk.py:get_all_checks";
 const PAUSAR = "rondines_sdk.py:pause_or_play_rondin";
+const ELIMINAR = "rondines_sdk.py:delete_rondin";
 const VACIA = { success: true, response: { data: [] } };
 const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 
@@ -240,5 +241,21 @@ test.describe("rondines", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy onError usa toast.success: "Error al intentar pausar un rondin." sale en verde, como éxito.
     expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
+  });
+
+  // TF-198
+  test("si linkaform rechaza eliminar el recorrido no dice que se eliminó", async ({ page, back }) => {
+    // delete_rondin regresa tal cual la respuesta de patch_multi_record de LinkaForm.
+    back.simular(ELIMINAR, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA bloqueado" } } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+
+    await page.getByRole("button", { name: "Eliminar", exact: true }).click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Eliminar rondín" }).click();
+
+    await expect.poll(() => back.llamadas(ELIMINAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ELIMINAR)[0]).toMatchObject({ folio: "REC-QA-1" });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success: dice "Rondin eliminado correctamente." y regresa a la lista.
+    expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
   });
 });
