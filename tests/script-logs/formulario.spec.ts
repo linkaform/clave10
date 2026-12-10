@@ -87,4 +87,29 @@ test.describe("script-logs · formulario", () => {
     // Hoy dice "Error al obtener el log: [object Object]".
     await expect(panel.getByText(/Expecting value/)).toBeVisible();
   });
+
+  // TF-193
+  test("actualizar con el filtro este mes busca hasta la hora actual", async ({ page, back }) => {
+    // Reloj controlado desde la hora real, para poder adelantarlo sin vencer la sesión.
+    await page.clock.install();
+    await abrirScriptLogs(page, back, pagina([]));
+    await expect(page.getByText("No se encontraron registros")).toBeVisible({ timeout: 45_000 });
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: "Todos" }).click();
+    await page.getByRole("option", { name: "Este mes" }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.date2, { timeout: 10_000 }).toBeTruthy();
+    const llamadasAntes = back.llamadas(LISTA).length;
+    const hastaAlElegir = new Date(back.llamadas(LISTA).at(-1).date2).getTime();
+    // Cierra el drawer con un clic en el fondo.
+    await page.mouse.click(1000, 400);
+
+    await page.clock.fastForward("01:00");
+    await page.getByTitle("Actualizar").first().click();
+
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(llamadasAntes);
+    // Hoy date2 se queda en la hora en que se eligió "Este mes": Actualizar no trae lo que corrió después.
+    const hastaAlActualizar = new Date(back.llamadas(LISTA).at(-1).date2).getTime();
+    expect(hastaAlActualizar).toBeGreaterThanOrEqual(hastaAlElegir + 30_000);
+  });
 });
