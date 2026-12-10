@@ -143,7 +143,9 @@ export const exitRegister = async (
   location: string,
   qr_code: string,
   gafete_id?: "",
-  selected_passes?: string[]
+  selected_passes?: string[],
+  // Comentarios capturados en la salida; el back los guarda en la bitácora con tipo "salida".
+  comentarios?: { comentario_pase: string }[]
 ) => {
   const payload = {
     area,
@@ -152,6 +154,7 @@ export const exitRegister = async (
     qr_code,
     option: "do_out",
     selected_passes: selected_passes || [],
+    comentarios: comentarios || [],
     script_name: "script_turnos.py",
   };
 

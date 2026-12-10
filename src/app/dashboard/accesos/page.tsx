@@ -208,7 +208,8 @@ const AccesosContent = () => {
 
   const exitRegisterAccess = useMutation({
     mutationFn: async () => {
-      const data = await exitRegister(area ?? "", location ?? "", passCode, "", selectedPasses);
+      const data = await exitRegister(area ?? "", location ?? "", passCode, "", selectedPasses,
+        (newCommentsPase || []).filter((c: any) => c?.comentario_pase));
 
       if (!data.success) {
         throw new Error(data.error?.msg?.msg || "Hubo un error en la Salida");
@@ -656,7 +657,7 @@ const AccesosContent = () => {
 					</div>
 
 					<div className="flex flex-col pl-0 p-4 gap-3 ">
-						<UltimosAccesosTable ultimosAccesos={ultimosAccesos} /> 
+						<UltimosAccesosTable ultimosAccesos={ultimosAccesos} comentariosPase={searchPass?.grupo_instrucciones_pase} /> 
 						<AccesosPermitidosTable accesosPermitidos={accesosPermitidos} />
 					</div>
 
