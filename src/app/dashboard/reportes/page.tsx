@@ -3,8 +3,38 @@
 
 import Link from "next/link";
 import { AlertTriangle, Package } from "lucide-react";
+import { useGetMenus } from "@/hooks/useGetMenus";
+import type { MenuConfig, MenuItem } from "@/types/menu-types";
 
-const REPORTS = [
+const normaliza = (texto?: string) =>
+	(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Opción "Reportes › Reportes Concesionados" del menú del usuario. Su key sale
+// del catálogo de Menús de LinkaForm, así que se reconoce por la liga o el nombre.
+const esMenuReporteConcesionados = (item: MenuItem) => {
+	const nombre = normaliza(`${item.key} ${item.label}`);
+	return (
+		normaliza(item.href).includes("reporte_concesionados") ||
+		(nombre.includes("reporte") && nombre.includes("concesionad"))
+	);
+};
+
+const tieneMenu = (menuConfig: MenuConfig | null, coincide: (item: MenuItem) => boolean) =>
+	!!menuConfig?.modules?.some((modulo) =>
+		modulo.sections?.some((seccion) => seccion.items?.some(coincide)),
+	);
+
+type Reporte = {
+	name: string;
+	path: string;
+	icon?: React.ReactNode;
+	description: string;
+	enabled: boolean;
+	// Si se define, la tarjeta solo sale cuando el usuario tiene esa opción en su menú.
+	menu?: (item: MenuItem) => boolean;
+};
+
+const REPORTS: Reporte[] = [
 	{
 		name: "Reporte de Asistencias",
 		path: "/dashboard/reportes/reporte_asistencias",
@@ -18,6 +48,7 @@ const REPORTS = [
 		icon: <Package className="w-8 h-8 text-blue-500" />,
 		description: "Préstamos, devoluciones y cierres forzados.",
 		enabled: true,
+		menu: esMenuReporteConcesionados,
 	},
 	{
 		name: " ",
@@ -28,11 +59,15 @@ const REPORTS = [
 ];
 
 const ReportsListPage = () => {
+	const { menuConfig } = useGetMenus();
+	// Mientras carga el menú no se muestran los reportes que dependen de él.
+	const reportes = REPORTS.filter((r) => !r.menu || tieneMenu(menuConfig, r.menu));
+
 	return (
 		<div className="h-screen mt-8 flex flex-col items-center">
 			<h1 className="text-3xl font-bold mb-8">Reportes</h1>
 			<div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
-				{REPORTS.map((report) =>
+				{reportes.map((report) =>
 					report.enabled ? (
 						<Link
 							key={report.name}
