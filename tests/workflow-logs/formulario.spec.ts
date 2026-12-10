@@ -1,0 +1,67 @@
+import { test, expect, abrir } from "../support/fixtures";
+
+/**
+ * workflow-logs · formulario: /dashboard/workflow-logs (Logs de workflows).
+ * Pantalla de solo lectura; sus llamadas empiezan con list_/get_ y el candado
+ * las deja pasar al back real, así que se simulan todas. workflow_logs_sdk.py
+ * escribe la respuesta de Sanic sin revisar el status: un 500/504 llega como
+ * success:true con {error}.
+ */
+const LISTA = "workflow_logs_sdk.py:list_workflow_logs";
+const FILTROS = "workflow_logs_sdk.py:get_workflow_log_filters";
+const DETALLE = "workflow_logs_sdk.py:get_workflow_log_detail";
+
+/** Así contesta workflow_logs_sdk.py cuando Sanic regresa 504. */
+const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
+
+const FILA = {
+  id: "0000000000000000000000f2",
+  success: true,
+  name: "Avisar al supervisor QA",
+  rule: 2,
+  rule_label: "Crear registro",
+  rule_name: "create_record",
+  event: "created",
+  event_label: "Creado",
+  form_id: 5001,
+  form_name: "Incidencias QA",
+  folio: "INC-QA-1",
+  user_id: 10,
+  user_name: "Ana QA",
+  created_at: "2026-12-10T16:00:00Z",
+  record_id: "0000000000000000000000a1",
+  workflow_record_id: "0000000000000000000000a2",
+  has_log: false,
+  log_url: "",
+  error: "",
+};
+
+test.describe("workflow-logs · formulario", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-194
+  test("si el detalle no carga el panel avisa el error", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, {
+      success: true,
+      response: {
+        data: {
+          rule: [{ value: 2, label: "Crear registro" }],
+          event: [{ value: "created", label: "Creado" }],
+          workflow: [{ value: "Avisar al supervisor QA", label: "Avisar al supervisor QA" }],
+          form: [{ value: 5001, label: "Incidencias QA" }],
+          user: [{ value: 10, label: "Ana QA" }],
+        },
+      },
+    });
+    back.simular(DETALLE, ERROR_SANIC);
+    await abrir(page, "workflow-logs");
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Detalle del workflow" });
+    await expect.poll(() => back.llamadas(DETALLE).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DETALLE)[0]).toMatchObject({ log_id: FILA.id });
+    // Hoy el cuerpo del panel queda en blanco, sin mensaje.
+    await expect(panel.getByText(/Linkaform no respondio a tiempo/)).toBeVisible({ timeout: 10_000 });
+  });
+});
