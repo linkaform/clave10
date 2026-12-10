@@ -64,7 +64,7 @@ test.describe("users · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-183
-  test("si la lista de usuarios no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de usuarios no carga avisa el error", { tag: "@bug-1813" }, async ({ page, back }) => {
     await abrirUsuarios(page, back, errorDelRunner("Linkaform no respondio a tiempo"));
 
     // Hoy la página no lee el error: tras los reintentos solo dice "No se encontraron registros".
@@ -72,7 +72,7 @@ test.describe("users · formulario", () => {
   });
 
   // TF-184
-  test("escribir un estatus en el buscador filtra por el estatus completo", async ({ page, back }) => {
+  test("escribir un estatus en el buscador filtra por el estatus completo", { tag: "@bug-1814" }, async ({ page, back }) => {
     await abrirUsuarios(page, back, (body: any) => pagina((body.status ?? []).includes("activado") || !(body.status ?? []).length ? [ANA] : []));
     await expect(page.getByText("ana.qa").first()).toBeVisible({ timeout: 45_000 });
 
@@ -89,7 +89,7 @@ test.describe("users · formulario", () => {
   });
 
   // TF-185
-  test("guardar un usuario con avisos del back los muestra", async ({ page, back }) => {
+  test("guardar un usuario con avisos del back los muestra", { tag: "@bug-1815" }, async ({ page, back }) => {
     const aviso = "Empleado F-12: no se pudo actualizar el nombre";
     back.simular(ACTUALIZAR, { success: true, response: { data: { updated: ["name"], warnings: [aviso] } } });
     await abrirUsuarios(page, back);
@@ -135,7 +135,7 @@ test.describe("users · formulario", () => {
   });
 
   // TF-187
-  test("la alta masiva muestra la fila real del excel con filas vacías", async ({ page, back }) => {
+  test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
     await abrirUsuarios(page, back);
 
