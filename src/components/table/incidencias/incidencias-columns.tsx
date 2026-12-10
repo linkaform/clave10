@@ -23,9 +23,14 @@ export type Incidencia = {
 };
 
 export interface Incidencia_record {
+  // El back lo manda: solo quien la creó o un admin edita los datos (2612-1773).
+  puede_editar?: boolean;
   incidencia: string;
   folio: string;
   reporta_incidencia: string;
+  // Usuario del catálogo Usuarios que atiende la incidencia (2612-1774).
+  asignado_a?: string;
+  asignado_a_id?: number | null;
   prioridad_incidencia: string;
   area_incidencia: string;
   fecha_hora_incidencia: string;
@@ -96,9 +101,11 @@ export const OptionsCell: React.FC<{
         <Eye className="w-4 h-4" />
       </BotonAccion>
       <LoadingModal isOpen={showLoadingModal} text="Cargando..." />
-      <BotonAccion tooltip="Editar" onClick={() => onEditarClick(incidencia)}>
-        <Pencil className="w-4 h-4" />
-      </BotonAccion>
+      {incidencia.puede_editar !== false && (
+        <BotonAccion tooltip="Editar" onClick={() => onEditarClick(incidencia)}>
+          <Pencil className="w-4 h-4" />
+        </BotonAccion>
+      )}
       <BotonAccion tooltip="Agregar seguimiento" onClick={() => onSeguimientoClick(incidencia)}>
         <MessageSquarePlus className="w-4 h-4" />
       </BotonAccion>
@@ -251,6 +258,16 @@ export const getIncidenciasColumns = (
     cell: ({ row }: { row: Row<Incidencia_record> }) => (
       <span className="block max-w-[150px] truncate" title={row.getValue("reporta_incidencia")}>
         {row.getValue("reporta_incidencia")}
+      </span>
+    ),
+    enableSorting: true,
+  },
+  {
+    accessorKey: "asignado_a",
+    header: "Asignado a",
+    cell: ({ row }: { row: Row<Incidencia_record> }) => (
+      <span className="block max-w-[150px] truncate" title={row.original.asignado_a || ""}>
+        {row.original.asignado_a || "-"}
       </span>
     ),
     enableSorting: true,

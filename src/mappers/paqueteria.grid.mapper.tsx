@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, Package, User, Truck, Archive } from "lucide-react";
+import { detallesEntrega } from "./paqueteria.entrega";
 
 export function mapPaqueteriaGrid(raw: any, base: any) {
   const images = Array.isArray(raw?.fotografia_paqueteria) && raw.fotografia_paqueteria.length > 0
@@ -52,8 +53,7 @@ export function mapPaqueteriaGrid(raw: any, base: any) {
       { icon: <MapPin className="h-3 w-3" />, label: "Área", value: raw?.area_paqueteria },
       { icon: <MapPin className="h-3 w-3" />, label: "Ubicación", value: raw?.ubicacion_paqueteria },
       { icon: <CalendarDays className="h-3 w-3" />, label: "Fecha recibido", value: raw?.fecha_recibido_paqueteria },
-      { icon: <CalendarDays className="h-3 w-3" />, label: "Fecha entregado", value: raw?.fecha_entregado_paqueteria || "No entregado" },
-      { icon: <User className="h-3 w-3" />, label: "Entregado a", value: raw?.entregado_a_paqueteria || "Pendiente" },
+      ...detallesEntrega(raw),
       { icon: <Package className="h-3 w-3" />, label: "Descripción", value: raw?.descripcion_paqueteria },
     ],
     rawData: raw,

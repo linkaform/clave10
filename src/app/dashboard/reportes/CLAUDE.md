@@ -29,8 +29,8 @@ reportes/
 | Archivo | Exporta | Para qué |
 |---|---|---|
 | `ui.tsx` | `SegTabs`, `KpiChip`, `Empty`, `Avatar`, `Checkbox`, `matches`, `useOutside` | Tabs unidos, chip del encabezado, vacío, búsqueda sin acentos, cerrar al hacer clic fuera |
-| `filtros/MultiCombo.tsx` | `MultiCombo` | Selección múltiple con búsqueda, para el panel de filtros |
-| `filtros/QuickFilters.tsx` | `QuickFilters`, `QuickPill` | Botones de estatus con conteo (varios activos a la vez). `todos` muestra también los que están en 0. `pildora` los pinta grises (activo azul sólido), como van dentro del panel |
+| `filtros/MultiCombo.tsx` | `MultiCombo` | Selección múltiple con búsqueda, para el panel de filtros. `claro`: chips en azul claro y tachita roja al pasar el mouse (asistencias) |
+| `filtros/QuickFilters.tsx` | `QuickFilters`, `QuickPill` | Botones de estatus con conteo (varios activos a la vez). `todos` muestra también los que están en 0. `pildora` los pinta grises (activo azul sólido), como van dentro del panel; con `claro`, el activo va en azul claro (asistencias) |
 | `filtros/Seccion.tsx` | `Seccion` | Sección del panel de filtros: separador, título y contador opcional |
 | `filtros/PanelAnim.tsx` | `PanelAnim` | Abre y cierra el panel de filtros con animación (ancho en línea, deslizado en pantalla angosta) |
 | `periodo/PeriodNav.tsx` | `PeriodNav` | "Hoy · ‹ periodo ▾ ›" con calendario |
@@ -44,7 +44,7 @@ reportes/
 | `tabla/tipos.ts` | `Cell`, `TableSpec` | Datos de una tabla |
 | `graficas/Charts.tsx` | `ChartCard`, `OnSelect` | Barras horizontales y verticales, línea y mapa de calor, con tooltip, a partir de un `Card`. Con `onSelect`, las filas de barras horizontales que traen `sel` se pueden clicar (nombre, barra o tramo) |
 | `graficas/tipos.ts` | `Card`, `HCard`, `VCard`, `LCard`, `HeatCard`, `Tip`, `Serie`… | Datos de una gráfica |
-| `drawer/drawerParts.tsx` | `DrawerShell`, `Field`, `Fields`, `Card`, `Warn`, `CloseButton`, `EvidencePhotos` | Panel lateral de detalle. `DrawerShell` acepta `lead` (opcional) para un avatar a la izquierda del título |
+| `drawer/drawerParts.tsx` | `DrawerShell`, `Field`, `Fields`, `Card`, `Warn`, `CloseButton`, `EvidencePhotos` | Panel lateral de detalle. `DrawerShell` acepta `lead` (opcional) para un avatar a la izquierda del título y `velo` para cambiar el fondo de atrás (asistencias usa `VELO_MODAL` de `components/asistencia/estilos.ts`) |
 | `excel.ts` | `descargarExcel(tablas, nombre)` | Una hoja por `TableSpec`; los números se guardan como números |
 | `formato.ts` | `n` | Número con separador de miles (es-MX) |
 | `fotos.ts` | `thumbUrl` | URL de la miniatura que LinkaForm sube con cada foto |

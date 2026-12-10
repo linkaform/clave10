@@ -41,6 +41,24 @@ async function llenarSegundaPersona(page: Page) {
   await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa@ejemplo.com");
 }
 
+/** Quita la ubicación precargada con la X del campo Ubicación. */
+async function quitarUbicacion(page: Page) {
+  await page.locator("div.bg-blue-50").filter({ hasText: UBICACION }).getByRole("button").first().click();
+  await expect(page.getByPlaceholder("Buscar ubicación...")).toBeVisible();
+}
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+async function fallarCon(page: Page, option: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== option) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+    });
+  });
+}
+
 /** Elige el día 15 del mes que muestra el calendario abierto. */
 async function elegirDia15(page: Page) {
   await page.locator('[data-radix-popper-content-wrapper] button[name="day"]').filter({ hasText: /^15$/ }).first().click();
@@ -141,6 +159,81 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(material.documentos).toHaveLength(1);
     expect(material.documentos[0]).toMatchObject({ tipo: "Factura", no_doc: "FAC-QA-1" });
   });
+
+  // TF-128
+  test("sin ubicación no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await quitarUbicacion(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Se da un momento para que abra la confirmación si la validación la deja pasar.
+    await page.waitForTimeout(2_000);
+    // Hoy la ubicación no se valida: abre la confirmación y el pase se crea sin ubicación.
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+  });
+
+  // TF-129
+  test("sin fecha hasta no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Se da un momento para que abra la confirmación si la validación la deja pasar.
+    await page.waitForTimeout(2_000);
+    // Hoy "Hasta *" no se valida: abre la confirmación sin vigencia final.
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+  });
+
+  // TF-130
+  test("quitar el archivo de un documento conserva la fila", { tag: "@bug-1752" }, async ({ page, back }) => {
+    await page.route("**/cloud_upload/", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/factura-qa.pdf", file_name: "factura-qa.pdf" }) }),
+    );
+    await abrirNuevoPase(page, back);
+
+    await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
+    await page.locator('input[type="file"]').first().setInputFiles({ name: "factura-qa.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%QA\n") });
+    const chip = page.locator("span").filter({ hasText: "factura-qa.pdf" }).filter({ has: page.getByRole("button") }).last();
+    await expect(chip).toBeVisible({ timeout: 10_000 });
+    await chip.getByRole("button").click();
+
+    // Hoy la X del archivo borra la fila completa del documento.
+    await expect(page.getByPlaceholder("Ej. BL-2026-001")).toHaveValue("FAC-QA-1");
+  });
+
+  // TF-131
+  test("el resumen muestra el material aunque solo traiga producto", { tag: "@bug-1753" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByPlaceholder("Resina PET", { exact: true }).first().fill("Resina PET QA");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    const confirmar = page.getByRole("button", { name: "Confirmar y enviar" });
+    await expect(confirmar).toBeVisible({ timeout: 10_000 });
+    // Hoy el resumen solo cuenta contenedor, sello, tipo, cantidad, peso y volumen.
+    await expect(page.getByText("Sin materiales registrados")).toHaveCount(0);
+  });
+
+  // TF-132
+  test("si el back rechaza el pase muestra su mensaje", { tag: "@bug-1662" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    // transportistas_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
+    await fallarCon(page, "create_pass_transportista", "No se pudo crear el pase: el andén no existe.");
+
+    await llenarSegundaPersona(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    // Primero que salga algún aviso; luego que traiga el mensaje del back (si no, el error muestra el texto real).
+    const aviso = page.locator("[data-sonner-toast]").first();
+    await expect(aviso).toBeVisible({ timeout: 10_000 });
+    await expect(aviso).toContainText(/el and.n no existe/);
+  });
+
   // TF-181
   test("si falla la subida de un documento no deja enviar el pase sin él", { tag: "@bug-1661" }, async ({ page, back }) => {
     await page.route("**/cloud_upload/**", (route) =>

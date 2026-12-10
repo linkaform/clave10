@@ -193,4 +193,35 @@ test.describe("bitacoras · formulario", () => {
     const siguiente = back.llamadas(LISTA).find((body) => body.offset === 100);
     expect(siguiente.limit).toBe(100);
   });
+
+  // TF-158
+  test("si la lista no carga avisa el error", { tag: "@bug-1777" }, async ({ page }) => {
+    // Así contesta el runner cuando list_bitacora2 lanza LKFException.
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "list_bitacora2") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo consultar la bitácora QA."] } } }),
+      });
+    });
+    await page.reload();
+
+    // react-query reintenta 3 veces (unos 7 s) antes de dar el error.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText(/No se pudo consultar la bit/);
+  });
+
+  // TF-159
+  test("recibir gafete cierra el modal al guardar", { tag: "@bug-1776" }, async ({ page, back }) => {
+    back.simular(GAFETE, OK);
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Regresar gafete").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
+    await expect(page.getByText("Gafete actualizado correctamente.")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 5_000 });
+  });
 });

@@ -1,6 +1,7 @@
 import React from "react";
 import { PlazaStatusIcon } from "./attendanceStatus";
 import { DrawerShell } from "./drawerParts";
+import { VELO_MODAL } from "./asistencia/estilos";
 import { PlazaBar } from "./asistencia/CoverageView";
 import { Plaza, PlantillaRow, PlazasSelection, extrasDe, ordenPlazas, plantillaTurnoLabel, plazasDe, resumenPlazas } from "../reporte_asistencias/lib/plantilla";
 
@@ -78,7 +79,7 @@ export const PlazasDrawer = ({ selection, onClose }: { selection: PlazasSelectio
     .join(" · ");
 
   return (
-    <DrawerShell labelledBy="plazas-title" onClose={onClose} title={selection.title} subtitle={selection.subtitle}>
+    <DrawerShell velo={VELO_MODAL} labelledBy="plazas-title" onClose={onClose} title={selection.title} subtitle={selection.subtitle}>
       <div className="flex flex-col gap-2 rounded-xl bg-c10-surface p-5 shadow-[0_0_0_1px_var(--c10-line-card)]">
         <div className="flex items-center justify-between gap-3">
           <h3 className="m-0 text-base font-semibold text-c10-title">Guardias del día</h3>

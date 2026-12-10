@@ -2095,12 +2095,19 @@ function InspeccionCargaModal({
   readOnly,
   onClose,
   onSaved,
+  noAplica = false,
+  onNoAplicaChange,
 }: {
   materiales: import("@/hooks/useGetVisitTransportista").MaterialVisita[];
   recordId: string;
   readOnly?: boolean;
   onClose: () => void;
   onSaved: () => void;
+  // Casilla "No aplica" (mismo patrón que la inspección del sello): al guardar
+  // marcada, no se manda nada al back y se deja finalizar carga/descarga sin
+  // cantidades capturadas. Sin este callback la casilla no se muestra.
+  noAplica?: boolean;
+  onNoAplicaChange?: (noAplica: boolean) => void;
 }) {
   useBodyScrollLock(true);
   const initFilas = (): FilaCarga[] =>
@@ -2126,23 +2133,25 @@ function InspeccionCargaModal({
   const [uploadingRow, setUploadingRow] = useState<number | null>(null);
   const evidenciaInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
+  const [noAplicaDraft, setNoAplicaDraft] = useState(noAplica);
+
   const hasChanges = useMemo(
-    () => JSON.stringify(filas) !== JSON.stringify(lastSaved),
-    [filas, lastSaved],
+    () => noAplicaDraft !== noAplica || (!noAplicaDraft && JSON.stringify(filas) !== JSON.stringify(lastSaved)),
+    [filas, lastSaved, noAplicaDraft, noAplica],
   );
 
   const setFila = (i: number, patch: Partial<FilaCarga>) =>
     setFilas((p) => p.map((f, idx) => (idx === i ? { ...f, ...patch } : f)));
 
-  // La física ya no se captura a mano: es todo lo que se pudo contabilizar en
-  // la inspección — buenas + dañadas + faltantes — para que una discrepancia
-  // real (ni buena, ni dañada, ni marcada como faltante) sea visible al
-  // comparar contra "Esperada", en vez de quedar oculta.
+  // La física no se captura a mano: es lo que se recibió, y solo cuenta como
+  // recibido lo que llegó en buen estado — las buenas. Dañadas y faltantes
+  // quedan fuera, así que cualquiera de ellas deja la física por debajo de
+  // "Esperada" y la diferencia se ve en vez de quedar oculta (29 buenas +
+  // 1 dañada contra 30 esperadas es 29, no 30). Con algo capturado pero sin
+  // buenas es "0", no vacío, para que el material cuente como inspeccionado.
   const fisicaCalculada = (f: FilaCarga) => {
     if (!f.cantidad_buena.trim() && !f.cantidad_danada.trim() && !f.cantidad_faltante.trim()) return "";
-    return String(
-      cantidadOCero(f.cantidad_buena) + cantidadOCero(f.cantidad_danada) + cantidadOCero(f.cantidad_faltante)
-    );
+    return String(cantidadOCero(f.cantidad_buena));
   };
 
   const handleEvidenciaFileChange = async (i: number, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2169,6 +2178,12 @@ function InspeccionCargaModal({
       : f));
 
   const handleGuardar = async () => {
+    if (noAplicaDraft) {
+      onNoAplicaChange?.(true);
+      toast.success("Inspección de material marcada como no aplica");
+      onClose();
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -2201,6 +2216,7 @@ function InspeccionCargaModal({
       };
       await saveBitacoraTransportistaRecord(recordId, "remolques", payload);
       toast.success("Inspección de material guardada");
+      onNoAplicaChange?.(false);
       setLastSaved(filas);
       onSaved();
       onClose();
@@ -2240,10 +2256,34 @@ function InspeccionCargaModal({
 
         {/* Materiales */}
         <div className="flex-1 overflow-y-auto px-6 pb-4 mt-4 space-y-3">
-          {filas.length === 0 && (
+          {/* Mismo patrón que "No aplica" de la inspección del sello */}
+          {onNoAplicaChange && !readOnly && (
+            <button type="button" role="checkbox" aria-checked={noAplicaDraft}
+              onClick={() => setNoAplicaDraft((v) => !v)}
+              className={cn(
+                "w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors text-left",
+                noAplicaDraft ? "bg-orange-50 border-orange-200" : "bg-white border-gray-100 hover:border-gray-200",
+              )}>
+              <span className={cn(
+                "w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0",
+                noAplicaDraft ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-400",
+              )}>N/A</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-gray-800">No aplica</p>
+                <p className="text-[11px] text-gray-400 leading-snug">No hay material que inspeccionar</p>
+              </div>
+              <span className={cn(
+                "w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors",
+                noAplicaDraft ? "bg-orange-500 border-orange-500" : "border-gray-300",
+              )}>
+                {noAplicaDraft && <Check className="w-3 h-3 text-white" />}
+              </span>
+            </button>
+          )}
+          {!noAplicaDraft && filas.length === 0 && (
             <p className="py-8 text-center text-gray-300 text-xs">Sin materiales registrados</p>
           )}
-          {filas.map((f, i) => (
+          {!noAplicaDraft && filas.map((f, i) => (
             <div key={i} className="rounded-xl bg-gray-50 px-4 py-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -2649,6 +2689,10 @@ export default function DetalleTransportistaPage() {
   const [showInspeccionSalida, setShowInspeccionSalida] = useState(false);
   const [showInspeccionCarga, setShowInspeccionCarga] = useState<false | "edit" | "readonly">(false);
   const [showDesgloseMateriales, setShowDesgloseMateriales] = useState(false);
+  // "No aplica" en la inspección de material: deja finalizar carga/descarga sin
+  // capturar cantidades. Solo vive mientras la página siga abierta (no se
+  // persiste — al recargar hay que volver a marcarlo).
+  const [inspeccionMaterialesNoAplica, setInspeccionMaterialesNoAplica] = useState(false);
   const [viewingInspeccion, setViewingInspeccion] = useState<{ url: string; tipo: string }[] | null>(null);
   const [showInspeccionSello, setShowInspeccionSello] = useState(false);
   const [showInspeccionSelloSalida, setShowInspeccionSelloSalida] = useState(false);
@@ -4662,7 +4706,7 @@ export default function DetalleTransportistaPage() {
             // de cantidad física de materiales para poder avanzar.
             const requiereInspeccionMateriales = etapasActivas.includes("inspeccion_materiales");
             const mats = data?.materiales ?? [];
-            const inspeccionCargaDone = !requiereInspeccionMateriales || (mats.length > 0 && mats.every((m) => m.cantidad_fisica && m.cantidad_fisica.trim() !== ""));
+            const inspeccionCargaDone = !requiereInspeccionMateriales || inspeccionMaterialesNoAplica || (mats.length > 0 && mats.every((m) => m.cantidad_fisica && m.cantidad_fisica.trim() !== ""));
             const finalizarDisabled = savingEstatus || !inspeccionCargaDone;
             // Sin inspección de salida (cuenta sin esa etapa o Pickup sin remolque)
             // el siguiente paso es Terminado.
@@ -4860,6 +4904,9 @@ export default function DetalleTransportistaPage() {
               // Si cada material ya tiene su desglose de empaque guardado, no
               // hace falta volver a pedirlo — se va directo a la inspección.
               const desgloseListo = totalMats > 0 && mats.every((m) => m.desglose.length > 0);
+              // Con 'desglose_materiales' desactivado en la configuración de la
+              // cuenta, el desglose de empaque no se pide: directo a la inspección.
+              const requiereDesglose = etapasActivas.includes("desglose_materiales");
               return (
                 <div key="materiales" className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -4871,9 +4918,11 @@ export default function DetalleTransportistaPage() {
                     </div>
                     <span className={cn(
                       "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
-                      todasDone ? "bg-green-100 text-green-700" : hayAlguna ? "bg-orange-100 text-orange-700" : "bg-amber-100 text-amber-700"
+                      todasDone ? "bg-green-100 text-green-700"
+                        : inspeccionMaterialesNoAplica ? "bg-gray-100 text-gray-600"
+                        : hayAlguna ? "bg-orange-100 text-orange-700" : "bg-amber-100 text-amber-700"
                     )}>
-                      {todasDone ? "Completada" : hayAlguna ? "En progreso" : "Pendiente"}
+                      {todasDone ? "Completada" : inspeccionMaterialesNoAplica ? "No aplica" : hayAlguna ? "En progreso" : "Pendiente"}
                     </span>
                   </div>
                   <div className="p-4 space-y-3">
@@ -4891,7 +4940,7 @@ export default function DetalleTransportistaPage() {
                         // Una vez completada, siempre se puede volver a editar sin
                         // que un desglose faltante (ej. registros viejos, previos a
                         // esa feature) bloquee la reapertura.
-                        todasDone || desgloseListo
+                        todasDone || desgloseListo || inspeccionMaterialesNoAplica || !requiereDesglose
                           ? setShowInspeccionCarga("edit")
                           : setShowDesgloseMateriales(true)
                       }
@@ -5139,6 +5188,8 @@ export default function DetalleTransportistaPage() {
           readOnly={showInspeccionCarga === "readonly"}
           onClose={() => setShowInspeccionCarga(false)}
           onSaved={refetch}
+          noAplica={inspeccionMaterialesNoAplica}
+          onNoAplicaChange={setInspeccionMaterialesNoAplica}
         />
       )}
       {showAndenModal && (

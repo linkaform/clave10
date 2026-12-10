@@ -58,6 +58,22 @@ async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => vo
   await expect(page.getByText("BT-QA-1").first()).toBeVisible({ timeout: 45_000 });
 }
 
+/** Imagen mínima para la captura sin cámara; la subida a cloud_upload se simula. */
+const FOTO_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const FOTO_SUBIDA = { file: "https://f001.backblazeb2.com/file/qa/carta-porte-qa.png", file_name: "carta-porte-qa.png" };
+
+/** Toma una foto de "Documento de carga" subiendo una imagen (el navegador de pruebas no tiene cámara). */
+async function capturarDocumentoDeCarga(page: Page) {
+  await page.route("**/cloud_upload/", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FOTO_SUBIDA) }),
+  );
+  await page.getByRole("button", { name: "Tomar foto a otro documento" }).click();
+  await page.getByRole("button", { name: "Documento de carga" }).click();
+  // El input de la captura es el único con capture="environment" (hay otro de imagen en la página).
+  await page.locator('input[type="file"][capture="environment"]').setInputFiles({ name: "carta-porte-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
+  await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled({ timeout: 10_000 });
+}
+
 test.describe("accesos/transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -147,5 +163,102 @@ test.describe("accesos/transportista · formulario", () => {
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(2_000);
     expect(back.llamadas(GUARDAR)).toHaveLength(1);
+  });
+
+  // TF-136
+  test("guardar documentos manda la foto con su tipo", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back);
+
+    await capturarDocumentoDeCarga(page);
+    await page.getByRole("button", { name: /Guardar documentos \(1\)/ }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.record_id).toBe(ID);
+    expect(body.seccion).toBe("documentos");
+    expect(body.payload).toEqual({
+      documentos_adicionales: [{ file_url: FOTO_SUBIDA.file, file_name: FOTO_SUBIDA.file_name, tipo: "factura_orden_compra", index: null }],
+    });
+  });
+
+  // TF-137
+  test("si guardar documentos falla conserva la foto para reintentar", async ({ page, back }) => {
+    await abrirVisita(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "save_bitac_transportista_record") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo guardar la bitácora."] } } }),
+      });
+    });
+
+    await capturarDocumentoDeCarga(page);
+    await page.getByRole("button", { name: /Guardar documentos \(1\)/ }).click();
+
+    await expect(page.getByText("Error al guardar los documentos")).toBeVisible({ timeout: 10_000 });
+    // La foto sigue pendiente: se puede volver a guardar.
+    await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled();
+  });
+
+  // TF-162
+  test("editar el sello esperado conserva la inspección de materiales", { tag: "@bug-1781" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => {
+      visita.remolques = [remolque(1), remolque(2)];
+      // Material ya inspeccionado: 8 buenas y 2 dañadas de 10.
+      Object.assign(visita.materiales[0], {
+        cantidad_fisica: "10",
+        cantidad_buena: "8",
+        cantidad_danada: "2",
+        cantidad_faltante: "0",
+        comentario: "Dos cajas golpeadas QA",
+      });
+    });
+
+    await page.getByRole("button", { name: "Realizar inspección de sello" }).click();
+    // El modal abre en el remolque principal, que ya tiene su sello y no ofrece el lápiz.
+    await page.getByRole("button", { name: "Remolque #2", exact: true }).click();
+    await page.getByRole("button", { name: "Editar sello esperado" }).click();
+    await page.getByLabel("Nuevo sello esperado").fill("SELLO-QA-9");
+    await page.getByRole("button", { name: "Guardar sello esperado" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    // El back reescribe cada fila de material completa: lo que no llega queda vacío.
+    expect(body.payload.materiales[0]).toMatchObject({
+      cant_buena: "8",
+      cant_danada: "2",
+      cant_faltante: "0",
+      comentario: "Dos cajas golpeadas QA",
+    });
+  });
+
+  // TF-163
+  test("si falla la subida de la evidencia del sello lo avisa", { tag: "@bug-1780" }, async ({ page, back }) => {
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo subir QA" }) }),
+    );
+    await abrirVisita(page, back, (visita) => {
+      visita.remolques = [remolque(1), remolque(2)];
+    });
+
+    await page.getByRole("button", { name: "Realizar inspección de sello" }).click();
+    await page.getByRole("button", { name: "Siguiente · Remolque #2" }).click();
+    // Que el aviso que se espera no sea uno que ya estaba antes de subir la foto.
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
+    const selector = page.waitForEvent("filechooser");
+    // El botón del espacio de foto no tiene nombre: se busca junto a su título.
+    await page.getByText("1. Foto del sello", { exact: true }).locator("xpath=..").getByRole("button").click();
+    // PNG de 1x1.
+    await (await selector).setFiles({
+      name: "sello-qa.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+    });
+
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
   });
 });

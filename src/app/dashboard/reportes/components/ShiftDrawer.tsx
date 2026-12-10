@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ShiftStatusChip, getShiftConfig } from "./attendanceStatus";
 import { AutoCloseMark, Card, DrawerShell, EvidencePhotos, Field, Fields, Warn } from "./drawerParts";
+import { VELO_MODAL } from "./asistencia/estilos";
 import { useAttendanceDayDetail, usePlantilla } from "../hooks/useAsistenciasReport";
 import { PlazaBar, plazasSubtitle } from "./asistencia/CoverageView";
 import { PlazasSelection, plantillaTurnoLabel, plazasDe, resumenPlazas } from "../reporte_asistencias/lib/plantilla";
@@ -62,7 +63,7 @@ export const ShiftDrawer: React.FC<ShiftDrawerProps> = ({ selection, onClose, on
   if (day.status === "sin_cierre") eventos.push("No se registró el cierre del turno");
 
   return (
-    <DrawerShell
+    <DrawerShell velo={VELO_MODAL}
       labelledBy="shift-title"
       onClose={onClose}
       title={row.caseta}

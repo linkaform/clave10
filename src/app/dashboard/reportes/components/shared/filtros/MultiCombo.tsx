@@ -5,12 +5,14 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { matches, useOutside } from "../ui";
 
 // Selección múltiple con búsqueda (filtros del panel lateral)
-export const MultiCombo = ({ label, placeholder, options, value, onChange }: {
+// `claro`: chips en azul claro y la tachita se pone roja sobre blanco al pasar el mouse.
+export const MultiCombo = ({ label, placeholder, options, value, onChange, claro = false }: {
   label: string;
   placeholder: string;
   options: string[];
   value: string[];
   onChange: (v: string[]) => void;
+  claro?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -38,9 +40,9 @@ export const MultiCombo = ({ label, placeholder, options, value, onChange }: {
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {value.map(v => (
-            <span key={v} className="inline-flex h-[26px] max-w-full items-center gap-1 rounded-full bg-c10-blue-subtle pl-2.5 pr-1 text-xs font-semibold text-button-primary-hover">
+            <span key={v} className={`inline-flex h-[26px] max-w-full items-center gap-1 rounded-full ${claro ? "bg-c10-blue-light" : "bg-c10-blue-subtle"} pl-2.5 pr-1 text-xs font-semibold text-button-primary-hover`}>
               <span className="truncate">{v}</span>
-              <button type="button" aria-label={`Quitar ${v}`} onClick={() => toggle(v)} className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-c10-blue-light">
+              <button type="button" aria-label={`Quitar ${v}`} onClick={() => toggle(v)} className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-colors ${claro ? "hover:bg-c10-surface hover:text-red-600" : "hover:bg-c10-blue-light"}`}>
                 <X size={12} aria-hidden="true" />
               </button>
             </span>
