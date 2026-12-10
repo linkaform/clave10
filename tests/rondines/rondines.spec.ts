@@ -22,6 +22,7 @@ const GENERAR = "rondines_sdk.py:create_incidencia_by_rondin";
 const CHECKS = "rondines_sdk.py:get_all_checks";
 const PAUSAR = "rondines_sdk.py:pause_or_play_rondin";
 const ELIMINAR = "rondines_sdk.py:delete_rondin";
+const INCIDENCIAS = "rondines_sdk.py:get_incidencias_rondines";
 const VACIA = { success: true, response: { data: [] } };
 const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 
@@ -257,5 +258,20 @@ test.describe("rondines", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy el hook solo revisa success: dice "Rondin eliminado correctamente." y regresa a la lista.
     expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
+  });
+
+  // TF-199
+  test("el filtro de fecha de incidencias de rondín manda las fechas", async ({ page, back }) => {
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);
+    // La pestaña abre en vista de fotos; el panel de filtros solo está en la tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 10_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: /Hoy|Todos|Fecha/ }).first().click();
+    await page.getByRole("option", { name: "Ayer", exact: true }).click();
+
+    // Hoy useFacetSection calcula las fechas, pero la página no las pasa y get_incidencias_rondines va sin date_from.
+    await expect.poll(() => back.llamadas(INCIDENCIAS).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
   });
 });
