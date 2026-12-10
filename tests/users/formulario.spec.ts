@@ -1,0 +1,73 @@
+import * as XLSX from "xlsx";
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * users · formulario: /dashboard/users (Usuarios de Administración). El acceso
+ * (llave admin_users), las opciones de zona e idioma, la lista y el detalle se
+ * simulan con la usuaria "Ana QA" activada. Todas las escrituras se simulan.
+ * users_sdk.py corre en Sanic; sus errores llegan como el 400 del runner con
+ * error.exception (por ejemplo "Linkaform no respondio a tiempo").
+ */
+const LISTA = "users_sdk.py:list_users";
+const DETALLE = "users_sdk.py:get_user_detail";
+const CREAR = "users_sdk.py:create_user";
+const ACTUALIZAR = "users_sdk.py:update_user";
+const CREAR_VARIOS = "users_sdk.py:create_users";
+const ID = "0000000000000000000000e5";
+
+const ANA = {
+  id: ID,
+  folio: "U-QA-1",
+  user_id: 9901,
+  name: "Ana QA",
+  username: "ana.qa",
+  email: "ana.qa@example.com",
+  phone: "8112345678",
+  role: "Guardia",
+  status: "activado",
+  timezone: "America/Mexico_City",
+  language: "es_MX",
+  language_label: "Español",
+  created_at: "2026-12-01T16:00:00Z",
+};
+
+const pagina = (records: unknown[]) => ({
+  success: true,
+  response: { data: { records, total_records: records.length, total_pages: 1, actual_page: 1, records_on_page: records.length } },
+});
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+const errorDelRunner = (msg: string) => ({ success: false, response: {}, error: { exception: { title: "Error", msg: [msg], status_code: 400 } } });
+
+/** Simula acceso, opciones, lista y detalle; abre la pantalla. */
+async function abrirUsuarios(page: Page, back: Back, lista: unknown = pagina([ANA])) {
+  back.simular("menus_admin.py:get_user_menu_items", { success: true, response: { data: { user_id: 9901, item_keys: ["admin_users"] } } });
+  back.simular("users_sdk.py:get_user_options", {
+    success: true,
+    response: {
+      data: {
+        timezones: ["America/Mexico_City", "America/Tijuana"],
+        languages: [{ value: "es_MX", label: "Español" }, { value: "en_US", label: "English" }],
+        defaults: { timezone: "America/Mexico_City", language: "es_MX" },
+        roles: ["Guardia", "Supervisor"],
+      },
+    },
+  });
+  back.simular(LISTA, lista as any);
+  back.simular(DETALLE, { success: true, response: { data: { user: ANA, employees: [], roles: [], roles_editable: false } } });
+  await abrir(page, "users");
+}
+
+test.describe("users · formulario", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-183
+  test("si la lista de usuarios no carga avisa el error", async ({ page, back }) => {
+    await abrirUsuarios(page, back, errorDelRunner("Linkaform no respondio a tiempo"));
+
+    // Hoy la página no lee el error: tras los reintentos solo dice "No se encontraron registros".
+    await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
+  });
+});
