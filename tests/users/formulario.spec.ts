@@ -133,4 +133,34 @@ test.describe("users · formulario", () => {
     await expect(page.getByText(/luis\.qa ya existe/).first()).toBeVisible({ timeout: 10_000 });
     await expect(modal).toBeVisible();
   });
+
+  // TF-187
+  test("la alta masiva muestra la fila real del excel con filas vacías", async ({ page, back }) => {
+    back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
+    await abrirUsuarios(page, back);
+
+    // Encabezado en la fila 1, un usuario en la 2, la 3 vacía y otro usuario en la 4.
+    const hoja = XLSX.utils.aoa_to_sheet([
+      ["Nombre", "Username", "Email", "Teléfono", "Rol"],
+      ["Carla QA", "carla.qa", "carla.qa@example.com", "8100002222", "Guardia"],
+      [],
+      ["Beto QA", "beto.qa", "beto.qa@example.com", "8100003333", "Guardia"],
+    ]);
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Usuarios");
+    const archivo = XLSX.write(libro, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    await page.getByRole("button", { name: "Importar" }).click({ timeout: 45_000 });
+    await page.locator('input[type="file"][accept=".xlsx"]').setInputFiles({
+      name: "usuarios-qa.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: archivo,
+    });
+    await page.getByRole("button", { name: /Crear 2 usuario\(s\)/ }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_VARIOS).length, { timeout: 10_000 }).toBe(1);
+    const rechazado = page.getByRole("row").filter({ hasText: "beto.qa" }).last();
+    // Hoy la fila vacía se omite al leer la hoja y el número sale corrido: dice 3.
+    await expect(rechazado.getByRole("cell").first()).toHaveText("4", { timeout: 10_000 });
+  });
 });
