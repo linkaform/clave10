@@ -87,4 +87,21 @@ test.describe("users · formulario", () => {
     // Hoy se manda status ["activ"] y el back compara exacto: 0 registros.
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.status, { timeout: 10_000 }).toEqual(["activado"]);
   });
+
+  // TF-185
+  test("guardar un usuario con avisos del back los muestra", async ({ page, back }) => {
+    const aviso = "Empleado F-12: no se pudo actualizar el nombre";
+    back.simular(ACTUALIZAR, { success: true, response: { data: { updated: ["name"], warnings: [aviso] } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Editar").first().click({ timeout: 45_000 });
+    await page.getByLabel("* Nombre").fill("Ana María QA");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({ record_id: ID, name: "Ana María QA", email: "", phone: "", role: "" });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo dice "Usuario actualizado" y descarta los warnings.
+    expect(await page.getByText(aviso).count()).toBeGreaterThan(0);
+  });
 });
