@@ -1,0 +1,60 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * script-logs · formulario: /dashboard/script-logs (Logs de scripts). Pantalla
+ * de solo lectura; sus llamadas empiezan con list_/get_ y el candado las deja
+ * pasar al back real, así que se simulan todas. script_logs_sdk.py escribe la
+ * respuesta de Sanic sin revisar el status: un 500/504 llega como
+ * success:true con {error}.
+ */
+const LISTA = "script_logs_sdk.py:list_script_logs";
+const FILTROS = "script_logs_sdk.py:get_script_log_filters";
+const CONTENIDO = "script_logs_sdk.py:get_script_log_content";
+
+/** Así contesta script_logs_sdk.py cuando Sanic regresa 504. */
+const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
+
+const FILA = {
+  id: "0000000000000000000000f1",
+  status: "done",
+  run_success: true,
+  script_id: 101,
+  script_name: "reporte_qa.py",
+  user_id: 10,
+  user_name: "Ana QA",
+  start_date: "2026-12-10T16:00:00Z",
+  end_date: "2026-12-10T16:00:04Z",
+  duration: 4.2,
+  has_log: true,
+  log_url: "https://f000.backblazeb2.com/file/qa/reporte_qa_1.log",
+};
+
+const pagina = (records: unknown[]) => ({
+  success: true,
+  response: { data: { records, has_next: false, actual_page: 1, records_on_page: records.length } },
+});
+
+/** Simula la lista y las opciones de filtros; abre la pantalla. */
+async function abrirScriptLogs(page: Page, back: Back, lista: unknown = pagina([FILA])) {
+  back.simular(LISTA, lista as any);
+  back.simular(FILTROS, {
+    success: true,
+    response: { data: { script: [{ value: 101, label: "reporte_qa.py" }], user: [{ value: 10, label: "Ana QA" }], status: ["running", "done"] } },
+  });
+  await abrir(page, "script-logs");
+}
+
+test.describe("script-logs · formulario", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-190
+  test("si la lista de logs no carga avisa el error", async ({ page, back }) => {
+    await abrirScriptLogs(page, back, ERROR_SANIC);
+
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook no ve el error y la tabla dice "No se encontraron registros".
+    await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
+  });
+});
