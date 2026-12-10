@@ -16,6 +16,9 @@ const CONTENIDO = "script_logs_sdk.py:get_script_log_content";
 /** Así contesta script_logs_sdk.py cuando Sanic regresa 504. */
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
 
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+const errorDelRunner = (msg: string) => ({ success: false, response: {}, error: { exception: { title: "Error", msg: [msg], status_code: 400 } } });
+
 const FILA = {
   id: "0000000000000000000000f1",
   status: "done",
@@ -69,5 +72,19 @@ test.describe("script-logs · formulario", () => {
     expect(back.llamadas(CONTENIDO)[0]).toMatchObject({ log_url: FILA.log_url });
     // Hoy el panel dice "(log vacío)" con Descargar y Copiar deshabilitados.
     await expect(panel.getByText(/Linkaform no respondio a tiempo/)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-192
+  test("si el runner falla al bajar el log el panel muestra el motivo", async ({ page, back }) => {
+    // El script truena al leer como JSON una respuesta que no lo es (p. ej. un 502 en HTML del proxy).
+    back.simular(CONTENIDO, errorDelRunner("Expecting value: line 1 column 1 (char 0)"));
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    // React Query reintenta 3 veces antes de mostrar el error.
+    await expect(panel.getByText(/Error al obtener el log/)).toBeVisible({ timeout: 30_000 });
+    // Hoy dice "Error al obtener el log: [object Object]".
+    await expect(panel.getByText(/Expecting value/)).toBeVisible();
   });
 });
