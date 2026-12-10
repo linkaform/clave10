@@ -104,4 +104,33 @@ test.describe("users · formulario", () => {
     // Hoy solo dice "Usuario actualizado" y descarta los warnings.
     expect(await page.getByText(aviso).count()).toBeGreaterThan(0);
   });
+
+  // TF-186
+  test("crear usuario manda sus datos y con error el modal se queda abierto", async ({ page, back }) => {
+    back.simular(CREAR, errorDelRunner("El username luis.qa ya existe."));
+    await abrirUsuarios(page, back);
+
+    await page.getByRole("button", { name: "Nuevo usuario" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Nuevo usuario" }) });
+    await modal.getByLabel("* Nombre").fill("Luis QA");
+    await modal.getByLabel("* Username").fill("luis.qa");
+    await modal.getByLabel("* Email").fill("luis.qa@example.com");
+    await modal.getByLabel("* Teléfono").fill("8100001111");
+    await modal.getByLabel("* Puesto").fill("Recepción");
+    await modal.getByRole("button", { name: "Crear usuario" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({
+      name: "Luis QA",
+      username: "luis.qa",
+      email: "luis.qa@example.com",
+      phone: "8100001111",
+      role: "Recepción",
+      empleado: "",
+      timezone: "America/Mexico_City",
+      language: "es_MX",
+    });
+    await expect(page.getByText(/luis\.qa ya existe/).first()).toBeVisible({ timeout: 10_000 });
+    await expect(modal).toBeVisible();
+  });
 });
