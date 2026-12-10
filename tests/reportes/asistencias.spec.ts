@@ -155,7 +155,7 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByText("1 seleccionado", { exact: true })).toBeVisible({ timeout: 10_000 });
   });
   // TF-188
-  test("cambiar las ubicaciones del encabezado regresa la galería a la página 1", async ({ page, back }) => {
+  test("cambiar las ubicaciones del encabezado regresa la galería a la página 1", { tag: "@bug-1824" }, async ({ page, back }) => {
     const registros = Array.from({ length: 25 }, (_, i) => ({
       _id: `0000000000000000000003${String(i).padStart(2, "0")}`,
       folio: `ASI-QA-${i + 1}`,
@@ -188,7 +188,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-189
-  test("si el detalle del turno no carga avisa en lugar de decir sin foto", async ({ page, back }) => {
+  test("si el detalle del turno no carga avisa en lugar de decir sin foto", { tag: "@bug-1825" }, async ({ page, back }) => {
     await fallarCon(page, "get_attendance_day_detail");
     await abrirReporte(page, back);
 
