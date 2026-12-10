@@ -173,7 +173,7 @@ test.describe("rondines", () => {
   });
 
   // TF-195
-  test("programar un recorrido mensual cada x meses manda cuántos meses", async ({ page, back }) => {
+  test("programar un recorrido mensual cada x meses manda cuántos meses", { tag: "@bug-1826" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
     await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
     const modal = await llenarRecorrido(page, "Recorrido QA mensual", "Mensual");
@@ -229,7 +229,7 @@ test.describe("rondines", () => {
   });
 
   // TF-197
-  test("si linkaform rechaza pausar el recorrido el aviso es de error", async ({ page, back }) => {
+  test("si linkaform rechaza pausar el recorrido el aviso es de error", { tag: "@bug-1827" }, async ({ page, back }) => {
     // Así regresa pause_or_play_rondin cuando patch_multi_record no responde 200/201/202.
     back.simular(PAUSAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { status_code: 400, json: { error: "Registro QA bloqueado" } }, data: {} } } });
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
@@ -247,7 +247,7 @@ test.describe("rondines", () => {
   });
 
   // TF-198
-  test("si linkaform rechaza eliminar el recorrido no dice que se eliminó", async ({ page, back }) => {
+  test("si linkaform rechaza eliminar el recorrido no dice que se eliminó", { tag: "@bug-1828" }, async ({ page, back }) => {
     // delete_rondin regresa tal cual la respuesta de patch_multi_record de LinkaForm.
     back.simular(ELIMINAR, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA bloqueado" } } } });
     await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
@@ -263,7 +263,7 @@ test.describe("rondines", () => {
   });
 
   // TF-199
-  test("el filtro de fecha de incidencias de rondín manda las fechas", async ({ page, back }) => {
+  test("el filtro de fecha de incidencias de rondín manda las fechas", { tag: "@bug-1829" }, async ({ page, back }) => {
     await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);
     // La pestaña abre en vista de fotos; el panel de filtros solo está en la tabla.
     await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
