@@ -199,7 +199,7 @@ test.describe("articulos · concesionados", () => {
   });
 
   // TF-202
-  test("si la lista de concesiones no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de concesiones no carga avisa el error", { tag: "@bug-1838" }, async ({ page, back }) => {
     // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
     await page.route("**/scripts/run/", async (route) => {
       const body = route.request().postDataJSON() ?? {};
@@ -217,7 +217,7 @@ test.describe("articulos · concesionados", () => {
   });
 
   // TF-203
-  test("agregar un equipo con unidades negativas no lo agrega", async ({ page, back }) => {
+  test("agregar un equipo con unidades negativas no lo agrega", { tag: "@bug-1839" }, async ({ page, back }) => {
     await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
     const modal = page.getByRole("dialog", { name: "Nueva Concesión" });
     await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
@@ -248,7 +248,7 @@ test.describe("articulos · concesionados", () => {
   });
 
   // TF-205
-  test("si falla la descarga del pdf no dice que se descargó", async ({ page, back }) => {
+  test("si falla la descarga del pdf no dice que se descargó", { tag: "@bug-1840" }, async ({ page, back }) => {
     const archivo = "https://f001.backblazeb2.com/file/qa/concesion-qa.pdf";
     back.simular("pase_de_acceso_use_api.py:get_pdf_incidencias", { success: true, response: { data: { json: { download_url: archivo } } } });
     // El PDF se generó, pero el archivo no se puede bajar.
