@@ -263,7 +263,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-200
-  test("el detalle muestra la fecha y hora de descarga", async ({ page, back }) => {
+  test("el detalle muestra la fecha y hora de descarga", { tag: "@bug-1834" }, async ({ page, back }) => {
     await abrirVisita(page, back, (visita) => {
       // "Lugar de entrega / recepción" solo se muestra si la operación no es entrega.
       visita.tipo_de_operacion = "recoleccion";

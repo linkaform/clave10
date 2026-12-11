@@ -168,7 +168,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
   });
 
   // TF-201
-  test("la paginación de la tabla muestra el rango real de la página", async ({ page, back }) => {
+  test("la paginación de la tabla muestra el rango real de la página", { tag: "@bug-1835" }, async ({ page, back }) => {
     // 60 visitas en páginas de 25; la respuesta depende del skip que manda la tabla.
     const visita = (n: number) => ({
       _id: `0000000000000000000003${String(n).padStart(2, "0")}`,
