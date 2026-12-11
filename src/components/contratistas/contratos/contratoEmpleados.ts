@@ -11,10 +11,17 @@ export const NO_LIGABLE: Contrato["estatus"][] = ["Pausado", "Cancelado", "Venci
 export const perfilesEnContrato = (c: Contrato, empleadoId: Id): Ref[] =>
   c.empleados.filter((x) => x.empleado.id === empleadoId).map((x) => x.perfil);
 
-/** Sus perfiles que el contrato pide: con ellos se liga. Vacío = no se puede ligar desde aquí. */
+/**
+ * Sus perfiles que el contrato pide: con ellos se liga. Si no tiene ninguno y el
+ * contrato pide uno solo, se liga con ése (en un contrato que llegó del cliente el
+ * perfil es del catálogo del cliente: el empleado nunca lo tiene). Vacío = hay que
+ * elegir el perfil desde su detalle.
+ */
 export const perfilesParaLigar = (c: Contrato, e: EmpleadoContratista): Id[] => {
-  const pide = new Set(c.perfiles.map((p) => p.perfil.id));
-  return e.perfiles.filter((p) => pide.has(p.id)).map((p) => p.id);
+  const pide = [...new Set(c.perfiles.map((p) => p.perfil.id))];
+  const suyos = e.perfiles.filter((p) => pide.includes(p.id)).map((p) => p.id);
+  if (suyos.length) return suyos;
+  return pide.length === 1 ? pide : [];
 };
 
 /** Activo, sin veto y disponible para contratos: lo único que el back deja ligar. */
@@ -35,8 +42,8 @@ export const filasLigar = (c: Contrato, empleados: EmpleadoContratista[]): Emple
   });
 
 /**
- * Antes de ligar: quién no tiene ningún perfil que pida el contrato. El diseño no lo
- * resuelve; se avisa en lugar de inventarle un perfil.
+ * Antes de ligar: a quién no se le puede deducir el perfil (no tiene ninguno de los
+ * que pide el contrato y el contrato pide varios). Se avisa en lugar de inventárselo.
  */
 export const sinPerfilDelContrato = (c: Contrato, empleados: EmpleadoContratista[]) =>
   empleados.filter((e) => !perfilesParaLigar(c, e).length);
