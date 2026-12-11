@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useGetMenus } from "@/hooks/useGetMenus";
 import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 import { navigableMenuConfig } from "@/types/menu-types";
+import { conMenuContratistas } from "@/lib/contratistas/menu";
 
 export default function Menus() {
   const queryClient = useQueryClient();
@@ -25,7 +26,7 @@ export default function Menus() {
 
   return (
     <Header
-      menuConfig={navigableMenuConfig(menuConfig ?? { modules: [] })}
+      menuConfig={navigableMenuConfig(conMenuContratistas(menuConfig ?? { modules: [] }))}
       user={{
         name: userNameSoter || newUserUsername || "Usuario",
         email: userEmailSoter || undefined,
