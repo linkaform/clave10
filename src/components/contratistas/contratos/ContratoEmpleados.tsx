@@ -48,7 +48,7 @@ function Lista({ c }: { c: Contrato }) {
     if (sinPerfil.length) {
       const pide = c.perfiles.map((p) => p.perfil.nombre).join(", ");
       const quien = sinPerfil.length === 1 ? `${sinPerfil[0].nombre} no tiene` : `${sinPerfil.map((e) => e.nombre).join(", ")} no tienen`;
-      throw new Error(`${quien} ninguno de los perfiles que pide el contrato (${pide}). Asígnaselo en su detalle o quítalo de la selección.`);
+      throw new Error(`${quien} ninguno de los perfiles que pide el contrato (${pide}). Lígalo desde su detalle para elegir el perfil, o quítalo de la selección.`);
     }
     for (const e of elegidos) await ligarContratoEmpleado(e.id, c.id, perfilesParaLigar(c, e));
     await refrescar();
