@@ -243,7 +243,7 @@ test.describe("articulos · concesionados", () => {
     await modal.getByRole("button", { name: "Crear Consesión" }).click();
 
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
-    // Hoy al abrir la edición fetchEquipos borra nombre_equipo y el equipo se guarda sin nombre.
+    // Al abrir la edición cambia la categoría seleccionada y fetchEquipos limpia nombre_equipo: no debe perderse.
     expect(back.llamadas(CREAR)[0].data_article.equipos[0]).toMatchObject({ nombre_equipo: "Radio QA", cantidad_equipo_concesion: 3 });
   });
 
