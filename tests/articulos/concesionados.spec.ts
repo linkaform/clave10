@@ -229,4 +229,21 @@ test.describe("articulos · concesionados", () => {
     // Hoy Unidades no tiene mínimo: el equipo entra a la lista con -2 unidades.
     expect(await modal.getByText("Radio QA", { exact: true }).count()).toBe(0);
   });
+
+  // TF-204
+  test("editar un equipo antes de crear la concesión conserva su nombre", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    await modal.getByTitle("Editar").first().click();
+    const equipo = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Guardar cambios" }) });
+    await equipo.getByPlaceholder("0").fill("3");
+    await equipo.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(equipo).toBeHidden();
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy al abrir la edición fetchEquipos borra nombre_equipo y el equipo se guarda sin nombre.
+    expect(back.llamadas(CREAR)[0].data_article.equipos[0]).toMatchObject({ nombre_equipo: "Radio QA", cantidad_equipo_concesion: 3 });
+  });
 });
