@@ -5,7 +5,7 @@
 // derecha, el panel de mapeo de ME-13. Ficha: lkf-claude, contratistas_me11_contrato_pestanas.md.
 // Diseño: plataforma.dc.html, ctoRqTab (~2994), tab === "ctoReq" (~5613) y rqRvOpen (~3839).
 // Datos: motor de requerimientos (list_cumplimiento, ME-15), documentos (F0-13) y mapeo (ME-13).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, Eye, FileSearch, FileText, MessageSquare, RotateCw, Trash2, Upload, Wrench } from "lucide-react";
@@ -25,11 +25,12 @@ import { cn } from "@/lib/utils";
 import {
   commentDocumento, deleteDocumento, getMapeoContrato, listCumplimiento, listDocumentos, listRequerimientos, uploadDocumento,
 } from "@/services/contratistas";
-import type { Contrato, Documento } from "@/types/contratistas";
+import type { Contrato, Documento, Id } from "@/types/contratistas";
 import type { ResultadoUploader } from "@/types/contratistas/uploader";
 import {
-  CATEGORIAS, ESTATUS, MAPEADO, SECCIONES, SIN_MAPEAR, TIPOS, TONO_ESTATUS, armarFilas, documentoDeFila, mapeoDe, porAtender, puedeEliminar,
-  puedeRevisarFila, puedeSubir, puedeVer, tituloFila, type FilaRequerimiento, type Permiso, type Seccion,
+  CATEGORIAS, CONSULTA_SUBIDA_MS, ESTATUS, MAPEADO, PLAZO_SUBIDA_MS, POR_ATENDER, SECCIONES, SIN_MAPEAR, TIPOS, TONO_ESTATUS, armarFilas, conSubidas,
+  documentoDeFila, mapeoDe, porAtender, puedeEliminar, puedeRevisarFila, puedeSubir, puedeVer, subidaPendiente, tituloFila,
+  type FilaRequerimiento, type Permiso, type Seccion, type Subida,
 } from "./contratoRequerimientos";
 import { PanelMapeo } from "./PanelMapeo";
 import { useEmpleadosContrato, useLadoContrato, useRefrescarContrato } from "./useContrato";
@@ -45,10 +46,15 @@ const titulo = (p: Permiso, si: string) => (p.ok ? si : p.motivo);
 function Requerimientos({ c }: { c: Contrato }) {
   const { somosContratista } = useLadoContrato();
   const refrescar = useRefrescarContrato(c);
+  // Subidas que el motor todavía no refleja (contrato espejo): se re-consulta mientras haya.
+  const [subidas, setSubidas] = useState<Record<Id, Subida>>({});
+  const [ahora, setAhora] = useState(() => Date.now());
+  const esperando = Object.keys(subidas).length > 0;
 
   const cumQ = useQuery({
     queryKey: ["contratistas", "cumplimiento", { contrato_id: c.id }],
     queryFn: () => listCumplimiento({ contrato_id: c.id }),
+    refetchInterval: esperando ? CONSULTA_SUBIDA_MS : false,
   });
   const docsQ = useQuery({
     queryKey: ["contratistas", "documentos", c.contratista.id, "todos"],
@@ -59,7 +65,7 @@ function Requerimientos({ c }: { c: Contrato }) {
   const mapeoQ = useQuery({ queryKey: ["contratistas", "mapeo", c.id], queryFn: () => getMapeoContrato(c.id) });
   const empleadosQ = useEmpleadosContrato(c);
 
-  const filas = useMemo(
+  const filasMotor = useMemo(
     () =>
       armarFilas({
         c,
@@ -71,6 +77,25 @@ function Requerimientos({ c }: { c: Contrato }) {
       }),
     [c, cumQ.data, docsQ.data, reqsQ.data, mapeoQ.data, empleadosQ.data],
   );
+  const filas = useMemo(() => conSubidas(filasMotor, subidas, ahora), [filasMotor, subidas, ahora]);
+
+  useEffect(() => {
+    if (!esperando) return;
+    const t = setInterval(() => setAhora(Date.now()), CONSULTA_SUBIDA_MS);
+    return () => clearInterval(t);
+  }, [esperando]);
+  // Suelta las subidas que el motor ya alcanzó o que vencieron el plazo.
+  useEffect(() => {
+    const ids = Object.keys(subidas);
+    if (!ids.length) return;
+    const vivas = ids.filter((id) => subidaPendiente(filasMotor.find((f) => f.id === id), subidas[id], ahora));
+    if (vivas.length === ids.length) return;
+    const enMotor = (id: Id) => filasMotor.find((f) => f.id === id);
+    if (ids.some((id) => !vivas.includes(id) && ahora >= subidas[id].hasta && POR_ATENDER.includes(enMotor(id)?.estatus ?? "Aceptado"))) {
+      avisar("El cliente todavía no registra el documento; recarga en un momento", "info");
+    }
+    setSubidas(Object.fromEntries(vivas.map((id) => [id, subidas[id]])));
+  }, [filasMotor, subidas, ahora]);
 
   const [seccion, setSeccion] = useState<Seccion>("Empresa");
   const [q, setQ] = useState("");
@@ -195,7 +220,9 @@ function Requerimientos({ c }: { c: Contrato }) {
   };
   const guardarSubida = async (res: ResultadoUploader) => {
     if (!subir) return;
-    const doc = await uploadDocumento(documentoDeFila(c, subir, res));
+    const fila = subir;
+    const doc = await uploadDocumento(documentoDeFila(c, fila, res));
+    setSubidas((s) => ({ ...s, [fila.id]: { doc, hasta: Date.now() + PLAZO_SUBIDA_MS } }));
     for (const texto of res.comentarios) await commentDocumento(doc.id, texto);
     await refrescar();
   };

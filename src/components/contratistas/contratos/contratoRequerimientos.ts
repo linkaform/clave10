@@ -73,6 +73,8 @@ export interface FilaRequerimiento {
   documento: Documento | null;
   /** Fila homologada del mapeo (ME-13) para este requerimiento. */
   mapeo: FilaMapeo | null;
+  /** Recién subido: se pinta Por revisar mientras el motor (del cliente) registra la fila. */
+  optimista?: boolean;
 }
 
 export function armarFilas({
@@ -125,6 +127,35 @@ export const ordenar = (filas: FilaRequerimiento[]) =>
     .sort(([a, i], [b, j]) => ORDEN[a.estatus] - ORDEN[b.estatus] || i - j)
     .map(([f]) => f);
 
+/* ---------- Subidas recién hechas (contrato espejo) ---------- */
+
+/**
+ * En el contrato espejo la fila la recalcula y la manda el cliente (~25 s): mientras
+ * tanto el motor sigue diciendo Por subir. Se guarda lo subido por id de fila y se pinta
+ * Por revisar hasta que el motor lo alcance o pase el plazo.
+ */
+export interface Subida {
+  doc: Documento;
+  hasta: number;
+}
+export const PLAZO_SUBIDA_MS = 90_000;
+export const CONSULTA_SUBIDA_MS = 5_000;
+
+/** La subida sigue esperando: el motor aún tiene la fila por atender y no venció el plazo. */
+export const subidaPendiente = (f: FilaRequerimiento | undefined, s: Subida, ahora: number) =>
+  !!f && POR_ATENDER.includes(f.estatus) && ahora < s.hasta;
+
+export function conSubidas(filas: FilaRequerimiento[], subidas: Record<Id, Subida>, ahora: number): FilaRequerimiento[] {
+  let cambio = false;
+  const out = filas.map((f) => {
+    const s = subidas[f.id];
+    if (!s || !subidaPendiente(f, s, ahora)) return f;
+    cambio = true;
+    return { ...f, estatus: "Por revisar" as const, documento: s.doc, optimista: true };
+  });
+  return cambio ? ordenar(out) : filas;
+}
+
 export const porAtender = (filas: FilaRequerimiento[], seccion: Seccion) =>
   filas.filter((f) => f.seccion === seccion && POR_ATENDER.includes(f.estatus)).length;
 
@@ -158,6 +189,7 @@ export const puedeRevisarFila = (f: FilaRequerimiento): Permiso => {
  */
 export const puedeEliminar = (f: FilaRequerimiento, somosContratista: boolean): Permiso => {
   if (f.estatus !== "Por revisar" || !f.documento) return no("Solo se eliminan documentos Por revisar");
+  if (f.optimista) return no("El cliente todavía está registrando el documento");
   if (!somosContratista) return no("Solo el contratista elimina sus documentos");
   if (f.documento.versiones.length > 1) return no("Tiene versiones anteriores: por ahora solo se puede subir una nueva versión");
   return si;
