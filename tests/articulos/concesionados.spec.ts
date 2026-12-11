@@ -246,4 +246,21 @@ test.describe("articulos · concesionados", () => {
     // Hoy al abrir la edición fetchEquipos borra nombre_equipo y el equipo se guarda sin nombre.
     expect(back.llamadas(CREAR)[0].data_article.equipos[0]).toMatchObject({ nombre_equipo: "Radio QA", cantidad_equipo_concesion: 3 });
   });
+
+  // TF-205
+  test("si falla la descarga del pdf no dice que se descargó", async ({ page, back }) => {
+    const archivo = "https://f001.backblazeb2.com/file/qa/concesion-qa.pdf";
+    back.simular("pase_de_acceso_use_api.py:get_pdf_incidencias", { success: true, response: { data: { json: { download_url: archivo } } } });
+    // El PDF se generó, pero el archivo no se puede bajar.
+    await page.route(archivo, (route) => route.fulfill({ status: 404, body: "" }));
+    await abrirConcesionados(page, back);
+    await page.locator("button:has(svg.lucide-sheet)").first().click({ timeout: 45_000 });
+
+    await page.getByRole("row").filter({ hasText: "CON-QA-1" }).getByTitle("Descargar PDF").click();
+
+    await expect.poll(() => back.llamadas("pase_de_acceso_use_api.py:get_pdf_incidencias").length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy descargarPdfPase se traga el error de la descarga y el hook avisa "PDF descargado.".
+    expect(await page.getByText("PDF descargado.").count()).toBe(0);
+  });
 });
