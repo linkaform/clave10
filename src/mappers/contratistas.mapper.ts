@@ -73,7 +73,8 @@ export const ESTADO_CUMPLIMIENTO: Record<EstadoCumplimiento, { label: string; to
 
 /** Estados que cuentan como cumplidos y los que no entran al %. */
 export const CUMPLE: EstadoCumplimiento[] = ["Cumplido", "En ceros"];
-export const NO_APLICABLE: EstadoCumplimiento[] = ["No aplica", "Por transcurrir", "En plazo"];
+// "En plazo" (sin documento, aún no vence) sí cuenta: ya se pide y no está entregado.
+export const NO_APLICABLE: EstadoCumplimiento[] = ["No aplica", "Por transcurrir"];
 
 /** % de cumplimiento de un conjunto de estados (misma regla que el back). */
 export const porcentajeCumplimiento = (estados: EstadoCumplimiento[]): number => {
