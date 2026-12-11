@@ -1,5 +1,5 @@
 import { test, expect, abrir } from "../support/fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
 
 /**
@@ -54,6 +54,19 @@ async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=ar
 const selector = (page: Page, texto: string) =>
   page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
 
+/** En Nueva Concesión, agrega Radio QA (Comunicación QA) con `unidades`; regresa el modal del equipo. */
+async function agregarEquipo(page: Page, modal: Locator, unidades: string) {
+  await modal.getByRole("button", { name: /Agregar equipo/ }).click();
+  const equipo = page.getByRole("dialog", { name: "Nuevo Equipo" });
+  await selector(page, "Selecciona una categoría").click();
+  await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
+  await equipo.locator("div[class*='-control']").nth(1).click();
+  await page.getByRole("option", { name: "Radio QA", exact: true }).click();
+  await equipo.getByPlaceholder("0").fill(unidades);
+  await equipo.getByRole("button", { name: "Agregar equipo", exact: true }).click();
+  return equipo;
+}
+
 /** Abre Nueva Concesión con solicitante "Otro", un equipo (2 Radio QA) y la firma. */
 async function llenarAlta(page: Page, back: Back) {
   await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
@@ -61,14 +74,7 @@ async function llenarAlta(page: Page, back: Back) {
   await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
   await modal.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
 
-  await modal.getByRole("button", { name: /Agregar equipo/ }).click();
-  const equipo = page.getByRole("dialog", { name: "Nuevo Equipo" });
-  await selector(page, "Selecciona una categoría").click();
-  await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
-  await equipo.locator("div[class*='-control']").nth(1).click();
-  await page.getByRole("option", { name: "Radio QA", exact: true }).click();
-  await equipo.getByPlaceholder("0").fill("2");
-  await equipo.getByRole("button", { name: "Agregar equipo", exact: true }).click();
+  const equipo = await agregarEquipo(page, modal, "2");
   await expect(equipo).toBeHidden();
 
   // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
@@ -208,5 +214,19 @@ test.describe("articulos · concesionados", () => {
 
     // Hoy la página no lee el error del hook: tras los reintentos solo dice que no hay registros.
     await expect(page.getByText(/Error QA al consultar concesiones/).first()).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-203
+  test("agregar un equipo con unidades negativas no lo agrega", async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
+    const modal = page.getByRole("dialog", { name: "Nueva Concesión" });
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+
+    await agregarEquipo(page, modal, "-2");
+
+    // El equipo se agrega (o no) un render después del clic.
+    await page.waitForTimeout(1_000);
+    // Hoy Unidades no tiene mínimo: el equipo entra a la lista con -2 unidades.
+    expect(await modal.getByText("Radio QA", { exact: true }).count()).toBe(0);
   });
 });
