@@ -191,4 +191,22 @@ test.describe("articulos · concesionados", () => {
     });
     expect(Number(cuerpo.equipos[0].cantidad_devuelta)).toBe(2);
   });
+
+  // TF-202
+  test("si la lista de concesiones no carga avisa el error", async ({ page, back }) => {
+    // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.script_name !== "articulos_consecionados.py" || body.option !== "get_articles") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Error QA al consultar concesiones"] } } }),
+      });
+    });
+    await abrirConcesionados(page, back);
+
+    // Hoy la página no lee el error del hook: tras los reintentos solo dice que no hay registros.
+    await expect(page.getByText(/Error QA al consultar concesiones/).first()).toBeVisible({ timeout: 45_000 });
+  });
 });
