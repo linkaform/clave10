@@ -112,7 +112,7 @@ export interface SelloFieldIds {
   evidencias: Record<string, string>;
 }
 
-export type NormaInspeccion = "basc" | "ctpat";
+export type NormaInspeccion = "basc" | "ctpat" | "oea";
 
 // Normaliza quitando acentos/mayúsculas para comparar "Sí"/"si"/"SI" como iguales.
 const MAPA_ACENTOS: Record<string, string> = {

@@ -3740,10 +3740,13 @@ export default function DetalleTransportistaPage() {
                   Se oculta mientras carga para no mostrar "CTPAT" de más
                   (default transitorio del hook mientras resuelve). */}
               {inspeccionPuntos && (() => {
-                // Norma de las formas que de verdad aplican: si solo una parte es
-                // BASC (ej. el sello sigue en la default) se dice "CTPAT + BASC".
+                // Norma de las formas que de verdad aplican: si se mezclan (ej. el
+                // sello sigue en la default) se nombran todas, "CTPAT + BASC".
                 const { normaResumen, normaPorTipo, avisos } = inspeccionPuntos;
                 const nombreNorma = (n: string) => n.toUpperCase();
+                const normasMezcladas = normaPorTipo
+                  ? Array.from(new Set(Object.values(normaPorTipo))).map(nombreNorma).join(" + ")
+                  : "CTPAT + BASC";
                 const detalle = normaPorTipo
                   ? `Tractor: ${nombreNorma(normaPorTipo.tractor)} · Contenedor caja seca: ${nombreNorma(normaPorTipo.caja_seca)} · Contenedor refrigerado: ${nombreNorma(normaPorTipo.refrigerado)} · Sello: ${nombreNorma(normaPorTipo.sello)}`
                   : "Norma de inspección de la ubicación de esta visita";
@@ -3754,10 +3757,11 @@ export default function DetalleTransportistaPage() {
                         "inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full",
                         normaResumen === "basc" && "bg-indigo-100 text-indigo-700",
                         normaResumen === "mixta" && "bg-amber-100 text-amber-700",
+                        normaResumen === "oea" && "bg-teal-100 text-teal-700",
                         normaResumen === "ctpat" && "bg-slate-100 text-slate-500",
                       )}
                       title={detalle}>
-                      {normaResumen === "mixta" ? "CTPAT + BASC" : nombreNorma(normaResumen)}
+                      {normaResumen === "mixta" ? normasMezcladas : nombreNorma(normaResumen)}
                     </span>
                     {avisos.length > 0 && (
                       <span title={avisos.join("\n")} className="inline-flex">
