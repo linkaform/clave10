@@ -110,6 +110,8 @@ export interface TareaCan {
   discard: boolean;
   reassign: boolean;
   edit: boolean;
+  /** Falso para quien solo ve la tarea (supervisor con permiso de solo lectura): sin cuadro de comentarios. */
+  comment: boolean;
 }
 
 export interface TareaDetail extends TareaRow {
@@ -156,7 +158,7 @@ export interface TareaOptions {
   wait_reasons: TareaOption[];
   discard_reasons: TareaOption[];
   /** Empleados con la key de Tareas: los únicos que pueden ser responsables. */
-  users: { user_id: number; name: string; email: string }[];
+  users: { user_id: number; name: string }[];
   /** Ubicaciones del usuario (Configuración de áreas y empleados). */
   locations: string[];
   /** Áreas que ofrece Tareas por ubicación: las marcadas con "Utilizar Area en: Tareas" o, si la ubicación no tiene marcadas, todas. */

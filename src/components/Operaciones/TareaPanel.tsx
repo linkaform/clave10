@@ -121,7 +121,7 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
   const tarea = detail.data ?? null;
   const base = tarea ?? row;
   const userComments = (tarea?.comments ?? []).filter((c) => !c.system);
-  const canComment =
+  const hasCommentContent =
     !!comment.trim() || commentPhotos.some((f) => f.file_url) || commentFiles.some((f) => f.file_url);
 
   // Los botones salen de lo que permite `can` (lo calcula el backend). Iniciar y Reanudar no piden
@@ -146,7 +146,7 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
   };
 
   const onAddComment = () => {
-    if (!tarea || !canComment) return;
+    if (!tarea || !hasCommentContent) return;
     addComment.mutate(
       {
         id: tarea.id,
@@ -368,32 +368,38 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
                 )}
 
                 <DetailSection title={`Comentarios${tarea ? ` (${userComments.length})` : ""}`}>
-                  <div className="space-y-2 mb-3">
-                    <Textarea
-                      value={comment}
-                      onChange={(e) => setComment(e.target.value)}
-                      placeholder="Escribe un comentario..."
-                      rows={3}
-                    />
-                    <EvidenciaCaptura
-                      id="tarea-comentario"
-                      evidencia={commentPhotos}
-                      setEvidencia={setCommentPhotos}
-                      documento={commentFiles}
-                      setDocumento={setCommentFiles}
-                    />
-                    <div className="flex justify-end">
-                      <Button
-                        size="sm"
-                        className="bg-blue-500 hover:bg-blue-600 text-white"
-                        disabled={!tarea || !canComment || addComment.isPending}
-                        onClick={onAddComment}
-                      >
-                        {addComment.isPending && <Loader2 size={14} className="mr-1 animate-spin" />}
-                        Agregar comentario
-                      </Button>
+                  {tarea && !tarea.can.comment ? (
+                    <p className="mb-3 text-xs text-slate-500">
+                      Solo lectura: tu permiso en la ubicación de esta tarea no permite comentarla ni cambiarla.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 mb-3">
+                      <Textarea
+                        value={comment}
+                        onChange={(e) => setComment(e.target.value)}
+                        placeholder="Escribe un comentario..."
+                        rows={3}
+                      />
+                      <EvidenciaCaptura
+                        id="tarea-comentario"
+                        evidencia={commentPhotos}
+                        setEvidencia={setCommentPhotos}
+                        documento={commentFiles}
+                        setDocumento={setCommentFiles}
+                      />
+                      <div className="flex justify-end">
+                        <Button
+                          size="sm"
+                          className="bg-blue-500 hover:bg-blue-600 text-white"
+                          disabled={!tarea || !hasCommentContent || addComment.isPending}
+                          onClick={onAddComment}
+                        >
+                          {addComment.isPending && <Loader2 size={14} className="mr-1 animate-spin" />}
+                          Agregar comentario
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {!tarea ? (
                     <p className="text-sm text-slate-500">Cargando...</p>
                   ) : userComments.length === 0 ? (
