@@ -17,14 +17,16 @@ import { useFacetSection } from "@/hooks/common/useFacetSection";
 import { FloatingFiltersDrawer } from "@/components/Bitacoras/PhotoGrid/FloatingFiltersDrawer";
 import { FiltersPanel } from "@/components/Bitacoras/PhotoGrid/PhotoGridFiltersPanel";
 import { TareaFiltersState } from "@/lib/tareas-sdk";
+import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 
-const NO_LOCATIONS: string[] = [];
-
-// Operaciones > Tareas (spec operaciones-001). Solo se ven las tareas que el
-// usuario creó o de las que es responsable: el filtro lo aplica el backend.
+// Operaciones > Tareas (specs operaciones-001 y 002). Se ven las tareas que el
+// usuario creó, de las que es responsable y, si supervisa, las de sus
+// ubicaciones: el filtro lo aplica el backend. La lista y los conteos del
+// buscador respetan las ubicaciones elegidas en el header.
 export default function TareasPage() {
-  // Precarga las opciones (responsables, transiciones) que usan el modal y el panel.
+  // Precarga las opciones (responsables, ubicaciones, especialidades) que usan el modal y el panel.
   useTareaOptions();
+  const { selectedLocations } = useSelectedLocationsStore();
   const {
     externalFilters,
     onExternalFiltersChange,
@@ -38,7 +40,7 @@ export default function TareasPage() {
     scriptName: "tareas_sdk.py",
     panel: { externalFilters, onExternalFiltersChange, activeFiltersCount },
     status: "",
-    locations: NO_LOCATIONS,
+    locations: selectedLocations,
   });
   const filtersConfig = React.useMemo(() => panelConfigFromFields(sec.fields), [sec.fields]);
   const queryFilters: TareaFiltersState = React.useMemo(
@@ -47,8 +49,9 @@ export default function TareasPage() {
       dateFrom: sec.dateFrom,
       dateTo: sec.dateTo,
       filterDate: sec.filterDate,
+      locations: selectedLocations,
     }),
-    [sec.facets, sec.dateFrom, sec.dateTo, sec.filterDate],
+    [sec.facets, sec.dateFrom, sec.dateTo, sec.filterDate, selectedLocations],
   );
   // Paginación en el servidor, de 20 en 20.
   const [pagination, setPagination] = React.useState({
@@ -102,7 +105,7 @@ export default function TareasPage() {
               facets={sec.facets}
               onChange={sec.setFacets}
               fetchCounts={sec.fetchCounts}
-              placeholder="Buscar por folio, título, responsable, creador, estatus..."
+              placeholder="Buscar por folio, título, responsable, tipo, ubicación, especialidad..."
             />
           }
         >

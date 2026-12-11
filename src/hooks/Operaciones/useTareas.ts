@@ -1,17 +1,25 @@
 import {
+  TareaCreateResult,
   TareaDetail,
+  TareaDiscardReason,
   TareaEvidence,
   TareaFiltersState,
   TareaFormValues,
   TareaOptions,
   TareaRow,
-  TareaStatus,
+  TareaWaitReason,
+  TareaWriteResult,
   addTareaCommentSdk,
-  changeTareaStatusSdk,
+  completeTareaSdk,
   createTareaSdk,
+  discardTareaSdk,
   getTareaOptionsSdk,
   getTareaSdk,
   listTareasSdk,
+  pauseTareaSdk,
+  reassignTareaSdk,
+  resumeTareaSdk,
+  startTareaSdk,
   updateTareaSdk,
 } from "@/lib/tareas-sdk";
 import { unwrap } from "@/hooks/Users/useUsers";
@@ -33,9 +41,18 @@ const EMPTY_OPTIONS: TareaOptions = {
   priorities: [],
   statuses: [],
   transitions: {},
+  types: [],
+  wait_reasons: [],
+  discard_reasons: [],
   users: [],
+  locations: [],
+  areas: {},
+  specialties: [],
+  is_supervisor: false,
 };
 
+// Las ubicaciones del header (filters.locations) forman parte de la llave: al
+// cambiarlas la lista se vuelve a pedir.
 export const useTareas = (
   filters: TareaFiltersState,
   page: number,
@@ -56,7 +73,8 @@ export const useTareas = (
   };
 };
 
-// Prioridades, estatus, transiciones y responsables posibles: cambian poco.
+// Tipos, motivos, ubicaciones, áreas, especialidades y responsables posibles:
+// cambian poco.
 export const useTareaOptions = () =>
   useQuery<TareaOptions>({
     queryKey: ["tareaOptions"],
@@ -76,10 +94,10 @@ export const useTarea = (id: string | null) =>
       }).tarea,
   });
 
-// Tras escribir se refresca la lista y el detalle abierto. Las ediciones lo
-// hacen también si fallan (onSettled): un 409/403 casi siempre significa que
-// alguien más cambió la tarea, y sin refrescar el panel seguiría mostrando el
-// estatus viejo con botones que ya no aplican.
+// Tras escribir se refresca la lista y el detalle abierto. Las escrituras lo
+// hacen también si fallan (onSettled): un 409 casi siempre significa que alguien
+// más cambió la tarea, y sin refrescar el panel seguiría con el `updated_at` y
+// los botones viejos.
 const useInvalidateTareas = () => {
   const qc = useQueryClient();
   return () => {
@@ -92,51 +110,109 @@ export const useCreateTarea = () => {
   const invalidate = useInvalidateTareas();
   return useMutation({
     mutationFn: async (values: TareaFormValues) =>
-      unwrap<{ id: string; folio: string }>(await createTareaSdk(values), {
+      unwrap<TareaCreateResult>(await createTareaSdk(values), {
         id: "",
         folio: "",
+        updated_at: "",
       }),
     onSuccess: invalidate,
   });
 };
 
-export const useUpdateTarea = () => {
+/** Toda escritura sobre una tarea existente lleva la tarea y la versión (`updated_at`) que se leyó. */
+export interface TareaWrite {
+  id: string;
+  updatedAt: string;
+}
+
+const EMPTY_WRITE: TareaWriteResult = {
+  id: "",
+  status: "asignada",
+  updated_at: "",
+};
+
+const useTareaWrite = <V extends TareaWrite>(
+  call: (vars: V) => Promise<unknown>,
+) => {
   const invalidate = useInvalidateTareas();
   return useMutation({
-    mutationFn: async ({
-      id,
-      values,
-    }: {
-      id: string;
-      values: Partial<TareaFormValues>;
-    }) => unwrap(await updateTareaSdk(id, values), {}),
+    mutationFn: async (vars: V) =>
+      unwrap<TareaWriteResult>(await call(vars), EMPTY_WRITE),
     onSettled: invalidate,
   });
 };
 
-export const useChangeTareaStatus = () => {
-  const invalidate = useInvalidateTareas();
-  return useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: TareaStatus }) =>
-      unwrap(await changeTareaStatusSdk(id, status), {}),
-    onSettled: invalidate,
-  });
-};
+export const useUpdateTarea = () =>
+  useTareaWrite(
+    (v: TareaWrite & { values: Partial<TareaFormValues> }) =>
+      updateTareaSdk(v.id, v.updatedAt, v.values),
+  );
 
-export const useAddTareaComment = () => {
-  const invalidate = useInvalidateTareas();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      text,
-      photos = [],
-      files = [],
-    }: {
-      id: string;
-      text: string;
-      photos?: TareaEvidence[];
-      files?: TareaEvidence[];
-    }) => unwrap(await addTareaCommentSdk(id, text, photos, files), {}),
-    onSettled: invalidate,
-  });
-};
+export const useAddTareaComment = () =>
+  useTareaWrite(
+    (
+      v: TareaWrite & {
+        text: string;
+        photos?: TareaEvidence[];
+        files?: TareaEvidence[];
+      },
+    ) => addTareaCommentSdk(v.id, v.updatedAt, v.text, v.photos, v.files),
+  );
+
+// Una mutación por acción del ciclo de vida: cada una lleva sus datos y sus
+// permisos. El comentario siempre es opcional.
+
+export const useStartTarea = () =>
+  useTareaWrite((v: TareaWrite & { comment?: string }) =>
+    startTareaSdk(v.id, v.updatedAt, v.comment),
+  );
+
+export const usePauseTarea = () =>
+  useTareaWrite(
+    (
+      v: TareaWrite & {
+        waitReason: TareaWaitReason;
+        /** AAAA-MM-DD, hoy o después. */
+        nextReview: string;
+        comment?: string;
+      },
+    ) =>
+      pauseTareaSdk(v.id, v.updatedAt, {
+        wait_reason: v.waitReason,
+        next_review: v.nextReview,
+        comment: v.comment,
+      }),
+  );
+
+export const useResumeTarea = () =>
+  useTareaWrite((v: TareaWrite & { comment?: string }) =>
+    resumeTareaSdk(v.id, v.updatedAt, v.comment),
+  );
+
+export const useCompleteTarea = () =>
+  useTareaWrite(
+    (v: TareaWrite & { comment?: string; closingPhotos?: TareaEvidence[] }) =>
+      completeTareaSdk(v.id, v.updatedAt, {
+        comment: v.comment,
+        closing_photos: v.closingPhotos,
+      }),
+  );
+
+export const useDiscardTarea = () =>
+  useTareaWrite(
+    (
+      v: TareaWrite & {
+        discardReason: TareaDiscardReason;
+        justification: string;
+      },
+    ) =>
+      discardTareaSdk(v.id, v.updatedAt, {
+        discard_reason: v.discardReason,
+        justification: v.justification,
+      }),
+  );
+
+export const useReassignTarea = () =>
+  useTareaWrite((v: TareaWrite & { responsible: number; comment?: string }) =>
+    reassignTareaSdk(v.id, v.updatedAt, v.responsible, v.comment),
+  );

@@ -2,10 +2,29 @@ import { SearchFacet } from "@/components/common/FacetSearch";
 import { runScriptSdk } from "./script-logs-sdk";
 
 // Pantalla Operaciones > Tareas. Backend: lkf-sanic-apps, módulo Operaciones,
-// tareas_sdk.py (form Tareas). Spec: specs/operaciones/001-base-comun-y-tareas.md.
+// tareas_sdk.py (form Tareas). Specs: specs/operaciones/001-base-comun-y-tareas.md
+// y 002-modelo-y-ciclo-de-vida.md.
 
-export type TareaStatus = "pendiente" | "en_proceso" | "completada" | "cancelada";
+export type TareaStatus =
+  | "asignada"
+  | "en_progreso"
+  | "en_espera"
+  | "completada"
+  | "descartada";
+export type TareaType = "tarea" | "correctiva" | "preventiva";
 export type TareaPriority = "baja" | "media" | "alta" | "critica";
+export type TareaWaitReason =
+  | "capex"
+  | "compras"
+  | "refaccion"
+  | "paro_planta"
+  | "permiso_externo"
+  | "otro";
+export type TareaDiscardReason =
+  | "riesgo_eliminado"
+  | "duplicada"
+  | "cambio_alcance"
+  | "no_aplica";
 export type TareaOriginType =
   | "manual"
   | "ticket"
@@ -17,16 +36,46 @@ export interface TareaUserRef {
   name: string;
 }
 
+/** Evento que dejó un renglón del historial. */
+export type TareaEventName =
+  | "creada"
+  | "iniciada"
+  | "pausada"
+  | "reanudada"
+  | "completada"
+  | "descartada"
+  | "reasignada"
+  | "editada"
+  | "comentario";
+
+/** Datos que lleva cada evento en `detail` (iniciada y comentario no llevan). */
+export interface TareaEventDetails {
+  creada: { tipo: TareaType; responsable: TareaUserRef };
+  pausada: { motivo: TareaWaitReason; proxima_revision: string };
+  reanudada: { segundos_pausada: number };
+  completada: { fotos: number };
+  descartada: { motivo: TareaDiscardReason };
+  reasignada: { de: TareaUserRef; a: TareaUserRef; estatus: TareaStatus };
+  editada: { campos: string[] };
+}
+
 export interface TareaRow {
   id: string;
   folio: string;
   title: string;
+  type: TareaType;
   status: TareaStatus;
   priority: TareaPriority | "";
   responsible: TareaUserRef;
   created_by: TareaUserRef;
+  location: string | null;
+  area: string | null;
+  specialty: string | null;
+  /** "AAAA-MM-DD HH:MM:SS". */
   due_date: string | null;
   overdue: boolean;
+  /** Próxima revisión (AAAA-MM-DD) de una tarea En espera; null en los demás estatus. */
+  next_review: string | null;
   created_at: string | null;
 }
 
@@ -44,20 +93,53 @@ export interface TareaComment {
   author: string;
   user_id?: number | null;
   date: string;
-  /** true = comentario automático (cambio de estatus o de responsable). */
+  /** true = renglón del sistema (evento o cambio automático); false = comentario de usuario. */
   system: boolean;
+  /** Evento que dejó el renglón; null en los comentarios de la 001, que se muestran por su texto. */
+  event: TareaEventName | null;
+  /** Datos del evento (ver TareaEventDetails); null si no lleva. */
+  detail: Record<string, any> | null;
+}
+
+/** Qué puede hacer con la tarea quien la consulta; lo calcula el backend. */
+export interface TareaCan {
+  start: boolean;
+  pause: boolean;
+  resume: boolean;
+  complete: boolean;
+  discard: boolean;
+  reassign: boolean;
+  edit: boolean;
 }
 
 export interface TareaDetail extends TareaRow {
   description: string;
+  root_cause: string;
   closed_at: string | null;
+  /** Primera vez que pasó a En progreso. */
+  taken_at: string | null;
+  /** Desde cuándo está En espera; null si no lo está. */
+  paused_since: string | null;
+  /** Total de segundos que ha estado En espera. */
+  paused_seconds: number;
+  /** Motivo y próxima revisión de la última pausa (se conservan al reanudar). */
+  wait_reason: TareaWaitReason | null;
+  discard_reason: TareaDiscardReason | null;
+  discard_justification: string;
   /** Fotos de la tarea (campo images). */
   photos: TareaEvidence[];
+  closing_photos: TareaEvidence[];
   /** Video, audio y documentos de la tarea (campo files). */
   evidences: TareaEvidence[];
+  /** Todos los renglones del grupo Comentarios. */
   comments: TareaComment[];
+  /** Los del sistema: los eventos y los cambios automáticos de la 001. */
+  events: TareaComment[];
   origin_type: TareaOriginType;
   origin_id: string | null;
+  can: TareaCan;
+  /** Versión del registro: se devuelve tal cual en la siguiente escritura. */
+  updated_at: string;
 }
 
 export interface TareaOption {
@@ -68,30 +150,65 @@ export interface TareaOption {
 export interface TareaOptions {
   priorities: TareaOption[];
   statuses: TareaOption[];
-  /** Transiciones válidas de change_status (la misma tabla del backend). */
+  /** Tabla de transiciones del backend; para saber qué se puede hacer el panel usa `can`. */
   transitions: Record<string, string[]>;
-  /** Empleados con usuario: los únicos que pueden ser responsables. */
+  types: TareaOption[];
+  wait_reasons: TareaOption[];
+  discard_reasons: TareaOption[];
+  /** Empleados con la key de Tareas: los únicos que pueden ser responsables. */
   users: { user_id: number; name: string; email: string }[];
+  /** Ubicaciones del usuario (Configuración de áreas y empleados). */
+  locations: string[];
+  /** Áreas que ofrece Tareas por ubicación: las marcadas con "Utilizar Area en: Tareas" o, si la ubicación no tiene marcadas, todas. */
+  areas: Record<string, string[]>;
+  specialties: TareaOption[];
+  is_supervisor: boolean;
 }
 
-// Filtros del listado: facets del buscador/panel (useFacetSection) y la fecha
-// del panel, que el backend aplica sobre la Fecha compromiso.
+// Filtros del listado: facets del buscador/panel (useFacetSection), la fecha
+// del panel (que el backend aplica sobre la Fecha compromiso) y las ubicaciones
+// elegidas en el header.
 export interface TareaFiltersState {
   facets: SearchFacet[];
   dateFrom: string;
   dateTo: string;
   filterDate: string;
+  locations: string[];
 }
 
 export interface TareaFormValues {
   title: string;
   description: string;
   responsible: number;
+  /** "AAAA-MM-DD HH:MM" (acepta la T del input datetime-local). Solo fecha = el final de ese día; vacío = sin fecha. */
   due_date: string;
   /** Obligatoria: baja | media | alta | critica. */
   priority: string;
   photos: TareaEvidence[];
   evidences: TareaEvidence[];
+  type: TareaType;
+  /** "¿Qué la causó?", opcional. */
+  root_cause: string;
+  /** Obligatoria: una de las ubicaciones del usuario (get_tarea_options). */
+  location: string;
+  /** Opcional: un área de la ubicación. */
+  area: string;
+  /** Opcional: una especialidad del catálogo. */
+  specialty: string;
+}
+
+/** Respuesta del alta. */
+export interface TareaCreateResult {
+  id: string;
+  folio: string;
+  updated_at: string;
+}
+
+/** Respuesta de editar y de cada acción: el estatus en que quedó la tarea y su versión nueva. */
+export interface TareaWriteResult {
+  id: string;
+  status: TareaStatus;
+  updated_at: string;
 }
 
 const runScript = (payload: Record<string, any>) =>
@@ -110,6 +227,7 @@ export const listTareasSdk = (
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo,
     filterDate: filters.filterDate,
+    locations: filters.locations,
   });
 
 export const getTareaSdk = (id: string) =>
@@ -121,17 +239,77 @@ export const getTareaOptionsSdk = () =>
 export const createTareaSdk = (values: TareaFormValues) =>
   runScript({ option: "create_tarea", ...values });
 
-/** Solo viajan las llaves presentes: una llave ausente no se toca. */
-export const updateTareaSdk = (id: string, values: Partial<TareaFormValues>) =>
-  runScript({ option: "update_tarea", id, ...values });
+// Toda escritura sobre una tarea existente manda el `updated_at` que se leyó (el
+// de get_tarea o el que regresó la escritura anterior): si la tarea cambió
+// desde entonces, el backend la rechaza con 409 y no escribe. El orden es
+// siempre (id, updatedAt, datos).
 
-export const changeTareaStatusSdk = (id: string, status: TareaStatus) =>
-  runScript({ option: "change_status", id, status });
+/** Solo viajan las llaves presentes: una llave ausente no se toca. El responsable no se cambia aquí: es reassignTareaSdk. */
+export const updateTareaSdk = (
+  id: string,
+  updatedAt: string,
+  values: Partial<TareaFormValues>,
+) => runScript({ option: "update_tarea", id, updated_at: updatedAt, ...values });
 
 /** Texto y/o multimedia; el backend rechaza un comentario vacío del todo. */
 export const addTareaCommentSdk = (
   id: string,
+  updatedAt: string,
   text: string,
   photos: TareaEvidence[] = [],
   files: TareaEvidence[] = [],
-) => runScript({ option: "add_comment", id, text, photos, files });
+) =>
+  runScript({
+    option: "add_comment",
+    id,
+    updated_at: updatedAt,
+    text,
+    photos,
+    files,
+  });
+
+// Acciones del ciclo de vida. El comentario es opcional y queda como un
+// comentario de usuario aparte del evento.
+
+export const startTareaSdk = (id: string, updatedAt: string, comment = "") =>
+  runScript({ option: "start_tarea", id, updated_at: updatedAt, comment });
+
+/** Exige motivo y próxima revisión (AAAA-MM-DD, hoy o después). */
+export const pauseTareaSdk = (
+  id: string,
+  updatedAt: string,
+  data: { wait_reason: TareaWaitReason; next_review: string; comment?: string },
+) => runScript({ option: "pause_tarea", id, updated_at: updatedAt, ...data });
+
+export const resumeTareaSdk = (id: string, updatedAt: string, comment = "") =>
+  runScript({ option: "resume_tarea", id, updated_at: updatedAt, comment });
+
+/** Las fotos de cierre y el comentario son opcionales. */
+export const completeTareaSdk = (
+  id: string,
+  updatedAt: string,
+  data: { comment?: string; closing_photos?: TareaEvidence[] } = {},
+) =>
+  runScript({ option: "complete_tarea", id, updated_at: updatedAt, ...data });
+
+/** Solo el supervisor de la ubicación; exige motivo y justificación. */
+export const discardTareaSdk = (
+  id: string,
+  updatedAt: string,
+  data: { discard_reason: TareaDiscardReason; justification: string },
+) => runScript({ option: "discard_tarea", id, updated_at: updatedAt, ...data });
+
+/** El nuevo responsable debe tener la key de Tareas. Desde En progreso la tarea regresa a Asignada. */
+export const reassignTareaSdk = (
+  id: string,
+  updatedAt: string,
+  responsible: number,
+  comment = "",
+) =>
+  runScript({
+    option: "reassign_tarea",
+    id,
+    updated_at: updatedAt,
+    responsible,
+    comment,
+  });

@@ -4,12 +4,13 @@ import { useCallback, useMemo, useState } from "react";
 import { SearchFieldConfig } from "@/components/common/FacetSearch";
 import { FilterConfig } from "@/types/bitacoras";
 
-// Etiquetas fijas de estatus y prioridad (las mismas opciones del form Tareas).
+// Etiquetas fijas de estatus, prioridad y tipo (las mismas opciones del form Tareas).
 export const TAREA_STATUS_LABELS: Record<string, string> = {
-  pendiente: "Pendiente",
-  en_proceso: "En proceso",
+  asignada: "Asignada",
+  en_progreso: "En progreso",
+  en_espera: "En espera",
   completada: "Completada",
-  cancelada: "Cancelada",
+  descartada: "Descartada",
 };
 
 export const TAREA_PRIORITY_LABELS: Record<string, string> = {
@@ -17,6 +18,12 @@ export const TAREA_PRIORITY_LABELS: Record<string, string> = {
   media: "Media",
   alta: "Alta",
   critica: "Crítica",
+};
+
+export const TAREA_TYPE_LABELS: Record<string, string> = {
+  tarea: "Tarea",
+  correctiva: "Correctiva",
+  preventiva: "Preventiva",
 };
 
 // Estado del panel lateral de filtros (FloatingFiltersDrawer), mismo patrón que
@@ -59,9 +66,11 @@ export function useTareasFilters() {
   };
 }
 
-// Campos con muchas opciones: van en select desplegable con buscador y
-// selección múltiple (como en Scripts) en vez de lista de checkboxes.
-const MULTISELECT_KEYS = new Set(["responsible"]);
+// Campos con muchas opciones (los empleados, las áreas en uso, que en una cuenta con
+// muchas ubicaciones son decenas): van en select desplegable con buscador y selección
+// múltiple (como en Scripts) en vez de la lista de botones. Tipo, ubicación,
+// especialidad y los demás tienen pocas opciones y se quedan como botones.
+const MULTISELECT_KEYS = new Set(["responsible", "area"]);
 
 /** Campos enum del buscador como configuración del panel lateral (selección múltiple). */
 export const panelConfigFromFields = (fields: SearchFieldConfig[]): FilterConfig[] =>
