@@ -76,7 +76,7 @@ const EMPTY_PAGE: UsersPage = {
 
 // El runner regresa { response: { data } } si todo salió bien; si no, errorMsj
 // arma el mensaje (incluido el que rechaza el workflow del alta).
-const unwrap = <T>(res: any, fallback: T): T => {
+export const unwrap = <T>(res: any, fallback: T): T => {
   const err = errorMsj(res);
   if (err) throw new Error(err.text);
   // Un script que no soporta la opción pedida (por ejemplo, una versión vieja de
