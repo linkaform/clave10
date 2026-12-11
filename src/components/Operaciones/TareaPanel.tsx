@@ -104,6 +104,14 @@ const EVENTO: Record<Evento["tipo"], { icono: typeof Flag; clase: string }> = {
 };
 
 // "2026-10-02 02:47:31" -> "2026-10-02 02:47"
+// Aviso al cambiar de estatus ("Tarea en En proceso" se leía mal).
+const STATUS_TOAST: Record<string, string> = {
+  pendiente: "Tarea regresada a Pendiente",
+  en_proceso: "Tarea en proceso",
+  completada: "Tarea completada",
+  cancelada: "Tarea cancelada",
+};
+
 const fechaCorta = (f?: string) =>
   (f || "").replace(/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}):\d{2}.*$/, "$1") || "-";
 
@@ -319,7 +327,7 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
       {
         onSuccess: () => {
           setConfirmCancel(false);
-          toast.success(`Tarea en ${TAREA_STATUS_LABELS[status] ?? status}`);
+          toast.success(STATUS_TOAST[status] ?? `Estatus: ${TAREA_STATUS_LABELS[status] ?? status}`);
         },
         onError: (e) => {
           setConfirmCancel(false);

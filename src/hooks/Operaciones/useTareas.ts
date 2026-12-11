@@ -76,7 +76,10 @@ export const useTarea = (id: string | null) =>
       }).tarea,
   });
 
-// Tras escribir se refresca la lista y el detalle abierto.
+// Tras escribir se refresca la lista y el detalle abierto. Las ediciones lo
+// hacen también si fallan (onSettled): un 409/403 casi siempre significa que
+// alguien más cambió la tarea, y sin refrescar el panel seguiría mostrando el
+// estatus viejo con botones que ya no aplican.
 const useInvalidateTareas = () => {
   const qc = useQueryClient();
   return () => {
@@ -107,7 +110,7 @@ export const useUpdateTarea = () => {
       id: string;
       values: Partial<TareaFormValues>;
     }) => unwrap(await updateTareaSdk(id, values), {}),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 };
 
@@ -116,7 +119,7 @@ export const useChangeTareaStatus = () => {
   return useMutation({
     mutationFn: async ({ id, status }: { id: string; status: TareaStatus }) =>
       unwrap(await changeTareaStatusSdk(id, status), {}),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 };
 
@@ -134,6 +137,6 @@ export const useAddTareaComment = () => {
       photos?: TareaEvidence[];
       files?: TareaEvidence[];
     }) => unwrap(await addTareaCommentSdk(id, text, photos, files), {}),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 };
