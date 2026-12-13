@@ -14,6 +14,7 @@ import {
   useTareasFilters,
 } from "@/hooks/Operaciones/useTareasFilters";
 import { useFacetSection } from "@/hooks/common/useFacetSection";
+import { useTareasMenuParams } from "@/hooks/Operaciones/useTareasMenu";
 import { FloatingFiltersDrawer } from "@/components/Bitacoras/PhotoGrid/FloatingFiltersDrawer";
 import { FiltersPanel } from "@/components/Bitacoras/PhotoGrid/PhotoGridFiltersPanel";
 import { TareaFiltersState } from "@/lib/tareas-sdk";
@@ -74,6 +75,13 @@ export default function SolicitudesPage() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
+  // Los elementos de menú "+ Nueva Solicitud", "Abiertas" y "Cerradas" llegan por la URL.
+  const openCreate = React.useCallback(() => setCreateOpen(true), []);
+  const { clearAction } = useTareasMenuParams({
+    createAction: "nueva_solicitud",
+    openCreate,
+    setFacets: sec.setFacets,
+  });
   // En lg+ los filtros van acoplados a la izquierda de la tabla; debajo, el drawer flotante.
   const [isDockOpen, setIsDockOpen] = React.useState(true);
 
@@ -179,6 +187,7 @@ export default function SolicitudesPage() {
           if (!open) {
             setCreateOpen(false);
             setEditId(null);
+            clearAction();
           }
         }}
       />
