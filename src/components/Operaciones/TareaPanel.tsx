@@ -36,6 +36,7 @@ import {
   formatPausa,
 } from "./tareas-columns";
 import { TareaMedia, fromImagen } from "./tarea-media";
+import { DatosDeLaSolicitud } from "./CamposExtra";
 import { Historial, fechaCorta, labelOf } from "./TareaHistorial";
 import {
   CompletarDialog,
@@ -162,6 +163,10 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
     );
   };
 
+  // Una solicitud (spec 013) se lee con sus datos propios y su informe de cierre; los nombres cambian
+  // un poco para quien la pidió: Solicitante y Oficina.
+  const typeOption = options?.types.find((x) => x.value === base?.type);
+  const isRequest = !!typeOption?.request;
   const showOrigin = !!tarea && (tarea.origin_type !== "manual" || !!tarea.origin_id);
   // Motivo y próxima revisión de la pausa: la actual si está En espera, si no la última.
   const pausa = tarea?.wait_reason
@@ -185,7 +190,7 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
     <ResizableLogSheet
       open={!!row}
       onOpenChange={onOpenChange}
-      title="Detalle de la tarea"
+      title={isRequest ? "Detalle de la solicitud" : "Detalle de la tarea"}
       keepOpenSelector="[data-tarea-eye]"
     >
       {base && (
@@ -280,24 +285,33 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
               )
             ) : (
               <>
-                <DetailSection title="Datos de la tarea">
+                <DetailSection title={isRequest ? "Datos de la solicitud" : "Datos de la tarea"}>
                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <DetailField label="Responsable" value={base.responsible?.name} />
-                    <DetailField label="Creador" value={base.created_by?.name} />
+                    <DetailField label={isRequest ? "Solicitante" : "Creador"} value={base.created_by?.name} />
                     <DetailField label="Tipo" value={<TareaTypeBadge type={base.type} />} />
-                    <DetailField label="Especialidad" value={base.specialty} />
-                    <DetailField label="Ubicación" value={base.location} />
+                    {!isRequest && <DetailField label="Especialidad" value={base.specialty} />}
+                    <DetailField label={isRequest ? "Oficina" : "Ubicación"} value={base.location} />
                     <DetailField label="Área" value={base.area} />
+                    {isRequest && (
+                      <DatosDeLaSolicitud
+                        fields={typeOption?.fields ?? []}
+                        states={options?.states ?? []}
+                        extra={base.extra}
+                      />
+                    )}
                     <DetailField
                       label="Descripción"
                       className="sm:col-span-2 whitespace-pre-wrap"
                       value={tarea?.description}
                     />
-                    <DetailField
-                      label="Causa raíz"
-                      className="sm:col-span-2 whitespace-pre-wrap"
-                      value={tarea?.root_cause}
-                    />
+                    {!isRequest && (
+                      <DetailField
+                        label="Causa raíz"
+                        className="sm:col-span-2 whitespace-pre-wrap"
+                        value={tarea?.root_cause}
+                      />
+                    )}
                     {showOrigin && (
                       <DetailField
                         label="Origen"
@@ -360,6 +374,12 @@ export function TareaPanel({ row, onOpenChange, onEdit }: Props) {
                     <TareaMedia photos={tarea.photos} files={tarea.evidences} />
                   )}
                 </DetailSection>
+
+                {!!tarea?.closing_files.length && (
+                  <DetailSection title={`Informe de cierre (${tarea.closing_files.length})`}>
+                    <TareaMedia files={tarea.closing_files} />
+                  </DetailSection>
+                )}
 
                 {!!tarea?.closing_photos.length && (
                   <DetailSection title={`Fotos de cierre (${tarea.closing_photos.length})`}>

@@ -54,6 +54,15 @@ const CAMPO_EDITADO: Record<string, string> = {
   specialty: "Especialidad",
   photos: "Fotos",
   evidences: "Evidencias",
+  // Datos propios de una solicitud (spec 013).
+  occurrence_state: "Estado de ocurrencia",
+  claim: "Siniestro",
+  affected: "Afectado",
+  origin_state: "Estado origen",
+  destination_state: "Estado destino",
+  trip_start: "Fecha inicio de viaje",
+  trip_end: "Fecha término de viaje",
+  trip_reason: "Motivo de viaje",
 };
 
 interface Visual {
@@ -89,6 +98,8 @@ interface Evento {
 interface Contexto {
   waitReasons?: TareaOption[];
   discardReasons?: TareaOption[];
+  /** Los tipos de solicitud de la cuenta (get_tarea_options). */
+  requestTypes?: Set<string>;
   tarea: TareaDetail;
 }
 
@@ -106,7 +117,8 @@ const eventoDe = (c: TareaComment, ctx: Contexto): Evento => {
       return {
         ...base,
         clave: "creada",
-        titulo: "Se creó la tarea",
+        // Una solicitud (spec 013) no es "una tarea" para quien la pidió.
+        titulo: d.tipo && ctx.requestTypes?.has(d.tipo) ? "Se creó la solicitud" : "Se creó la tarea",
         detalle: compacto([
           d.tipo && `Tipo: ${TAREA_TYPE_LABELS[d.tipo] ?? d.tipo}`,
           d.responsable?.name && `Responsable: ${d.responsable.name}`,
@@ -142,15 +154,17 @@ const eventoDe = (c: TareaComment, ctx: Contexto): Evento => {
     case "completada": {
       const d = detalleDe<"completada">(c);
       const fotos = d.fotos ?? 0;
+      const archivos = d.archivos ?? 0;
       return {
         ...base,
         clave: "completada",
         titulo: "Tarea completada",
-        detalle: [
+        detalle: compacto([
           fotos
             ? `${fotos} foto${fotos === 1 ? "" : "s"} de cierre`
-            : "Sin fotos de cierre",
-        ],
+            : !archivos && "Sin fotos de cierre",
+          archivos > 0 && `${archivos} archivo${archivos === 1 ? "" : "s"} de cierre (informe)`,
+        ]),
       };
     }
     case "descartada": {
@@ -236,6 +250,7 @@ export function Historial({ tarea }: { tarea: TareaDetail }) {
   const eventos = historialDe(tarea, {
     waitReasons: options?.wait_reasons,
     discardReasons: options?.discard_reasons,
+    requestTypes: new Set((options?.types ?? []).filter((x) => x.request).map((x) => x.value)),
     tarea,
   });
   return (

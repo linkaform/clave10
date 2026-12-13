@@ -19,7 +19,7 @@ import {
 import { DataTablePagination } from "@/components/ui/data-table-pagination";
 import { TableRowSkeletons } from "@/components/common/RecordSkeletons";
 import { TareaRow } from "@/lib/tareas-sdk";
-import { getTareasColumns } from "./tareas-columns";
+import { getSolicitudesColumns, getTareasColumns } from "./tareas-columns";
 
 interface Props {
   rows: TareaRow[];
@@ -32,6 +32,8 @@ interface Props {
   onSelect: (id: string) => void;
   /** Abre el formulario de edición. */
   onEdit: (id: string) => void;
+  /** "solicitudes": las columnas de Operaciones > Solicitudes en lugar de las de Tareas. */
+  variant?: "tareas" | "solicitudes";
 }
 
 // Calca components/Users/UsersTable.tsx: TanStack Table con la paginación en el
@@ -45,10 +47,14 @@ export const TareasTable: React.FC<Props> = ({
   selectedId,
   onSelect,
   onEdit,
+  variant = "tareas",
 }) => {
   const columns = React.useMemo(
-    () => getTareasColumns({ onSelect, onEdit }),
-    [onSelect, onEdit],
+    () =>
+      variant === "solicitudes"
+        ? getSolicitudesColumns({ onSelect, onEdit })
+        : getTareasColumns({ onSelect, onEdit }),
+    [onSelect, onEdit, variant],
   );
 
   const table = useReactTable({

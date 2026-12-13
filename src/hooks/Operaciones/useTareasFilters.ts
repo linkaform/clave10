@@ -24,6 +24,11 @@ export const TAREA_TYPE_LABELS: Record<string, string> = {
   tarea: "Tarea",
   correctiva: "Correctiva",
   preventiva: "Preventiva",
+  // Solicitudes de apoyo (spec 013): cada cuenta habilita las que usa en Configuración de Tareas.
+  investigacion: "Investigación",
+  otro: "Otro",
+  analisis_zona: "Análisis de zona",
+  analisis_carretero: "Análisis carretero",
 };
 
 // Estado del panel lateral de filtros (FloatingFiltersDrawer), mismo patrón que
@@ -67,10 +72,11 @@ export function useTareasFilters() {
 }
 
 // Campos con muchas opciones (los empleados, las áreas en uso, que en una cuenta con
-// muchas ubicaciones son decenas): van en select desplegable con buscador y selección
-// múltiple (como en Scripts) en vez de la lista de botones. Tipo, ubicación,
-// especialidad y los demás tienen pocas opciones y se quedan como botones.
-const MULTISELECT_KEYS = new Set(["responsible", "area"]);
+// muchas ubicaciones son decenas, y los 32 estados de las solicitudes): van en select
+// desplegable con buscador y selección múltiple (como en Scripts) en vez de la lista de
+// botones. Tipo, ubicación, especialidad y los demás tienen pocas opciones y se quedan
+// como botones.
+const MULTISELECT_KEYS = new Set(["responsible", "area", "state"]);
 
 /** Campos enum del buscador como configuración del panel lateral (selección múltiple). */
 export const panelConfigFromFields = (fields: SearchFieldConfig[]): FilterConfig[] =>

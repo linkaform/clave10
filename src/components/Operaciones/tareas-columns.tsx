@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/components/ScriptLogs/ScriptLogsTable";
 import { CLASE_TIPO_TAREA } from "@/components/modals/add-accion-correctiva";
 import { TareaRow } from "@/lib/tareas-sdk";
 import {
@@ -40,11 +41,18 @@ export const TareaPriorityBadge = ({ priority }: { priority: string }) =>
   );
 
 // Los colores de cada tipo son los del modal de acciones de Incidencias (CLASE_TIPO_TAREA,
-// hechos "para las tablas y el detalle").
+// hechos "para las tablas y el detalle"); las solicitudes (spec 013) suman los suyos.
+const CLASE_TIPO_SOLICITUD: Record<string, string> = {
+  investigacion: "bg-amber-50 text-amber-700",
+  otro: "bg-slate-100 text-slate-600",
+  analisis_zona: "bg-teal-50 text-teal-700",
+  analisis_carretero: "bg-cyan-50 text-cyan-700",
+};
+
 export const TareaTypeBadge = ({ type }: { type: string }) => (
   <Badge
     variant="outline"
-    className={`border-transparent ${CLASE_TIPO_TAREA[type] ?? CLASE_TIPO_TAREA.tarea}`}
+    className={`border-transparent ${CLASE_TIPO_TAREA[type] ?? CLASE_TIPO_SOLICITUD[type] ?? CLASE_TIPO_TAREA.tarea}`}
   >
     {TAREA_TYPE_LABELS[type] ?? (type || "—")}
   </Badge>
@@ -98,39 +106,93 @@ interface TareasColumnsHandlers {
   onEdit: (id: string) => void;
 }
 
-// Mismo esquema que users-columns.tsx: las columnas viven aparte de la tabla.
-export const getTareasColumns = ({
-  onSelect,
-  onEdit,
-}: TareasColumnsHandlers): ColumnDef<TareaRow>[] => [
+// Las columnas que la lista de Tareas y la de Solicitudes comparten.
+const optionsColumn = ({ onSelect, onEdit }: TareasColumnsHandlers): ColumnDef<TareaRow> => ({
+  id: "options",
+  header: "Opciones",
+  cell: ({ row }) => (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        title="Ver detalle"
+        data-tarea-eye
+        className="text-slate-500 hover:text-blue-600"
+        onClick={() => onSelect(row.original.id)}
+      >
+        <Eye className="w-4 h-4" />
+      </button>
+      <button
+        type="button"
+        title="Editar"
+        data-tarea-eye
+        className="text-slate-500 hover:text-blue-600"
+        onClick={() => onEdit(row.original.id)}
+      >
+        <Pencil className="w-4 h-4" />
+      </button>
+    </div>
+  ),
+  enableSorting: false,
+  enableHiding: false,
+});
+
+const statusColumn: ColumnDef<TareaRow> = {
+  // Una tarea En espera muestra, bajo el badge, cuándo se vuelve a revisar.
+  accessorKey: "status",
+  header: "Estatus",
+  cell: ({ row }) => (
+    <div className="flex flex-col items-start gap-1">
+      <TareaStatusBadge status={row.original.status} />
+      {row.original.status === "en_espera" && row.original.next_review && (
+        <span className="text-[11px] leading-none text-slate-500">
+          Revisión {formatDay(row.original.next_review)}
+        </span>
+      )}
+    </div>
+  ),
+};
+
+// Operaciones > Solicitudes (spec operaciones-013): Folio, Tipo, Oficina, Resumen, Solicitante,
+// Responsable, Estatus y Creada. El resumen es el título que arma el sistema con los datos.
+export const getSolicitudesColumns = (
+  handlers: TareasColumnsHandlers,
+): ColumnDef<TareaRow>[] => [
+  optionsColumn(handlers),
+  { accessorKey: "folio", header: "Folio" },
   {
-    id: "options",
-    header: "Opciones",
-    cell: ({ row }) => (
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          title="Ver detalle"
-          data-tarea-eye
-          className="text-slate-500 hover:text-blue-600"
-          onClick={() => onSelect(row.original.id)}
-        >
-          <Eye className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          title="Editar"
-          data-tarea-eye
-          className="text-slate-500 hover:text-blue-600"
-          onClick={() => onEdit(row.original.id)}
-        >
-          <Pencil className="w-4 h-4" />
-        </button>
-      </div>
-    ),
-    enableSorting: false,
-    enableHiding: false,
+    accessorKey: "type",
+    header: "Tipo",
+    cell: ({ row }) => <TareaTypeBadge type={row.original.type} />,
   },
+  {
+    id: "office",
+    header: "Oficina",
+    cell: ({ row }) => row.original.location || "—",
+  },
+  { accessorKey: "title", header: "Resumen" },
+  {
+    id: "created_by",
+    header: "Solicitante",
+    cell: ({ row }) => row.original.created_by?.name || "—",
+  },
+  {
+    id: "responsible",
+    header: "Responsable",
+    cell: ({ row }) => row.original.responsible?.name || "—",
+  },
+  statusColumn,
+  {
+    id: "created_at",
+    header: "Creada",
+    cell: ({ row }) => (row.original.created_at ? formatDate(row.original.created_at) : "—"),
+  },
+];
+
+// Mismo esquema que users-columns.tsx: las columnas viven aparte de la tabla.
+export const getTareasColumns = (
+  handlers: TareasColumnsHandlers,
+): ColumnDef<TareaRow>[] => [
+  optionsColumn(handlers),
   { accessorKey: "folio", header: "Folio" },
   { accessorKey: "title", header: "Título" },
   {
@@ -158,21 +220,7 @@ export const getTareasColumns = ({
     header: "Prioridad",
     cell: ({ row }) => <TareaPriorityBadge priority={row.original.priority} />,
   },
-  {
-    // Una tarea En espera muestra, bajo el badge, cuándo se vuelve a revisar.
-    accessorKey: "status",
-    header: "Estatus",
-    cell: ({ row }) => (
-      <div className="flex flex-col items-start gap-1">
-        <TareaStatusBadge status={row.original.status} />
-        {row.original.status === "en_espera" && row.original.next_review && (
-          <span className="text-[11px] leading-none text-slate-500">
-            Revisión {formatDay(row.original.next_review)}
-          </span>
-        )}
-      </div>
-    ),
-  },
+  statusColumn,
   // Tipo, Lugar y Especialidad van al final: las columnas de la 001 conservan su lugar y, en
   // pantallas angostas con el panel de filtros abierto, siguen a la vista (la tabla se desplaza).
   {

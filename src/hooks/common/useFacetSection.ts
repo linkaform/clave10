@@ -30,9 +30,11 @@ interface UseFacetSectionOptions {
   optionSuffix?: string;
   /** Facets con los que arranca el buscador (p. ej. para restaurarlos al volver del detalle). */
   initialFacets?: SearchFacet[];
+  /** Los conteos solo cuentan las tareas de los tipos de solicitud (pantalla Operaciones > Solicitudes). */
+  requestsOnly?: boolean;
 }
 
-export function useFacetSection({ scriptName, panel, status, locations, optionSuffix = "", initialFacets }: UseFacetSectionOptions) {
+export function useFacetSection({ scriptName, panel, status, locations, optionSuffix = "", initialFacets, requestsOnly }: UseFacetSectionOptions) {
   const { externalFilters, onExternalFiltersChange, activeFiltersCount } = panel;
   const [facets, setFacets] = useState<SearchFacet[]>(() => initialFacets ?? []);
   const [limit, setLimit] = useState(25);
@@ -58,14 +60,14 @@ export function useFacetSection({ scriptName, panel, status, locations, optionSu
     async (current: SearchFacet[], candidates: SearchCandidate[]) => {
       const res = await getSearchCounts(
         scriptName,
-        { status, dateFrom, dateTo, filterDate, locations },
+        { status, dateFrom, dateTo, filterDate, locations, ...(requestsOnly ? { requests_only: true } : {}) },
         current,
         candidates,
         optionSuffix,
       );
       return (res?.response?.data ?? []) as number[];
     },
-    [scriptName, status, dateFrom, dateTo, filterDate, locations, optionSuffix],
+    [scriptName, status, dateFrom, dateTo, filterDate, locations, optionSuffix, requestsOnly],
   );
 
   const panelDynamic = useMemo(

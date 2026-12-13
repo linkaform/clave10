@@ -2,8 +2,8 @@ import { SearchFacet } from "@/components/common/FacetSearch";
 import { runScriptSdk } from "./script-logs-sdk";
 
 // Pantalla Operaciones > Tareas. Backend: lkf-sanic-apps, módulo Operaciones,
-// tareas_sdk.py (form Tareas). Specs: specs/operaciones/001-base-comun-y-tareas.md
-// y 002-modelo-y-ciclo-de-vida.md.
+// tareas_sdk.py (form Tareas). Specs: specs/operaciones/001-base-comun-y-tareas.md,
+// 002-modelo-y-ciclo-de-vida.md y 013-tipos-con-campos-propios.md (solicitudes).
 
 export type TareaStatus =
   | "asignada"
@@ -11,7 +11,14 @@ export type TareaStatus =
   | "en_espera"
   | "completada"
   | "descartada";
-export type TareaType = "tarea" | "correctiva" | "preventiva";
+/** Los tipos de toda cuenta. */
+export type TareaBaseType = "tarea" | "correctiva" | "preventiva";
+/**
+ * Un tipo de tarea. Además de los base, cada cuenta habilita tipos de solicitud (investigacion, otro,
+ * analisis_zona, analisis_carretero): por eso es abierto y lo que cada tipo ofrece sale de
+ * `TareaOptions.types`.
+ */
+export type TareaType = string;
 export type TareaPriority = "baja" | "media" | "alta" | "critica";
 export type TareaWaitReason =
   | "capex"
@@ -53,11 +60,25 @@ export interface TareaEventDetails {
   creada: { tipo: TareaType; responsable: TareaUserRef };
   pausada: { motivo: TareaWaitReason; proxima_revision: string };
   reanudada: { segundos_pausada: number };
-  completada: { fotos: number };
+  /** `archivos` (los del informe) solo viene si se entregaron. */
+  completada: { fotos: number; archivos?: number };
   descartada: { motivo: TareaDiscardReason };
   reasignada: { de: TareaUserRef; a: TareaUserRef; estatus: TareaStatus };
   editada: { campos: string[] };
 }
+
+/** Los datos propios de una solicitud (spec 013), por su llave de la API; todos son texto. */
+export type TareaExtraKey =
+  | "occurrence_state"
+  | "claim"
+  | "affected"
+  | "origin_state"
+  | "destination_state"
+  | "trip_start"
+  | "trip_end"
+  | "trip_reason";
+/** Solo trae las llaves del juego de campos del tipo, con "" las que no tiene; {} en los tipos base. */
+export type TareaExtra = Partial<Record<TareaExtraKey, string>>;
 
 export interface TareaRow {
   id: string;
@@ -71,6 +92,8 @@ export interface TareaRow {
   location: string | null;
   area: string | null;
   specialty: string | null;
+  /** Datos propios del tipo (solicitudes); {} en los tipos base. */
+  extra: TareaExtra;
   /** "AAAA-MM-DD HH:MM:SS". */
   due_date: string | null;
   overdue: boolean;
@@ -131,6 +154,8 @@ export interface TareaDetail extends TareaRow {
   /** Fotos de la tarea (campo images). */
   photos: TareaEvidence[];
   closing_photos: TareaEvidence[];
+  /** Informe con el que se cierra una solicitud (campo files). */
+  closing_files: TareaEvidence[];
   /** Video, audio y documentos de la tarea (campo files). */
   evidences: TareaEvidence[];
   /** Todos los renglones del grupo Comentarios. */
@@ -149,12 +174,37 @@ export interface TareaOption {
   label: string;
 }
 
+/** Un campo propio de un tipo de solicitud, como lo describe get_tarea_options. */
+export interface TareaTypeField {
+  key: TareaExtraKey;
+  label: string;
+  type: "select" | "text" | "date" | "radio";
+  /** Si este tipo lo exige. */
+  required: boolean;
+  /** Las opciones de un radio. */
+  options?: TareaOption[];
+  /** De dónde salen las opciones de un select: "states" es `TareaOptions.states`. */
+  source?: "states";
+}
+
+/** Un tipo con el que quien consulta puede dar de alta, según su llave de menú. */
+export interface TareaTypeOption extends TareaOption {
+  /** Es una solicitud: título derivado, permisos del solicitante y cierre con informe. */
+  request: boolean;
+  /** Sus campos propios, en orden; vacío en los tipos base. */
+  fields: TareaTypeField[];
+  /** Solo para un supervisor y en las solicitudes: lo que la cuenta pone por defecto en Configuración de Tareas. */
+  defaults?: { priority: string; responsible: TareaUserRef };
+}
+
 export interface TareaOptions {
   priorities: TareaOption[];
   statuses: TareaOption[];
   /** Tabla de transiciones del backend; para saber qué se puede hacer el panel usa `can`. */
   transitions: Record<string, string[]>;
-  types: TareaOption[];
+  types: TareaTypeOption[];
+  /** Los 32 estados, para los campos de estado de las solicitudes; vacío si no se ofrece ninguna. */
+  states: TareaOption[];
   wait_reasons: TareaOption[];
   discard_reasons: TareaOption[];
   /** Empleados con la key de Tareas: los únicos que pueden ser responsables. */
@@ -176,6 +226,8 @@ export interface TareaFiltersState {
   dateTo: string;
   filterDate: string;
   locations: string[];
+  /** La pantalla Solicitudes: solo las tareas de los tipos de solicitud. */
+  requestsOnly?: boolean;
 }
 
 export interface TareaFormValues {
@@ -197,7 +249,21 @@ export interface TareaFormValues {
   area: string;
   /** Opcional: una especialidad del catálogo. */
   specialty: string;
+  /** Solo las solicitudes: los datos de su tipo. */
+  extra?: TareaExtra;
 }
+
+/**
+ * El alta de una solicitud: sin título (lo arma el sistema). Responsable, prioridad y los demás solo los
+ * toma el backend de un supervisor; de cualquier otra persona rigen los de la cuenta.
+ */
+export type TareaRequestValues = Pick<
+  TareaFormValues,
+  "type" | "description" | "location" | "area" | "photos" | "evidences"
+> &
+  Partial<
+    Pick<TareaFormValues, "responsible" | "priority" | "due_date" | "root_cause" | "specialty">
+  > & { extra: TareaExtra };
 
 /** Respuesta del alta. */
 export interface TareaCreateResult {
@@ -230,6 +296,7 @@ export const listTareasSdk = (
     dateTo: filters.dateTo,
     filterDate: filters.filterDate,
     locations: filters.locations,
+    ...(filters.requestsOnly ? { requests_only: true } : {}),
   });
 
 export const getTareaSdk = (id: string) =>
@@ -238,7 +305,7 @@ export const getTareaSdk = (id: string) =>
 export const getTareaOptionsSdk = () =>
   runScript({ option: "get_tarea_options" });
 
-export const createTareaSdk = (values: TareaFormValues) =>
+export const createTareaSdk = (values: TareaFormValues | TareaRequestValues) =>
   runScript({ option: "create_tarea", ...values });
 
 // Toda escritura sobre una tarea existente manda el `updated_at` que se leyó (el
@@ -286,11 +353,15 @@ export const pauseTareaSdk = (
 export const resumeTareaSdk = (id: string, updatedAt: string, comment = "") =>
   runScript({ option: "resume_tarea", id, updated_at: updatedAt, comment });
 
-/** Las fotos de cierre y el comentario son opcionales. */
+/** Las fotos de cierre y el comentario son opcionales; una solicitud se cierra con su informe (`closing_files`, al menos uno). */
 export const completeTareaSdk = (
   id: string,
   updatedAt: string,
-  data: { comment?: string; closing_photos?: TareaEvidence[] } = {},
+  data: {
+    comment?: string;
+    closing_photos?: TareaEvidence[];
+    closing_files?: TareaEvidence[];
+  } = {},
 ) =>
   runScript({ option: "complete_tarea", id, updated_at: updatedAt, ...data });
 

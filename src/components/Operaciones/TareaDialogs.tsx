@@ -257,19 +257,25 @@ const NO_DOCS: Imagen[] = [];
 const noop = () => {};
 
 export function CompletarDialog({ tarea, updatedAt, open, onOpenChange }: DialogProps) {
+  const { data: options } = useTareaOptions();
+  // Una solicitud (spec 013) se cierra con su informe: al menos un archivo.
+  const isRequest = !!options?.types.find((x) => x.value === tarea.type)?.request;
   const complete = useCompleteTarea();
   const [comment, setComment] = React.useState("");
   const [photos, setPhotos] = React.useState<Imagen[]>([]);
+  const [report, setReport] = React.useState<Imagen[]>([]);
 
   React.useEffect(() => {
     if (open) {
       setComment("");
       setPhotos([]);
+      setReport([]);
     }
   }, [open]);
 
-  // Una foto cuenta cuando ya terminó de subirse (tiene liga).
+  // Una foto o un archivo cuenta cuando ya terminó de subirse (tiene liga).
   const hasPhotos = photos.some((p) => !!p.file_url);
+  const hasReport = report.some((p) => !!p.file_url);
 
   const onComplete = (withPhotos: boolean) => {
     if (!updatedAt) return;
@@ -279,13 +285,18 @@ export function CompletarDialog({ tarea, updatedAt, open, onOpenChange }: Dialog
         updatedAt,
         comment: comment.trim(),
         closingPhotos: withPhotos ? fromImagen(photos) : [],
+        ...(isRequest ? { closingFiles: fromImagen(report) } : {}),
       },
       {
         onSuccess: () => {
-          toast.success("Tarea completada");
+          toast.success(isRequest ? "Solicitud completada" : "Tarea completada");
           onOpenChange(false);
         },
-        onError: (e) => toast.error((e as Error).message || "No se pudo completar la tarea"),
+        onError: (e) =>
+          toast.error(
+            (e as Error).message ||
+              (isRequest ? "No se pudo completar la solicitud" : "No se pudo completar la tarea"),
+          ),
       },
     );
   };
@@ -294,36 +305,43 @@ export function CompletarDialog({ tarea, updatedAt, open, onOpenChange }: Dialog
     <Dialog open={open} onOpenChange={(v) => !complete.isPending && onOpenChange(v)}>
       <DialogContent className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Completar tarea</DialogTitle>
+          <DialogTitle>{isRequest ? "Completar solicitud" : "Completar tarea"}</DialogTitle>
           <DialogDescription>
-            Sube fotos de evidencia del cierre o completa sin ellas. Una tarea completada ya
-            no se puede reabrir.
+            {isRequest
+              ? "Entrega el informe de la solicitud: sube al menos un archivo en Documento. Las fotos son opcionales. Una solicitud completada ya no se puede reabrir."
+              : "Sube fotos de evidencia del cierre o completa sin ellas. Una tarea completada ya no se puede reabrir."}
           </DialogDescription>
         </DialogHeader>
         <Campo label="Comentario de cierre (opcional)">
           <Textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
         </Campo>
-        <Campo label="Fotos de evidencia">
-          <EvidenciaCaptura
-            id="tarea-cierre"
-            soloFotos
-            evidencia={photos}
-            setEvidencia={setPhotos}
-            documento={NO_DOCS}
-            setDocumento={noop}
-          />
-        </Campo>
-        <div className="space-y-2 pt-2">
-          <Button
-            type="button"
-            disabled={!hasPhotos || !updatedAt || complete.isPending}
-            onClick={() => onComplete(true)}
-            className={BTN_OK}
-          >
-            {complete.isPending && hasPhotos && <Loader2 className="h-4 w-4 animate-spin" />}
-            Subir foto de evidencia y completar
-          </Button>
-          <div className="flex gap-2">
+        {isRequest ? (
+          <Campo label="* Informe de cierre y fotos">
+            <EvidenciaCaptura
+              id="tarea-cierre-informe"
+              evidencia={photos}
+              setEvidencia={setPhotos}
+              documento={report}
+              setDocumento={setReport}
+            />
+            <p className="text-xs text-slate-500">
+              El informe va en Documento; las fotos de evidencia, en Foto.
+            </p>
+          </Campo>
+        ) : (
+          <Campo label="Fotos de evidencia">
+            <EvidenciaCaptura
+              id="tarea-cierre"
+              soloFotos
+              evidencia={photos}
+              setEvidencia={setPhotos}
+              documento={NO_DOCS}
+              setDocumento={noop}
+            />
+          </Campo>
+        )}
+        {isRequest ? (
+          <div className="flex gap-2 pt-2">
             <Button
               type="button"
               className={BTN_CANCEL}
@@ -332,20 +350,52 @@ export function CompletarDialog({ tarea, updatedAt, open, onOpenChange }: Dialog
             >
               Cancelar
             </Button>
-            {/* Con fotos subidas, completar "sin foto" las dejaría fuera sin avisar: se quitan primero. */}
             <Button
               type="button"
-              variant="outline"
-              className="w-full flex items-center justify-center gap-2"
-              disabled={hasPhotos || !updatedAt || complete.isPending}
-              title={hasPhotos ? "Quita las fotos para completar sin ellas" : undefined}
-              onClick={() => onComplete(false)}
+              disabled={!hasReport || !updatedAt || complete.isPending}
+              title={hasReport ? undefined : "Sube el informe para completar"}
+              onClick={() => onComplete(true)}
+              className={BTN_OK}
             >
-              {complete.isPending && !hasPhotos && <Loader2 className="h-4 w-4 animate-spin" />}
-              Completar sin foto
+              {complete.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Entregar informe y completar
             </Button>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-2 pt-2">
+            <Button
+              type="button"
+              disabled={!hasPhotos || !updatedAt || complete.isPending}
+              onClick={() => onComplete(true)}
+              className={BTN_OK}
+            >
+              {complete.isPending && hasPhotos && <Loader2 className="h-4 w-4 animate-spin" />}
+              Subir foto de evidencia y completar
+            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                className={BTN_CANCEL}
+                disabled={complete.isPending}
+                onClick={() => onOpenChange(false)}
+              >
+                Cancelar
+              </Button>
+              {/* Con fotos subidas, completar "sin foto" las dejaría fuera sin avisar: se quitan primero. */}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full flex items-center justify-center gap-2"
+                disabled={hasPhotos || !updatedAt || complete.isPending}
+                title={hasPhotos ? "Quita las fotos para completar sin ellas" : undefined}
+                onClick={() => onComplete(false)}
+              >
+                {complete.isPending && !hasPhotos && <Loader2 className="h-4 w-4 animate-spin" />}
+                Completar sin foto
+              </Button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

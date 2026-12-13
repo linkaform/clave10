@@ -6,6 +6,7 @@ import {
   TareaFiltersState,
   TareaFormValues,
   TareaOptions,
+  TareaRequestValues,
   TareaRow,
   TareaWaitReason,
   TareaWriteResult,
@@ -42,6 +43,7 @@ const EMPTY_OPTIONS: TareaOptions = {
   statuses: [],
   transitions: {},
   types: [],
+  states: [],
   wait_reasons: [],
   discard_reasons: [],
   users: [],
@@ -109,7 +111,7 @@ const useInvalidateTareas = () => {
 export const useCreateTarea = () => {
   const invalidate = useInvalidateTareas();
   return useMutation({
-    mutationFn: async (values: TareaFormValues) =>
+    mutationFn: async (values: TareaFormValues | TareaRequestValues) =>
       unwrap<TareaCreateResult>(await createTareaSdk(values), {
         id: "",
         folio: "",
@@ -191,10 +193,18 @@ export const useResumeTarea = () =>
 
 export const useCompleteTarea = () =>
   useTareaWrite(
-    (v: TareaWrite & { comment?: string; closingPhotos?: TareaEvidence[] }) =>
+    (
+      v: TareaWrite & {
+        comment?: string;
+        closingPhotos?: TareaEvidence[];
+        /** El informe de una solicitud. */
+        closingFiles?: TareaEvidence[];
+      },
+    ) =>
       completeTareaSdk(v.id, v.updatedAt, {
         comment: v.comment,
         closing_photos: v.closingPhotos,
+        closing_files: v.closingFiles,
       }),
   );
 
