@@ -8,6 +8,8 @@ import { toast } from "sonner"
 import { useState } from "react"
 import { useBoothStore } from "@/store/useBoothStore"
 import { Miembro } from "@/components/miembros-del-pase"
+import { buscarQrCaseta, esQrEmpleado } from "@/services/contratistas/empresa"
+import type { QrCaseta } from "@/types/contratistas"
 
 
 export interface SearchAccessPass {
@@ -52,6 +54,9 @@ export interface SearchAccessPass {
   habilitar_vehiculo:string
   acompanantes_grupo?: Miembro[]
   acompanantes_pases?:Miembro[]
+  /** Solo cuando el QR es de un empleado de contratista (ver buscarQrCaseta). */
+  tipo?: "empleado"
+  empleado_caseta?: Extract<QrCaseta, { es_empleado: true }>
 }
 
 
@@ -84,6 +89,22 @@ export const useSearchPass = (enable:boolean, cat?:string, assetsLocation?:strin
     refetchOnMount: false,
     refetchOnWindowFocus: false, 
     queryFn: async () => {
+      // QR de empleado (contratistas, prefijo EMP:): se evalúa en Sanic.
+      // Cualquier otro QR es un pase y sigue el flujo de siempre.
+      if (esQrEmpleado(passCode)) {
+        try {
+          const qr = await buscarQrCaseta(passCode)
+          if (qr.es_empleado) {
+            return { tipo: "empleado", _id: qr.empleado.id, tipo_movimiento: qr.tipo_movimiento,
+                     empleado_caseta: qr } as SearchAccessPass
+          }
+          toast.error("El QR no corresponde a un empleado de esta cuenta.")
+        } catch (e) {
+          toast.error(`Error al buscar empleado: ${e instanceof Error ? e.message : e}`)
+        }
+        clearPassCode()
+        return {}
+      }
       const data = await searchAccessPass(area??"", location??"", passCode)
       const textMsj = errorMsj(data) 
       if (textMsj){

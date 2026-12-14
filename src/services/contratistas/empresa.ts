@@ -19,6 +19,7 @@ import type {
   OrigenDocumentoEmpleado,
   Pagina,
   PreferenciasEmpleado,
+  QrCaseta,
   QrEmpleado,
   ResultadoCargaEmpleados,
   ResultadoContratoEmpleado,
@@ -103,6 +104,27 @@ export const listDocumentosEmpleado = (empleado_id: Id, filtros: DocumentosEmple
 
 export const getQrEmpleado = (empleado_id: Id) =>
   callContratistas<QrEmpleado>("get_qr_empleado", { empleado_id }, EMP);
+
+/** Prefijo del QR del empleado (lo pone el back en get_qr_empleado). */
+export const QR_PREFIJO_EMPLEADO = "EMP:";
+export const esQrEmpleado = (qr: string) => qr.trim().toUpperCase().startsWith(QR_PREFIJO_EMPLEADO);
+
+/** Caseta: ¿el QR es de un empleado? Si sí, si puede entrar hoy y por qué no. */
+export const buscarQrCaseta = (qr_code: string) =>
+  callContratistas<QrCaseta>("buscar_qr_caseta", { qr_code }, EMP);
+
+export interface MovimientoCaseta {
+  qr_code: string;
+  location: string;
+  area: string;
+}
+
+/** Registra la entrada; el back la rechaza si el empleado no puede entrar. */
+export const accesoEmpleado = (p: MovimientoCaseta) =>
+  callContratistas<unknown>("acceso_empleado", { ...p }, EMP);
+
+export const salidaEmpleado = (p: MovimientoCaseta) =>
+  callContratistas<unknown>("salida_empleado", { ...p }, EMP);
 
 /** Motivo obligatorio; también apaga "Disponible para contratos". */
 export const vetarEmpleado = (empleado_id: Id, motivo: string) =>

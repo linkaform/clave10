@@ -223,7 +223,7 @@ export interface NominaEmpleado {
 }
 
 export interface QrEmpleado {
-  /** Lo que codifica el QR: id del empleado. */
+  /** Lo que codifica el QR: "EMP:" + id del empleado. */
   contenido: Id;
   activo: boolean;
   motivo_inactivo?: "Empleado vetado" | "Empleado desactivado";
@@ -232,6 +232,38 @@ export interface QrEmpleado {
   /** data:image/png;base64,… */
   imagen: string;
 }
+
+/** Requerimiento limitante que el empleado no cumple hoy (calculado al momento). */
+export interface LimitantePendiente {
+  requerimiento: string;
+  estado: "Por subir" | "Sin documento" | "Por revisar" | "Rechazado" | "Vencido";
+  /** Solo en Vencido. */
+  vigencia_fin?: string;
+}
+
+/**
+ * Caseta: lo que regresa `buscar_qr_caseta` cuando el QR es de un empleado.
+ * `es_empleado: false` = no es un empleado, se busca como pase de visitante.
+ */
+export type QrCaseta =
+  | { es_empleado: false }
+  | {
+      es_empleado: true;
+      tipo_movimiento: "Entrada" | "Salida";
+      /** false = empleado propio: su entrada es el check-in de personal. */
+      es_contratista: boolean;
+      permitido: boolean;
+      motivos: string[];
+      empleado: {
+        id: Id;
+        nombre: string;
+        folio: string;
+        foto?: Archivo | null;
+        curp?: string;
+        empresa: { id: Id; razon_social: string } | null;
+      };
+      contratos: { id: Id; folio: string; pendientes: LimitantePendiente[] }[];
+    };
 
 /**
  * Cuenta del empleado: sin cuenta (no inicia sesión), ligar un usuario
