@@ -7,6 +7,7 @@ import { Edit, Eye, UserRound, UsersRound } from "lucide-react";
 import { ColumnDef, Row } from "@tanstack/react-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { AutorizarPaseAcciones } from "@/components/pases/autorizar-pase-acciones";
 
 type Imagen = {
   file_name: string;
@@ -126,9 +127,9 @@ export const NombreCell: React.FC<{ row: Row<any> }> = ({ row }) => {
                 ? "bg-green-600 hover:bg-green-600"
                 : estatus?.toLowerCase() == "proceso"
                   ? "bg-blue-600 hover:bg-blue-600"
-                  : "bg-gray-400"
+                  : "bg-gray-400 hover:bg-gray-400"
           }`}>
-          {capitalizeFirstLetter(estatus)}
+          {capitalizeFirstLetter((estatus || "").replace(/_/g, " "))}
         </Badge>
       </div>
     </div>
@@ -248,6 +249,7 @@ export const OptionsCell: React.FC<{ row: any; onEditarClick: (pase: any) => voi
           <Edit className="w-4 h-4" />
         </div>
       )}
+      <AutorizarPaseAcciones pase={rowData} />
     </div>
   );
 };
