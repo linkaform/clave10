@@ -9,8 +9,10 @@ import type { Back } from "../support/mock-back";
  * y la incidencia RON-QA-1 salen de respuestas guardadas. La caseta es "Caseta
  * QA" de "Planta QA" (booth-storage). Los filtros y el catálogo de grupos se
  * simulan porque el candado los bloquea por nombre. Todas las escrituras se
- * simulan. rondines_sdk.py escribe la respuesta de Sanic tal cual: un error de
- * LinkaForm llega como success:true con { status_code: 400, type: "error" }.
+ * simulan. Si Sanic responde >= 400, dispatch() lanza y el runner contesta
+ * HTTP 400 con success:false y error.exception (fallarCon). Si Sanic responde
+ * 200 con el rechazo de LinkaForm adentro, llega como success:true con
+ * { status_code: 400, type: "error" }.
  */
 const RUTA = "rondines";
 const UBICACION = "Planta QA";
@@ -50,6 +52,22 @@ async function abrirRondines(
     localStorage.setItem("ubicaciones_soter", JSON.stringify([ubicacion, "Planta QA Norte"]));
   }, UBICACION);
   await abrir(page, ruta);
+}
+
+/** Así contesta el runner cuando el script falla (Sanic respondió >= 400): HTTP 400. */
+async function fallarCon(page: Page, script: string, opciones: string[], mensaje: string) {
+  const llamadas: unknown[] = [];
+  await page.route("**/scripts/run/", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.script_name !== script || !opciones.includes(body?.option)) return route.fallback();
+    llamadas.push(body);
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ success: false, response: {}, error: { exception: { title: "Error", msg: [mensaje], status_code: 400 } } }),
+    });
+  });
+  return llamadas;
 }
 
 /** Control de un react-select por el texto que muestra (el input tapa el placeholder). */
@@ -260,6 +278,45 @@ test.describe("rondines", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy el hook solo revisa success: dice "Rondin eliminado correctamente." y regresa a la lista.
     expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
+  });
+
+  // TF-200
+  test("si el script de actualizar el recorrido falla avisa el error de sanic", async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["update_rondin"], "Recorrido QA no encontrado");
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const ubicacion = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona ubicación" }) });
+    await expect(ubicacion).toHaveValue(UBICACION, { timeout: 45_000 });
+
+    await ubicacion.selectOption("Planta QA Norte");
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => llamadas.length, { timeout: 10_000 }).toBe(1);
+    // Antes el hook leía response.response.data.status_code y tronaba con "Cannot read properties of undefined".
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Recorrido QA no encontrado" })).toBeVisible({ timeout: 10_000 });
+    expect(await page.getByText("Rondin editado correctamente.").count()).toBe(0);
+  });
+
+  // TF-201
+  test("si el script de generar incidencia falla avisa el error de sanic", async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["create_incidencia_by_rondin"], "Incidencia QA rechazada");
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "RON-QA-1" }).getByTitle("Información de la Incidencia").click();
+    await page.getByRole("button", { name: "Generar Incidencia" }).click();
+
+    await expect.poll(() => llamadas.length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Incidencia QA rechazada" })).toBeVisible({ timeout: 10_000 });
+    expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
+  });
+
+  // TF-202
+  test("si el script de filtros falla el aviso trae el mensaje de sanic", async ({ page, back }) => {
+    // apiPost lanzaba "Error 400" sin leer error.exception.msg.
+    await fallarCon(page, "filters_sdk.py", ["recorridos", "rondines", "check_areas", "incidencias_rondines"], "Filtros QA no disponibles");
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Filtros QA no disponibles" }).first()).toBeVisible({ timeout: 45_000 });
   });
 
   // TF-199

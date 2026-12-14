@@ -12,6 +12,18 @@ interface ApiPostOptions {
   showToast?: boolean;
 }
 
+// El runner responde HTTP 400 con { success: false, error: { exception: { msg } } }
+// cuando el script falla (p. ej. un *_sdk.py al que sanic le contestó >= 400).
+// Se saca ese msg para que el usuario vea el error real y no "Error 400".
+type CuerpoError = { error?: { exception?: { msg?: unknown } }; message?: unknown };
+
+function mensajeDeError(data: CuerpoError, status: number): string {
+  const msg = data?.error?.exception?.msg ?? data?.message;
+  if (Array.isArray(msg) && msg.length) return msg.join(", ");
+  if (typeof msg === "string" && msg) return msg;
+  return `Error ${status}`;
+}
+
 export async function apiPost<TData>(
   url: string,
   body: Record<string, unknown>,
@@ -35,7 +47,7 @@ export async function apiPost<TData>(
   }).then(async (res) => {
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data?.message ?? `Error ${res.status}`);
+      throw new Error(mensajeDeError(data, res.status));
     }
     return res.json() as Promise<TData>;
   });
