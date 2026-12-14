@@ -9,7 +9,7 @@ import { Ban, Briefcase, Camera, Download, Info, KeyRound, Mail, Power, Printer,
 import { cn } from "@/lib/utils";
 import { AreaTexto, Boton, Campo, Interruptor, Modal, ModalConfirmar, avisar } from "@/components/contratistas/ui";
 import { fmtFecha, iniciales } from "@/components/contratistas/documento/formato";
-import { getQrEmpleado } from "@/services/contratistas";
+import { QR_PREFIJO_EMPLEADO, getQrEmpleado } from "@/services/contratistas";
 import type { EmpleadoContratista, PreferenciasEmpleado } from "@/types/contratistas";
 import { Copiar } from "./GeneralesEmpleado";
 import { CONSECUENCIAS_VETO, preferencias, valorPreferencia } from "./panelEmpleado";
@@ -218,7 +218,7 @@ export function ConfigEmpleado({ e, editable, acciones }: { e: EmpleadoContratis
 function CodigoQr({ e }: { e: EmpleadoContratista }) {
   const qrQ = useQuery({ queryKey: ["contratistas", "empleados", "qr", e.id, e.estatus, !!e.vetado], queryFn: () => getQrEmpleado(e.id) });
   const lienzo = useRef<HTMLCanvasElement>(null);
-  const contenido = qrQ.data?.contenido ?? e.id;
+  const contenido = qrQ.data?.contenido ?? `${QR_PREFIJO_EMPLEADO}${e.id}`;
   const activo = qrQ.data?.activo ?? e.qr_activo ?? (e.estatus === "Activo" && !e.vetado);
 
   const descargar = () => {

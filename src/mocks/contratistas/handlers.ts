@@ -1162,7 +1162,7 @@ const handlers: Record<string, Handler> = {
   get_qr_empleado: ({ empleado_id }) => {
     const e = empleadoDetalle(buscar(db.empleados, empleado_id, "Empleado"));
     return {
-      contenido: e.id,
+      contenido: `EMP:${e.id}`,
       activo: e.qr_activo,
       ...(e.qr_activo ? {} : { motivo_inactivo: e.vetado ? "Empleado vetado" : "Empleado desactivado" }),
       nombre: e.nombre,
@@ -1170,6 +1170,24 @@ const handlers: Record<string, Handler> = {
       imagen: QR_MOCK,
     };
   },
+  // Caseta: los mocks no tienen motor; solo estatus, veto y suspensión.
+  buscar_qr_caseta: ({ qr_code }) => {
+    const id = String(qr_code ?? "").replace(/^EMP:/i, "");
+    const e = db.empleados.find((x) => x.id === id);
+    if (!e) return { es_empleado: false };
+    const motivos = [
+      ...(e.estatus !== "Activo" ? ["Empleado desactivado."] : []),
+      ...(e.vetado ? [`Empleado vetado: ${e.vetado.motivo || "sin motivo"}.`] : []),
+      ...(suspendidoHasta(e.id) ? [`Suspendido sin acceso hasta ${suspendidoHasta(e.id)}.`] : []),
+    ];
+    return {
+      es_empleado: true, tipo_movimiento: "Entrada", es_contratista: Boolean(e.empresa), permitido: !motivos.length,
+      motivos, contratos: [],
+      empleado: { id: e.id, nombre: e.nombre, folio: e.folio, foto: e.foto ?? null, empresa: e.empresa ?? null },
+    };
+  },
+  acceso_empleado: () => ({ id: "bitacora-mock" }),
+  salida_empleado: () => ({ id: "bitacora-mock" }),
   list_documentos_empleado: ({ empleado_id, ...p }) => documentosEmpleado(empleado_id, p),
   get_centros_empleado: ({ empleado_id }) => centrosEmpleado(buscar(db.empleados, empleado_id, "Empleado")),
   update_centros_empleado: ({ empleado_id, centros }) => {

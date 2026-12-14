@@ -29,6 +29,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { ComentariosAccesosTable } from "@/components/table/accesos/comentarios/table";
 import Credentials from "@/components/pages/accesos/credential";
+import EmpleadoContratistaCard from "@/components/pages/accesos/empleado-contratista-card";
+import { accesoEmpleado, esQrEmpleado, salidaEmpleado } from "@/services/contratistas/empresa";
 import { SeleccionMiembro } from "@/components/carrousel-miembros";
 import { AccesosPermitidosTable } from "@/components/table/accesos/accesos-permitidos/table";
 import { UltimosAccesosTable } from "@/components/table/accesos/ultimos-accesos/table";
@@ -278,6 +280,36 @@ const AccesosContent = () => {
     }
   }, [newCommentsPase]);
 
+  // QR de empleado de contratista: entrada y salida por Sanic (empleados_sdk.py).
+  const esEmpleado = searchPass?.tipo === "empleado";
+  const movimientoEmpleado = useMutation({
+    mutationFn: async (tipo: "entrada" | "salida") => {
+      if (shift?.guard?.status_turn === "Turno Cerrado") {
+        throw new Error(`¡Debes iniciar turno antes de registrar una ${tipo}!`);
+      }
+      const p = { qr_code: passCode, location: location ?? "", area: area ?? "" };
+      return tipo === "entrada" ? accesoEmpleado(p) : salidaEmpleado(p);
+    },
+    onSuccess: (_data, tipo) => {
+      setPassCode("");
+      toast.success(tipo === "entrada" ? "Ingreso Exitoso" : "Salida Exitosa", {
+        style: { background: "#22c55e", color: "white" },
+      });
+      queryClient.invalidateQueries({ queryKey: ["serchPass"] });
+      queryClient.invalidateQueries({ queryKey: ["getStats"] });
+    },
+    onError: (error) => {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo registrar el movimiento",
+        text: error.message,
+        confirmButtonText: "OK",
+        customClass: { confirmButton: "bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded shadow" },
+        buttonsStyling: false,
+      });
+    },
+  });
+
   const doAccess = useMutation({
     mutationFn: async () => {
       const data = await registerIncoming({
@@ -400,7 +432,8 @@ const AccesosContent = () => {
 
   useEffect(() => {
     if (debouncedValue) {
-      if (esHexadecimal(inputValue)) {
+      // Pase (id hexadecimal) o QR de empleado de contratista (EMP:<id>).
+      if (esHexadecimal(inputValue) || esQrEmpleado(inputValue)) {
         setInputValue("");
         setPassCode(inputValue);
       } else {
@@ -509,7 +542,7 @@ const AccesosContent = () => {
 						</div>
 					</div>
  					<div className="flex flex-col sm:flex-row gap-2">
-					{searchPass?.tipo_movimiento === "Entrada" && (
+					{!esEmpleado && searchPass?.tipo_movimiento === "Entrada" && (
 						<Button
 						className="bg-green-600 hover:bg-green-700"
 						onClick={() => {
@@ -531,7 +564,7 @@ const AccesosContent = () => {
 						</Button>
 					)}
 
-					{searchPass?.tipo_movimiento === "Salida" && (
+					{!esEmpleado && searchPass?.tipo_movimiento === "Salida" && (
 						<Button
 						className="bg-red-500 hover:bg-red-600 text-white"
 						onClick={() => {
@@ -555,7 +588,7 @@ const AccesosContent = () => {
 						</Button>
 					)}
 
-					{searchPass?._id && (
+					{!esEmpleado && searchPass?._id && (
 						<Button
 						className="bg-slate-600 hover:bg-slate-700 text-white"
 						onClick={handleImprimirEtiqueta}
@@ -644,7 +677,16 @@ const AccesosContent = () => {
 				</div>
 			</div>
 
-			{ searchPass ? (
+			{ esEmpleado && searchPass?.empleado_caseta ? (
+				<div className="p-4">
+					<EmpleadoContratistaCard
+						data={searchPass.empleado_caseta}
+						onEntrada={() => movimientoEmpleado.mutate("entrada")}
+						onSalida={() => movimientoEmpleado.mutate("salida")}
+						loading={movimientoEmpleado.isPending}
+					/>
+				</div>
+			) : searchPass ? (
 			<>
 				<div className="grid grid-cols-1 md:grid-cols-3">
 					<div className="row-span-3 flex flex-col p-4 ">
