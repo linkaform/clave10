@@ -1,5 +1,5 @@
 import { test, expect, abrir } from "../support/fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
 
 /**
@@ -54,6 +54,19 @@ async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=ar
 const selector = (page: Page, texto: string) =>
   page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
 
+/** En Nueva Concesión, agrega Radio QA (Comunicación QA) con `unidades`; regresa el modal del equipo. */
+async function agregarEquipo(page: Page, modal: Locator, unidades: string) {
+  await modal.getByRole("button", { name: /Agregar equipo/ }).click();
+  const equipo = page.getByRole("dialog", { name: "Nuevo Equipo" });
+  await selector(page, "Selecciona una categoría").click();
+  await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
+  await equipo.locator("div[class*='-control']").nth(1).click();
+  await page.getByRole("option", { name: "Radio QA", exact: true }).click();
+  await equipo.getByPlaceholder("0").fill(unidades);
+  await equipo.getByRole("button", { name: "Agregar equipo", exact: true }).click();
+  return equipo;
+}
+
 /** Abre Nueva Concesión con solicitante "Otro", un equipo (2 Radio QA) y la firma. */
 async function llenarAlta(page: Page, back: Back) {
   await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
@@ -61,14 +74,7 @@ async function llenarAlta(page: Page, back: Back) {
   await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
   await modal.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
 
-  await modal.getByRole("button", { name: /Agregar equipo/ }).click();
-  const equipo = page.getByRole("dialog", { name: "Nuevo Equipo" });
-  await selector(page, "Selecciona una categoría").click();
-  await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
-  await equipo.locator("div[class*='-control']").nth(1).click();
-  await page.getByRole("option", { name: "Radio QA", exact: true }).click();
-  await equipo.getByPlaceholder("0").fill("2");
-  await equipo.getByRole("button", { name: "Agregar equipo", exact: true }).click();
+  const equipo = await agregarEquipo(page, modal, "2");
   await expect(equipo).toBeHidden();
 
   // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
@@ -190,5 +196,71 @@ test.describe("articulos · concesionados", () => {
       equipos: [expect.objectContaining({ id_movimiento: "mov-qa-b", state: "damage" })],
     });
     expect(Number(cuerpo.equipos[0].cantidad_devuelta)).toBe(2);
+  });
+
+  // TF-202
+  test("si la lista de concesiones no carga avisa el error", { tag: "@bug-1838" }, async ({ page, back }) => {
+    // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.script_name !== "articulos_consecionados.py" || body.option !== "get_articles") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Error QA al consultar concesiones"] } } }),
+      });
+    });
+    await abrirConcesionados(page, back);
+
+    // Hoy la página no lee el error del hook: tras los reintentos solo dice que no hay registros.
+    await expect(page.getByText(/Error QA al consultar concesiones/).first()).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-203
+  test("agregar un equipo con unidades negativas no lo agrega", { tag: "@bug-1839" }, async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
+    const modal = page.getByRole("dialog", { name: "Nueva Concesión" });
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+
+    await agregarEquipo(page, modal, "-2");
+
+    // El equipo se agrega (o no) un render después del clic.
+    await page.waitForTimeout(1_000);
+    // Hoy Unidades no tiene mínimo: el equipo entra a la lista con -2 unidades.
+    expect(await modal.getByText("Radio QA", { exact: true }).count()).toBe(0);
+  });
+
+  // TF-204
+  test("editar un equipo antes de crear la concesión conserva su nombre", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    await modal.getByTitle("Editar").first().click();
+    const equipo = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Guardar cambios" }) });
+    await equipo.getByPlaceholder("0").fill("3");
+    await equipo.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(equipo).toBeHidden();
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Al abrir la edición cambia la categoría seleccionada y fetchEquipos limpia nombre_equipo: no debe perderse.
+    expect(back.llamadas(CREAR)[0].data_article.equipos[0]).toMatchObject({ nombre_equipo: "Radio QA", cantidad_equipo_concesion: 3 });
+  });
+
+  // TF-205
+  test("si falla la descarga del pdf no dice que se descargó", { tag: "@bug-1840" }, async ({ page, back }) => {
+    const archivo = "https://f001.backblazeb2.com/file/qa/concesion-qa.pdf";
+    back.simular("pase_de_acceso_use_api.py:get_pdf_incidencias", { success: true, response: { data: { json: { download_url: archivo } } } });
+    // El PDF se generó, pero el archivo no se puede bajar.
+    await page.route(archivo, (route) => route.fulfill({ status: 404, body: "" }));
+    await abrirConcesionados(page, back);
+    await page.locator("button:has(svg.lucide-sheet)").first().click({ timeout: 45_000 });
+
+    await page.getByRole("row").filter({ hasText: "CON-QA-1" }).getByTitle("Descargar PDF").click();
+
+    await expect.poll(() => back.llamadas("pase_de_acceso_use_api.py:get_pdf_incidencias").length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy descargarPdfPase se traga el error de la descarga y el hook avisa "PDF descargado.".
+    expect(await page.getByText("PDF descargado.").count()).toBe(0);
   });
 });
