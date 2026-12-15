@@ -128,6 +128,7 @@ export function RelacionesLista() {
         id: "cumplimiento", header: "Cumplimiento", enableSorting: false, meta: { minimo: 180 },
         cell: ({ row: { original: r } }) => {
           const pct = pctDe(r);
+          if (pct == null) return <span className="text-c10-faint">Sin requerimientos</span>;
           // MX-01 solo existe del lado contratista y para relaciones activas.
           const puede = !cli && r.estatus === "Activo";
           const detalle = `Cumplimiento documental del ${kSgL}: ${pct}%${puede ? " · Ver en Cumplimiento" : ""}`;

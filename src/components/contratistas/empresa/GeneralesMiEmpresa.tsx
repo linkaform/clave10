@@ -395,11 +395,11 @@ const TRAMOS = [
   { k: "Acuses del año", campo: "acuses_pct", color: "var(--c10-warn)", titulo: "acuses del año entregados" },
 ] as const;
 
-/** Promedio de los tramos con dato (un tramo sin obligaciones no cuenta). */
+/** Promedio de los tramos con dato (un tramo sin obligaciones no cuenta); null = ningún tramo aplica. */
 function pctGlobal(r?: ResumenCumplimiento) {
   if (!r) return 0;
   const xs = TRAMOS.map((t) => r[t.campo]).filter((x): x is number => x != null);
-  return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 100;
+  return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
 }
 
 const PLATAFORMA_A_GRUPO: Record<string, string> = { SAT: "Fiscal", IMSS: "Seguridad social", INFONAVIT: "Seguridad social", STPS: "STPS" };
@@ -466,7 +466,7 @@ function PanelPendientes({
             <Dona tramos={tramos} />
             <span className="absolute flex flex-col items-center">
               <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
-              <span className={cn("text-xl font-semibold tabular-nums", pct >= 100 ? "text-green-600" : "text-c10-title")}>{pct}%</span>
+              <span className={cn("text-xl font-semibold tabular-nums", pct != null && pct >= 100 ? "text-green-600" : "text-c10-title")}>{pct == null ? "—" : `${pct}%`}</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">

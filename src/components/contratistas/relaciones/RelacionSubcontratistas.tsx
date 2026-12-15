@@ -66,7 +66,7 @@ function Ramas({ nodos }: { nodos: NodoArbol[] }) {
 
 function Nodo({
   empresa, folio, estatus, pct, contratos, nivel, raiz,
-}: { empresa: EmpresaRef; folio: string; estatus: Estatus; pct: number; contratos: number; nivel?: number; raiz?: boolean }) {
+}: { empresa: EmpresaRef; folio: string; estatus: Estatus; pct: number | null; contratos: number; nivel?: number; raiz?: boolean }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-4 py-3 ring-1 ring-c10-line-card", raiz ? "bg-c10-surface" : "bg-c10-panel")}>
       <span className="flex min-w-[220px] flex-1 items-center gap-2.5">
@@ -86,7 +86,7 @@ function Nodo({
         <span className="text-xs text-c10-meta">{contratos > 0 ? plural(contratos, "contrato", "contratos") : "Sin contratos"}</span>
       </span>
       <span className="w-full sm:w-44">
-        <BarraCumplimiento pct={Math.round(pct ?? 0)} />
+        {pct == null ? <span className="text-xs text-c10-faint">Sin requerimientos</span> : <BarraCumplimiento pct={Math.round(pct)} />}
       </span>
     </div>
   );

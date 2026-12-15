@@ -10,9 +10,9 @@ import { useEffect, useState } from "react";
 import { Building2, Download, ExternalLink, FileSearch, FileText, Share2 } from "lucide-react";
 import { Boton, BotonIcono, ChipEstado, ChipFolio, ChipTipo, avisar, type Tono } from "@/components/contratistas/ui";
 import { Dato, Datos, PanelDetalle, TarjetaPanel } from "@/components/contratistas/panel";
-import { ESTATUS_DOCUMENTO_TONO } from "@/mappers/contratistas.mapper";
+import { ESTATUS_DOCUMENTO_TONO, diasHasta } from "@/mappers/contratistas.mapper";
 import { abrirVisor } from "@/lib/contratistas/visor";
-import { subirArchivo } from "@/services/contratistas/analisis";
+import { analizarDocumento, subirArchivo } from "@/services/contratistas/analisis";
 import { uploadDocumento } from "@/services/contratistas/documentos";
 import type { DecisionAprobacion, Documento } from "@/types/contratistas";
 import { textoResumenAprobacion, tonoResumenAprobacion } from "./AprobacionCliente";
@@ -78,7 +78,15 @@ export function PanelDocumento({
     if (!doc || subiendo) return;
     setSubiendo(true);
     try {
-      const archivo = await subirArchivo(file, () => {}, new AbortController().signal);
+      const signal = new AbortController().signal;
+      const archivo = await subirArchivo(file, () => {}, signal);
+      // La versión nueva trae su propia vigencia: el back no hereda la de la anterior.
+      const analisis = await analizarDocumento(
+        archivo,
+        { requerimiento_id: doc.requerimiento?.id ?? undefined, propietario_id: doc.dueno.empleado?.id ?? doc.dueno.empresa.id },
+        signal,
+      ).catch(() => null);
+      const vigencia_fin = analisis?.campos.vigencia_fin || undefined;
       const nuevo = await uploadDocumento({
         nombre: doc.nombre,
         categoria: doc.categoria,
@@ -91,9 +99,17 @@ export function PanelDocumento({
         },
         archivo,
         reemplaza_id: doc.id,
+        vigencia_fin,
+        lectura_ia: analisis ? { ...analisis } : undefined,
       });
       const n = versionActual(nuevo)?.numero ?? doc.versiones.length + 1;
-      avisar(`Se subió la versión ${n}. Liga los contratos cuando la apruebes.`, "exito");
+      if (vigencia_fin && diasHasta(vigencia_fin.slice(0, 10)) < 0) {
+        avisar(`Se subió la versión ${n}, pero ya está vencida (vigencia ${fmtFecha(vigencia_fin)}).`, "info");
+      } else if (!vigencia_fin && doc.vigencia_fin) {
+        avisar(`Se subió la versión ${n}, pero no se pudo leer su vigencia.`, "info");
+      } else {
+        avisar(`Se subió la versión ${n}. Liga los contratos cuando la apruebes.`, "exito");
+      }
       onCambio?.(nuevo);
     } catch (e) {
       avisar(`No se pudo subir la versión: ${(e as Error).message}`, "error");

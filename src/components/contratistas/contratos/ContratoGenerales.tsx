@@ -366,7 +366,10 @@ const ANILLOS = [
   { k: "periodicos", nombre: "Periódicos", color: "var(--c10-acc-b)" },
 ] as const;
 
-const pct = (n: number) => Math.max(0, Math.min(100, Math.round(n || 0)));
+const pct = (n: number | null) => Math.max(0, Math.min(100, Math.round(n || 0)));
+/** null = el tramo no tiene requerimientos que apliquen: "—" en vez de un 100% que no dice nada. */
+const txtPct = (n: number | null) => (n == null ? "—" : `${pct(n)}%`);
+const tituloPct = (nombre: string, n: number | null) => `${nombre}: ${n == null ? "sin requerimientos" : `${pct(n)}%`}`;
 
 /** Un anillo partido en tres tramos (Contrato, Empleados, Periódicos), cada uno lleno según su %. */
 function Dona({ c }: { c: Contrato }) {
@@ -384,7 +387,7 @@ function Dona({ c }: { c: Contrato }) {
             key={a.k} cx={50} cy={50} r={R} fill="none" stroke={a.color} strokeWidth={12}
             strokeDasharray={`${lleno.toFixed(2)} ${(C - lleno).toFixed(2)}`} strokeDashoffset={(-tramo * i).toFixed(2)}
           >
-            <title>{`${a.nombre}: ${p}%`}</title>
+            <title>{tituloPct(a.nombre, c.cumplimiento[a.k])}</title>
           </circle>
         );
       })}
@@ -418,15 +421,15 @@ function Rail({ c, onCerrar }: { c: Contrato; onCerrar: () => void }) {
             <Dona c={c} />
             <span className="absolute flex flex-col items-center">
               <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
-              <span className="text-xl font-semibold tabular-nums text-c10-title">{pct(c.cumplimiento.total)}%</span>
+              <span className="text-xl font-semibold tabular-nums text-c10-title">{txtPct(c.cumplimiento.total)}</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             {ANILLOS.map((a) => (
-              <div key={a.k} className="flex items-center gap-2 text-sm" title={`${a.nombre}: ${pct(c.cumplimiento[a.k])}%`}>
+              <div key={a.k} className="flex items-center gap-2 text-sm" title={tituloPct(a.nombre, c.cumplimiento[a.k])}>
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: a.color }} />
                 <span className="flex-1 text-c10-label">{a.nombre}</span>
-                <span className="font-semibold tabular-nums text-c10-title">{pct(c.cumplimiento[a.k])}%</span>
+                <span className="font-semibold tabular-nums text-c10-title">{txtPct(c.cumplimiento[a.k])}</span>
               </div>
             ))}
           </div>
@@ -509,7 +512,7 @@ function RailCerrado({ c, onAbrir }: { c: Contrato; onAbrir: () => void }) {
         "min-[1100px]:sticky min-[1100px]:top-[calc(var(--c10-header-h,65px)+112px)] min-[1100px]:flex-col min-[1100px]:px-0 min-[1100px]:py-3.5",
       )}
     >
-      <span className="text-sm font-semibold tabular-nums text-c10-title">{pct(c.cumplimiento.total)}%</span>
+      <span className="text-sm font-semibold tabular-nums text-c10-title">{txtPct(c.cumplimiento.total)}</span>
       <span className="text-xs font-medium min-[1100px]:[writing-mode:vertical-rl]">Cumplimiento</span>
       <span className="ml-auto flex [&_svg]:size-4 min-[1100px]:ml-0 min-[1100px]:mt-auto">
         <ChevronDown className="min-[1100px]:hidden" />

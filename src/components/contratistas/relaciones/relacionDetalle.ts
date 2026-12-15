@@ -21,7 +21,8 @@ export function tramosCumplimiento(filas: CumplimientoFila[]): TramoCumplimiento
   const grupo = (k: string, color: string, frase: string, f: CumplimientoFila[]) => {
     const aplica = f.filter((x) => !NO_APLICABLE.includes(x.estado));
     const ok = aplica.filter((x) => CUMPLE.includes(x.estado)).length;
-    const pct = porcentajeCumplimiento(f.map((x) => x.estado));
+    // Un tramo sin aplicables se filtra abajo (total > 0), así que aquí nunca es null.
+    const pct = porcentajeCumplimiento(f.map((x) => x.estado)) ?? 0;
     return { k, pct, ok, total: aplica.length, color, titulo: `${k}: ${ok} de ${aplica.length} ${frase}` };
   };
   return [

@@ -8,13 +8,15 @@ import { fmtFecha } from "@/components/contratistas/documento/formato";
 export const ESTATUS_RELACION = ["Activo", "Inactivo"] as const;
 
 /** Bandas del filtro de cumplimiento (mismo semáforo que BarraCumplimiento). */
-export const BANDAS = ["90% o más", "51% a 89%", "50% o menos"] as const;
+export const BANDAS = ["90% o más", "51% a 89%", "50% o menos", "Sin requerimientos"] as const;
 export type Banda = (typeof BANDAS)[number];
 
-export const pctDe = (r: RelacionFila) => Math.round(r.cumplimiento_pct ?? 0);
+/** null = sin requerimientos que apliquen (no es 0% ni 100%). */
+export const pctDe = (r: RelacionFila) => (r.cumplimiento_pct == null ? null : Math.round(r.cumplimiento_pct));
 
 export const bandaDe = (r: RelacionFila): Banda => {
   const v = pctDe(r);
+  if (v == null) return "Sin requerimientos";
   return v >= 90 ? "90% o más" : v > 50 ? "51% a 89%" : "50% o menos";
 };
 

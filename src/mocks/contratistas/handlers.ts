@@ -1344,7 +1344,7 @@ const handlers: Record<string, Handler> = {
       fecha_alta: hoyISO(),
       notas: relacion.notas,
       num_contratos: 0,
-      cumplimiento_pct: 0,
+      cumplimiento_pct: null,
       ultima_notificacion: null,
     };
     db.relaciones.push(nueva);
@@ -1453,7 +1453,7 @@ const handlers: Record<string, Handler> = {
       cliente: rel.cliente,
       contratista: rel.contratista,
       estatus: "En documentación",
-      cumplimiento: { total: 0, contrato: 0, empleados: 0, periodicos: 0 },
+      cumplimiento: { total: null, contrato: null, empleados: null, periodicos: null },
     };
     db.contratos.push(nuevo);
     registrarEvento(nuevo.id, "Creación", "Contrato creado");

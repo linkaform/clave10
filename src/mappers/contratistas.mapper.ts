@@ -77,9 +77,10 @@ export const CUMPLE: EstadoCumplimiento[] = ["Cumplido", "En ceros"];
 export const NO_APLICABLE: EstadoCumplimiento[] = ["No aplica", "Por transcurrir"];
 
 /** % de cumplimiento de un conjunto de estados (misma regla que el back). */
-export const porcentajeCumplimiento = (estados: EstadoCumplimiento[]): number => {
+/** Igual que porcentaje() del back: null si no hay nada que aplique ("Sin requerimientos"). */
+export const porcentajeCumplimiento = (estados: EstadoCumplimiento[]): number | null => {
   const aplicables = estados.filter((e) => !NO_APLICABLE.includes(e));
-  if (!aplicables.length) return 100;
+  if (!aplicables.length) return null;
   const ok = aplicables.filter((e) => CUMPLE.includes(e)).length;
   return Math.round((ok / aplicables.length) * 100);
 };
