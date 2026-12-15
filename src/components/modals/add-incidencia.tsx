@@ -1106,13 +1106,16 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
                           <th className={thTab}>Tarea</th>
                           <th className={thTab}>¿Qué la causó?</th>
                           <th className={thTab}>Responsable</th>
+                          <th className={thTab}>Evidencias</th>
                           <th className={thTab}>Estatus</th>
                           <th className={thTab}></th>
                         </tr>
                       </thead>
                       <tbody>
                         {accionesCorrectivas.length > 0 ? (
-                          accionesCorrectivas.map((item, index) => (
+                          accionesCorrectivas.map((item, index) => {
+                            const archivos = (item.evidencia?.length ?? 0) + (item.documento?.length ?? 0);
+                            return (
                             <tr key={index} className="border-t border-gray-100">
                               <td className={tdTab}>
                                 <span
@@ -1132,6 +1135,7 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
                                 <div>{item.responsable}</div>
                                 <div className="text-xs text-gray-400">{item.responsable_tipo}</div>
                               </td>
+                              <td className={tdTab}>{archivos > 0 ? `${archivos} archivo${archivos === 1 ? "" : "s"}` : "-"}</td>
                               <td className={tdTab}>
                                 <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                                   {estatusTarea(item.estatus)}
@@ -1159,10 +1163,11 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
                                 </div>
                               </td>
                             </tr>
-                          ))
+                            );
+                          })
                         ) : (
                           <tr>
-                            <td colSpan={6} className="py-6 text-center text-sm text-gray-500">
+                            <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
                               No se han agregado tareas.
                             </td>
                           </tr>
