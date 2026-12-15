@@ -459,7 +459,8 @@ export const IncidenciaDetalle = ({
       open={open}
       onOpenChange={onOpenChange}
       title={`Incidencia ${d.folio ?? ""}`}
-      keepOpenSelector="[data-ver-incidencia]">
+      keepOpenSelector="[data-ver-incidencia]"
+      fondo>
         <DetailPanelHeader
           title={d.incidencia || d.incidente || d.folio}
           subtitle={[d.categoria, subcategoria].filter(Boolean).join(" / ") || "Sin clasificar"}
@@ -765,9 +766,10 @@ export const IncidenciaDetalle = ({
                     );
                   })()}
                   <Tabla
-                    columnas={["Opciones", "Tarea", "Responsable", "¿Qué la causó?", "Estatus"]}
+                    columnas={["Opciones", "Tarea", "Responsable", "¿Qué la causó?", "Evidencia", "Estatus"]}
                     filas={acciones.map((a, i) => {
                       const estatusFila = estatusTarea(a.estatus);
+                      const nArchivos = (a.evidencia?.length ?? 0) + (a.documento?.length ?? 0);
                       return [
                         <div key="o" className="flex gap-1.5">
                           <BotonFila titulo="Ver" onClick={() => setAccionVer(a)}>
@@ -807,6 +809,13 @@ export const IncidenciaDetalle = ({
                         <span key="c" className="line-clamp-2 block max-w-[220px] break-words" title={a.causa || ""}>
                           {a.causa || "---"}
                         </span>,
+                        nArchivos ? (
+                          <span key="e" className="flex items-center gap-1 text-gray-500">
+                            <ImageIcon className="h-3.5 w-3.5" /> {nArchivos}
+                          </span>
+                        ) : (
+                          ""
+                        ),
                         <span
                           key="s"
                           className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
@@ -1065,6 +1074,13 @@ export const IncidenciaDetalle = ({
             <span className="ml-2 text-xs text-gray-400">{accionVer?.responsable_tipo}</span>
           </p>
 
+          {[...(accionVer?.evidencia || []), ...(accionVer?.documento || [])].some((x) => x?.file_url) && (
+            <>
+              <p className={`${etiqueta} mt-5`}>Evidencia</p>
+              <Adjuntos archivos={[...(accionVer?.evidencia || []), ...(accionVer?.documento || [])]} className="mt-2" />
+            </>
+          )}
+
           <div className="mt-6 flex justify-end">
             <button
               type="button"
@@ -1086,32 +1102,38 @@ export const IncidenciaDetalle = ({
             <Dato label="Duración">{afectacionVer?.duracion_estimada}</Dato>
             <Dato label="Estatus">{afectacionVer?.estatus_afectacion}</Dato>
           </div>
-          {[...(afectacionVer?.evidencia || []), ...(afectacionVer?.documento || [])].filter((x: any) => x?.file_url).length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {[...(afectacionVer?.evidencia || []), ...(afectacionVer?.documento || [])]
-                .filter((x: any) => x?.file_url)
-                .map((x: any, i: number) =>
-                  tipoArchivo(x.file_url, x.file_name) === "imagen" ? (
-                    <a key={i} href={x.file_url} target="_blank" rel="noopener noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={x.file_url} alt={x.file_name || "Evidencia"} className="h-20 w-20 rounded-lg border border-gray-100 object-cover" />
-                    </a>
-                  ) : (
-                    <a
-                      key={i}
-                      href={x.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                      <FileText className="h-4 w-4 text-blue-600" />
-                      {x.file_name || "Documento"}
-                    </a>
-                  ),
-                )}
-            </div>
-          )}
+          <Adjuntos archivos={[...(afectacionVer?.evidencia || []), ...(afectacionVer?.documento || [])]} className="mt-4" />
         </DialogContent>
       </Dialog>
     </>
+  );
+};
+
+// Fotos y documentos de una afectación o una tarea: las imágenes en miniatura y
+// lo demás (documentos, videos, notas de voz) como liga.
+const Adjuntos = ({ archivos, className = "" }: { archivos: any[]; className?: string }) => {
+  const validos = (archivos || []).filter((x: any) => x?.file_url);
+  if (!validos.length) return null;
+  return (
+    <div className={`flex flex-wrap gap-2 ${className}`}>
+      {validos.map((x: any, i: number) =>
+        tipoArchivo(x.file_url, x.file_name) === "imagen" ? (
+          <a key={i} href={x.file_url} target="_blank" rel="noopener noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={x.file_url} alt={x.file_name || "Evidencia"} className="h-20 w-20 rounded-lg border border-gray-100 object-cover" />
+          </a>
+        ) : (
+          <a
+            key={i}
+            href={x.file_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            <FileText className="h-4 w-4 text-blue-600" />
+            {x.file_name || "Documento"}
+          </a>
+        ),
+      )}
+    </div>
   );
 };

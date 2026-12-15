@@ -12,6 +12,7 @@ interface Props {
   title: string;
   /** Selector (data-attr) del boton de la tabla que cambia de log sin cerrar el panel. */
   keepOpenSelector: string;
+  fondo?: boolean;
   children: React.ReactNode;
 }
 
@@ -40,7 +41,7 @@ const useScreenWidth = () => {
 // el ultimo en abrirse va a la derecha, los anteriores se recorren a la izquierda,
 // siempre queda a la vista una parte de la lista y arrastrar el borde izquierdo reparte
 // el espacio con el panel vecino. Los que no caben se colapsan en pestañas verticales.
-export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector, children }: Props) {
+export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector, fondo = false, children }: Props) {
   const id = React.useId();
   const [width, setWidth] = React.useState(DEFAULT_WIDTH);
   // Ampliar es de este panel: se pone encima de los demas al 95% de la pantalla.
@@ -112,6 +113,9 @@ export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector,
     window.addEventListener("pointerup", onUp);
   };
 
+  // Con otros paneles al lado no se oscurece nada: taparía al vecino.
+  const conFondo = fondo && order.length <= 1;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
       <SheetContent
@@ -130,6 +134,20 @@ export function ResizableLogSheet({ open, onOpenChange, title, keepOpenSelector,
           transition: dragging ? "none" : "width 300ms ease-in-out, right 300ms ease-in-out",
         }}
         overlayClassName="hidden"
+        // Va en el mismo portal, justo antes del panel: queda sobre el header y debajo del
+        // panel y de los modales que se abran desde él. Un clic en el fondo cierra el panel
+        // (no le llega a la lista); escondido (paneles lado a lado) deja pasar los clics.
+        backdrop={
+          fondo ? (
+            <div
+              aria-hidden
+              onClick={() => onOpenChange(false)}
+              className={`fixed inset-0 z-50 bg-black/30 transition-opacity duration-300 animate-in fade-in-0 ${
+                conFondo ? "opacity-100" : "pointer-events-none opacity-0"
+              }`}
+            />
+          ) : undefined
+        }
         onInteractOutside={(e) => {
           const target = e.target as HTMLElement | null;
           // En pantallas tactiles Radix decide hasta el "click": si lo tocado ya se quito del DOM

@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Imagen } from "../upload-Image";
+import { EvidenciaCaptura } from "../incidencias/evidencia-captura";
 
 export interface AccionCorrectiva {
   tipo: "Tarea" | "Correctiva" | "Preventiva";
@@ -16,6 +18,8 @@ export interface AccionCorrectiva {
   responsable_tipo: "Empleado" | "Área" | "Rol";
   responsable: string;
   estatus: string;
+  evidencia?: Imagen[];
+  documento?: Imagen[];
 }
 
 interface AccionCorrectivaModalProps {
@@ -72,6 +76,8 @@ export const AccionCorrectivaModal = ({
   const [responsableTipo, setResponsableTipo] = useState<AccionCorrectiva["responsable_tipo"]>("Empleado");
   const [responsable, setResponsable] = useState("");
   const [estatus, setEstatus] = useState<string>("Abierta");
+  const [evidencia, setEvidencia] = useState<Imagen[]>([]);
+  const [documento, setDocumento] = useState<Imagen[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -82,6 +88,8 @@ export const AccionCorrectivaModal = ({
     setResponsableTipo(seleccionada?.responsable_tipo ?? "Empleado");
     setResponsable(seleccionada?.responsable ?? "");
     setEstatus(estatusTarea(seleccionada?.estatus));
+    setEvidencia(seleccionada?.evidencia ?? []);
+    setDocumento(seleccionada?.documento ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -96,6 +104,8 @@ export const AccionCorrectivaModal = ({
       responsable_tipo: responsableTipo,
       responsable: responsable.trim(),
       estatus: indice !== null ? estatus : "Abierta",
+      evidencia,
+      documento,
     };
     if (indice !== null) {
       setAcciones((prev) => prev.map((item, i) => (i === indice ? data : item)));
@@ -235,6 +245,22 @@ export const AccionCorrectivaModal = ({
                   </SelectContent>
                 </Select>
               )}
+            </div>
+          </div>
+
+          <div>
+            <p className={label}>Evidencia</p>
+            <div className="mt-1.5">
+              <EvidenciaCaptura
+                id="tarea"
+                evidencia={evidencia}
+                setEvidencia={setEvidencia}
+                documento={documento}
+                setDocumento={setDocumento}
+                // Como en la incidencia: la nota de voz se transcribe a la tarea,
+                // en un renglón nuevo si ya hay texto.
+                onTranscripcion={(texto) => setAccion((prev) => (prev.trimEnd() ? `${prev.trimEnd()}\n${texto}` : texto))}
+              />
             </div>
           </div>
 
