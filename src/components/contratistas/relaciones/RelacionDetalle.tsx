@@ -93,6 +93,8 @@ export function RelacionDocumentos() {
 /* ---------------------------------------------------------------- Panel lateral */
 
 const pct0 = (n: number | null | undefined) => Math.max(0, Math.min(100, Math.round(n ?? 0)));
+/** null = sin requerimientos que apliquen: "—" en vez de un 100% que no dice nada. */
+const txtPct = (n: number | null | undefined) => (n == null ? "—" : `${pct0(n)}%`);
 
 export function Dona({ tramos }: { tramos: TramoCumplimiento[] }) {
   const R = 42;
@@ -132,7 +134,7 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
   });
 
   const tramos = tramosCumplimiento(filasQ.data ?? []);
-  const pct = pct0(relacion.cumplimiento_pct);
+  const pct = relacion.cumplimiento_pct;
   const destino = incQ.data?.items[0];
   const pendientes = destino?.incumplimientos ?? [];
   const total = totalIncumplimientos(pendientes);
@@ -173,7 +175,7 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
             <Dona tramos={tramos} />
             <span className="absolute flex flex-col items-center">
               <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
-              <span className={cn("text-xl font-semibold tabular-nums", pct >= 100 ? "text-green-600" : "text-c10-title")}>{pct}%</span>
+              <span className={cn("text-xl font-semibold tabular-nums", pct != null && pct >= 100 ? "text-green-600" : "text-c10-title")}>{txtPct(pct)}</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -264,7 +266,7 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
 }
 
 /** Rail colapsado: tira de 56 px (horizontal en < 1100 px) con el % y la flecha para abrir. */
-export function RailCerrado({ pct, onAbrir }: { pct: number; onAbrir: () => void }) {
+export function RailCerrado({ pct, onAbrir }: { pct: number | null; onAbrir: () => void }) {
   return (
     <button
       type="button" onClick={onAbrir} title="Ver cumplimiento documental" aria-label="Ver cumplimiento documental"
@@ -273,7 +275,7 @@ export function RailCerrado({ pct, onAbrir }: { pct: number; onAbrir: () => void
         "min-[1100px]:sticky min-[1100px]:top-[calc(var(--c10-header-h,65px)+112px)] min-[1100px]:flex-col min-[1100px]:px-0 min-[1100px]:py-3.5",
       )}
     >
-      <span className="text-sm font-semibold tabular-nums text-c10-title">{pct0(pct)}%</span>
+      <span className="text-sm font-semibold tabular-nums text-c10-title">{txtPct(pct)}</span>
       <span className="text-xs font-medium min-[1100px]:[writing-mode:vertical-rl]">Cumplimiento</span>
       <span className="ml-auto flex [&_svg]:size-4 min-[1100px]:ml-0 min-[1100px]:mt-auto">
         <ChevronDown className="min-[1100px]:hidden" />

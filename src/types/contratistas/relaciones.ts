@@ -18,7 +18,8 @@ export interface Relacion {
   fecha_alta: string;
   notas?: string;
   num_contratos: number;
-  cumplimiento_pct: number;
+  /** null = sin requerimientos que apliquen. */
+  cumplimiento_pct: number | null;
   /** MX-03: última alerta de incumplimientos enviada ("Alerta enviada"). */
   ultima_notificacion: UltimaNotificacion | null;
 }
@@ -44,7 +45,8 @@ export interface RelacionFila {
     estatus: EstatusRepse;
   };
   num_contratos: number;
-  cumplimiento_pct: number;
+  /** null = sin requerimientos que apliquen. */
+  cumplimiento_pct: number | null;
   estatus: Estatus;
   ultima_notificacion: UltimaNotificacion | null;
 }

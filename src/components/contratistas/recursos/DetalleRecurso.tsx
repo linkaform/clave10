@@ -307,7 +307,7 @@ function Requerimientos({
 
 type FilaContrato = AplicacionRecurso["contratos"][number];
 
-const banda = (p: number) => (p >= 100 ? "100%" : p > 50 ? "51% a 99%" : "50% o menos");
+const banda = (p: number | null) => (p == null ? "Sin requerimientos" : p >= 100 ? "100%" : p > 50 ? "51% a 99%" : "50% o menos");
 
 function Contratos({ a, cargando, error, sustantivo }: { a?: AplicacionRecurso; cargando: boolean; error: unknown; sustantivo: string }) {
   const [q, setQ] = useState("");
@@ -330,13 +330,16 @@ function Contratos({ a, cargando, error, sustantivo }: { a?: AplicacionRecurso; 
       },
       { id: "contratista", header: "Contratista", accessorFn: (x) => x.contratista, cell: ({ row }) => <span className="text-c10-title">{row.original.contratista || "---"}</span> },
       {
-        id: "cumplimiento", header: "Cumplimiento", accessorFn: (x) => x.cumplimiento_pct, meta: { minimo: 200 },
-        cell: ({ row: { original: x } }) => (
-          <BarraCumplimiento
-            pct={Math.round(x.cumplimiento_pct)}
-            detalle={`${Math.round(x.cumplimiento_pct)}% de cumplimiento de los ${nReqs} ${nReqs === 1 ? "requerimiento" : "requerimientos"} del ${sustantivo}`}
-          />
-        ),
+        id: "cumplimiento", header: "Cumplimiento", accessorFn: (x) => x.cumplimiento_pct ?? -1, meta: { minimo: 200 },
+        cell: ({ row: { original: x } }) =>
+          x.cumplimiento_pct == null ? (
+            <span className="text-c10-faint">Sin requerimientos</span>
+          ) : (
+            <BarraCumplimiento
+              pct={Math.round(x.cumplimiento_pct)}
+              detalle={`${Math.round(x.cumplimiento_pct)}% de cumplimiento de los ${nReqs} ${nReqs === 1 ? "requerimiento" : "requerimientos"} del ${sustantivo}`}
+            />
+          ),
       },
     ],
     [nReqs, sustantivo],

@@ -151,7 +151,7 @@ export interface AltaCatalogoInput {
 /** Pestaña Aplicación del detalle de un servicio, perfil o equipo (CF-02). */
 export interface AplicacionRecurso {
   requerimientos: (Pick<Requerimiento, "id" | "nombre" | "descripcion" | "tipo" | "ambito" | "vigencia_modo" | "vigencia" | "periodicidad" | "limitante" | "estatus">)[];
-  contratos: { id: Id; folio: string; objeto: string; contratista: string; cumplimiento_pct: number }[];
+  contratos: { id: Id; folio: string; objeto: string; contratista: string; cumplimiento_pct: number | null }[];
 }
 
 /** Pestaña Aplicación del detalle de un requerimiento (CF-01). */
@@ -187,11 +187,12 @@ export type EstatusContrato =
 
 export type EstatusUbicacionContrato = "Activa" | "En apertura" | "Inactiva";
 
+/** % por tramo; null = sin requerimientos que apliquen (el front muestra "Sin requerimientos"). */
 export interface CumplimientoContrato {
-  total: number;
-  contrato: number;
-  empleados: number;
-  periodicos: number;
+  total: number | null;
+  contrato: number | null;
+  empleados: number | null;
+  periodicos: number | null;
 }
 
 export interface Contrato {
@@ -516,7 +517,7 @@ export interface CumplimientoGenerado {
 export interface ResumenCumplimiento {
   anio: number;
   empresa_pct: number | null;
-  empleados_pct: number;
+  empleados_pct: number | null;
   acuses_pct: number | null;
   pendientes: {
     requerimiento: Ref;

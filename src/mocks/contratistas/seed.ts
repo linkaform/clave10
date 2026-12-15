@@ -310,7 +310,7 @@ export const EMPLEADOS: EmpleadoContratista[] = [
   { id: "empl-4", folio: "E-0004", nombre: "Carmen Ruiz Treviño", curp: "RUTC920215MNLZRR04", empresa: { id: "emp-vigilancia", razon_social: "Vigilancia Táctica SA de CV" }, puesto: "Guardia", perfiles: [{ id: "prf-guardia", nombre: "Guardia de seguridad" }], disponible_para_contratos: false, vetado: { fecha: "2026-10-02", motivo: "Abandono de puesto", por: "Laura Méndez" }, estatus: "Inactivo" },
 ];
 
-const cumplimientoVacio = { total: 0, contrato: 0, empleados: 0, periodicos: 0 };
+const cumplimientoVacio = { total: null, contrato: null, empleados: null, periodicos: null };
 
 export const CONTRATOS: Contrato[] = [
   {

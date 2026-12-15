@@ -131,7 +131,12 @@ export function ContratosLista() {
       },
       {
         id: "cumplimiento", header: "Cumplimiento", enableSorting: false, meta: { minimo: 160 },
-        cell: ({ row: { original: c } }) => <BarraCumplimiento pct={Math.round(c.cumplimiento?.total ?? 0)} />,
+        cell: ({ row: { original: c } }) =>
+          c.cumplimiento?.total == null ? (
+            <span className="text-c10-faint">Sin requerimientos</span>
+          ) : (
+            <BarraCumplimiento pct={Math.round(c.cumplimiento.total)} />
+          ),
       },
       {
         id: "estatus", header: "Estatus", enableSorting: false,
