@@ -261,4 +261,19 @@ test.describe("accesos/transportista · formulario", () => {
 
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-200
+  test("el detalle muestra la fecha y hora de descarga", { tag: "@bug-1834" }, async ({ page, back }) => {
+    await abrirVisita(page, back, (visita) => {
+      // "Lugar de entrega / recepción" solo se muestra si la operación no es entrega.
+      visita.tipo_de_operacion = "recoleccion";
+      visita.estatus = "carga_/_descarga";
+      visita.fecha_hora_descarga = "2026-11-26 09:30:00";
+    });
+
+    const descarga = page.locator("div").filter({ has: page.getByText("Fecha y Hora de Descarga", { exact: true }) }).last();
+    await expect(descarga).toBeVisible();
+    // Hoy el campo está fijo en null: dice "Sin información" aunque el back manda la fecha.
+    await expect(descarga).toContainText(/0?9:30/);
+  });
 });
