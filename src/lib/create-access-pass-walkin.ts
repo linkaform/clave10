@@ -29,6 +29,9 @@ export type AccessPassWalkin = {
   firma_reglas_de_acceso?: { file_url: string; file_name: string };
   // Mismo caso: comparado contra el string literal "true".
   acepto_reglas_ingreso?: string;
+  // Base del enlace del pase (pase-update); el back le agrega id, user y docs
+  // y lo guarda en el pase. La tarjeta de autorizacion lo lleva como pase_url.
+  link?: { link: string; docs: string[] };
 };
 
 interface CreateAccessPassWalkinParams {

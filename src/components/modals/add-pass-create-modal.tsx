@@ -129,6 +129,7 @@ export const EntryPassModalCreate: React.FC<EntryPassModalCreateProps> = ({
           motivo: data.motivo,
           ...(data.fecha_visita ? { tipo_visita_pase: "fecha_fija", fecha_desde_visita: data.fecha_visita } : {}),
           created_from: "auto_registro",
+          link: { link: `${window.location.origin}/dashboard/pase-update`, docs: [] },
           // El backend compara este valor contra el string literal "true"
           // (no "sí"/"no", no un booleano) — ver create_access_pass.
           acepto_aviso_privacidad: data.acepto_aviso_privacidad ? "true" : "false",
