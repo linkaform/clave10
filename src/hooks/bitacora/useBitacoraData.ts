@@ -21,6 +21,10 @@ export interface BitacoraDataProps {
   selectedTab?: string;
 }
 
+// Vehículos y Equipos piden al back una fila por vehículo/equipo; Personal, una por bitácora.
+export const desgloseDePestana = (tab: string): "" | "vehiculos" | "equipos" =>
+  tab === "vehiculos" || tab === "equipos" ? tab : "";
+
 export const useBitacoraData = ({
   selectedLocation,
   selectedArea,
@@ -33,9 +37,7 @@ export const useBitacoraData = ({
   selectedTab = "personal",
 }: BitacoraDataProps) => {
   const isEnabled = selectedLocation && selectedArea ? true : false;
-  // Vehículos y Equipos piden al back una fila por vehículo/equipo; Personal, una por bitácora.
-  const desglose =
-    selectedTab === "vehiculos" || selectedTab === "equipos" ? selectedTab : "";
+  const desglose = desgloseDePestana(selectedTab);
 
   const { listBitacoras, isLoadingListBitacoras, refetchBitacoras } =
     useBitacoras(
