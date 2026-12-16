@@ -117,9 +117,12 @@ export interface MovimientoCaseta {
   qr_code: string;
   location: string;
   area: string;
+  /** El guardia autoriza bajo su responsabilidad (solo si faltan documentos). */
+  autorizar?: boolean;
+  motivo_autorizacion?: string;
 }
 
-/** Registra la entrada; el back la rechaza si el empleado no puede entrar. */
+/** Registra la entrada; el back la rechaza si el empleado no puede entrar y no se autorizó. */
 export const accesoEmpleado = (p: MovimientoCaseta) =>
   callContratistas<unknown>("acceso_empleado", { ...p }, EMP);
 

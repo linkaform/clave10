@@ -1182,7 +1182,7 @@ const handlers: Record<string, Handler> = {
     ];
     return {
       es_empleado: true, tipo_movimiento: "Entrada", es_contratista: Boolean(e.empresa), permitido: !motivos.length,
-      motivos, contratos: [],
+      autorizable: false, motivos, motivos_bloqueantes: motivos, motivos_documentos: [], contratos: [],
       empleado: { id: e.id, nombre: e.nombre, folio: e.folio, foto: e.foto ?? null, empresa: e.empresa ?? null },
     };
   },

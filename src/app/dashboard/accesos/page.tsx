@@ -283,14 +283,15 @@ const AccesosContent = () => {
   // QR de empleado de contratista: entrada y salida por Sanic (empleados_sdk.py).
   const esEmpleado = searchPass?.tipo === "empleado";
   const movimientoEmpleado = useMutation({
-    mutationFn: async (tipo: "entrada" | "salida") => {
+    mutationFn: async ({ tipo, motivo }: { tipo: "entrada" | "salida"; motivo?: string }) => {
       if (shift?.guard?.status_turn === "Turno Cerrado") {
         throw new Error(`¡Debes iniciar turno antes de registrar una ${tipo}!`);
       }
       const p = { qr_code: passCode, location: location ?? "", area: area ?? "" };
-      return tipo === "entrada" ? accesoEmpleado(p) : salidaEmpleado(p);
+      if (tipo === "salida") return salidaEmpleado(p);
+      return accesoEmpleado(motivo ? { ...p, autorizar: true, motivo_autorizacion: motivo } : p);
     },
-    onSuccess: (_data, tipo) => {
+    onSuccess: (_data, { tipo }) => {
       setPassCode("");
       toast.success(tipo === "entrada" ? "Ingreso Exitoso" : "Salida Exitosa", {
         style: { background: "#22c55e", color: "white" },
@@ -681,8 +682,9 @@ const AccesosContent = () => {
 				<div className="p-4">
 					<EmpleadoContratistaCard
 						data={searchPass.empleado_caseta}
-						onEntrada={() => movimientoEmpleado.mutate("entrada")}
-						onSalida={() => movimientoEmpleado.mutate("salida")}
+						onEntrada={() => movimientoEmpleado.mutate({ tipo: "entrada" })}
+						onAutorizar={(motivo) => movimientoEmpleado.mutate({ tipo: "entrada", motivo })}
+						onSalida={() => movimientoEmpleado.mutate({ tipo: "salida" })}
 						loading={movimientoEmpleado.isPending}
 					/>
 				</div>
