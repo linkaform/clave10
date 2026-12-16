@@ -2,13 +2,21 @@
 
 // Caseta en la que trabaja el kiosko. Se guarda aparte de la caseta del turno
 // (useBoothStore) para que el kiosko no mueva la del resto de la app ni al revés.
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useBoothStore } from "@/store/useBoothStore";
 import { useHandleBooth } from "@/hooks/useHandleBooth";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 const KEY = "kiosko-facial-caseta";
 const SEP = "\u0000";
+
+// Búsqueda por texto seguido (no letras sueltas, como hace cmdk por default), sin acentos.
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const filtrar = (value: string, search: string) => (norm(value).includes(norm(search.trim())) ? 1 : 0);
 
 export type CasetaKiosko = { location?: string; area?: string };
 
@@ -26,10 +34,11 @@ export function useCasetaKiosko() {
     setCasetaState({ location: booth.location, area: booth.area });
   }, [booth.location, booth.area]);
 
-  const setCaseta = (c: CasetaKiosko) => {
+  const setCaseta = useCallback((c: CasetaKiosko) => {
     setCasetaState(c);
-    localStorage.setItem(KEY, JSON.stringify(c));
-  };
+    if (c.location && c.area) localStorage.setItem(KEY, JSON.stringify(c));
+    else localStorage.removeItem(KEY);
+  }, []);
   return { ...caseta, setCaseta };
 }
 
@@ -42,36 +51,66 @@ export function CasetaSelect({
   const { booths, isLoading } = useHandleBooth(true);
   const value = location && area ? `${location}${SEP}${area}` : undefined;
   const lista: { location: string; area: string }[] = (booths ?? []).filter((b) => b?.location && b?.area);
-  // Si la caseta guardada ya no está en la lista, se muestra igual para no dejar el campo vacío.
+  // Solo las casetas del usuario (como en Turnos): si la guardada en este dispositivo
+  // ya no es suya, se limpia para que elija otra.
   const enLista = lista.some((b) => b.location === location && b.area === area);
+  useEffect(() => {
+    if (!isLoading && booths && value && !enLista) onChange({});
+  }, [isLoading, booths, value, enLista, onChange]);
+
+  const [open, setOpen] = useState(false);
 
   return (
-    <Select
-      value={value}
-      disabled={disabled || isLoading}
-      onValueChange={(v) => {
-        const [loc, ar] = v.split(SEP);
-        onChange({ location: loc, area: ar });
-      }}
-    >
-      <SelectTrigger className="h-10 w-full sm:w-[340px]">
-        <SelectValue placeholder={isLoading ? "Cargando casetas…" : "Elige la caseta"} />
-      </SelectTrigger>
-      <SelectContent className="z-[110] max-h-80">
-        {value && !enLista && (
-          <SelectItem value={value}>
-            {area} · {location}
-          </SelectItem>
-        )}
-        {lista.map((b) => (
-          <SelectItem key={`${b.location}${SEP}${b.area}`} value={`${b.location}${SEP}${b.area}`}>
-            {b.area} · <span className="text-muted-foreground">{b.location}</span>
-          </SelectItem>
-        ))}
-        {!isLoading && lista.length === 0 && (
-          <div className="px-3 py-2 text-sm text-muted-foreground">Este usuario no tiene casetas asignadas.</div>
-        )}
-      </SelectContent>
-    </Select>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          disabled={disabled || isLoading}
+          className="h-10 w-full sm:w-[340px] justify-between font-normal"
+        >
+          {enLista ? (
+            <span className="truncate">
+              {area} · <span className="text-muted-foreground">{location}</span>
+            </span>
+          ) : (
+            <span className="truncate text-muted-foreground">{isLoading ? "Cargando casetas…" : "Elige la caseta"}</span>
+          )}
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="z-[110] w-[--radix-popover-trigger-width] p-0" align="start">
+        <Command filter={filtrar}>
+          <CommandInput placeholder="Buscar caseta o ubicación…" />
+          <CommandList className="max-h-80">
+            <CommandEmpty>
+              {lista.length === 0 ? "Este usuario no tiene casetas asignadas." : "Sin resultados."}
+            </CommandEmpty>
+            <CommandGroup>
+              {lista.map((b) => {
+                const v = `${b.location}${SEP}${b.area}`;
+                return (
+                  <CommandItem
+                    key={v}
+                    value={`${b.area} ${b.location}`}
+                    onSelect={() => {
+                      onChange({ location: b.location, area: b.area });
+                      setOpen(false);
+                    }}
+                  >
+                    <Check className={cn("mr-2 h-4 w-4", v === value ? "opacity-100" : "opacity-0")} />
+                    <span className="truncate">
+                      {b.area} · <span className="text-muted-foreground">{b.location}</span>
+                    </span>
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }

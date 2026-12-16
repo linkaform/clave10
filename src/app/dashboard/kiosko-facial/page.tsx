@@ -22,6 +22,8 @@ function textoTurno(r: FaceIdentify): { text: string; sub: string; tono: "ok" | 
       return { text: `${nombre}, ya registramos tu turno`, sub: "Hace un momento. Si fue un error, avisa al guardia.", tono: "ok", log: `${nombre}: ya registrado` };
     case "otra_caseta":
       return { text: `${nombre}, no se movió tu turno`, sub: t.msg ?? "", tono: "aviso", log: `${nombre}: turno en otra caseta` };
+    case "cancelado":
+      return { text: `${nombre}, no se inició tu turno`, sub: t.msg ?? "", tono: "aviso", log: `${nombre}: no eligió roles` };
     default:
       return { text: `${nombre}, no se pudo registrar tu turno`, sub: t?.msg ?? "Avisa al guardia.", tono: "error", log: `${nombre}: error — ${t?.msg ?? ""}` };
   }
@@ -44,6 +46,7 @@ function resultadoDe(r: FaceIdentify): { tipo: Resultado; sonido: Sonido; nombre
     case "espera":
       return { tipo: "espera", sonido: "aviso", nombre, detalle: "Tu turno se registró hace un momento. Si fue un error, avisa al guardia." };
     case "otra_caseta":
+    case "cancelado":
       return { tipo: "aviso", sonido: "aviso", nombre, detalle: t.msg };
     default:
       return { tipo: "error", sonido: "error", nombre, detalle: t?.msg ?? "Avisa al guardia." };
@@ -65,6 +68,7 @@ import { useCamera } from "@/components/kiosko-facial/use-camera";
 import { crearDetectorMovimiento } from "@/components/kiosko-facial/movimiento";
 import { useFillHeight } from "@/components/kiosko-facial/use-fill-height";
 import { RegistroRostro } from "@/components/kiosko-facial/registro-rostro";
+import { ElegirRoles } from "@/components/kiosko-facial/elegir-roles";
 import { useMenuKeys } from "@/hooks/useMenuKeys";
 
 const STEADY_S = 3; // segundos que la persona se queda quieta antes de identificarla
@@ -85,6 +89,7 @@ type View =
   | { kind: "quieto" }
   | { kind: "perdido" }
   | { kind: "identificando" }
+  | { kind: "roles"; nombre: string; roles: string[] }
   | { kind: "registrando"; nombre: string }
   | { kind: "pausa" }
   | { kind: "resultado"; r: FaceIdentify; ms: number; hora: string; duracion: number };
@@ -105,6 +110,24 @@ function Kiosko() {
   // true si se entró con la pantalla completa del navegador (no con ?kiosko=1)
   const nativeFsRef = useRef(false);
   const { ref: fillRef, height: fillHeight } = useFillHeight<HTMLDivElement>(16, 420, 1024);
+
+  // Elegir roles al iniciar turno: el ciclo espera la respuesta de <ElegirRoles>
+  // (null = canceló o se acabó el tiempo).
+  const rolesRef = useRef<((roles: string[] | null) => void) | null>(null);
+  const elegirRoles = useCallback(
+    (nombre: string, roles: string[]) =>
+      new Promise<string[] | null>((resolve) => {
+        rolesRef.current = resolve;
+        setView({ kind: "roles", nombre, roles });
+      }),
+    [],
+  );
+  const responderRoles = useCallback((roles: string[] | null) => {
+    const resolve = rolesRef.current;
+    rolesRef.current = null;
+    resolve?.(roles);
+  }, []);
+  const cancelarRoles = useCallback(() => responderRoles(null), [responderRoles]);
 
   // Cada detección también mueve el recuadro.
   const hayCara = useCallback(async (): Promise<Pick<FaceDetect, "faces" | "close_enough">> => {
@@ -166,12 +189,23 @@ function Kiosko() {
         let r = await faceIdentify(img, location ?? "", area ?? "");
         if (!runningRef.current) return;
         if (r.box_rel) setBox(r.box_rel);
-        // Ya se sabe quién es: se avisa mientras se registra el turno, que tarda más.
+        // Ya se sabe quién es: si va a iniciar y tiene roles, los elige; luego se avisa
+        // mientras se registra el turno, que tarda más.
+        let roles: string[] | undefined;
+        if (r.match && r.turno?.accion === "pendiente" && r.turno.token) {
+          sonar("detectado");
+          if (r.turno.prevista === "inicio" && r.turno.roles?.length) {
+            setBox(null);
+            const elegidos = await elegirRoles(r.match.name, r.turno.roles);
+            if (!runningRef.current) return;
+            if (elegidos) roles = elegidos;
+            else r = { ...r, turno: { accion: "cancelado", msg: "No elegiste roles. Vuelve a colocarte frente a la cámara para iniciar." } };
+          }
+        }
         if (r.match && r.turno?.accion === "pendiente" && r.turno.token) {
           setView({ kind: "registrando", nombre: r.match.name });
-          sonar("detectado");
           try {
-            const { turno } = await faceTurno(r.turno.token, location ?? "", area ?? "");
+            const { turno } = await faceTurno(r.turno.token, location ?? "", area ?? "", roles);
             r = { ...r, turno };
           } catch (e) {
             r = { ...r, turno: { accion: "error", msg: (e as Error).message } };
@@ -207,11 +241,12 @@ function Kiosko() {
         await sleep(1500);
       }
     }
-  }, [hayCara, grab, location, area, videoRef]);
+  }, [hayCara, grab, location, area, videoRef, elegirRoles]);
 
   useEffect(() => () => {
     runningRef.current = false;
-  }, []);
+    responderRoles(null); // suelta el ciclo si estaba esperando roles
+  }, [responderRoles]);
 
   const arrancar = useCallback(() => {
     if (runningRef.current) return;
@@ -234,12 +269,13 @@ function Kiosko() {
   const salir = useCallback(() => {
     nativeFsRef.current = false;
     runningRef.current = false;
+    responderRoles(null); // si estaba eligiendo roles, el ciclo se suelta y termina
     setRunning(false);
     setView({ kind: "esperando" });
     setBox(null);
     setFull(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  }, []);
+  }, [responderRoles]);
 
   // Si sale de la pantalla completa del navegador por su cuenta (ESC, gesto),
   // también se sale del kiosko; si no, la capa se queda encima de la página.
@@ -300,8 +336,9 @@ function Kiosko() {
         return { text: `Hola, ${view.nombre}. Registrando tu turno…`, cls: "bg-sky-700 text-white", sub: "Un momento, no te muevas." };
       case "pausa":
         return { text: "Listo. Siguiente persona en un momento…", cls: "bg-neutral-800 text-white", sub: "" };
+      case "roles":
       case "resultado":
-        return null; // lo muestra <Confirmacion> a pantalla completa
+        return null; // los muestran <ElegirRoles> y <Confirmacion> a pantalla completa
     }
   })();
 
@@ -372,6 +409,15 @@ function Kiosko() {
           <div ref={stageRef} className="absolute inset-0">
             <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover -scale-x-100" />
             {boxTone && shownBox && <FaceBox box={shownBox} tone={boxTone} />}
+            {view.kind === "roles" && (
+              <ElegirRoles
+                nombre={view.nombre}
+                roles={view.roles}
+                full={full}
+                onAceptar={responderRoles}
+                onCancelar={cancelarRoles}
+              />
+            )}
             {view.kind === "resultado" && (
               <Confirmacion
                 key={`${view.hora}-${view.ms}`}
