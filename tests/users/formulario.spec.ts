@@ -163,4 +163,49 @@ test.describe("users · formulario", () => {
     // Hoy la fila vacía se omite al leer la hoja y el número sale corrido: dice 3.
     await expect(rechazado.getByRole("cell").first()).toHaveText("4", { timeout: 10_000 });
   });
+
+  test("la alta masiva va por lotes chicos y un lote sin respuesta no se da por rechazado", { tag: "@bug-1877" }, async ({ page, back }) => {
+    back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [] } } });
+    await abrirUsuarios(page, back);
+    // Lote 1: la conexión se corta ("Failed to fetch"). Lote 2: el gateway vence y
+    // contesta un 504 en HTML. Lote 3: sigue al mock del back.
+    const lotes: string[][] = [];
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "create_users") return route.fallback();
+      lotes.push(body.rows.map((r: { username: string }) => r.username));
+      if (lotes.length === 1) return route.abort("failed");
+      if (lotes.length === 2)
+        return route.fulfill({ status: 504, contentType: "text/html", body: "<html><body>504 Gateway Time-out</body></html>" });
+      return route.fallback();
+    });
+
+    const hoja = XLSX.utils.aoa_to_sheet([
+      ["Nombre", "Username", "Email", "Teléfono", "Rol"],
+      ["Carla QA", "carla.qa", "carla.qa@example.com", "8100002222", "Guardia"],
+      ["Beto QA", "beto.qa", "beto.qa@example.com", "8100003333", "Guardia"],
+      ["Eva QA", "eva.qa", "eva.qa@example.com", "8100005555", "Guardia"],
+      ["Fer QA", "fer.qa", "fer.qa@example.com", "8100006666", "Guardia"],
+      ["Dani QA", "dani.qa", "dani.qa@example.com", "8100004444", "Guardia"],
+    ]);
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Usuarios");
+    const archivo = XLSX.write(libro, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    await page.getByRole("button", { name: "Importar" }).click({ timeout: 45_000 });
+    await page.locator('input[type="file"][accept=".xlsx"]').setInputFiles({
+      name: "usuarios-qa.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: archivo,
+    });
+    await page.getByRole("button", { name: /Crear 5 usuario\(s\)/ }).click();
+
+    await expect.poll(() => lotes.length, { timeout: 10_000 }).toBe(3);
+    expect(lotes).toEqual([["carla.qa", "beto.qa"], ["eva.qa", "fer.qa"], ["dani.qa"]]);
+    for (const username of ["carla.qa", "beto.qa", "eva.qa", "fer.qa"]) {
+      const fila = page.getByRole("row").filter({ hasText: username }).last();
+      await expect(fila).toContainText("puede haberse creado", { timeout: 10_000 });
+    }
+    await expect(page.getByRole("row").filter({ hasText: "dani.qa" })).toHaveCount(0);
+  });
 });
