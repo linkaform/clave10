@@ -12,7 +12,8 @@ export type HCard = {
 };
 
 export type VBar = { k: string; v: number; col: string };
-export type VCol = { x: string; bars: VBar[][]; tip?: Tip };
+// sub: renglón opcional arriba de x en el eje (día arriba y número abajo, como en asistencias)
+export type VCol = { x: string; sub?: string; bars: VBar[][]; tip?: Tip };
 export type VCard = { kind: "v"; title: string; cap: string; cols: VCol[]; empty: boolean; emptyT?: string };
 
 export type HeatCell = { v: number; bg: string; fg: string; dot: boolean; tip: Tip };
@@ -21,6 +22,6 @@ export type HeatCard = {
   hrs: string[]; rows: { l: string; cells: HeatCell[] }[]; empty: boolean; emptyT?: string;
 };
 
-export type LCard = { kind: "l"; title: string; cap: string; fmt: (v: number) => string; pts: { v: number; x: string; tip?: Tip }[]; empty: boolean; emptyT?: string };
+export type LCard = { kind: "l"; title: string; cap: string; fmt: (v: number) => string; pts: { v: number; x: string; sub?: string; tip?: Tip }[]; empty: boolean; emptyT?: string };
 
 export type Card = HCard | VCard | HeatCard | LCard;

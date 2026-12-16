@@ -123,6 +123,18 @@ export const fh = (t: number) => {
   const d = new Date(t);
   return `${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+// Eje X de las gráficas por día, como en asistencias e incidencias: día en mayúsculas arriba y
+// número abajo. Semana: LUN / 17. Mes (no caben): L / 17.
+const DIAM = DIA.map(d => d.toUpperCase());
+export const ejeDia = (t: number, v: Vista) => {
+  const d = new Date(t), dia = DIAM[d.getDay()];
+  return { sub: v === "semana" ? dia : dia.slice(0, 1), x: String(d.getDate()) };
+};
+// Eje X por semana: mes arriba (SEP, o SEP–OCT si cruza de mes) y días abajo (28–4)
+export const ejeSemana = (a: Date, z: Date) => {
+  const m = (d: Date) => MES[d.getMonth()].toUpperCase();
+  return { sub: a.getMonth() === z.getMonth() ? m(a) : `${m(a)}–${m(z)}`, x: `${a.getDate()}–${z.getDate()}` };
+};
 export const fd = (t: number) => { const d = new Date(t); return `${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`; };
 
 export const grupo = <T,>(l: T[], f: (x: T) => string) => {

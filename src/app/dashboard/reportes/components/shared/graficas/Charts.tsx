@@ -98,6 +98,17 @@ const HBars = ({ card, act, quick, bind, onSelect }: { card: HCard; act: string[
   );
 };
 
+// Etiqueta del eje X. Con sub va en dos renglones (sub arriba, x abajo), como la tendencia de asistencias
+const EjeX = ({ x, sub, className = "" }: { x: string; sub?: string; className?: string }) =>
+  sub == null ? (
+    <span className={`whitespace-nowrap text-center text-[11px] text-c10-meta ${className}`}>{x}</span>
+  ) : (
+    <span className={`whitespace-nowrap text-center text-[10px] leading-tight text-c10-meta ${className}`}>
+      <span className="block">{sub}</span>
+      <span className="block tabular-nums">{x}</span>
+    </span>
+  );
+
 // ───── Barras verticales (una o varias por columna, cada una apilada) ─────
 const VBars = ({ card, act, quick, bind }: { card: VCard; act: string[]; quick: string[]; bind: ReturnType<typeof useTooltip>["bind"] }) => {
   const cols = card.cols.map(k => ({ ...k, bars: k.bars.map(b => b.map(s => ({ ...s, v: visible(s.k, act, quick) ? s.v : 0 }))) }));
@@ -122,7 +133,7 @@ const VBars = ({ card, act, quick, bind }: { card: VCard; act: string[]; quick: 
         ))}
       </div>
       <div className="ml-10 flex gap-[3px] pt-1.5">
-        {cols.map((k, i) => <span key={i} className="min-w-0 flex-1 whitespace-nowrap text-center text-[11px] text-c10-meta">{k.x}</span>)}
+        {cols.map((k, i) => <EjeX key={i} x={k.x} sub={k.sub} className="min-w-0 flex-1" />)}
       </div>
     </div>
   );
@@ -153,7 +164,7 @@ const Line = ({ card, bind }: { card: LCard; bind: ReturnType<typeof useTooltip>
         </div>
       </div>
       <div className="ml-11 mt-1.5 grid" style={{ gridTemplateColumns: cols }}>
-        {card.pts.map((p, i) => <span key={i} className="whitespace-nowrap text-center text-[11px] text-c10-meta">{p.x}</span>)}
+        {card.pts.map((p, i) => <EjeX key={i} x={p.x} sub={p.sub} />)}
       </div>
     </div>
   );
