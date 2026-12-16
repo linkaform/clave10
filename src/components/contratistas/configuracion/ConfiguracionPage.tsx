@@ -12,6 +12,7 @@ import { RecursosConfig } from "@/components/contratistas/recursos/RecursosConfi
 import { TIPO_DE_PESTANA } from "@/components/contratistas/recursos/recursos";
 import { SesionesConfig } from "@/components/contratistas/sesiones/SesionesConfig";
 import { CabeceraConfig } from "./CabeceraConfig";
+import { IaConfig } from "./IaConfig";
 
 export const PESTANAS_CONFIG = [
   { key: "requerimientos", label: "Requerimientos", tarea: "CF-01" },
@@ -19,6 +20,7 @@ export const PESTANAS_CONFIG = [
   { key: "perfiles", label: "Perfiles", tarea: "CF-02" },
   { key: "equipos", label: "Equipos", tarea: "CF-02" },
   { key: "sesiones", label: "Sesiones", tarea: "CF-03" },
+  { key: "ia", label: "IA", tarea: "2612-1867" },
 ] as const;
 
 export type PestanaConfig = (typeof PESTANAS_CONFIG)[number];
@@ -45,6 +47,8 @@ function Configuracion() {
           <RecursosConfig key={activa.key} tipo={TIPO_DE_PESTANA[activa.key]} pestanas={pestanas} />
         ) : activa.key === "sesiones" ? (
           <SesionesConfig pestanas={pestanas} />
+        ) : activa.key === "ia" ? (
+          <IaConfig pestanas={pestanas} />
         ) : (
           <Pendiente p={activa} pestanas={pestanas} />
         )}

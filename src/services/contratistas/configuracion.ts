@@ -118,3 +118,16 @@ export const registrarAsistencia = (
 export const calificarParticipante = (sesion_id: Id, empleado_id: Id, calificaciones: Record<Id, number | null>) =>
   callContratistas<ParticipantesSesion>("calificar_participante", { sesion_id, empleado_id, calificaciones }, CONF);
 
+
+/**
+ * 2612-1867: umbral (70-95 %) con que la IA aprueba sola los documentos de
+ * contratistas. null = apagado. Vive en la empresa propia de la cuenta.
+ */
+export interface UmbralIa {
+  umbral: number | null;
+}
+
+export const getUmbralIa = () => callContratistas<UmbralIa>("get_umbral_ia", {}, CONF);
+
+export const setUmbralIa = (umbral: number | null) =>
+  callContratistas<UmbralIa>("set_umbral_ia", { umbral: umbral ?? "" }, CONF);
