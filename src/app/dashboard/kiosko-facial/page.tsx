@@ -62,6 +62,7 @@ const VOZ: Partial<Record<Resultado, string>> = {
 };
 import { Maximize, VolumeX, X } from "lucide-react";
 import { useCamera } from "@/components/kiosko-facial/use-camera";
+import { crearDetectorMovimiento } from "@/components/kiosko-facial/movimiento";
 import { useFillHeight } from "@/components/kiosko-facial/use-fill-height";
 import { RegistroRostro } from "@/components/kiosko-facial/registro-rostro";
 import { useMenuKeys } from "@/hooks/useMenuKeys";
@@ -72,7 +73,9 @@ const RESULT_MS = 4000; // cuánto se queda el resultado en pantalla
 // de que el kiosko vuelva a buscar una cara.
 const PAUSE_MS = 5000;
 const RESULT_FAIL_MS = 6000; // el "no te reconocimos" se lee con más calma
-const IDLE_MS = 400; // cada cuánto se busca una cara mientras no hay nadie
+const IDLE_MS = 400; // cada cuánto se revisa movimiento (local) mientras no hay nadie
+// Sin movimiento, aun así se pregunta al back por una cara cada tantos ms (por si acaso).
+const IDLE_DETECT_MS = 3000;
 
 type Mode = "kiosko" | "registro";
 type LogRow = { t: string; text: string; ok: boolean; ms: number };
@@ -114,11 +117,24 @@ function Kiosko() {
 
   // Ciclo del kiosko: espera cara -> "quédate quieto" (verificando cada segundo que siga ahí)
   // -> identifica -> muestra el resultado unos segundos -> vuelve a esperar.
+  // En espera no se manda detect si nada se movió (ver movimiento.ts).
   const loop = useCallback(async () => {
+    const seMovio = crearDetectorMovimiento();
+    let enEspera = false;
+    let ultimoDetect = 0;
     while (runningRef.current) {
       try {
+        if (enEspera) {
+          const movimiento = seMovio(videoRef.current);
+          if (!movimiento && performance.now() - ultimoDetect < IDLE_DETECT_MS) {
+            await sleep(IDLE_MS);
+            continue;
+          }
+        }
+        ultimoDetect = performance.now();
         const d = await hayCara();
         if (!runningRef.current) return;
+        enEspera = !d.faces;
         if (!d.faces) {
           setView({ kind: "esperando" });
           await sleep(IDLE_MS);
@@ -191,21 +207,8 @@ function Kiosko() {
         await sleep(1500);
       }
     }
-  }, [hayCara, grab, location, area]);
+  }, [hayCara, grab, location, area, videoRef]);
 
-  const toggle = () => {
-    if (runningRef.current) {
-      runningRef.current = false;
-      setRunning(false);
-      setView({ kind: "esperando" });
-      setBox(null);
-    } else {
-      activarSonido().then(setSonidoOk);
-      runningRef.current = true;
-      setRunning(true);
-      loop();
-    }
-  };
   useEffect(() => () => {
     runningRef.current = false;
   }, []);
@@ -419,9 +422,6 @@ function Kiosko() {
             <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" onClick={iniciarPantallaCompleta}>
                 <Maximize className="h-4 w-4 mr-2" /> Iniciar kiosko
-              </Button>
-              <Button variant="outline" onClick={toggle}>
-                {running ? "Detener prueba" : "Probar aquí"}
               </Button>
               {ultimo && (
                 <span className="text-sm text-muted-foreground">
