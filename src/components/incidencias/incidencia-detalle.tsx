@@ -160,7 +160,7 @@ const PersonaCard = ({ persona: p }: { persona: any }) => {
     atencion === "si" ? "Con atención médica" : atencion === "no" ? "Sin atención médica" : "",
     detenido === "si" ? "Detenida" : detenido === "no" ? "No detenida" : "",
   ].filter(Boolean);
-  const detalle = [p.puesto, SEXO[sinAcentos(p.sexo || "")] || p.sexo].filter(Boolean).join(" · ");
+  const detalle = [p.tipo_persona, p.empresa, p.puesto, SEXO[sinAcentos(p.sexo || "")] || p.sexo].filter(Boolean).join(" · ");
   return (
     <div className="flex gap-3 rounded-xl border border-gray-200 bg-white p-4">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-600">

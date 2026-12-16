@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, DoorOpen, Package, Wrench } from "lucide-react";
+import { AlertTriangle, DoorOpen, Package, Route, ShieldAlert, Wrench } from "lucide-react";
 import { useGetMenus } from "@/hooks/useGetMenus";
 import type { MenuConfig, MenuItem } from "@/types/menu-types";
 
@@ -65,10 +65,18 @@ const REPORTS: Reporte[] = [
 		enabled: true,
 	},
 	{
-		name: " ",
-		path: "#",
-		description: "",
-		enabled: false,
+		name: "Reporte de Incidencias",
+		path: "/dashboard/reportes/reporte_incidencias",
+		icon: <ShieldAlert className="w-8 h-8 text-orange-500" />,
+		description: "Incidencias por lugar, tipo, gravedad y afectación patrimonial.",
+		enabled: true,
+	},
+	{
+		name: "Reporte de Rondines",
+		path: "/dashboard/reportes/reporte_rondines",
+		icon: <Route className="w-8 h-8 text-purple-600" />,
+		description: "Recorridos de los guardias, puntos revisados e incidencias encontradas.",
+		enabled: true,
 	},
 ];
 
