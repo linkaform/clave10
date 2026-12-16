@@ -23,6 +23,8 @@ export interface UserFormValues {
   /** Vacío = el valor por defecto del backend. */
   timezone: string;
   language: string;
+  /** Opcional: con contraseña el usuario queda activo y no se manda correo. */
+  password: string;
 }
 
 export type UserEditValues = Pick<
@@ -78,6 +80,7 @@ export const createUserSdk = (values: UserFormValues) =>
     empleado_nombre: values.empleadoNombre,
     timezone: values.timezone,
     language: values.language,
+    password: values.password,
   });
 
 export const updateUserSdk = (record_id: string, values: UserEditValues) =>
