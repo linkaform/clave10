@@ -253,7 +253,12 @@ export type QrCaseta =
       /** false = empleado propio: su entrada es el check-in de personal. */
       es_contratista: boolean;
       permitido: boolean;
+      /** Solo faltan documentos: el guardia puede autorizar con motivo (2612-1864). */
+      autorizable: boolean;
       motivos: string[];
+      /** Veto, suspensión, desactivado o sin contrato: no se pueden autorizar. */
+      motivos_bloqueantes?: string[];
+      motivos_documentos?: string[];
       empleado: {
         id: Id;
         nombre: string;
