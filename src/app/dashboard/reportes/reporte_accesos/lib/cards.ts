@@ -76,7 +76,7 @@ export const graficas = (x: Ctx): Card[] => {
     const cel = filas.map(q => { const m = agrupar(R.filter(q.f), r => `${Math.floor(r.inM / 60)}`); return hrs.map(h => m.get(`${h}`) ?? []); });
     const max = Math.max(1, ...cel.flat().map(l => l.length)), p4 = Math.ceil(max / 4), nivel = (v: number) => Math.min(3, Math.floor((v - 1) / p4));
     out.push({
-      kind: "heat", title: "Entradas por día y hora", cap: sem ? "Entradas por día y hora de la semana." : "Suma de entradas del periodo por día de la semana y hora.", legendT: "Entradas en esa hora:", sinNumero: true, punto: ST.SS.ic, empty: false,
+      kind: "heat", title: "Entradas por día y hora", cap: sem ? "Entradas por día y hora de la semana." : "Suma de entradas del periodo por día de la semana y hora.", legendT: "Entradas en esa hora:", punto: ST.SS.ic, empty: false,
       legend: [...[0, 1, 2, 3].map(i => [i * p4 + 1, Math.min(max, (i + 1) * p4), i]).filter(([a, b]) => a <= b).map(([a, b, i]) => ({ t: `${a === b ? a : `${a}–${b}`} ${b === 1 ? "entrada" : "entradas"}`, col: T4[i] })), { t: "Hubo salida sin registrar", col: ST.SS.ic, round: true }],
       hrs: hrs.map((h, i) => (i % 2 ? "" : hm(h * 60))),
       rows: filas.map((q, i) => ({

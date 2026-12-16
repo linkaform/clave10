@@ -227,7 +227,7 @@ const Matrix = ({ card, bind, onSelect }: { card: MatrixCard; bind: ReturnType<t
         </div>
       )}
       <ScrollBox className="pb-1">
-        <div className="flex flex-col gap-[3px]" style={{ minWidth: chica ? Math.max(480, 140 + k * 18) : 210 + k * 153 }}>
+        <div className="flex flex-col gap-[3px]" style={{ minWidth: chica ? Math.max(480, 140 + k * 26) : 210 + k * 153 }}>
           <div className="grid items-end gap-[3px]" style={grid}>
             <span />
             {card.cols.map((c, i) => chica
@@ -238,10 +238,10 @@ const Matrix = ({ card, bind, onSelect }: { card: MatrixCard; bind: ReturnType<t
             <div key={r.l} className="grid gap-[3px]" style={grid}>
               <span title={r.l} className={`self-center truncate text-[13px] font-semibold text-c10-title ${chica ? "pr-1.5 text-right" : "pr-2"}`}>{r.l}</span>
               {r.cells.map((x, i) => {
-                const sel = onSelect && x.sel, cls = `rounded hover:shadow-[inset_0_0_0_2px_#192A4E] ${chica ? "h-[26px]" : "h-7"}`;
+                const sel = onSelect && x.sel, cls = `flex items-center justify-center rounded text-[11px] font-bold tabular-nums hover:shadow-[inset_0_0_0_2px_#192A4E] ${chica ? "h-[26px]" : "h-7"}`, style = { background: x.bg, color: x.fg };
                 return sel
-                  ? <button key={i} type="button" aria-label={`${r.l} · ${x.tip?.s ?? card.cols[i]}`} onClick={() => onSelect!(sel)} {...bind(x.tip)} className={cls} style={{ background: x.bg }} />
-                  : <div key={i} {...bind(x.tip)} className={cls} style={{ background: x.bg }} />;
+                  ? <button key={i} type="button" aria-label={`${r.l} · ${x.tip?.s ?? card.cols[i]}${x.v === undefined ? "" : ` · ${x.v}`}`} onClick={() => onSelect!(sel)} {...bind(x.tip)} className={cls} style={style}>{x.v}</button>
+                  : <div key={i} {...bind(x.tip)} className={cls} style={style}>{x.v}</div>;
               })}
             </div>
           ))}
@@ -266,7 +266,7 @@ const Heat = ({ card, bind }: { card: HeatCard; bind: ReturnType<typeof useToolt
           <span className="self-center whitespace-nowrap pr-1.5 text-right text-[13px] font-semibold text-c10-title">{fr.l}</span>
           {fr.cells.map((x, i) => (
             <div key={i} {...bind(x.tip)} className={`relative flex h-[26px] items-center justify-center rounded text-[11px] font-bold hover:shadow-[inset_0_0_0_2px_#192A4E] ${x.v ? "" : "bg-c10-sunken"}`} style={x.v ? { background: x.bg, color: x.fg } : undefined}>
-              {card.sinNumero ? "" : x.v || ""}
+              {x.v || ""}
               {x.dot && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-red-600 shadow-[0_0_0_1px_#fff]" style={card.punto ? { background: card.punto } : undefined} />}
             </div>
           ))}

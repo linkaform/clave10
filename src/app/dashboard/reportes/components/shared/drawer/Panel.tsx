@@ -61,13 +61,6 @@ export const Fotos = ({ fotos }: { fotos: Foto[] }) => {
   );
 };
 
-// Lo que se lee junto al título cuando la sección está cerrada
-const resumida = <R, V>(s: Sec<R, V>) => {
-  if (s.stats?.length) return s.stats.slice(0, 2).map(x => x.v).join(" · ");
-  if (s.bars?.length) return `${s.bars[0].l} · ${s.bars[0].v}`;
-  return s.items?.[0]?.a ?? s.rows?.[0]?.s ?? s.rows?.[0]?.t ?? "";
-};
-
 const Seccion = <R, V>({ s, fija, onGo, onVer, verTitulo = "Ver todos en la tabla", aparte }: { s: Sec<R, V>; fija: boolean } & Acciones<R, V>) => {
   const [open, setOpen] = useState(true);
   return (
@@ -76,7 +69,7 @@ const Seccion = <R, V>({ s, fija, onGo, onVer, verTitulo = "Ver todos en la tabl
         <div className="flex min-h-[22px] items-center gap-3">
           <h3 className={`m-0 whitespace-nowrap text-[15px] font-bold text-c10-title ${fija ? "" : "cursor-pointer"}`} onClick={fija ? undefined : () => setOpen(o => !o)}>{s.title}</h3>
           {s.cnt !== undefined && <Chip>{n(s.cnt)} {s.cnt === 1 ? "registro" : "registros"}</Chip>}
-          <span className="min-w-0 flex-1 truncate text-[13px] text-c10-faint">{open ? "" : resumida(s)}</span>
+          <span className="min-w-0 flex-1" />
           {s.ver && onVer && (
             <button type="button" title={verTitulo} onClick={() => onVer(s.ver!)} className="inline-flex flex-none items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-button-primary hover:underline">
               <ExternalLink size={14} aria-hidden="true" />Ver Todos
@@ -177,9 +170,10 @@ const Seccion = <R, V>({ s, fija, onGo, onVer, verTitulo = "Ver todos en la tabl
   );
 };
 
-// Encabezado, pestañas internas (con 3 secciones o más) y cuerpo. full = pantalla completa
+// Encabezado, pestañas internas (con 3 secciones o más) y cuerpo. full = pantalla completa.
+// conTabs = false: es el resumen de la pestaña; sin pestañas internas y con la primera sección fija.
 // onFull (opcional): sin él no se muestra el botón. desdeTabs: con cuántas secciones salen las pestañas.
-export const PanelCuerpo = <R, V>({ spec, full, onFull, onClose, conTabs = true, desdeTabs = 3, ...acciones }: { spec: PanelSpec<R, V>; full: boolean; onFull?: () => void; onClose: () => void; conTabs?: boolean; desdeTabs?: number } & Acciones<R, V>) => {
+export const PanelCuerpo = <R, V>({ spec, full = false, onFull, onClose, conTabs = true, desdeTabs = 3, ...acciones }: { spec: PanelSpec<R, V>; full?: boolean; onFull?: () => void; onClose: () => void; conTabs?: boolean; desdeTabs?: number } & Acciones<R, V>) => {
   const body = useRef<HTMLDivElement>(null);
   const secs = spec.secs.filter(s => s.title);
   const [act, setAct] = useState<string | undefined>(secs[0]?.k);
@@ -229,7 +223,7 @@ export const PanelCuerpo = <R, V>({ spec, full, onFull, onClose, conTabs = true,
       )}
       <div ref={body} onScroll={alRecorrer} className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t border-c10-line bg-c10-panel px-6 py-5">
         {/* key: al cambiar de registro se reinicia lo plegado */}
-        {spec.secs.map((s, i) => <Seccion key={`${spec.id}|${s.k}`} s={s} fija={!i || !s.title || !!s.fija} {...acciones} />)}
+        {spec.secs.map((s, i) => <Seccion key={`${spec.id}|${s.k}`} s={s} fija={(!i && !conTabs) || !s.title || !!s.fija} {...acciones} />)}
       </div>
     </>
   );

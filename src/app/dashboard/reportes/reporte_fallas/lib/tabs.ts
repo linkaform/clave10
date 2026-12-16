@@ -33,7 +33,7 @@ const resumen = (x: Ctx): Calc => {
     graf.push({
       kind: "matrix", compacta: true, title: "Fallas por ubicación", cap: `Fallas reportadas en cada ubicación por ${u}.`,
       cols: L.map((b, i) => (i % (L.length > 16 ? 2 : 1) ? "" : b.x)), legend: e.legend, legendT: `Fallas en ${u === "hora" ? "esa" : "ese"} ${u}:`,
-      rows: M.map(m => ({ l: m.l, cells: m.v.map((k, i) => ({ bg: e.tono(k), tip: { h: m.l, s: L[i].h, l: [tipL(k ? fallas(k) : "Sin fallas", e.tono(k))] }, sel: k ? `he|tramo|${m.l}¦${L[i].a}¦${L[i].b}¦${L[i].h}` : undefined })) })),
+      rows: M.map(m => ({ l: m.l, cells: m.v.map((k, i) => ({ ...e.celda(k), tip: { h: m.l, s: L[i].h, l: [tipL(k ? fallas(k) : "Sin fallas", e.tono(k))] }, sel: k ? `he|tramo|${m.l}¦${L[i].a}¦${L[i].b}¦${L[i].h}` : undefined })) })),
       empty: !H.length,
     });
   }
@@ -66,7 +66,7 @@ const areas = (x: Ctx): Calc => {
   const K = grupoS(H, r => r.categoria).slice(0, 7).map(g => g.k), M = L.map(g => K.map(k => g.v.filter(r => r.categoria === k).length)), e = escala(Math.max(1, ...M.flat()));
   graf.push({
     kind: "matrix", title: "Fallas por área y categoría", cap: "Cuántas fallas hubo en cada área, en las 7 categorías con más fallas.", cols: K, legend: e.legend, empty: !K.length,
-    rows: L.map((g, i) => ({ l: g.k, cells: M[i].map((k, j) => ({ bg: e.tono(k), ...(k ? { tip: { h: g.k, s: K[j], l: [tipL(fallas(k), e.tono(k))] }, sel: `he|area_categoria|${g.k}¦${K[j]}` } : {}) })) })),
+    rows: L.map((g, i) => ({ l: g.k, cells: M[i].map((k, j) => ({ ...e.celda(k), ...(k ? { tip: { h: g.k, s: K[j], l: [tipL(fallas(k), e.tono(k))] }, sel: `he|area_categoria|${g.k}¦${K[j]}` } : {}) })) })),
   });
   if (multi) {
     const U = grupoS(H, r => r.ubicacion);
@@ -128,12 +128,13 @@ const inspecciones = (x: Ctx): Calc => {
   if (multi) {
     const U = x.ubics.filter(k => !x.F.f.ubicacion.length || x.F.f.ubicacion.includes(k));
     const tono = (v: number | null) => (v === null ? C.GRIS : v >= 90 ? "#DCFCE7" : v >= 75 ? "rgba(245,158,11,.14)" : "#FEE2E2");
+    const tinta = (v: number) => (v >= 90 ? "#166534" : v >= 75 ? "#92400E" : "#991B1B");
     const matriz = (title: string, cap: string, lab: string, val: (b: { a: number; b: number }, ub: string) => number | null, abre: boolean): MatrixCard => ({
       kind: "matrix", compacta: true, title, cap, ...vacia, cols: BL.map((b, i) => (i % (BL.length > 16 ? 2 : 1) ? "" : b.x)), legendT: `${lab}:`,
       legend: [{ t: "Sin inspección", col: C.GRIS }, { t: "90–100%", col: tono(90) }, { t: "75–89%", col: tono(75) }, { t: "Menos de 75%", col: tono(0) }],
       rows: U.map(ub => { const vs = BL.map(b => val(b, ub)), ok = vs.filter((v): v is number => v !== null); return { ub, vs, m: ok.length ? suma(ok, v => v) / ok.length : 101 }; })
         .sort((a, b) => a.m - b.m || a.ub.localeCompare(b.ub))
-        .map(({ ub, vs }) => ({ l: ub, cells: vs.map((v, i) => { const ult = abre && v !== null ? en(BL[i], ub).sort((a, b) => b.t - a.t)[0] : undefined; return { bg: tono(v), tip: { h: ub, s: BL[i].h, l: [tipL(v === null ? "Sin inspecciones" : `${lab}: ${pct(v)}`, tono(v))] }, sel: ult && `insp|${ult.id}` }; }) })),
+        .map(({ ub, vs }) => ({ l: ub, cells: vs.map((v, i) => { const ult = abre && v !== null ? en(BL[i], ub).sort((a, b) => b.t - a.t)[0] : undefined; return { bg: tono(v), ...(v === null ? {} : { v: Math.round(v), fg: tinta(v) }), tip: { h: ub, s: BL[i].h, l: [tipL(v === null ? "Sin inspecciones" : `${lab}: ${pct(v)}`, tono(v))] }, sel: ult && `insp|${ult.id}` }; }) })),
     });
     graf.push(matriz("Calificación de inspecciones por ubicación", `Calificación promedio de las inspecciones de cada ubicación por ${u}.`, "Calificación", (b, ub) => calDe(en(b, ub)), true));
     graf.push(matriz("Avance de inspecciones por ubicación", "Porcentaje de áreas inspeccionadas en cada ubicación.", "Áreas inspeccionadas", avance, false));

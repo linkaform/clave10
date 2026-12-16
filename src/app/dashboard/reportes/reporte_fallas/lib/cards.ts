@@ -56,7 +56,11 @@ export const escala = (max: number) => {
   const q = Math.max(1, Math.ceil(max / 4));
   const rangos = TONOS.map((col, i) => ({ col, x: i * q + 1, y: Math.min(max, (i + 1) * q) })).filter(r => r.x <= r.y);
   const legend: MatrixCard["legend"] = [{ t: "Sin fallas", col: C.GRIS }, ...rangos.map(r => ({ col: r.col, t: `${r.x === r.y ? r.x : `${r.x}–${r.y}`} ${r.y === 1 ? "falla" : "fallas"}` }))];
-  return { tono: (k: number) => (k ? TONOS[Math.min(3, Math.floor((k - 1) / q))] : C.GRIS), legend };
+  const nivel = (k: number) => Math.min(3, Math.floor((k - 1) / q));
+  const tono = (k: number) => (k ? TONOS[nivel(k)] : C.GRIS);
+  // Celda con su número; en 0 va vacía, como en el reporte de concesionados
+  const celda = (k: number) => ({ bg: tono(k), ...(k ? { v: k, fg: nivel(k) >= 2 ? "#FFFFFF" : "#1D4ED8" } : {}) });
+  return { tono, celda, legend };
 };
 
 // Calificación de varias inspecciones: puntos sin falla entre puntos revisados

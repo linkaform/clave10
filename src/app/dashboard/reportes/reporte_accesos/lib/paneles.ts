@@ -29,7 +29,7 @@ const tags = (r: Acceso): Item["tags"] => [...(r.veh ? [{ t: vehT(r.veh), ic: "v
 const exced = (x: Ctx, l: Acceso[]) => l.filter(r => r.s !== "SS" && excede(x, r) > 0);
 const est = (l: Acceso[]) => (promedio(l) ? dur(promedio(l)) : NADA);
 const sec = (k: string, title: string, cnt: number, desc: string, items: Item[], o: Partial<Seccion> = {}): Seccion => ({ k, title, cnt, desc: items.length ? desc : undefined, txt: items.length ? undefined : VACIO, items, ...o });
-const generales = (stats: Dato[]): Seccion => ({ k: "gen", title: "Generales", fija: true, tres: true, stats });
+const generales = (stats: Dato[]): Seccion => ({ k: "gen", title: "Generales", tres: true, stats });
 const nombreT = (t: string) => TIPOS.find(x => x[0] === t)?.[1] ?? t;
 
 // ───── resumen de las gráficas ─────

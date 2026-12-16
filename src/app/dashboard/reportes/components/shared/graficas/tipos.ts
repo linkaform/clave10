@@ -19,10 +19,10 @@ export type VCol = { x: string; sub?: string; bars: VBar[][]; tip?: Tip };
 export type VCard = { kind: "v"; title: string; cap: string; cols: VCol[]; empty: boolean; emptyT?: string };
 
 export type HeatCell = { v: number; bg: string; fg: string; dot: boolean; tip: Tip };
-// legendT: texto antes de la simbología. sinNumero: solo el color. punto: color del punto (rojo si no viene).
+// legendT: texto antes de la simbología. punto: color del punto (rojo si no viene).
 export type HeatCard = {
   kind: "heat"; title: string; cap: string; legend: { t: string; col: string; round?: boolean }[];
-  legendT?: string; sinNumero?: boolean; punto?: string;
+  legendT?: string; punto?: string;
   hrs: string[]; rows: { l: string; cells: HeatCell[] }[]; empty: boolean; emptyT?: string;
 };
 
@@ -42,10 +42,11 @@ export type TreeCard = {
 
 // Matriz renglón × columna con tonos. compacta: celdas angostas (p. ej. una por día) y simbología
 // arriba de la matriz; sin ella, columnas anchas con título y simbología en el encabezado.
+// v: número dentro de la celda (vacía si no viene). fg: su color.
 export type MatrixCard = {
   kind: "matrix"; title: string; cap: string; cols: string[]; compacta?: boolean;
   legend: { t: string; col: string }[]; legendT?: string;
-  rows: { l: string; cells: { bg: string; tip?: Tip; sel?: string }[] }[]; empty: boolean; emptyT?: string;
+  rows: { l: string; cells: { bg: string; v?: number; fg?: string; tip?: Tip; sel?: string }[] }[]; empty: boolean; emptyT?: string;
 };
 
 // Dona como tarjeta. unidad: singular y plural de lo que se cuenta, bajo el total
