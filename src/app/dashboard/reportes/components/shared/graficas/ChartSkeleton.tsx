@@ -68,18 +68,41 @@ const Cuerpo = ({ card }: { card: Card }) => {
     );
   }
 
+  if (card.kind === "tree") return <Skeleton className="h-[360px] rounded-lg" />;
+
+  if (card.kind === "matrix") {
+    return (
+      <div className="flex flex-col gap-[3px]">
+        {Array.from({ length: card.rows.length || 8 }, (_, i) => (
+          <div key={i} className="grid grid-cols-[140px_minmax(0,1fr)] items-center gap-3"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-7 rounded" /></div>
+        ))}
+      </div>
+    );
+  }
+
+  if (card.kind === "dona") {
+    return (
+      <div className="flex items-center gap-5">
+        <Skeleton className="h-[132px] w-[132px] flex-none rounded-full" />
+        <div className="flex flex-1 flex-col gap-3">{[80, 65, 50].map(w => <Skeleton key={w} className="h-3.5" style={{ width: `${w}%` }} />)}</div>
+      </div>
+    );
+  }
+
+  if (card.kind === "hist") return <Skeleton className="h-[264px] rounded-lg" />;
+
   // Mapa de calor: renglón de horas y un renglón de celdas de 26 px por día
-  const dias = card.rows.length || 7;
+  const dias = card.rows.length || 7, horas = card.hrs.length || 24, grid = { gridTemplateColumns: `64px repeat(${horas}, minmax(0, 1fr))` };
   return (
     <div className="flex flex-col gap-[3px] overflow-hidden">
-      <div className="grid min-w-[640px] gap-[3px]" style={{ gridTemplateColumns: "64px repeat(24, minmax(0, 1fr))" }}>
+      <div className="grid min-w-[640px] gap-[3px]" style={grid}>
         <span />
-        {Array.from({ length: 24 }, (_, i) => <div key={i} className="flex h-[15px] items-center">{i % 3 === 0 && <Skeleton className="h-2 w-4" />}</div>)}
+        {Array.from({ length: horas }, (_, i) => <div key={i} className="flex h-[15px] items-center">{i % 3 === 0 && <Skeleton className="h-2 w-4" />}</div>)}
       </div>
       {Array.from({ length: dias }, (_, d) => (
-        <div key={d} className="grid min-w-[640px] gap-[3px]" style={{ gridTemplateColumns: "64px repeat(24, minmax(0, 1fr))" }}>
+        <div key={d} className="grid min-w-[640px] gap-[3px]" style={grid}>
           <div className="flex items-center justify-end pr-1.5"><Skeleton className="h-3.5 w-8" /></div>
-          {Array.from({ length: 24 }, (_, i) => <Skeleton key={i} className="h-[26px] rounded" />)}
+          {Array.from({ length: horas }, (_, i) => <Skeleton key={i} className="h-[26px] rounded" />)}
         </div>
       ))}
     </div>

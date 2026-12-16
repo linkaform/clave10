@@ -5,9 +5,10 @@ import React, { useSyncExternalStore } from "react";
 // ───── Ancho de la primera columna (compartido entre tablas, se guarda en el navegador) ─────
 const PCW_KEY = "c10-asis-pcw";
 let pcw = 240;
+let ajustado = false; // ¿alguien ya lo arrastró? (en esta visita o guardado)
 const pcwSubs = new Set<() => void>();
 const readPcw = () => {
-  try { const v = Number(localStorage.getItem(PCW_KEY)); if (v >= 140 && v <= 600) pcw = v; } catch { /* sin almacenamiento */ }
+  try { const v = Number(localStorage.getItem(PCW_KEY)); if (v >= 140 && v <= 600) { pcw = v; ajustado = true; } } catch { /* sin almacenamiento */ }
 };
 let pcwLoaded = false;
 export const usePcw = () => useSyncExternalStore(
@@ -15,7 +16,9 @@ export const usePcw = () => useSyncExternalStore(
   () => pcw,
   () => 240,
 );
-const setPcw = (w: number) => { pcw = w; pcwSubs.forEach(f => f()); };
+// null mientras nadie lo haya arrastrado: la columna mide lo que su contenido
+export const usePcwNatural = () => { const w = usePcw(); return ajustado ? w : null; };
+const setPcw = (w: number) => { pcw = w; ajustado = true; pcwSubs.forEach(f => f()); };
 // Estilo para la tabla y clases para la primera columna
 export const pcwVar = (w: number) => ({ ["--pcw" as string]: `${w}px` }) as React.CSSProperties;
 export const PCW = "w-[var(--pcw)] min-w-[var(--pcw)] max-w-[var(--pcw)]";

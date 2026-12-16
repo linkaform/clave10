@@ -1,38 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, ChevronLeft, PieChart, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { C, Eco, SER } from "../../reporte_concesionados/lib/cards";
-import { money, n, pct } from "../../reporte_concesionados/lib/core";
-
-type Parte = { t: string; col: string; v: number };
-
-const Dona = ({ partes, ctr, ctrSub }: { partes: Parte[]; ctr: string; ctrSub: string }) => {
-  const tot = partes.reduce((a, p) => a + p.v, 0);
-  let acc = 0;
-  const cg = tot
-    ? partes.filter(p => p.v > 0).map(p => { const a = acc; acc += (p.v / tot) * 100; return `${p.col} ${a.toFixed(2)}% ${acc.toFixed(2)}%`; }).join(", ")
-    : "var(--c10-sunken) 0% 100%";
-  return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-      <div className="relative h-[150px] w-[150px] flex-none rounded-full" style={{ background: `conic-gradient(${cg})` }}>
-        <div className="absolute inset-[22px] flex flex-col items-center justify-center rounded-full bg-c10-surface text-center">
-          <span className="text-[11px] text-c10-meta">{ctrSub}</span>
-          <strong className="text-[17px] font-bold tabular-nums text-c10-title">{ctr}</strong>
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-2.5">
-        {partes.filter(p => p.v > 0 || !tot).map(p => (
-          <div key={p.t} className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-2 text-[13px]">
-            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: p.col }} />
-            <span className="truncate text-c10-label">{p.t}</span>
-            <b className="whitespace-nowrap tabular-nums text-c10-title">{pct(tot ? (p.v / tot) * 100 : 0)} <span className="font-normal text-c10-meta">({money(p.v)})</span></b>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
+import { money, n } from "../../reporte_concesionados/lib/core";
+import { Dona } from "../shared/graficas/Dona";
+import { RailResumen } from "../shared/drawer/RailResumen";
 
 // Tarjeta plegable: el título y la flecha la abren o la cierran
 const Tarjeta = ({ titulo, desc, children }: { titulo: string; desc: string; children: React.ReactNode }) => {
@@ -89,21 +62,5 @@ export const EcoPanel = ({ eco, label, onClose }: { eco: Eco; label: string; onC
   );
 };
 
-// Pestaña vertical para volver a abrir el resumen (como en el diseño): ícono, "RESUMEN
-// ECONÓMICO" en vertical y abajo el botón con la flecha. Toda la pestaña abre el panel; al
-// pasar el mouse la flecha se pinta azul y sale el texto "Ver resumen económico".
-export const EcoRail = ({ onOpen }: { onOpen: () => void }) => (
-  <button
-    type="button"
-    title="Ver resumen económico"
-    aria-label="Ver resumen económico"
-    onClick={onOpen}
-    className="group sticky top-[84px] flex w-9 flex-none flex-col items-center gap-2.5 rounded-[10px] border border-c10-line bg-c10-surface py-2.5 shadow-sm max-lg:hidden"
-  >
-    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-c10-blue-light text-button-primary"><PieChart size={14} /></span>
-    <span className="whitespace-nowrap text-[10px] font-bold tracking-[.08em] text-c10-meta [writing-mode:vertical-rl]">RESUMEN ECONÓMICO</span>
-    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-c10-line bg-c10-surface text-c10-secondary transition-colors group-hover:border-transparent group-hover:bg-c10-blue-light group-hover:text-button-primary">
-      <ChevronLeft size={14} strokeWidth={2.4} />
-    </span>
-  </button>
-);
+// Pestaña vertical para volver a abrir el resumen
+export const EcoRail = ({ onOpen }: { onOpen: () => void }) => <RailResumen titulo="Resumen económico" onOpen={onOpen} className="max-lg:hidden" />;

@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, Package } from "lucide-react";
+import { AlertTriangle, DoorOpen, Package, Wrench } from "lucide-react";
 import { useGetMenus } from "@/hooks/useGetMenus";
 import type { MenuConfig, MenuItem } from "@/types/menu-types";
 
@@ -49,6 +49,20 @@ const REPORTS: Reporte[] = [
 		description: "Préstamos, devoluciones y cierres forzados.",
 		enabled: true,
 		menu: esMenuReporteConcesionados,
+	},
+	{
+		name: "Reporte de Fallas",
+		path: "/dashboard/reportes/reporte_fallas",
+		icon: <Wrench className="w-8 h-8 text-red-500" />,
+		description: "Fallas abiertas y resueltas por área, objeto y responsable.",
+		enabled: true,
+	},
+	{
+		name: "Reporte de Accesos",
+		path: "/dashboard/reportes/reporte_accesos",
+		icon: <DoorOpen className="w-8 h-8 text-green-600" />,
+		description: "Entradas y salidas de visitas, contratistas, transportistas y empleados.",
+		enabled: true,
 	},
 	{
 		name: " ",

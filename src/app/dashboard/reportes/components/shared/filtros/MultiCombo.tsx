@@ -5,14 +5,18 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { matches, useOutside } from "../ui";
 
 // Selección múltiple con búsqueda (filtros del panel lateral)
+// `conteo`: cuántos registros tiene cada opción, a la derecha. `simple`: sin lupa y con el número de
+// opciones elegidas junto al título.
 // `claro`: chips en azul claro y la tachita se pone roja sobre blanco al pasar el mouse.
-export const MultiCombo = ({ label, placeholder, options, value, onChange, claro = false }: {
+export const MultiCombo = ({ label, placeholder, options, value, onChange, claro = false, conteo, simple = false }: {
   label: string;
   placeholder: string;
   options: string[];
   value: string[];
   onChange: (v: string[]) => void;
   claro?: boolean;
+  conteo?: Record<string, number>;
+  simple?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -23,9 +27,14 @@ export const MultiCombo = ({ label, placeholder, options, value, onChange, claro
 
   return (
     <div ref={ref} className="relative flex flex-col gap-2">
-      <span className="text-[13px] font-semibold text-c10-title">{label}</span>
+      {simple ? (
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-c10-label">
+          {label}
+          {value.length > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-button-primary px-[5px] text-[11px] font-bold text-white">{value.length}</span>}
+        </span>
+      ) : <span className="text-[13px] font-semibold text-c10-title">{label}</span>}
       <label className={`flex h-10 items-center gap-2 rounded-lg border bg-c10-surface px-3 transition-colors ${open ? "border-button-primary shadow-[0_0_0_3px_rgba(59,130,246,.15)]" : "border-c10-line"}`}>
-        <Search size={16} className="flex-none text-c10-faint" aria-hidden="true" />
+        {!simple && <Search size={16} className="flex-none text-c10-faint" aria-hidden="true" />}
         <input
           value={q}
           onChange={e => { setQ(e.target.value); setOpen(true); }}
@@ -63,7 +72,8 @@ export const MultiCombo = ({ label, placeholder, options, value, onChange, claro
                 onClick={() => toggle(o)}
                 className={`flex min-h-[34px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm ${on ? "bg-c10-blue-subtle font-semibold text-button-primary" : "text-c10-title hover:bg-c10-sunken"}`}
               >
-                <span className="truncate">{o}</span>
+                <span title={conteo ? o : undefined} className={`truncate ${conteo ? "flex-1" : ""}`}>{o}</span>
+                {conteo && <span className="inline-flex h-[18px] min-w-[18px] flex-none items-center justify-center rounded-full bg-c10-blue-light px-[5px] text-[11px] font-semibold tabular-nums text-button-primary-hover">{conteo[o] ?? 0}</span>}
                 {on && <Check size={16} aria-hidden="true" className="flex-none" />}
               </button>
             );

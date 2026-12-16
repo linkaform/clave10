@@ -19,7 +19,11 @@ const registrarSalida = async ({ qr_code, location, area, record_id }: SalidaPar
     const msg = response.error?.exception?.msg;
     throw new Error(`Error al realizar la salida, Error:${Array.isArray(msg) ? msg[0] : msg} `);
   }
-  return response.response?.data;
+  // Sin datos (p. ej. un 401) no hay constancia de que la salida se registró.
+  if (!response?.response?.data) {
+    throw new Error("Error al realizar la salida: respuesta inesperada del servidor.");
+  }
+  return response.response.data;
 };
 
 export const useDoOut = () => {

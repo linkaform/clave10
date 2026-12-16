@@ -11,6 +11,7 @@ reportes/
     shared/                 piezas comunes a todos los reportes  ← usar primero
     asistencia/             vistas propias del reporte de asistencias
     concesionados/          vistas propias del reporte de concesionados (EcoPanel, DetallePanel)
+    accesos/                vistas propias del reporte de accesos (Tablero, Calendario, Corregir, PaseEntrada, Aviso)
   reporte_<nombre>/
     page.tsx                solo arma las piezas: estado, filtros, layout
     layout.tsx              BasicLayout + metadata
@@ -29,24 +30,31 @@ reportes/
 | Archivo | Exporta | Para qué |
 |---|---|---|
 | `ui.tsx` | `SegTabs`, `KpiChip`, `Empty`, `Avatar`, `Checkbox`, `matches`, `useOutside` | Tabs unidos, chip del encabezado, vacío, búsqueda sin acentos, cerrar al hacer clic fuera |
-| `filtros/MultiCombo.tsx` | `MultiCombo` | Selección múltiple con búsqueda, para el panel de filtros. `claro`: chips en azul claro y tachita roja al pasar el mouse (asistencias) |
+| `pagina.tsx` | `useAncha`, `useEncabezado`, `Vacio`, `ErrorCarga`, `AvisoDesactualizado`, `BarraSeleccion`, `PAGINAS` | Piezas de página de fallas y accesos: encabezado pegado, estados de error y vacío, barra azul de renglones elegidos |
+| `filtros/MultiCombo.tsx` | `MultiCombo` | Selección múltiple con búsqueda, para el panel de filtros. `claro`: chips en azul claro y tachita roja al pasar el mouse (asistencias). `conteo`: registros de cada opción. `simple`: sin lupa |
 | `filtros/QuickFilters.tsx` | `QuickFilters`, `QuickPill` | Botones de estatus con conteo (varios activos a la vez). `todos` muestra también los que están en 0. `pildora` los pinta grises (activo azul sólido), como van dentro del panel; con `claro`, el activo va en azul claro (asistencias) |
 | `filtros/Seccion.tsx` | `Seccion` | Sección del panel de filtros: separador, título y contador opcional |
 | `filtros/PanelAnim.tsx` | `PanelAnim` | Abre y cierra el panel de filtros con animación (ancho en línea, deslizado en pantalla angosta) |
-| `periodo/PeriodNav.tsx` | `PeriodNav` | "Hoy · ‹ periodo ▾ ›" con calendario |
+| `periodo/PeriodNav.tsx` | `PeriodNav` | "Hoy · ‹ periodo ▾ ›" con calendario. `sinFuturo`: no pasa del periodo actual |
 | `periodo/MiniCalendar.tsx` | `MiniCalendar` | Calendario de día, semana, quincena, mes o año. Mide 316px |
 | `periodo/FechaPicker.tsx` | `FechaPicker` | Campo "Fecha" del panel: abre el `MiniCalendar` en un portal fijo (no lo recorta el scroll del panel) |
 | `periodo/period.ts` | `PeriodView`, `periodRange`, `shiftPeriod`, `periodLabel`, `toISO`, `fromISO`, `MESES`, `DIAS`… | Fechas y periodos |
-| `tabla/ReportTable.tsx` | `ReportTable` | Tabla a partir de un `TableSpec`: pestañas verticales si hay varias, primera columna fija, orden A–Z, filas de grupo plegables, paginación |
-| `tabla/Pager.tsx` | `Pager`, `usePaged`, `T` | Paginación (25/50/100/250) y clases de tabla, para tablas hechas a mano |
+| `tabla/ReportTable.tsx` | `ReportTable` | Tabla a partir de un `TableSpec`: pestañas verticales si hay varias, primera columna fija, orden A–Z, filas de grupo plegables, paginación. Opcionales: `sel`/`onSel` (casillas), `sizes`, `flechas`, `natural` (ancho según el contenido), `vacio` |
+| `tabla/Pager.tsx` | `Pager`, `usePaged`, `T` | Paginación (25/50/100/250; `suelto`: sin línea arriba y con las páginas siempre visibles) y clases de tabla, para tablas hechas a mano |
 | `tabla/ResizeHandle.tsx` | `ResizeHandle`, `usePcw`, `pcwVar`, `PCW` | Ancho arrastrable de la primera columna, guardado en el navegador |
 | `tabla/ScrollBox.tsx` | `ScrollBox` | Scroll horizontal que difumina el borde si queda contenido a la derecha |
-| `tabla/tipos.ts` | `Cell`, `TableSpec` | Datos de una tabla |
-| `graficas/Charts.tsx` | `ChartCard`, `OnSelect` | Barras horizontales y verticales, línea y mapa de calor, con tooltip, a partir de un `Card`. Con `onSelect`, las filas de barras horizontales que traen `sel` se pueden clicar (nombre, barra o tramo) |
+| `tabla/tipos.ts` | `Cell`, `TableSpec` | Datos de una tabla. `Cell.chip`: el texto va en píldora, con "+N" si hay más |
+| `graficas/Charts.tsx` | `ChartCard`, `OnSelect` | Barras horizontales y verticales, línea y mapa de calor, mosaico (`tree`), matriz (`matrix`), dona con leyenda (`dona`) e histograma (`hist`), con tooltip, a partir de un `Card`. Con `onSelect`, las filas de barras horizontales que traen `sel` se pueden clicar (nombre, barra o tramo) |
+| `graficas/useTooltip.tsx` | `useTooltip` | El tooltip de las gráficas, para otras vistas (tablero, calendario) |
+| `graficas/imprimir.tsx` | `EstiloImpresion`, `AREA_IMPRESION`, `imprimirGrafica`, `imprimirTodas` | PDF de una gráfica (`onPdf` de `ChartCard`) o de todas, con la impresión del navegador |
+| `graficas/Dona.tsx` | `Dona` | Dona con leyenda y total al centro |
+| `drawer/tipos.ts` | `PanelSpec`, `Seccion`, `Item`, `Dato`… | Datos de un panel de resumen o de detalle |
+| `drawer/PanelResumen.tsx`, `drawer/PanelesDetalle.tsx` | `PanelResumen`, `PanelesDetalle` | Resumen a la derecha de las gráficas y paneles de detalle (hasta dos, uno al lado del otro) a partir de un `PanelSpec`. `aparte`: contenido propio del reporte dentro de una sección |
+| `drawer/RailResumen.tsx` | `RailResumen` | Riel para volver a abrir un panel de resumen minimizado |
 | `graficas/tipos.ts` | `Card`, `HCard`, `VCard`, `LCard`, `HeatCard`, `Tip`, `Serie`… | Datos de una gráfica |
 | `drawer/drawerParts.tsx` | `DrawerShell`, `Field`, `Fields`, `Card`, `Warn`, `CloseButton`, `EvidencePhotos` | Panel lateral de detalle. `DrawerShell` acepta `lead` (opcional) para un avatar a la izquierda del título y `velo` para cambiar el fondo de atrás (asistencias usa `VELO_MODAL` de `components/asistencia/estilos.ts`) |
 | `excel.ts` | `descargarExcel(tablas, nombre)` | Una hoja por `TableSpec`; los números se guardan como números |
-| `formato.ts` | `n` | Número con separador de miles (es-MX) |
+| `formato.ts` | `n`, `money`, `pct`, `dur`, `plural`, `addDias`, `grupo`, `suma`, `uniq`… | Formato de números, dinero y tiempo (es-MX), y agrupados |
 | `fotos.ts` | `thumbUrl` | URL de la miniatura que LinkaForm sube con cada foto |
 
 ### Gráficas y tablas: datos, no componentes
@@ -72,6 +80,13 @@ Asistencias y concesionados ya lo usan, y la app de producción depende de asist
   solo reexportan desde `shared/` para no cambiar los imports de asistencias. En código nuevo
   importa directo de `shared/`, y si cambias una pieza compartida, cámbiala en `shared/`: en
   los archivos viejos ya no hay código.
+
+## Reporte de accesos: qué no tiene dato
+
+El diseño trae cosas que la plataforma todavía no guarda. Salen vacías o no salen; no se inventan:
+accesos rechazados (el back regresa la lista vacía), personas esperadas, suplentes, faltas y tarifas
+de contratistas, documentos vencidos y el cierre de quincena. El tiempo permitido solo existe si el
+pase trae hora de salida. "Corregir" solo se enseña si el back dice `puede_corregir`.
 
 ## Patrones del diseño
 
