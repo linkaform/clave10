@@ -76,6 +76,8 @@ const SeccionPersonasInvolucradas: React.FC<PersonasInvolucradasListProps> = ({ 
 						<tr>
 							<th className={`${th} w-24`}></th>
 							<th className={th}>Nombre completo</th>
+							<th className={th}>Tipo de persona</th>
+							<th className={th}>Empresa</th>
 							<th className={th}>Relación con el sitio</th>
 							<th className={th}>Rol</th>
 							<th className={th}>Sexo</th>
@@ -99,6 +101,8 @@ const SeccionPersonasInvolucradas: React.FC<PersonasInvolucradasListProps> = ({ 
 										</div>
 									</td>
 									<td className={`${td} font-medium text-gray-900`}>{item.nombre_completo || "-"}</td>
+									<td className={td}>{item.tipo_persona || "-"}</td>
+									<td className={td}>{item.empresa || "-"}</td>
 									<td className={td}>{item.puesto || "-"}</td>
 									<td className={td}>
 										{[item.rol, item.grupo_etario].filter(Boolean).join(" · ") || "-"}
@@ -111,7 +115,7 @@ const SeccionPersonasInvolucradas: React.FC<PersonasInvolucradasListProps> = ({ 
 							))
 						) : (
 							<tr>
-								<td colSpan={8} className="py-6 text-center text-sm text-gray-500">
+								<td colSpan={10} className="py-6 text-center text-sm text-gray-500">
 									No hay personas involucradas.
 								</td>
 							</tr>

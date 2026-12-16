@@ -114,6 +114,8 @@ export interface AccionesTomadas {
 export interface PersonasInvolucradas {
   puesto: string;
   nombre_completo: string;
+  tipo_persona?: string;
+  empresa?: string;
   rol: string;
   sexo: string;
   grupo_etario: string;
