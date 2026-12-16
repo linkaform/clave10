@@ -73,6 +73,7 @@ const db = {
 };
 
 let consecutivo = 1000;
+let umbralIaMock: number | null = null;
 const nuevoId = (prefijo: string) => `${prefijo}-${++consecutivo}`;
 const folio = (prefijo: string, n: number) => `${prefijo}-${String(n).padStart(4, "0")}`;
 const hoyISO = () => new Date().toISOString().slice(0, 10);
@@ -1564,6 +1565,12 @@ const handlers: Record<string, Handler> = {
     const nuevo = { ...requerimiento, id: nuevoId("req") };
     db.requerimientos.push(nuevo);
     return nuevo;
+  },
+  // 2612-1867: umbral de la IA para aprobar documentos de contratistas.
+  get_umbral_ia: () => ({ umbral: umbralIaMock }),
+  set_umbral_ia: ({ umbral }) => {
+    umbralIaMock = umbral === "" || umbral == null ? null : Number(umbral);
+    return { umbral: umbralIaMock };
   },
   list_sesiones: (p) => {
     const todas = db.sesiones.map(sesionOut).filter(
