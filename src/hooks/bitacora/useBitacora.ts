@@ -65,6 +65,8 @@ export const useBitacora = () => {
     selectedTab,
     setSelectedTab,
 
+    hasPeopleInside: (data.stats?.personas_dentro ?? 0) > 0,
+
     // Acciones específicas mapeadas
     handleAgregarBadge: modals.openAddBadgeModal,
     handleRegresarGafete: modals.openReturnGafeteModal,

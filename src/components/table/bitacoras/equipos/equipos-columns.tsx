@@ -30,6 +30,8 @@ export interface Bitacora_record {
   fecha_salida: string;
   status_gafete: string;
   _id: string;
+  /** Id de la fila en Vehículos/Equipos, donde un registro puede tener varias. */
+  row_id?: string;
   comentarios: Comentarios_bitacoras[];
   formated_comentarios?: string;
   formated_visita?: string;

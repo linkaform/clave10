@@ -3,6 +3,25 @@ import { useShiftStore } from "@/store/useShiftStore";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+interface SalidaParams {
+  qr_code: string;
+  location: string;
+  area: string;
+  record_id: string;
+}
+
+const registrarSalida = async ({ qr_code, location, area, record_id }: SalidaParams) => {
+  const response = await doOut(qr_code, location, area, record_id);
+  if (response?.response?.data?.json?.success == false) {
+    throw new Error(`Error al realizar la salida, Error:${response.response.data.json.error} `);
+  }
+  if (response?.success == false) {
+    const msg = response.error?.exception?.msg;
+    throw new Error(`Error al realizar la salida, Error:${Array.isArray(msg) ? msg[0] : msg} `);
+  }
+  return response.response?.data;
+};
+
 export const useDoOut = () => {
   const queryClient = useQueryClient();
   const { setLoading} = useShiftStore();
@@ -22,18 +41,7 @@ export const useDoOut = () => {
   // });
 
     return useMutation({
-      mutationFn: async ({qr_code, location, area, record_id} : {qr_code: string, location:string, area:string, record_id:string}) => {
-          const response = await doOut(qr_code, location , area, record_id);
-          if(response?.response.data?.json?.success==false){
-            throw new Error(`Error al realizar la salida, Error:${response?.response.data?.json?.error} `);
-          }
-          else if(response.success==false){
-              throw new Error(`Error al realizar la salida, Error:${response.error.exception.msg[0]} `);
-          }else{
-              return response.response?.data
-          }
-          
-      },
+      mutationFn: registrarSalida,
       onMutate: () => {
         setLoading(true);
       },
@@ -54,4 +62,29 @@ export const useDoOut = () => {
         setLoading(false);
       },
     });
+};
+
+/** Registra la salida de varias visitas, una por una, y avisa cuáles fallaron. */
+export const useDoOutMany = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (salidas: (SalidaParams & { nombre: string })[]) => {
+      const errores: string[] = [];
+      for (const { nombre, ...salida } of salidas) {
+        try {
+          await registrarSalida(salida);
+        } catch (err) {
+          errores.push(`${nombre}: ${err instanceof Error ? err.message : "Hubo un error al realizar la salida."}`);
+        }
+      }
+      return { registradas: salidas.length - errores.length, errores };
+    },
+    onSuccess: ({ registradas, errores }) => {
+      queryClient.invalidateQueries({ queryKey: ["getListBitacoras"] });
+      queryClient.invalidateQueries({ queryKey: ["getStats"] });
+      if (registradas > 0) toast.success(`Salidas registradas: ${registradas}.`);
+      errores.forEach((error) => toast.error(error));
+    },
+  });
 };

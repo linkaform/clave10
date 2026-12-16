@@ -83,7 +83,7 @@ export const InAndOutButtons = ({
             </VehicleLocalPassModal>
           ) : null,
           !isSalida ? (
-            <EqipmentLocalPassModal key="hammer" title="Agregar equipo" id={bitacora._id} equipos={[]} setEquipos={() => {}} isAccesos={false} userId={userParentId ?? undefined}>
+            <EqipmentLocalPassModal key="hammer" title="Agregar equipo" id={bitacora._id} equipos={[]} setEquipos={() => {}} isAccesos={false} userId={userParentId ?? undefined} fetch={true}>
               <div className={iconClass(false)} title="Agregar equipo" >
                 <Hammer className="w-4 h-4" />
               </div>

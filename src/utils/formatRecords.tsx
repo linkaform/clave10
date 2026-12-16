@@ -102,7 +102,7 @@ export type RegistryType =
 
 export function formatListRecord(raw: any, type: RegistryType): ListRecord {
   const base = {
-    id: raw?._id || raw?.id || "no-id",
+    id: raw?.row_id || raw?._id || raw?.id || "no-id",
     folio: raw?.folio || "S/F",
   };
   const mapper = mappers_list[type];
@@ -122,7 +122,7 @@ export function formatListRecord(raw: any, type: RegistryType): ListRecord {
 
 export function formatPhotoRecord(raw: any, type: RegistryType): PhotoRecord {
   const base = {
-    id: raw?._id || raw?.id || "no-id",
+    id: raw?.row_id || raw?._id || raw?.id || "no-id",
     folio: raw?.folio || "S/F",
   };
   const mapper = mappers_grid[type];

@@ -12,18 +12,19 @@ import { Button } from "@/components/ui/button"
 interface OutSelectedItemsModalProps {
     isOpen: boolean
     onClose: () => void
-    selectedItems: { record_id: string; record_status?: string }[]
+    total: number
+    isLoading?: boolean
     onConfirm: () => void
 }
 
-const OutSelectedItemsModal = ({ isOpen, onClose, selectedItems, onConfirm }: OutSelectedItemsModalProps) => {
+const OutSelectedItemsModal = ({ isOpen, onClose, total, isLoading = false, onConfirm }: OutSelectedItemsModalProps) => {
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="sm:max-w-[425px] p-8 !text-center">
                 <div className="flex flex-col items-center justify-center w-full gap-6">
                     <DialogHeader className="w-full flex flex-col items-center justify-center !text-center gap-3">
                         <DialogTitle className="text-2xl font-semibold tracking-tight text-slate-900 leading-tight w-full text-center">
-                            ¿Confirmar salida para <span className="text-blue-600 font-bold">{selectedItems.length}</span> registros?
+                            ¿Confirmar salida para <span className="text-blue-600 font-bold">{total}</span> registros?
                         </DialogTitle>
                         <DialogDescription className="text-slate-500 text-[0.9rem] max-w-[320px] text-center">
                             Esta acción registrará la salida oficial de los elementos seleccionados en el sistema.
@@ -46,9 +47,10 @@ const OutSelectedItemsModal = ({ isOpen, onClose, selectedItems, onConfirm }: Ou
                         </Button>
                         <Button 
                             onClick={onConfirm}
+                            disabled={isLoading}
                             className="w-full sm:flex-[1.5] h-11 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-md shadow-blue-200 transition-all active:scale-[0.98]"
                         >
-                            Confirmar Salida
+                            {isLoading ? "Registrando..." : "Confirmar Salida"}
                         </Button>
                     </DialogFooter>
                 </div>
