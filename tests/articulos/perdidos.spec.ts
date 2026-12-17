@@ -323,11 +323,13 @@ test.describe("articulos · perdidos", () => {
     await page.locator("button:has(svg.lucide-sheet)").click();
     await page.getByRole("row").filter({ hasText: "100-2" }).getByTitle("Ver Artículo", { exact: true }).click();
     const detalle = page.getByRole("dialog").filter({ hasText: "Fecha hallazgo" });
-    await expect(detalle.getByText("Llaves QA")).toBeVisible({ timeout: 10_000 });
-    await expect(detalle.getByText("2026-11-27 09:00:00")).toBeVisible();
-    await expect(detalle.getByText("2026-11-28 12:00:00")).toBeVisible();
-    await expect(detalle.getByText("Recibe QA")).toBeVisible();
-    await expect(detalle.getByText("Locker QA 1")).toBeVisible();
+    // Cada dato es una etiqueta seguida de su valor.
+    const valor = (etiqueta: string) => detalle.getByText(etiqueta, { exact: true }).locator("xpath=following::p[1]");
+    await expect(valor("Artículo")).toHaveText("Llaves QA", { timeout: 10_000 });
+    await expect(valor("Locker")).toHaveText("Locker QA 1");
+    await expect(valor("Fecha hallazgo")).toHaveText("2026-11-27 09:00:00");
+    await expect(valor("Fecha entrega")).toHaveText("2026-11-28 12:00:00");
+    await expect(valor("Recibe")).toHaveText("Recibe QA");
   });
 
   // TF-239
