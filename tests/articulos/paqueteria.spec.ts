@@ -18,6 +18,8 @@ const ACTUALIZAR = "paqueteria.py:actualizar_paquete";
 const LISTA = "paqueteria.py:get_paquetes";
 const CREADO = { success: true, response: { data: { status_code: 201, json: {}, notificaciones: {} } } };
 const RECHAZADO = { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } };
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+const ERROR_RUNNER = { code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo consultar los paquetes QA."] } } };
 const FOTO = { name: "paquete.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña Paquetería. */
@@ -174,5 +176,19 @@ test.describe("articulos · paqueteria", () => {
     await page.getByTitle("Editar Paquete").first().click();
     // Hoy reset() usa los defaultValues de la primera apertura y muestra la descripción vieja.
     await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
+  });
+
+  // TF-226
+  test("si la lista de paquetes no carga el aviso dice el motivo", async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_paquetes") return route.fallback();
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(ERROR_RUNNER) });
+    });
+    await abrirPaqueteria(page, back);
+
+    const aviso = page.locator("[data-sonner-toast]").filter({ hasText: "Error al obtener lista de paquetes" }).first();
+    await expect(aviso).toBeVisible({ timeout: 45_000 });
+    // Hoy arma el aviso con ${data.error}, que es un objeto: dice "Error: [object Object]".
+    await expect(aviso).toContainText("No se pudo consultar los paquetes QA.");
   });
 });
