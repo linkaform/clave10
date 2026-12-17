@@ -321,7 +321,7 @@ test.describe("articulos · perdidos", () => {
     });
 
     await page.locator("button:has(svg.lucide-sheet)").click();
-    await page.getByRole("row").filter({ hasText: "100-2" }).getByTitle("Ver Artículo").click();
+    await page.getByRole("row").filter({ hasText: "100-2" }).getByTitle("Ver Artículo", { exact: true }).click();
     const detalle = page.getByRole("dialog").filter({ hasText: "Fecha hallazgo" });
     await expect(detalle.getByText("Llaves QA")).toBeVisible({ timeout: 10_000 });
     await expect(detalle.getByText("2026-11-27 09:00:00")).toBeVisible();
