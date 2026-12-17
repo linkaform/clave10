@@ -262,4 +262,19 @@ test.describe("bitacoras · formulario", () => {
 
     await expect(page.getByText("Error del servidor: Plantilla QA no encontrada")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-249
+  test("el detalle de la visita muestra sus datos", async ({ page }) => {
+    await page.getByText(UNO, { exact: true }).click();
+
+    const detalle = page.getByRole("dialog").filter({ hasText: "Fecha de Entrada" });
+    // Cada dato es una etiqueta seguida de su valor.
+    const valor = (etiqueta: string) => detalle.getByText(etiqueta, { exact: true }).locator("xpath=following::p[1]");
+    await expect(valor("Fecha de Entrada")).toHaveText("2026-11-26 09:15:00", { timeout: 10_000 });
+    await expect(valor("Visita a")).toHaveText("Empleado QA");
+    await expect(valor("Perfil de Visita")).toHaveText("Visita General");
+    await expect(valor("Empresa")).toHaveText("Proveedor QA");
+    await expect(valor("Gafete")).toHaveText("Gafete QA 1");
+    await expect(valor("Ubicación")).toHaveText("Planta Monterrey");
+  });
 });
