@@ -232,7 +232,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-219
-  test("un turno en curso hoy no baja el porcentaje de horas de la semana", async ({ page, back }) => {
+  test("un turno en curso hoy no baja el porcentaje de horas de la semana", { tag: "@bug-1892" }, async ({ page, back }) => {
     // Así manda get_report los días: el cerrado trae closed; el de hoy sigue abierto (sin cierre ni closed).
     const ana = empleado(1, "Ana QA", "Ventas QA");
     ana.asistencia_mes = [
@@ -245,7 +245,7 @@ test.describe("reportes/asistencias", () => {
     await page.getByRole("tablist", { name: "Periodo" }).getByRole("tab", { name: "Semana" }).click();
     await page.getByRole("tab", { name: "Vista de tabla" }).click();
 
-    // Hoy employeeMetrics no suma las horas del día en curso pero sí sus esperadas: 7 de 14 h, 50%.
+    // Hoy employeeMetrics no suma las horas del día en curso pero sí sus esperadas: la fila dice 10.7 h y 50%.
     await expect(page.getByRole("row").filter({ hasText: "Ana QA" }).first()).toContainText("100%", { timeout: 45_000 });
   });
 });
