@@ -253,4 +253,13 @@ test.describe("bitacoras · formulario", () => {
     expect(back.llamadas("pase_de_acceso_use_api.py:get_pdf")[0]).toMatchObject({ qr_code: "0000000000000000000000a1" });
     expect((await descarga).suggestedFilename()).toBe("pase-qa.pdf");
   });
+
+  // TF-248
+  test("si el pdf del pase no se genera avisa el error del back", async ({ page, back }) => {
+    back.simular("pase_de_acceso_use_api.py:get_pdf", { success: true, response: { data: { status_code: 400, json: { error: "Plantilla QA no encontrada" } } } });
+
+    await tarjeta(page, UNO).getByTitle("Imprimir pase").click();
+
+    await expect(page.getByText("Error del servidor: Plantilla QA no encontrada")).toBeVisible({ timeout: 10_000 });
+  });
 });
