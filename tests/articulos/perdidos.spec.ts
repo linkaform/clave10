@@ -329,4 +329,36 @@ test.describe("articulos · perdidos", () => {
     await expect(detalle.getByText("Recibe QA")).toBeVisible();
     await expect(detalle.getByText("Locker QA 1")).toBeVisible();
   });
+
+  // TF-239
+  test("devolver con foto e identificación manda quién recibe y sus fotos", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+    const subidas = await simularSubidas(page);
+    await abrirPerdidos(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Devolver Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Devolver Artículo Perdido" });
+    const archivos = modal.locator('input[type="file"]:not([capture])');
+    await archivos.nth(0).setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await archivos.nth(1).setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(2);
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByPlaceholder("Teléfono...").fill("8112345678");
+    await modal.getByRole("button", { name: "Devolver artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_article_update } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("100-1");
+    expect(data_article_update).toMatchObject({
+      estatus_perdido: "entregado",
+      recibe_perdido: "Recibe QA",
+      telefono_recibe_perdido: "8112345678",
+      foto_recibe_perdido: [{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }],
+      identificacion_recibe_perdido: [{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }],
+    });
+    await expect(page.getByText("Devolución registrada correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
 });
