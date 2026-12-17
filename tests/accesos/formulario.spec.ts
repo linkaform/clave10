@@ -133,7 +133,8 @@ test.describe("accesos · formulario", () => {
   test("borrar quita el pase cargado", async ({ page, back }) => {
     await escanearPase(page, back, "Entrada");
 
-    await page.locator("button:has(svg.lucide-eraser)").click();
+    // El botón Borrar solo tiene el ícono; las gomas de las tablas tienen título "Limpiar selección".
+    await page.locator("button:has(svg.lucide-eraser):not([title])").click();
 
     await expect(page.getByText(VISITANTE)).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByRole("button", { name: "Registrar Ingreso" })).toHaveCount(0);
