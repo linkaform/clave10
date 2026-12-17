@@ -60,12 +60,12 @@ async function guardar(page: Page, back: Back) {
 test.describe("accesos/transportista · inspección de materiales", () => {
   test.describe.configure({ timeout: 90_000 });
 
-  // TF-148
-  test("con la esperada con unidad y las mismas buenas sale correcto", { tag: "@bug-1756" }, async ({ page, back }) => {
+  // TF-148 · bug 2612-1756 corregido en aa415f58
+  test("con la esperada con unidad y las mismas buenas sale correcto", async ({ page, back }) => {
     await abrirInspeccion(page, back, ["12 CH"]);
 
     await cantidad(page, "Buenas").fill("12");
-    // Hoy compara Number("12 CH"), que es NaN: la física sale en rojo y manda con_diferencia.
+    // Antes del arreglo: compara Number("12 CH"), que es NaN: la física sale en rojo y manda con_diferencia.
     await expect(page.locator("div:has(> label:text-is('Cant. física')) > span").first()).toHaveClass(/text-green-700/);
     const [material] = await guardar(page, back);
     expect(material).toMatchObject({ cant_esperada: "12 CH", cant_fisica: "12", cant_buena: "12", resultado: "correcto" });

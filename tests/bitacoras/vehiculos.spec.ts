@@ -54,8 +54,8 @@ test.describe("bitacoras · vehículos", () => {
     await expect(page.getByText(DOS, { exact: true })).toBeHidden();
   });
 
-  // TF-048
-  test("la columna Tipo muestra el tipo de vehículo", { tag: "@bug-1483" }, async ({ page }) => {
+  // TF-048 · bug 2610-1483 corregido en 6267527a
+  test("la columna Tipo muestra el tipo de vehículo", async ({ page }) => {
     // Vista de tabla: el botón con el ícono de hoja (no tiene nombre).
     await page.locator("button:has(svg.lucide-sheet)").click();
 
@@ -65,8 +65,8 @@ test.describe("bitacoras · vehículos", () => {
     await expect(fila).toContainText(VEHICULO.tipo);
   });
 
-  // TF-049
-  test("registrar salida desde Vehículos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
+  // TF-049 · bug 2610-1483 corregido en 6267527a
+  test("registrar salida desde Vehículos manda el id del registro", async ({ page, back }) => {
     const DO_OUT = "script_turnos.py:do_out";
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
 
@@ -104,8 +104,8 @@ test.describe("bitacoras · vehículos", () => {
     await expect(page.getByText(DOS, { exact: true })).toBeHidden();
   });
 
-  // TF-161
-  test("regresar gafete desde Vehículos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
+  // TF-161 · bug 2610-1483 corregido en 6267527a
+  test("regresar gafete desde Vehículos manda el id del registro", async ({ page, back }) => {
     const GAFETE = "script_turnos.py:assing_gafete";
     back.simular(GAFETE, { success: true, response: { data: { status_code: 202, json: {} } } });
 

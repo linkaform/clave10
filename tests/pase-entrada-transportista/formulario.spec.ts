@@ -218,8 +218,8 @@ test.describe("pase-entrada-transportista · formulario", () => {
     await expect(page.getByText("Sin materiales registrados")).toHaveCount(0);
   });
 
-  // TF-132
-  test("si el back rechaza el pase muestra su mensaje", { tag: "@bug-1662" }, async ({ page, back }) => {
+  // TF-132 · bug 2611-1662 corregido en 0a772960
+  test("si el back rechaza el pase muestra su mensaje", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
     // transportistas_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
     await fallarCon(page, "create_pass_transportista", "No se pudo crear el pase: el andén no existe.");

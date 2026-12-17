@@ -135,8 +135,8 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(page.getByText("Archivo cargado con éxito")).toBeHidden();
   });
 
-  // TF-027
-  test("muestra el mensaje del back si no se puede registrar el acceso", { tag: "@bug-1662" }, async ({ page, back }) => {
+  // TF-027 · bug 2611-1662 corregido en 0a772960
+  test("muestra el mensaje del back si no se puede registrar el acceso", async ({ page, back }) => {
     const mensaje = "La placa QA-456 ya tiene una visita abierta.";
     await subidaDeFotos(page, true);
     back.simular(OCR, {
