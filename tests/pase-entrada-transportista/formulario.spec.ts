@@ -282,7 +282,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-212
-  test("con horario habilitado y sin slot no deja enviar el pase", async ({ page, back }) => {
+  test("con horario habilitado y sin slot no deja enviar el pase", { tag: "@bug-1887" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
     await llenarSegundaPersona(page);
@@ -297,7 +297,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-213
-  test("la lista de empleados pide los de la ubicación", async ({ page, back }) => {
+  test("la lista de empleados pide los de la ubicación", { tag: "@bug-1888" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
     const empleados = "transportistas_sdk.py:get_users_data";

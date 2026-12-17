@@ -117,7 +117,7 @@ test.describe("pases · formulario", () => {
   });
 
   // TF-211
-  test("con un pase cancelado Enviar SMS no manda nada", async ({ page, back }) => {
+  test("con un pase cancelado Enviar SMS no manda nada", { tag: "@bug-1680" }, async ({ page, back }) => {
     back.simular(ENVIAR, OK);
     await verPase(page, back, (pase) => {
       pase.estatus = "cancelado";
