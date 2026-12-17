@@ -197,7 +197,7 @@ export const CREATE_USERS_BATCH = 2;
 
 /** Motivo de las filas de un lote cuya respuesta no llegó: pueden estar creadas. */
 export const CREATE_USERS_UNCONFIRMED =
-  "Sin respuesta del servidor: puede haberse creado. Revisa la lista de usuarios antes de volver a subirlo.";
+  "Alta sin confirmar. Revisa la lista de usuarios antes de reintentar.";
 
 interface CreateUsersInput {
   rows: UserCreateRow[];
