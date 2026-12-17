@@ -1183,7 +1183,12 @@ const handlers: Record<string, Handler> = {
     ];
     return {
       es_empleado: true, tipo_movimiento: "Entrada", es_contratista: Boolean(e.empresa), permitido: !motivos.length,
-      autorizable: false, motivos, motivos_bloqueantes: motivos, motivos_documentos: [], contratos: [],
+      autorizable: false, motivos, motivos_bloqueantes: motivos, motivos_documentos: [],
+      contratos: [{ id: "c-mock", folio: "C-0014", pendientes: [], fin: "2027-01-31",
+        equipos: [{ id: "eq-mock", nombre: "Taladro Bosch", clase: "Herramienta", cantidad: 1 }] }],
+      ultimos_accesos: [{ folio: "B-0101", entrada: "2026-12-15 08:02:00", salida: "2026-12-15 17:40:00",
+        duracion: "9 h 38 min", estatus: "salida" }],
+      documentos: [{ id: "d-mock", nombre: "INE", estatus: "Aceptado", vigencia_fin: "2030-01-31" }],
       empleado: { id: e.id, nombre: e.nombre, folio: e.folio, foto: e.foto ?? null, empresa: e.empresa ?? null },
     };
   },

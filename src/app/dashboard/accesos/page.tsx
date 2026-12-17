@@ -29,7 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ComentariosAccesosTable } from "@/components/table/accesos/comentarios/table";
 import Credentials from "@/components/pages/accesos/credential";
-import EmpleadoContratistaCard from "@/components/pages/accesos/empleado-contratista-card";
+import { AccionesEmpleado, ContratistaAcceso } from "@/components/pages/accesos/contratista-acceso";
 import { accesoEmpleado, esQrEmpleado, salidaEmpleado } from "@/services/contratistas/empresa";
 import { SeleccionMiembro } from "@/components/carrousel-miembros";
 import { AccesosPermitidosTable } from "@/components/table/accesos/accesos-permitidos/table";
@@ -543,6 +543,15 @@ const AccesosContent = () => {
 						</div>
 					</div>
  					<div className="flex flex-col sm:flex-row gap-2">
+					{esEmpleado && searchPass?.empleado_caseta && (
+						<AccionesEmpleado
+							data={searchPass.empleado_caseta}
+							onEntrada={() => movimientoEmpleado.mutate({ tipo: "entrada" })}
+							onAutorizar={(motivo) => movimientoEmpleado.mutate({ tipo: "entrada", motivo })}
+							onSalida={() => movimientoEmpleado.mutate({ tipo: "salida" })}
+							loading={movimientoEmpleado.isPending}
+						/>
+					)}
 					{!esEmpleado && searchPass?.tipo_movimiento === "Entrada" && (
 						<Button
 						className="bg-green-600 hover:bg-green-700"
@@ -679,15 +688,7 @@ const AccesosContent = () => {
 			</div>
 
 			{ esEmpleado && searchPass?.empleado_caseta ? (
-				<div className="p-4">
-					<EmpleadoContratistaCard
-						data={searchPass.empleado_caseta}
-						onEntrada={() => movimientoEmpleado.mutate({ tipo: "entrada" })}
-						onAutorizar={(motivo) => movimientoEmpleado.mutate({ tipo: "entrada", motivo })}
-						onSalida={() => movimientoEmpleado.mutate({ tipo: "salida" })}
-						loading={movimientoEmpleado.isPending}
-					/>
-				</div>
+				<ContratistaAcceso data={searchPass.empleado_caseta} />
 			) : searchPass ? (
 			<>
 				<div className="grid grid-cols-1 md:grid-cols-3">
