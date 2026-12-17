@@ -280,4 +280,19 @@ test.describe("pase-entrada-transportista · formulario", () => {
 
     expect(back.llamadas(CREAR)).toHaveLength(0);
   });
+
+  // TF-212
+  test("con horario habilitado y sin slot no deja enviar el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByText("Habilitar horario").locator("..").getByRole("switch").click();
+    await expect(page.getByText("Selecciona un slot")).toBeVisible();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Se da un momento para que abra la confirmación si la validación la deja pasar.
+    await page.waitForTimeout(2_000);
+    // Hoy el slot (marcado obligatorio) no se valida: abre la confirmación sin horario.
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+  });
 });
