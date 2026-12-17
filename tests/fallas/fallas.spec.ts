@@ -179,4 +179,21 @@ test.describe("fallas", () => {
     // Hoy el catch regresa [], truena al leer [].response.data y el spinner nunca se quita.
     await expect(page.getByRole("dialog", { name: "Editar Falla" }).getByRole("tab", { name: "Datos" })).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-224
+  test("si el back rechaza eliminar la falla no dice que se eliminó", async ({ page, back }) => {
+    // check_status_code del back regresa el código como texto cuando LinkaForm no borra.
+    back.simular(ELIMINAR, { success: true, response: { data: { status_code: "400" } } });
+    await abrirFallas(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Eliminar Falla").click();
+    await page.getByRole("dialog", { name: "Eliminar Falla" }).getByRole("button", { name: "Eliminar falla seleccionada" }).click();
+
+    await expect.poll(() => back.llamadas(ELIMINAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ELIMINAR)[0]).toMatchObject({ folio: ["FAL-QA-1"] });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook compara status_code === 400 (número): con "400" lo da por eliminada.
+    expect(await page.getByText("Falla eliminada correctamente.").count()).toBe(0);
+  });
 });
