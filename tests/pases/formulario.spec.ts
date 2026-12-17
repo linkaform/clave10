@@ -43,7 +43,7 @@ test.describe("pases · formulario", () => {
     expect(back.llamadas(ENVIAR)).toEqual([]);
   });
 
-  // TF-034 · bug 2611-1681 corregido en 1c3fd4c4
+  // TF-034 · bug 2611-1681 corregido
   test("Agregar Teléfono guarda el teléfono del pase", async ({ page, back }) => {
     back.simular(ACTUALIZAR, OK);
     await verPase(page, back, (pase) => (pase.telefono = ""));

@@ -60,7 +60,7 @@ async function guardar(page: Page, back: Back) {
 test.describe("accesos/transportista · inspección de materiales", () => {
   test.describe.configure({ timeout: 90_000 });
 
-  // TF-148 · bug 2612-1756 corregido en aa415f58
+  // TF-148 · bug 2612-1756 corregido
   test("con la esperada con unidad y las mismas buenas sale correcto", async ({ page, back }) => {
     await abrirInspeccion(page, back, ["12 CH"]);
 

@@ -66,7 +66,7 @@ test.describe("bitacoras · equipos", () => {
     }
   });
 
-  // TF-053 · bug 2610-1483 corregido en 6267527a
+  // TF-053 · bug 2610-1483 corregido
   test("registrar salida desde Equipos manda el id del registro", async ({ page, back }) => {
     const DO_OUT = "script_turnos.py:do_out";
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });

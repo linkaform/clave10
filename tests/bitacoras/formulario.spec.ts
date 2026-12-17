@@ -47,7 +47,7 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.getByText(DOS, { exact: true })).toBeVisible();
   });
 
-  // TF-014 · bug 2610-1483 corregido en 6267527a
+  // TF-014 · bug 2610-1483 corregido
   test("da salida a todos los visitantes seleccionados", async ({ page, back }) => {
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
 
@@ -61,12 +61,12 @@ test.describe("bitacoras · formulario", () => {
     expect(registros.sort()).toEqual(["000000000000000000000001", "000000000000000000000002"]);
   });
 
-  // TF-015 · bug 2610-1483 corregido en 6267527a
+  // TF-015 · bug 2610-1483 corregido
   test("ofrece la salida masiva cuando hay personas dentro", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Sacar" })).toBeVisible();
   });
 
-  // TF-016 · bug 2610-1483 corregido en 6267527a
+  // TF-016 · bug 2610-1483 corregido
   test("manda la ubicación como texto en la salida masiva", { tag: "@bug-1653" }, async ({ page, back }) => {
     back.simular(SALIDA_MASIVA, {
       success: true,
@@ -84,7 +84,7 @@ test.describe("bitacoras · formulario", () => {
     expect(body.location).not.toBe("");
   });
 
-  // TF-017 · bug 2610-1483 corregido en 6267527a
+  // TF-017 · bug 2610-1483 corregido
   test("dice cuántas personas van a salir en la salida masiva", { tag: "@bug-1654" }, async ({ page }) => {
     await page.getByRole("button", { name: "Sacar" }).click();
 
@@ -147,7 +147,7 @@ test.describe("bitacoras · formulario", () => {
     expect(body.vehiculo).toMatchObject({ tipo: "Autobús", marca: "AYATS", modelo: "Bravo", color: "Blanco", placas: "QA-123" });
   });
 
-  // TF-045 · bug 2612-1704 corregido en 6267527a
+  // TF-045 · bug 2612-1704 corregido
   test("agregar equipo manda el equipo a la entrada", async ({ page, back }) => {
     back.simular(AGREGAR, OK);
     // Tipos de equipo de la cuenta; "catalago" (con typo) no pasa como lectura.
