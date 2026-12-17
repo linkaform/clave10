@@ -110,7 +110,7 @@ const StackedRows = ({ rows, series }: { rows: BarRow[]; series: Serie[] }) => {
 type Bucket = { key: string; label: string; sub: string; title: string; values: (number | null)[]; nota?: string; detalle?: TipItem[] };
 
 // Línea por serie, una columna por día (o por mes si el periodo es largo).
-// Hover gris por columna; los días por venir o sin esperados quedan sin punto.
+// Hover gris por columna; los días por venir quedan sin punto (null corta la línea).
 const Trend = ({ buckets, series, max, unit = "" }: { buckets: Bucket[]; series: Serie[]; max: number; unit?: string }) => {
   const tip = useChartTip();
   const n = buckets.length;
@@ -149,7 +149,7 @@ const Trend = ({ buckets, series, max, unit = "" }: { buckets: Bucket[]; series:
               const vacio = b.values.every(v => v == null);
               const data = vacio
                 ? { title: b.title, sub: b.nota ?? "Por venir", items: [] }
-                : { title: b.title, items: [...series.map((s, i) => ({ label: s.label, value: `${b.values[i]}${unit}`, cls: s.bar })), ...(b.detalle ?? [])] };
+                : { title: b.title, sub: b.nota, items: [...series.map((s, i) => ({ label: s.label, value: `${b.values[i]}${unit}`, cls: s.bar })), ...(b.detalle ?? [])] };
               return (
                 <span key={b.key} {...tip.on(data)} className="relative h-full rounded-md transition-colors duration-150 hover:bg-c10-sunken">
                   {series.map((s, i) => {
@@ -239,14 +239,17 @@ export const EmployeeCharts = ({ employees, days, quick, onSelectEmployee }: { e
   const { groups, byMonth } = groupDays(days);
   const trendSeries = EMP_SERIES.filter(s => ["presente", "retardo", "falta"].includes(s.key) && (!quick.length || quick.includes(s.key)));
   // % sobre los que se esperaban (asistencia, retardo, sin salida o falta); descansos y asuetos no cuentan.
-  // Un día sin nadie esperado queda vacío, no como 0 %.
+  // Un día sin nadie esperado (descanso o asueto) vale 0 % para que la línea no se corte;
+  // hoy, mientras todos estén por llegar, queda vacío.
   const buckets: Bucket[] = groups.map(g => {
     const c = countOf(employees, g.dates);
     const esperados = employees.reduce((n, e) => n + g.dates.filter(f => ESPERADOS_DIA.includes(e.dias[f]?.status ?? "")).length, 0);
+    const porLlegar = employees.some(e => g.dates.some(f => e.dias[f]?.status === "por_llegar"));
+    const sinEsperados = g.dates.length > 0 && !esperados && !porLlegar;
     return {
       key: g.key, label: g.label, sub: g.sub, title: g.title,
-      nota: g.dates.length && !esperados ? "sin empleados esperados (descanso o asueto)" : undefined,
-      values: trendSeries.map(s => (g.dates.length && esperados ? Math.round(((c[s.key] ?? 0) / esperados) * 100) : null)),
+      nota: sinEsperados ? "sin empleados esperados (descanso o asueto)" : undefined,
+      values: trendSeries.map(s => (esperados ? Math.round(((c[s.key] ?? 0) / esperados) * 100) : sinEsperados ? 0 : null)),
     };
   });
 
@@ -326,7 +329,9 @@ export const LocationCharts = ({ rows, days, quick, ubicaciones = [] }: { rows: 
   const buckets: Bucket[] = groups.map(g => {
     if (!g.dates.length) return { key: g.key, label: g.label, sub: g.sub, title: g.title, values: [null] };
     const porUbi: Record<string, { prog: number; open: number }> = {};
+    let porAbrir = false;
     rows.forEach(r => r.dias.forEach(d => {
+      if (g.dates.includes(d.fecha) && d.status === "por_abrir") porAbrir = true;
       if (!g.dates.includes(d.fecha) || ["pendiente", "descanso", "por_abrir"].includes(d.status)) return;
       const u = (porUbi[r.ubicacion] ??= { prog: 0, open: 0 });
       u.prog++;
@@ -338,11 +343,13 @@ export const LocationCharts = ({ rows, days, quick, ubicaciones = [] }: { rows: 
     const detalle = ubis.length > 1 && prog
       ? Object.entries(porUbi).sort(([a], [b]) => a.localeCompare(b, "es")).map(([u, c]) => ({ label: u, value: `${c.open} de ${c.prog} · ${Math.round((c.open / c.prog) * 100)}%` }))
       : undefined;
-    // Sin turnos programados (descanso) el día queda vacío, no como 0 %
+    // Sin turnos programados (descanso) el día vale 0 % para que la línea no se corte;
+    // hoy, si solo hay turnos por abrir, queda vacío.
+    const sinTurnos = !prog && !porAbrir;
     return {
       key: g.key, label: g.label, sub: g.sub, title: g.title,
-      values: [prog ? Math.round((open / prog) * 100) : null],
-      nota: prog ? undefined : "sin turnos programados (descanso)",
+      values: [prog ? Math.round((open / prog) * 100) : sinTurnos ? 0 : null],
+      nota: sinTurnos ? "sin turnos programados (descanso)" : undefined,
       detalle,
     };
   });

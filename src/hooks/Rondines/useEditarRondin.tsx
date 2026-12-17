@@ -9,10 +9,12 @@ export const useEditarRondin = () => {
      const editarRondinMutation = useMutation({
         mutationFn: async ({folio, rondin_data} : { folio:string, rondin_data: InputEditarRondinCompleto }) => {
             const response = await editarRondin(folio, rondin_data);
-            const hasError= response.response.data.status_code
+            // Si el script falla el runner manda success: false y response vacío.
+            const data = response?.response?.data
+            const hasError = !response?.success || data?.status_code == 400 || data?.status_code == 401
 
-            if(hasError == 400|| hasError == 401){
-                const textMsj = errorMsj(response.response.data) 
+            if(hasError){
+                const textMsj = errorMsj(response?.success ? data : response)
                 throw new Error(`Error al editar rondin Error: ${textMsj?.text}`);
             }else{
                 return response.response?.data

@@ -72,14 +72,8 @@ function ChipsRondin({ r }: { r: any }) {
 
 export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props) {
   const { selectedLocations } = useSelectedLocationsStore();
+  // Con un rondin abierto la pantalla se divide sola (ResizableLogSheet): lista | rondin [| incidencia].
   const [seleccionado, setSeleccionado] = useState<any | null>(null);
-  // Con un rondin abierto la pantalla se divide: lista (izquierda) | rondin (derecha).
-  const [anchoRondin, setAnchoRondin] = useState(0);
-  const [anchoLista, setAnchoLista] = useState(0);
-  const [incidenciaAbierta, setIncidenciaAbierta] = useState(false);
-  // Con la incidencia abierta son 3 paneles: lista | rondin | incidencia; la lista ocupa lo que queda.
-  const [anchosSplit, setAnchosSplit] = useState({ rondin: 0, inc: 0 });
-  const [arrastrando, setArrastrando] = useState(false);
 
   const { listRondines, totalRondines, isLoadingListRondines } = useGetListRondines(
     open || !!seleccionado,
@@ -99,19 +93,8 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
       "noopener",
     );
 
-  const ver = (r: any) => {
-    if (!seleccionado) {
-      const w = window.innerWidth;
-      const lista = Math.max(420, Math.round(w * 0.36));
-      setAnchoLista(lista);
-      setAnchoRondin(Math.max(420, w - lista));
-    }
-    setSeleccionado(mapRondinBitacoraList(r, { id: r.id, folio: r.folio }));
-  };
-  const cerrarDetalle = () => {
-    setSeleccionado(null);
-    setIncidenciaAbierta(false);
-  };
+  const ver = (r: any) => setSeleccionado(mapRondinBitacoraList(r, { id: r.id, folio: r.folio }));
+  const cerrarDetalle = () => setSeleccionado(null);
 
   return (
     <>
@@ -120,17 +103,6 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
         onOpenChange={onOpenChange}
         title="Rondines del recorrido"
         keepOpenSelector="[data-rondines-opener]"
-        forcedWidth={
-          seleccionado
-            ? incidenciaAbierta
-              ? Math.max(280, window.innerWidth - anchosSplit.rondin - anchosSplit.inc)
-              : anchoLista
-            : null
-        }
-        rightOffset={seleccionado ? (incidenciaAbierta ? anchosSplit.rondin + anchosSplit.inc : anchoRondin) : 0}
-        onForcedResize={incidenciaAbierta ? () => {} : setAnchoLista}
-        onDraggingChange={setArrastrando}
-        suspendTransition={arrastrando}
       >
         <div className="flex flex-col h-full">
           <DetailPanelHeader
@@ -202,14 +174,6 @@ export function RondinesRecorridoPanel({ open, onOpenChange, recorrido }: Props)
           // Cierra solo el detalle; la lista se queda abierta.
           if (!o) cerrarDetalle();
         }}
-        sideWidth={anchoRondin}
-        onSideResize={(w) => {
-          // Arrastrar el borde del rondin reparte el espacio con la lista.
-          setAnchoRondin(w);
-          setAnchoLista(Math.max(420, window.innerWidth - w));
-        }}
-        onSplitChange={setIncidenciaAbierta}
-        onSplitWidths={(r, i) => setAnchosSplit((a) => (a.rondin === r && a.inc === i ? a : { rondin: r, inc: i }))}
         action={
           <>
             <ImprimirRondinButton rondin={seleccionado} />

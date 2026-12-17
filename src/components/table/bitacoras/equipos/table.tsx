@@ -179,7 +179,7 @@ const EquiposTable: React.FC<ListProps> = ({
   };
 
   const renderActions = (record: PhotoRecord | ListRecord) => {
-    const bitacora = memoizedData.find((b) => b._id === record.id);
+    const bitacora = memoizedData.find((b) => b.row_id === record.id);
     if (!bitacora) return null;
     return (
       <InAndOutButtons
@@ -271,7 +271,7 @@ const EquiposTable: React.FC<ListProps> = ({
                 records={photoRecords}
                 globalSearch={searchTags}
                 selectionActions={(ids) => (
-                  <OutSelectedItemsButton selectedItems={ids} />
+                  <OutSelectedItemsButton selectedItems={ids} bitacoras={memoizedData} />
                 )}>
                 {renderActions}
               </PhotoGridView>
@@ -284,7 +284,7 @@ const EquiposTable: React.FC<ListProps> = ({
                 records={photoListRecords}
                 globalSearch={searchTags}
                 selectionActions={(ids) => (
-                  <OutSelectedItemsButton selectedItems={ids} />
+                  <OutSelectedItemsButton selectedItems={ids} bitacoras={memoizedData} />
                 )}>
                 {renderActions}
               </PhotoListView>

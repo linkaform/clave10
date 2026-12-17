@@ -1,0 +1,45 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000d9",
+          "folio": "CON-QA-1",
+          "status_concesion": "parcial",
+          "ubicacion_concesion": "Planta Monterrey",
+          "area_concesion": "Recepción QA",
+          "caseta_concesion": "Recepción QA",
+          "persona_nombre_concesion": "Empleado QA",
+          "fecha_concesion": "2026-12-07 09:00:00",
+          "grupo_equipos": [
+            {
+              "id_movimiento": "mov-qa-a",
+              "nombre_equipo": "Radio QA A",
+              "categoria_equipo_concesion": "Comunicación QA",
+              "cantidad_equipo_concesion": 5,
+              "cantidad_equipo_devuelto": 5,
+              "cantidad_equipo_pendiente": 0,
+              "costo_equipo_concesion": 100,
+              "status_concesion_equipo": "devuelto"
+            },
+            {
+              "id_movimiento": "mov-qa-b",
+              "nombre_equipo": "Radio QA B",
+              "categoria_equipo_concesion": "Comunicación QA",
+              "cantidad_equipo_concesion": 4,
+              "cantidad_equipo_devuelto": 1,
+              "cantidad_equipo_pendiente": 3,
+              "costo_equipo_concesion": 100,
+              "status_concesion_equipo": "abierto"
+            }
+          ]
+        }
+      ],
+      "total_records": 1,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 1
+    }
+  }
+}

@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateUser, useUserOptions } from "@/hooks/Users/useUsers";
+import { USER_IMPORT_MIN_PASSWORD } from "@/lib/users-import";
 import { UserLocaleFields } from "./UserLocaleFields";
 import { userBaseShape } from "./user-schema";
 
@@ -53,6 +54,14 @@ const createSchema = z
     empleadoNombre: z.string().trim(),
     timezone: z.string(),
     language: z.string(),
+    // Opcional, misma regla que la importación: vacía = correo de activación.
+    password: z
+      .string()
+      .trim()
+      .refine(
+        (p) => !p || p.length >= USER_IMPORT_MIN_PASSWORD,
+        `Mínimo ${USER_IMPORT_MIN_PASSWORD} caracteres`,
+      ),
   })
   .superRefine((v, ctx) => {
     if (v.empleado === "ligar_empleado" && !v.empleadoNombre) {
@@ -76,6 +85,7 @@ const EMPTY_CREATE: CreateValues = {
   empleadoNombre: "",
   timezone: "",
   language: "",
+  password: "",
 };
 
 interface Props {
@@ -93,6 +103,7 @@ export function UserFormModal({ open, onOpenChange }: Props) {
     defaultValues: EMPTY_CREATE,
   });
   const empleado = form.watch("empleado");
+  const withPassword = !!form.watch("password")?.trim();
 
   // Al abrir, el formulario parte vacío.
   // Zona e idioma parten de los valores por defecto que da el backend.
@@ -118,11 +129,14 @@ export function UserFormModal({ open, onOpenChange }: Props) {
         empleadoNombre: v.empleado === "ligar_empleado" ? v.empleadoNombre : "",
         timezone: v.timezone,
         language: v.language,
+        password: v.password,
       },
       {
         onSuccess: () => {
           toast.success(
-            `Usuario creado. Se envió un correo de activación a ${v.email}`,
+            v.password
+              ? "Usuario creado y activo con la contraseña capturada"
+              : `Usuario creado. Se envió un correo de activación a ${v.email}`,
           );
           onOpenChange(false);
         },
@@ -144,7 +158,12 @@ export function UserFormModal({ open, onOpenChange }: Props) {
         <FormItem>
           <FormLabel>{label}</FormLabel>
           <FormControl>
-            <Input type={opts?.type} {...field} />
+            <Input
+              type={opts?.type}
+              // Sin esto el navegador autollena la contraseña del admin.
+              autoComplete={opts?.type === "password" ? "new-password" : undefined}
+              {...field}
+            />
           </FormControl>
           {opts?.hint && <p className="text-xs text-slate-500">{opts.hint}</p>}
           <FormMessage />
@@ -168,7 +187,9 @@ export function UserFormModal({ open, onOpenChange }: Props) {
             Nuevo usuario
           </DialogTitle>
           <DialogDescription className="text-center">
-            Se enviará un correo al usuario para que active su cuenta.
+            {withPassword
+              ? "El usuario quedará activo con la contraseña capturada."
+              : "Se enviará un correo al usuario para que active su cuenta."}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,6 +200,10 @@ export function UserFormModal({ open, onOpenChange }: Props) {
             {textField("email", "* Email", { type: "email" })}
             {textField("phone", "* Teléfono")}
             {textField("role", "* Puesto")}
+            {textField("password", "Contraseña", {
+              type: "password",
+              hint: `Opcional (mínimo ${USER_IMPORT_MIN_PASSWORD} caracteres). Con contraseña el usuario queda activo y no se le manda correo.`,
+            })}
             <UserLocaleFields control={form.control} />
 
             <FormField

@@ -75,7 +75,6 @@ export const useBitacoraFilters = () => {
   // Otros estados de filtrado
   const [selectedOption, setSelectedOption] = useState<string[]>(option);
   const [searchTags, setSearchTags] = useState<string[]>([]);
-  const [isPersonasDentro, setIsPersonasDentro] = useState(false);
   const [pagination, setPagination] = useState({
     pageIndex: 0,
     pageSize: 100,
@@ -109,7 +108,6 @@ export const useBitacoraFilters = () => {
     endDate: date2,
     filtersConfig: bitacoraFilters,
     formattedDates: dates,
-    hasPeopleInside: isPersonasDentro,
     isLoadingFilters: loadingFilters,
     pagination,
     queryParams,
@@ -124,7 +122,6 @@ export const useBitacoraFilters = () => {
     setActiveDateFilter: setDateFilter,
     setDynamicFilters,
     setEndDate: setDate2,
-    setHasPeopleInside: setIsPersonasDentro,
     setPagination,
     setSearchTags,
     setSelectedArea: setAreaSeleccionada,

@@ -19,6 +19,7 @@ interface IncidenciaModalProps {
 	setPersonasInvolucradasSeleccion: Dispatch<SetStateAction<any>>;
 }
 
+const TIPOS_PERSONA = ["Empleado", "Contratista", "Visitante", "Transportista", "Otro"];
 const ROLES = ["Testigo", "Afectado", "Agresor", "Sospechoso", "Responsable", "Otro"];
 const SEXOS = [
 	{ value: "Masculino", label: "Hombre" },
@@ -32,6 +33,8 @@ const SI_NO = [
 
 const VACIO = {
 	nombre_completo: "",
+	tipo_persona: "",
+	empresa: "",
 	puesto: "",
 	rol: "",
 	sexo: "",
@@ -100,6 +103,7 @@ export const PersonasInvolucradasModal: React.FC<IncidenciaModalProps> = ({
 		const formatData = {
 			...datos,
 			nombre_completo: datos.nombre_completo.trim(),
+			empresa: datos.empresa.trim(),
 			// El grupo etario solo aplica a sospechosos.
 			grupo_etario: datos.rol === "Sospechoso" ? datos.grupo_etario : "",
 		};
@@ -136,20 +140,49 @@ export const PersonasInvolucradasModal: React.FC<IncidenciaModalProps> = ({
 						/>
 					</div>
 
+					<div>
+						<p className={label}>Tipo de persona</p>
+						<div className="mt-1.5 flex flex-wrap gap-2">
+							{TIPOS_PERSONA.map((tipo) => (
+								<button
+									key={tipo}
+									type="button"
+									onClick={() => set("tipo_persona")(datos.tipo_persona === tipo ? "" : tipo)}
+									className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+										datos.tipo_persona === tipo
+											? "border-blue-600 bg-blue-600 font-semibold text-white"
+											: "border-gray-200 text-gray-700 hover:bg-gray-50"
+									}`}>
+									{tipo}
+								</button>
+							))}
+						</div>
+					</div>
+
 					<div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+						<div>
+							<p className={label}>Empresa</p>
+							<Input
+								className="mt-1.5 h-11"
+								placeholder="Empresa a la que pertenece"
+								value={datos.empresa}
+								onChange={(e) => set("empresa")(e.target.value)}
+							/>
+						</div>
 						<div>
 							<p className={label}>Relación con el sitio</p>
 							<Input
 								className="mt-1.5 h-11"
-								placeholder="Ej. Colaborador, visitante, proveedor"
+								placeholder="Ej. Supervisor, chofer, proveedor"
 								value={datos.puesto}
 								onChange={(e) => set("puesto")(e.target.value)}
 							/>
 						</div>
-						<div>
-							<p className={label}>Sexo</p>
-							<Segmentado opciones={SEXOS} value={datos.sexo} onChange={set("sexo")} />
-						</div>
+					</div>
+
+					<div className="md:w-1/2 md:pr-2.5">
+						<p className={label}>Sexo</p>
+						<Segmentado opciones={SEXOS} value={datos.sexo} onChange={set("sexo")} />
 					</div>
 
 					<div>

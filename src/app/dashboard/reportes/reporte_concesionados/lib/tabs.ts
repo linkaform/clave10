@@ -1,5 +1,5 @@
 // Pestañas Guardias, Solicitantes, Artículos, Cierres forzados y Económico
-import { Corte, DIA, HORA, MALO, MES, Prestamo, addDias, dur, f1, fd, fh, grupo, lunes, money, n, pct, plural, suma, uniq } from "./core";
+import { Corte, HORA, MALO, MES, Prestamo, addDias, dur, ejeDia, ejeSemana, f1, fd, fh, grupo, lunes, money, n, pct, plural, suma, uniq } from "./core";
 import { C, Calc, Card, Cell, Eco, HRow, SER, TX, TableSpec, Tip, cell, colr, mon, nota10, num, ser } from "./cards";
 import { selForz, selPersona } from "./paneles";
 
@@ -214,14 +214,14 @@ export const forzadas = (c: Corte, base: Prestamo[], act: string[], d0: number, 
   const pasa = (r: Prestamo) => !act.length || (act.includes("dan") && MALO.includes(r.estado)) || (act.includes("enc") && r.con_otro_vencido);
   const todasF = c.cerrados.filter(r => r.tipo_cierre === "Forzada");
   const fl = todasF.filter(pasa).sort((a, b) => (b.t_fin as number) - (a.t_fin as number));
-  const cub: { ini: number; fin: number; x: string; h: string }[] = [];
+  const cub: { ini: number; fin: number; x: string; sub: string; h: string }[] = [];
   if (p.unico) {
     for (let t = lunes(Math.max(p.ini, d0)); t < p.end; t = addDias(t, 7)) {
       const a = new Date(t), z = new Date(addDias(t, 6));
-      cub.push({ ini: t, fin: addDias(t, 7), x: `${a.getDate()} ${MES[a.getMonth()]}–${z.getDate()} ${MES[z.getMonth()]}`, h: `Semana del ${a.getDate()} ${MES[a.getMonth()]} al ${z.getDate()} ${MES[z.getMonth()]}` });
+      cub.push({ ini: t, fin: addDias(t, 7), ...ejeSemana(a, z), h: `Semana del ${a.getDate()} ${MES[a.getMonth()]} al ${z.getDate()} ${MES[z.getMonth()]}` });
     }
   } else {
-    for (let t = p.ini; t < p.end; t = addDias(t, 1)) { const d = new Date(t); cub.push({ ini: t, fin: addDias(t, 1), x: p.v === "semana" ? `${DIA[d.getDay()]} ${d.getDate()}` : String(d.getDate()), h: fd(t) }); }
+    for (let t = p.ini; t < p.end; t = addDias(t, 1)) cub.push({ ini: t, fin: addDias(t, 1), ...ejeDia(t, p.v), h: fd(t) });
   }
   const tiempo = cub.map(q => { const l = base.filter(r => r.t_ini >= q.ini && r.t_ini < q.fin); return { ...q, l, f: l.filter(r => r.tipo_cierre === "Forzada" && pasa(r)) }; });
   const vacio = !tiempo.some(d => d.l.length);
@@ -231,11 +231,11 @@ export const forzadas = (c: Corte, base: Prestamo[], act: string[], d0: number, 
   const graf: Card[] = [
     {
       kind: "v", title: T0, cap: `Préstamos hechos ${p.unico ? "cada semana" : "cada día"} y, de esos, cuántos se cerraron a la fuerza.`, empty: vacio,
-      cols: tiempo.map(d => ({ x: d.x, bars: [[{ k: "hechos", v: d.l.length, col: C.BLUE }], [{ k: "forz", v: d.f.length, col: C.RED }]], tip: tipF(d) })),
+      cols: tiempo.map(d => ({ x: d.x, sub: d.sub, bars: [[{ k: "hechos", v: d.l.length, col: C.BLUE }], [{ k: "forz", v: d.f.length, col: C.RED }]], tip: tipF(d) })),
     },
     {
       kind: "l", title: p.unico ? "Porcentaje de cierres forzados por semana" : "Porcentaje de cierres forzados por día", cap: "De cada 100 préstamos hechos, cuántos se cerraron a la fuerza.",
-      fmt: v => Math.round(v) + "%", empty: vacio, pts: tiempo.map(d => ({ v: pc(d), x: d.x, tip: tipF(d) })),
+      fmt: v => Math.round(v) + "%", empty: vacio, pts: tiempo.map(d => ({ v: pc(d), x: d.x, sub: d.sub, tip: tipF(d) })),
     },
   ];
   const tab: TableSpec[] = [{

@@ -68,10 +68,11 @@ function extractResponse(res: unknown): ExtractedResponse {
 export const useGetBitacoraTransportistaRecords = (
   fecha?: string,
   params: BitacoraTransportistaRecordsParams = {},
+  enabled = true,
 ) => {
   const {
     date_from, date_to, tipo_de_vehiculo, proveedor_cliente, anden_asignado,
-    estatus, tipo_de_operacion, conductor, material, search, skip, limit, pagination, facets,
+    estatus, tipo_de_operacion, conductor, material, search, skip, limit, pagination, facets, locations,
   } = params;
 
   const { data, isLoading, error, refetch } = useQuery<ExtractedResponse>({
@@ -92,11 +93,13 @@ export const useGetBitacoraTransportistaRecords = (
       limit ?? 0,
       pagination ?? false,
       JSON.stringify(facets ?? []),
+      [...(locations ?? [])].sort().join(","),
     ],
     queryFn: async () => {
       const res = await getBitacoraTransportistaRecords({ fecha, ...params });
       return extractResponse(res);
     },
+    enabled,
     staleTime: 1000 * 60 * 2,
     refetchOnWindowFocus: false,
   });

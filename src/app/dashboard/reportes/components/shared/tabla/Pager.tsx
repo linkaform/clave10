@@ -4,8 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // Paginación estilo Bitácoras: Mostrar 10/25/50 · rango · páginas
-export const usePaged = <T,>(rows: T[], resetKey: unknown) => {
-  const [size, setSize] = useState(25);
+export const usePaged = <T,>(rows: T[], resetKey: unknown, inicial = 25) => {
+  const [size, setSize] = useState(inicial);
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [resetKey, size]);
   const pages = Math.max(1, Math.ceil(rows.length / size));
@@ -14,8 +14,9 @@ export const usePaged = <T,>(rows: T[], resetKey: unknown) => {
   return { slice, size, setSize, page: cur, setPage, pages, total: rows.length };
 };
 
-export const Pager = ({ size, setSize, page, setPage, pages, total, sizes = [25, 50, 100, 250] }: {
-  size: number; setSize: (n: number) => void; page: number; setPage: (n: number) => void; pages: number; total: number; sizes?: number[];
+// suelto: sin línea arriba, y las páginas se ven aunque solo haya una
+export const Pager = ({ size, setSize, page, setPage, pages, total, sizes = [25, 50, 100, 250], suelto = false }: {
+  size: number; setSize: (n: number) => void; page: number; setPage: (n: number) => void; pages: number; total: number; sizes?: number[]; suelto?: boolean;
 }) => {
   if (!total) return null;
   const from = (page - 1) * size + 1;
@@ -23,7 +24,7 @@ export const Pager = ({ size, setSize, page, setPage, pages, total, sizes = [25,
   const nums = Array.from({ length: pages }, (_, i) => i + 1).filter(n => n === 1 || n === pages || Math.abs(n - page) <= 1);
   const btn = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm tabular-nums";
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-c10-line px-3 py-3 text-sm text-c10-secondary">
+    <div className={`flex flex-wrap items-center justify-between gap-3 text-c10-secondary ${suelto ? "px-0.5 pt-1 text-[13px]" : "border-t border-c10-line px-3 py-3 text-sm"}`}>
       <label className="flex items-center gap-2">
         Mostrar
         <select value={size} onChange={e => setSize(Number(e.target.value))} className="h-8 rounded-lg border border-c10-line bg-c10-surface px-2 text-c10-title">
@@ -31,7 +32,7 @@ export const Pager = ({ size, setSize, page, setPage, pages, total, sizes = [25,
         </select>
         <span className="tabular-nums">{from} - {to} de {total} registros</span>
       </label>
-      {pages > 1 && (
+      {(pages > 1 || suelto) && (
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Página anterior" disabled={page === 1} onClick={() => setPage(page - 1)} className={`${btn} text-c10-secondary hover:bg-c10-sunken disabled:opacity-40`}><ChevronLeft size={16} /></button>
           {nums.map((n, i) => (

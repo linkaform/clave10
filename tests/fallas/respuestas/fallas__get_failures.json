@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000e1",
+          "folio": "FAL-QA-1",
+          "falla": "Eléctrica QA",
+          "falla_objeto_afectado": "Lámpara QA",
+          "falla_estatus": "abierto",
+          "falla_ubicacion": "Planta QA",
+          "falla_caseta": "Caseta QA",
+          "falla_comentarios": "Lámpara fundida en la caseta QA",
+          "falla_fecha_hora": "2026-12-01 09:00:00",
+          "falla_reporta_nombre": "Guardia QA",
+          "falla_reporta_departamento": "",
+          "falla_responsable_solucionar_nombre": "",
+          "falla_evidencia": [],
+          "falla_documento": [],
+          "falla_grupo_seguimiento_formated": []
+        }
+      ],
+      "total_records": 1,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 1
+    }
+  }
+}

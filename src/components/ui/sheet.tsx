@@ -47,16 +47,20 @@ function SheetOverlay({
 function SheetContent({
   className,
   overlayClassName,
+  backdrop,
   children,
   side = 'right',
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
   overlayClassName?: string
+  /** Fondo propio para un sheet no modal (Radix no pinta el overlay sin modal); va antes del contenido. */
+  backdrop?: React.ReactNode
 }) {
   return (
     <SheetPortal>
       <SheetOverlay className={overlayClassName} />
+      {backdrop}
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(

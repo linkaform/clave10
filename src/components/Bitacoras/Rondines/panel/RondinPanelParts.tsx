@@ -794,9 +794,7 @@ export function AreaDetailPanel({ area, onBack, onSetImage, onSelectIncidencia, 
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-300 shrink-0 mt-1" />
                     </div>
-                    <div className="mt-3" onClick={(e) => e.stopPropagation()}>
-                      <IncidenciaContenido item={inc} onSetImage={onSetImage} />
-                    </div>
+                    {/* Crear / ver la incidencia en Bitacora de Incidencias: arriba, como en el detalle de la incidencia. */}
                     {(() => {
                       const urlInc = (Array.isArray(inc.url_incidencia_bitacora) ? inc.url_incidencia_bitacora[0] : inc.url_incidencia_bitacora) || "";
                       if (urlInc) {
@@ -809,11 +807,11 @@ export function AreaDetailPanel({ area, onBack, onSetImage, onSelectIncidencia, 
                               e.stopPropagation();
                               if (onVerIncidencia) { e.preventDefault(); onVerIncidencia(urlInc); }
                             }}
-                            className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
                           >
-                            <Link2 className="w-3.5 h-3.5" />
+                            <Link2 className="w-4 h-4" />
                             Ver incidencia creada
-                            <ExternalLink className="w-3 h-3" />
+                            <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         );
                       }
@@ -824,13 +822,16 @@ export function AreaDetailPanel({ area, onBack, onSetImage, onSelectIncidencia, 
                           type="button"
                           disabled={creando || creandoIncidencia != null}
                           onClick={(e) => { e.stopPropagation(); onCrearIncidencia(inc); }}
-                          className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
                         >
-                          {creando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FilePlus2 className="w-3.5 h-3.5" />}
+                          {creando ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus2 className="w-4 h-4" />}
                           Crear incidencia
                         </button>
                       );
                     })()}
+                    <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+                      <IncidenciaContenido item={inc} onSetImage={onSetImage} />
+                    </div>
                   </div>
                 );
               })}

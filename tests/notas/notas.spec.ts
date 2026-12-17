@@ -14,10 +14,15 @@ const CREAR = "notes.py:new_notes";
 const ACTUALIZAR = "notes.py:update_note";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
-/** Abre la lista con las notas guardadas. */
-async function abrirNotas(page: Page, back: Back) {
-  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"]);
-  await abrir(page, RUTA);
+const LISTA = "notes.py:get_notes";
+
+/**
+ * Abre la lista con las notas guardadas. `ruta` permite entrar con ?status= y
+ * `lista` cambia la copia de get_notes (p. ej. para tener dos páginas).
+ */
+async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: any) => void) {
+  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"], { notes__get_notes: lista ?? (() => {}) });
+  await abrir(page, ruta);
   await expect(page.getByRole("row").filter({ hasText: "900-10" })).toBeVisible({ timeout: 45_000 });
 }
 
@@ -123,5 +128,68 @@ test.describe("notas", () => {
     expect(folio).toBe("900-10");
     // Hoy manda note_comments [""] y el back agrega una fila de comentario vacía.
     expect(data_update.note_comments ?? []).not.toContain("");
+  });
+
+  // TF-104
+  test("el rango de fechas del panel se manda a la lista", { tag: "@bug-1741" }, async ({ page, back }) => {
+    await abrirNotas(page, back);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: /Hoy|Todos|Fecha/ }).first().click();
+    await page.getByRole("option", { name: "Personalizado" }).click();
+    const desde = page.locator("div.space-y-1").filter({ hasText: "Desde" });
+    await desde.getByRole("button").first().click();
+    await page.getByRole("grid").getByRole("gridcell", { name: "1", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+
+    // La lista se vuelve a pedir con el rango; los conteos del buscador ya mandan dateFrom.
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.filterDate, { timeout: 10_000 }).toBe("range");
+    // Hoy la tabla manda dateFrom y dateTo fijos en "" y el back no filtra por fecha.
+    expect(back.llamadas(LISTA).at(-1)?.dateFrom).not.toBe("");
+  });
+
+  // TF-105
+  test("si la lista no carga avisa el error", { tag: "@bug-1740" }, async ({ page, back }) => {
+    back.simularDesde(RUTA, ["filters__notas"]);
+    await fallarCon(page, "get_notes", "No se pudieron consultar las notas.");
+    await abrir(page, RUTA);
+
+    // Hoy la tabla solo dice "No hay registros disponibles..." y el error se pierde.
+    await expect(page.getByText(/No se pudieron consultar las notas/)).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-106
+  test("pendientes pide solo las notas abiertas", async ({ page, back }) => {
+    await abrirNotas(page, back, `${RUTA}?status=abierto`);
+
+    expect(back.llamadas(LISTA).at(-1)?.status).toBe("abierto");
+  });
+
+  // TF-107
+  test("siguiente pide la segunda página", async ({ page, back }) => {
+    await abrirNotas(page, back, RUTA, (data) => {
+      data.total_records = 12;
+      data.total_pages = 2;
+    });
+
+    await page.getByRole("button", { name: "Siguiente" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(10);
+    expect(back.llamadas(LISTA).at(-1)?.limit).toBe(10);
+  });
+
+  // TF-108
+  test("cerrar desde el detalle de una nota abierta manda el folio y el estatus cerrado", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-eye").click();
+    const detalle = page.getByRole("dialog", { name: "Ronda sin novedad QA" });
+    await detalle.getByRole("button", { name: "Cerrar Nota" }).click();
+    const cerrar = page.getByRole("dialog", { name: "Cerrar nota" });
+    await cerrar.getByRole("button", { name: "Cerrar nota" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({ folio: "900-10", data_update: { note_status: "cerrado" } });
   });
 });

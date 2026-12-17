@@ -6,7 +6,7 @@
 // El navegador solo deja sonar después de un toque: `activarSonido` se llama en el
 // botón "Iniciar kiosko" y, si arrancó solo (?kiosko=1), en el primer toque.
 
-export type Sonido = "detectado" | "inicio" | "cierre" | "aviso" | "error";
+export type Sonido = "detectado" | "inicio" | "cierre" | "aviso" | "error" | "captura" | "completo";
 
 // [frecuencia Hz, inicio s, duración s] de cada nota
 const NOTAS: Record<Sonido, [number, number, number][]> = {
@@ -15,6 +15,8 @@ const NOTAS: Record<Sonido, [number, number, number][]> = {
   cierre: [[1320, 0, 0.14], [880, 0.16, 0.24]], // baja: saliste
   aviso: [[660, 0, 0.16], [660, 0.22, 0.16]],
   error: [[220, 0, 0.22], [220, 0.28, 0.32]],
+  captura: [[1046, 0, 0.1]], // registro: una foto lista, ya se puede mover
+  completo: [[784, 0, 0.12], [1046, 0.14, 0.12], [1568, 0.28, 0.26]], // registro terminado
 };
 
 let ctx: AudioContext | null = null;

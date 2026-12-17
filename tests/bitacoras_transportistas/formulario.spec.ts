@@ -166,4 +166,36 @@ test.describe("bitacoras_transportistas · formulario", () => {
 
     await expect(page.getByText(mensaje)).toBeVisible();
   });
+
+  // TF-201
+  test("la paginación de la tabla muestra el rango real de la página", { tag: "@bug-1835" }, async ({ page, back }) => {
+    // 60 visitas en páginas de 25; la respuesta depende del skip que manda la tabla.
+    const visita = (n: number) => ({
+      _id: `0000000000000000000003${String(n).padStart(2, "0")}`,
+      folio: `BT-QA-${n}`,
+      estatus: "arribo",
+      tipo_de_operacion: "entrega",
+      tipo_de_vehiculo: "Torton",
+      placas_de_vehiculo: `QA-${n}`,
+      fecha_hora_ingreso: "2026-12-10 08:00:00",
+    });
+    await abrirControlDePatio(page, back);
+    back.simular("transportistas_sdk.py:get_bitac_transportista_records", (body: any) => {
+      const skip = body.skip ?? 0;
+      const limit = body.limit ?? 25;
+      const records = Array.from({ length: Math.min(limit, 60 - skip) }, (_, i) => visita(skip + i + 1));
+      return {
+        success: true,
+        response: { data: { records, total_records: 60, total_pages: 3, actual_page: skip / limit + 1, records_on_page: records.length } },
+      };
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await expect(page.getByText("Página 1 de 3")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Siguiente" }).click();
+
+    await expect(page.getByText("Página 2 de 3")).toBeVisible({ timeout: 10_000 });
+    // Hoy el texto está fijo en "1 - {records_on_page}": en la página 2 dice "1 - 25 de 60 registros".
+    await expect(page.getByText(/de 60 registros/)).toHaveText(/26 - 50 de 60 registros/);
+  });
 });

@@ -35,6 +35,27 @@ async function abrirPerdidos(page: Page, back: Back) {
   await expect(page.getByRole("button", { name: "Nuevo Artículo Perdido" })).toBeVisible({ timeout: 45_000 });
 }
 
+/** Áreas distintas por ubicación, como las regresa catalogos_pase_area. */
+function areasPorUbicacion(back: Back) {
+  back.simular("pase_de_acceso.py:catalogos_pase_area", (body: any) => ({
+    success: true,
+    response: { data: { areas_by_location: body.location === "Planta Durango" ? ["Andén Durango QA"] : ["Recepción QA"] } },
+  }));
+}
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). `llave` = "script.py:option". */
+async function fallarCon(page: Page, llave: string, mensaje: string) {
+  await page.route("**/scripts/run/", async (route) => {
+    const body = route.request().postDataJSON() ?? {};
+    if (`${body.script_name}:${body.option}` !== llave) return route.fallback();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: [mensaje] } } }),
+    });
+  });
+}
+
 /** Elige `opcion` en el select del campo `etiqueta` dentro de `modal`. */
 async function elegir(page: Page, modal: Locator, etiqueta: string, opcion: string) {
   const campo = modal.locator("div").filter({ has: page.getByText(etiqueta, { exact: true }) }).filter({ has: page.getByRole("combobox") }).last();
@@ -156,5 +177,99 @@ test.describe("articulos · perdidos", () => {
 
     // Hoy el hook lee response.data.status_code de una respuesta vacía y truena.
     await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-119
+  test("al cambiar la ubicación del alta no se queda el área de la anterior", { tag: "@bug-1744" }, async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirPerdidos(page, back);
+    areasPorUbicacion(back);
+
+    await page.getByRole("button", { name: "Nuevo Artículo Perdido" }).click();
+    const modal = page.getByRole("dialog", { name: "Crear Artículo Perdido" });
+    await elegir(page, modal, "Ubicación", "Planta Monterrey");
+    await elegir(page, modal, "Área", "Recepción QA");
+    await elegir(page, modal, "Ubicación", "Planta Durango");
+    await elegir(page, modal, "Área de resguardo", "Locker QA 1 - Recepción QA");
+    await modal.getByPlaceholder("Nombre del artículo").fill("Celular de prueba");
+    await elegir(page, modal, "Tipo de artículo", "Electrónicos QA");
+    await elegir(page, modal, "Artículo", "Celular QA");
+    await elegir(page, modal, "Color", "Azul");
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article.ubicacion_perdido).toBe("Planta Durango");
+    // Hoy el área de Planta Monterrey se queda y se manda con Planta Durango.
+    expect(data_article.area_perdido).not.toBe("Recepción QA");
+  });
+
+  // TF-120
+  test("después de elegir una categoría tipo de artículo sigue listando categorías", { tag: "@bug-1745" }, async ({ page, back }) => {
+    await abrirPerdidos(page, back);
+
+    await page.getByRole("button", { name: "Nuevo Artículo Perdido" }).click();
+    const modal = page.getByRole("dialog", { name: "Crear Artículo Perdido" });
+    await elegir(page, modal, "Tipo de artículo", "Electrónicos QA");
+    await expect.poll(() => back.llamadas("articulos_perdidos.py:catalogo_tipo_articulo").some((b) => b.tipo), { timeout: 10_000 }).toBe(true);
+
+    const tipo = modal.locator("div").filter({ has: page.getByText("Tipo de artículo", { exact: true }) }).filter({ has: page.getByRole("combobox") }).last();
+    await tipo.getByRole("combobox").click();
+    // Hoy "Tipo de artículo" y "Artículo" comparten la lista: ya solo salen los artículos.
+    await expect(page.getByRole("option", { name: "Electrónicos QA", exact: true })).toBeVisible();
+  });
+
+  // TF-121
+  test("editar con otra ubicación manda la ubicación nueva", { tag: "@bug-1746" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirPerdidos(page, back);
+    areasPorUbicacion(back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Editar Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Editar Artículo Perdido" });
+    await expect(modal.getByPlaceholder("Nombre del artículo")).toHaveValue("Celular de prueba", { timeout: 15_000 });
+    await elegir(page, modal, "Ubicación", "Planta Durango");
+    await elegir(page, modal, "Área", "Andén Durango QA");
+    await modal.getByRole("button", { name: "Editar artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_article_update } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("100-1");
+    // Hoy al cambiar la ubicación el formulario se reinicia y manda la ubicación original.
+    expect(data_article_update).toMatchObject({ ubicacion_perdido: "Planta Durango", area_perdido: "Andén Durango QA" });
+  });
+
+  // TF-122
+  test("devolver sin foto ni identificación no deja guardar", { tag: "@bug-1747" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirPerdidos(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Devolver Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Devolver Artículo Perdido" });
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByPlaceholder("Teléfono...").fill("8112345678");
+    await modal.getByRole("button", { name: "Entregado", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver artículo" }).click();
+
+    // Hoy la validación revisa la lista de fotos vacía como si tuviera algo y se guarda.
+    await expect(modal.getByText("Foto es un campo requerido.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
+
+  // TF-123
+  test("si la lista no carga el aviso dice el error del back", { tag: "@bug-1748" }, async ({ page, back }) => {
+    back.simularDesde(RUTA, ["filters__perdidos", "filters__paqueteria", "filters__concesionados"]);
+    // articulos_perdidos.py corre en addons: cualquier excepción llega como HTTP 400 del runner.
+    await fallarCon(page, "articulos_perdidos.py:get_articles", "No se pudieron consultar los artículos perdidos.");
+    await abrir(page, "articulos?tab=perdidos");
+
+    // Primero que salga algún aviso; luego que traiga el mensaje del back (si no, el error muestra el texto real).
+    const aviso = page.locator("[data-sonner-toast]").first();
+    await expect(aviso).toBeVisible({ timeout: 45_000 });
+    await expect(aviso).toContainText(/No se pudieron consultar los art.culos perdidos/);
   });
 });

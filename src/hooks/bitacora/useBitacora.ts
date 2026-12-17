@@ -4,7 +4,7 @@ import {
   useBitacoraFiltersExtra,
 } from "./useBitacoraFilters";
 import { useBitacoraModals } from "./useBitacoraModals";
-import { useBitacoraData } from "./useBitacoraData";
+import { desgloseDePestana, useBitacoraData } from "./useBitacoraData";
 import { useBitacoraActions } from "./useBitacoraActions";
 import { useBitacoraSearch } from "./useBitacoraSearch";
 
@@ -40,7 +40,10 @@ export const useBitacora = () => {
     selectedTab,
   });
   const actions = useBitacoraActions();
-  const search = useBitacoraSearch(filters);
+  const search = useBitacoraSearch({
+    ...filters,
+    desglose: desgloseDePestana(selectedTab),
+  });
 
   // Lógica extra para el Drawer de filtros externos
   const extraFilters = useBitacoraFiltersExtra(filters);
@@ -61,6 +64,8 @@ export const useBitacora = () => {
     // Tabs
     selectedTab,
     setSelectedTab,
+
+    hasPeopleInside: (data.stats?.personas_dentro ?? 0) > 0,
 
     // Acciones específicas mapeadas
     handleAgregarBadge: modals.openAddBadgeModal,

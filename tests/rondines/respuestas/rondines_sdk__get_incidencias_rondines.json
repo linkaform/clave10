@@ -1,0 +1,26 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000c1",
+          "folio": "RON-QA-1",
+          "nombre_del_recorrido": "Recorrido QA",
+          "fecha_hora_incidente": "2026-12-03 10:00:00",
+          "ubicacion_incidente": "Planta QA",
+          "area_incidente": "Bodega QA",
+          "categoria": "Seguridad",
+          "subcategoria": "Intrusión",
+          "incidente": "Persona sospechosa",
+          "tipo_incidencia": "Persona sospechosa",
+          "comentarios": "Persona rondando la bodega QA",
+          "accion_tomada": "Se avisó al supervisor QA",
+          "evidencias": [],
+          "documentos": []
+        }
+      ],
+      "total_records": 1
+    }
+  }
+}

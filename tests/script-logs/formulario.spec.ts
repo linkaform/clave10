@@ -1,0 +1,115 @@
+import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
+
+/**
+ * script-logs · formulario: /dashboard/script-logs (Logs de scripts). Pantalla
+ * de solo lectura; sus llamadas empiezan con list_/get_ y el candado las deja
+ * pasar al back real, así que se simulan todas. script_logs_sdk.py escribe la
+ * respuesta de Sanic sin revisar el status: un 500/504 llega como
+ * success:true con {error}.
+ */
+const LISTA = "script_logs_sdk.py:list_script_logs";
+const FILTROS = "script_logs_sdk.py:get_script_log_filters";
+const CONTENIDO = "script_logs_sdk.py:get_script_log_content";
+
+/** Así contesta script_logs_sdk.py cuando Sanic regresa 504. */
+const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
+
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+const errorDelRunner = (msg: string) => ({ success: false, response: {}, error: { exception: { title: "Error", msg: [msg], status_code: 400 } } });
+
+const FILA = {
+  id: "0000000000000000000000f1",
+  status: "done",
+  run_success: true,
+  script_id: 101,
+  script_name: "reporte_qa.py",
+  user_id: 10,
+  user_name: "Ana QA",
+  start_date: "2026-12-10T16:00:00Z",
+  end_date: "2026-12-10T16:00:04Z",
+  duration: 4.2,
+  has_log: true,
+  log_url: "https://f000.backblazeb2.com/file/qa/reporte_qa_1.log",
+};
+
+const pagina = (records: unknown[]) => ({
+  success: true,
+  response: { data: { records, has_next: false, actual_page: 1, records_on_page: records.length } },
+});
+
+/** Simula la lista y las opciones de filtros; abre la pantalla. */
+async function abrirScriptLogs(page: Page, back: Back, lista: unknown = pagina([FILA])) {
+  back.simular(LISTA, lista as any);
+  back.simular(FILTROS, {
+    success: true,
+    response: { data: { script: [{ value: 101, label: "reporte_qa.py" }], user: [{ value: 10, label: "Ana QA" }], status: ["running", "done"] } },
+  });
+  await abrir(page, "script-logs");
+}
+
+test.describe("script-logs · formulario", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // TF-190
+  test("si la lista de logs no carga avisa el error", { tag: "@bug-1819" }, async ({ page, back }) => {
+    await abrirScriptLogs(page, back, ERROR_SANIC);
+
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook no ve el error y la tabla dice "No se encontraron registros".
+    await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  // TF-191
+  test("si no se pudo bajar el log el panel avisa el error", { tag: "@bug-1820" }, async ({ page, back }) => {
+    back.simular(CONTENIDO, ERROR_SANIC);
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    await expect.poll(() => back.llamadas(CONTENIDO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CONTENIDO)[0]).toMatchObject({ log_url: FILA.log_url });
+    // Hoy el panel dice "(log vacío)" con Descargar y Copiar deshabilitados.
+    await expect(panel.getByText(/Linkaform no respondio a tiempo/)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-192
+  test("si el runner falla al bajar el log el panel muestra el motivo", { tag: "@bug-1821" }, async ({ page, back }) => {
+    // El script truena al leer como JSON una respuesta que no lo es (p. ej. un 502 en HTML del proxy).
+    back.simular(CONTENIDO, errorDelRunner("Expecting value: line 1 column 1 (char 0)"));
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    // React Query reintenta 3 veces antes de mostrar el error.
+    await expect(panel.getByText(/Error al obtener el log/)).toBeVisible({ timeout: 30_000 });
+    // Hoy dice "Error al obtener el log: [object Object]".
+    await expect(panel.getByText(/Expecting value/)).toBeVisible();
+  });
+
+  // TF-193
+  test("actualizar con el filtro este mes busca hasta la hora actual", { tag: "@bug-1822" }, async ({ page, back }) => {
+    // Reloj controlado desde la hora real, para poder adelantarlo sin vencer la sesión.
+    await page.clock.install();
+    await abrirScriptLogs(page, back, pagina([]));
+    await expect(page.getByText("No se encontraron registros")).toBeVisible({ timeout: 45_000 });
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: "Todos" }).click();
+    await page.getByRole("option", { name: "Este mes" }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.date2, { timeout: 10_000 }).toBeTruthy();
+    const llamadasAntes = back.llamadas(LISTA).length;
+    const hastaAlElegir = new Date(back.llamadas(LISTA).at(-1).date2).getTime();
+    // Cierra el drawer con un clic en el fondo.
+    await page.mouse.click(1000, 400);
+
+    await page.clock.fastForward("01:00");
+    await page.getByTitle("Actualizar").first().click();
+
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(llamadasAntes);
+    // Hoy date2 se queda en la hora en que se eligió "Este mes": Actualizar no trae lo que corrió después.
+    const hastaAlActualizar = new Date(back.llamadas(LISTA).at(-1).date2).getTime();
+    expect(hastaAlActualizar).toBeGreaterThanOrEqual(hastaAlElegir + 30_000);
+  });
+});

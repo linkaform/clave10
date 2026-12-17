@@ -1,5 +1,5 @@
 // Pestaña "Resumen operativo"
-import { Corte, DIA, HORA, INICIO_DIA, Prestamo, addDias, f1, fd, fh, grupo, hh, n, plural, sod, suma } from "./core";
+import { Corte, DIA, HORA, INICIO_DIA, Prestamo, addDias, ejeDia, f1, fd, fh, grupo, hh, n, plural, sod, suma } from "./core";
 import { TIEMPO_FUERA as V, selPanel } from "./paneles";
 import { C, Calc, Card, Cell, HRow, TX, TableSpec, TipLine, cell, colr, mon, nota10, num, ser } from "./cards";
 
@@ -120,11 +120,10 @@ export const resumen = (c: Corte, multi: boolean): Calc => {
     const dias: number[] = [];
     for (let t = p.ini; t < p.end; t = addDias(t, 1)) dias.push(t);
     const datos = dias.map(t => ({ t, pr: c.hechos.filter(r => sod(r.t_ini) === t), ...cierres(c.cerrados.filter(r => sod(r.t_fin as number) === t)) }));
-    const lab = (t: number) => { const d = new Date(t); return p.v === "semana" ? `${DIA[d.getDay()]} ${d.getDate()}` : String(d.getDate()); };
     const T2 = "Movimiento por día";
     graf.push({
       kind: "v", title: T2, cap: "Préstamos y devoluciones de cada día del periodo.", empty: !c.hechos.length && !c.cerrados.length,
-      cols: datos.map(d => ({ x: lab(d.t), bars: barras(d.pr.length, d.dev, d.forz), tip: tipMov(fd(d.t), d.pr, d.dev, d.forz) })),
+      cols: datos.map(d => ({ ...ejeDia(d.t, p.v), bars: barras(d.pr.length, d.dev, d.forz), tip: tipMov(fd(d.t), d.pr, d.dev, d.forz) })),
     });
     tab.push({ id: "r_dia", short: "Día", title: T2, cols: [{ t: "Día" }, ...T3], rows: datos.map(d => [cell(fd(d.t), { fw: 700 }), num(d.pr.length), num(d.dev), colr(d.forz, "red")]) });
   }

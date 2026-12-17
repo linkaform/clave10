@@ -284,7 +284,7 @@ const BitacorasTable: React.FC<ListProps> = ({
                 records={photoRecords}
                 globalSearch={searchTags}
                 selectionActions={(ids) => (
-                  <OutSelectedItemsButton selectedItems={ids} />
+                  <OutSelectedItemsButton selectedItems={ids} bitacoras={memoizedData} />
                 )}>
                 {renderActions}
               </PhotoGridView>
@@ -297,7 +297,7 @@ const BitacorasTable: React.FC<ListProps> = ({
                 records={photoListRecords}
                 globalSearch={searchTags}
                 selectionActions={(ids) => (
-                  <OutSelectedItemsButton selectedItems={ids} />
+                  <OutSelectedItemsButton selectedItems={ids} bitacoras={memoizedData} />
                 )}>
                 {renderActions}
               </PhotoListView>

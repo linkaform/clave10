@@ -23,6 +23,8 @@ export interface FacetCountsBase {
   locations: string[];
   /** Tareas > Solicitudes (spec operaciones-013): cuenta solo las tareas de los tipos de solicitud. */
   requests_only?: boolean;
+  /** Bitácoras: cuenta por vehículo/equipo en vez de por visita. */
+  desglose?: string;
 }
 
 export const runScript = async (scriptName: string, payload: Record<string, unknown>) => {
@@ -40,8 +42,11 @@ export const runScript = async (scriptName: string, payload: Record<string, unkn
 
 // suffix: para scripts que atienden varias secciones (ej. rondines.py usa
 // get_search_fields_recorridos).
-export const getSearchFields = (scriptName: string, suffix: string = "") =>
-  runScript(scriptName, { option: `get_search_fields${suffix}` });
+export const getSearchFields = (
+  scriptName: string,
+  suffix: string = "",
+  extra: Record<string, unknown> = {},
+) => runScript(scriptName, { option: `get_search_fields${suffix}`, ...extra });
 
 export const getSearchCounts = (
   scriptName: string,

@@ -189,10 +189,15 @@ export const useResetUserPassword = () => {
   });
 };
 
-// sanic acepta hasta 10 filas por llamada (cada alta corre el workflow completo y
-// tarda unos segundos): los archivos grandes van por lotes, uno tras otro, y se
-// unen en un solo resultado con los números de fila del archivo completo.
-export const CREATE_USERS_BATCH = 10;
+// Cada alta corre el workflow completo y tarda ~8-15 s: lotes de 10 pasaban el
+// timeout del gateway ("Failed to fetch") aunque sanic sí creaba los usuarios.
+// Lotes chicos, uno tras otro, unidos en un solo resultado con los números de
+// fila del archivo completo.
+export const CREATE_USERS_BATCH = 2;
+
+/** Motivo de las filas de un lote cuya respuesta no llegó: pueden estar creadas. */
+export const CREATE_USERS_UNCONFIRMED =
+  "Alta sin confirmar. Revisa la lista de usuarios antes de reintentar.";
 
 interface CreateUsersInput {
   rows: UserCreateRow[];
@@ -213,20 +218,28 @@ export const useCreateUsers = () => {
       for (let start = 0; start < rows.length; start += CREATE_USERS_BATCH) {
         const batch = rows.slice(start, start + CREATE_USERS_BATCH);
         try {
-          const result = unwrap<UserCreateResult>(
-            await createUsersSdk(batch, createEmployee),
-            {
-              created: 0,
-              rejected: [],
-            },
-          );
+          let response: unknown;
+          try {
+            response = await createUsersSdk(batch, createEmployee);
+          } catch (e) {
+            // Sin respuesta (fetch cortado o el gateway contestó HTML, p. ej. un
+            // 504): no se sabe si sanic terminó, así que no es un rechazo firme.
+            if (e instanceof TypeError || e instanceof SyntaxError)
+              throw new Error(CREATE_USERS_UNCONFIRMED);
+            throw e;
+          }
+          const result = unwrap<UserCreateResult>(response, {
+            created: 0,
+            rejected: [],
+          });
           total.created += result.created;
           total.rejected.push(
             ...result.rejected.map((r) => ({ ...r, row: r.row + start })),
           );
         } catch (e) {
-          // Si falla el lote entero (red, tiempo), sus filas se reportan y se sigue:
-          // volver a subir el archivo es seguro, un username ya creado se rechaza.
+          // Si falla el lote entero, sus filas se reportan y se sigue. Antes de
+          // volver a subir el archivo hay que revisar la lista: un alta cortada
+          // puede seguir corriendo y su registro aún no existir.
           const msg = (e as Error).message || "No se pudo procesar el lote";
           total.rejected.push(
             ...batch.map((r, i) => ({

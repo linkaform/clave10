@@ -1,8 +1,6 @@
 // Núcleo del reporte de artículos concesionados: tipos, formato, periodos y "corte".
 // Port de la lógica del diseño "Reporte de articulos concesionados.dc.html".
-import { n } from "../../components/shared/formato";
-
-export const HORA = 36e5;
+import { DIA, HORA, MES, MESL, addDias, dur, f1, grupo, hh, lunes, money, n, pct, plural, sod, suma, uniq } from "../../components/shared/formato";
 
 // Plazo para regresar, en horas, cuando el préstamo no trae fecha límite ni plazo
 // (equipo sin plazo en el catálogo)
@@ -104,34 +102,28 @@ export const enriquecer = (raw: PrestamoRaw[], ahora: number): Prestamo[] => {
 };
 
 // ───── formato ─────
-export const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-export const MESL = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-export const DIA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
-export { n };
-export const money = (v: number) => "$" + Math.round(v || 0).toLocaleString("es-MX");
-export const f1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-export const pct = (v: number | null | undefined) => (v == null ? "—" : f1(v) + "%");
-export const dur = (h: number) => (h >= 48 ? f1(h / 24) + " días" : f1(h) + " h");
-export const hh = (h: number) => String(h).padStart(2, "0") + ":00";
-export const plural = (k: number, uno: string, varios: string) => `${n(k)} ${k === 1 ? uno : varios}`;
+// Los genéricos viven en components/shared/formato.ts; se reexportan para los demás archivos del reporte
+export { DIA, HORA, MES, MESL, addDias, dur, f1, grupo, hh, lunes, money, n, pct, plural, sod, suma, uniq };
 
-export const sod = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-export const addDias = (t: number, k: number) => { const d = new Date(t); d.setDate(d.getDate() + k); return d.getTime(); };
-export const lunes = (t: number) => { const d = new Date(sod(t)); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 export const fh = (t: number) => {
   const d = new Date(t);
   return `${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+// Eje X de las gráficas por día, como en asistencias e incidencias: día en mayúsculas arriba y
+// número abajo. Semana: LUN / 17. Mes (no caben): L / 17.
+const DIAM = DIA.map(d => d.toUpperCase());
+export const ejeDia = (t: number, v: Vista) => {
+  const d = new Date(t), dia = DIAM[d.getDay()];
+  return { sub: v === "semana" ? dia : dia.slice(0, 1), x: String(d.getDate()) };
+};
+// Eje X por semana: mes arriba (SEP, o SEP–OCT si cruza de mes) y días abajo (28–4)
+export const ejeSemana = (a: Date, z: Date) => {
+  const m = (d: Date) => MES[d.getMonth()].toUpperCase();
+  return { sub: a.getMonth() === z.getMonth() ? m(a) : `${m(a)}–${m(z)}`, x: `${a.getDate()}–${z.getDate()}` };
+};
 export const fd = (t: number) => { const d = new Date(t); return `${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`; };
 
-export const grupo = <T,>(l: T[], f: (x: T) => string) => {
-  const m = new Map<string, T[]>();
-  l.forEach(r => { const k = f(r); const v = m.get(k) ?? []; v.push(r); m.set(k, v); });
-  return [...m].map(([k, v]) => ({ k, v })).sort((a, b) => b.v.length - a.v.length || a.k.localeCompare(b.k));
-};
-export const suma = <T,>(l: T[], f: (x: T) => number) => l.reduce((a, r) => a + f(r), 0);
-export const uniq = <T,>(l: T[]) => [...new Set(l)];
 
 // ───── periodos ─────
 export type Vista = "dia" | "semana" | "mes" | "u30" | "u60" | "historico";

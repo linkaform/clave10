@@ -1,0 +1,28 @@
+{
+  "success": true,
+  "response": {
+    "data": {
+      "records": [
+        {
+          "_id": "0000000000000000000000c7",
+          "folio": "PAQ-QA-1",
+          "estatus_paqueteria": "guardado",
+          "ubicacion_paqueteria": "Planta Monterrey",
+          "area_paqueteria": "Recepción QA",
+          "descripcion_paqueteria": "Caja QA original",
+          "quien_recibe_paqueteria": "Empleado QA",
+          "guardado_en_paqueteria": "Locker QA 1",
+          "fecha_recibido_paqueteria": "2026-12-07 09:00:00",
+          "fecha_entregado_paqueteria": "",
+          "entregado_a_paqueteria": "",
+          "fotografia_paqueteria": [],
+          "proveedor": ""
+        }
+      ],
+      "total_records": 1,
+      "total_pages": 1,
+      "actual_page": 1,
+      "records_on_page": 1
+    }
+  }
+}

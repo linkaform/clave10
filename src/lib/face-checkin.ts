@@ -18,9 +18,13 @@ export type FaceIdentify = {
 };
 export type FaceTurno = {
   /** pendiente: reconocido, falta registrar con `token` (faceTurno) · inicio/cierre: se movió el turno ·
-   *  espera: ya se movió hace poco · otra_caseta / error: no se movió */
-  accion: "pendiente" | "inicio" | "cierre" | "espera" | "otra_caseta" | "error";
+   *  espera: ya se movió hace poco · otra_caseta / error: no se movió ·
+   *  cancelado (solo front): no eligió roles y no se inició */
+  accion: "pendiente" | "inicio" | "cierre" | "espera" | "otra_caseta" | "error" | "cancelado";
   token?: string;
+  /** Con `pendiente`: qué le toca (iniciar o cerrar) y, si es iniciar, sus roles para elegir. */
+  prevista?: "inicio" | "cierre";
+  roles?: string[];
   msg?: string;
   seconds_left?: number;
 };
@@ -59,8 +63,8 @@ export const faceDetect = (image_b64: string) => run<FaceDetect>(KIOSKO, "detect
 export const faceIdentify = (image_b64: string, location?: string, area?: string) =>
   run<FaceIdentify>(KIOSKO, "identify", { image_b64, location, area });
 // Segundo paso tras identify: inicia o cierra el turno de quien se reconoció.
-export const faceTurno = (token: string, location?: string, area?: string) =>
-  run<{ turno: FaceTurno }>(KIOSKO, "turno", { token, location, area });
+export const faceTurno = (token: string, location?: string, area?: string, roles?: string[]) =>
+  run<{ turno: FaceTurno }>(KIOSKO, "turno", { token, location, area, ...(roles?.length ? { roles } : {}) });
 // reset + consent en la primera captura: el registro empieza desde cero.
 export const faceEnroll = (image_b64: string, employee_id: string, first: boolean) =>
   run<FaceEnroll>(REGISTRO, "enroll", { image_b64, employee_id, reset: first, consent: first });

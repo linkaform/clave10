@@ -7,7 +7,7 @@ import { MiniCalendar } from "./MiniCalendar";
 import { PeriodView, periodRange } from "./period";
 
 // Hoy · ‹ etiqueta ▾ ›
-export const PeriodNav = ({ view, date, label, isCurrent, onPrev, onNext, onToday, onPick }: {
+export const PeriodNav = ({ view, date, label, isCurrent, onPrev, onNext, onToday, onPick, sinFuturo = false }: {
   view: PeriodView;
   date: Date;
   label: string;
@@ -16,6 +16,7 @@ export const PeriodNav = ({ view, date, label, isCurrent, onPrev, onNext, onToda
   onNext: () => void;
   onToday: () => void;
   onPick: (d: Date) => void;
+  sinFuturo?: boolean; // no deja pasar del periodo actual
 }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -23,7 +24,7 @@ export const PeriodNav = ({ view, date, label, isCurrent, onPrev, onNext, onToda
   const round = "inline-flex h-8 w-8 items-center justify-center rounded-full bg-c10-sunken text-c10-secondary transition-colors hover:bg-c10-blue-light hover:text-button-primary disabled:cursor-not-allowed disabled:opacity-40";
   // Se puede avanzar hasta el periodo siguiente al actual (p. ej. ver las vacaciones de la próxima semana)
   const [start] = periodRange(view, date);
-  const atEnd = start > new Date(new Date().toDateString());
+  const atEnd = (sinFuturo && isCurrent) || start > new Date(new Date().toDateString());
 
   return (
     <div ref={ref} className="relative flex items-center gap-2">

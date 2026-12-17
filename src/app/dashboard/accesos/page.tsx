@@ -218,7 +218,8 @@ const AccesosContent = () => {
     mutationFn: async () => {
       // Solo los comentarios nuevos: allComments también trae las
       // instrucciones del pase, que ya quedaron en la bitácora al entrar.
-      const data = await exitRegister(area ?? "", location ?? "", passCode, "", selectedPasses, newCommentsPase || []);
+      const data = await exitRegister(area ?? "", location ?? "", passCode, "", selectedPasses,
+        (newCommentsPase || []).filter((c: any) => c?.comentario_pase));
 
       if (!data.success) {
         // LKFException llega como { exception: { msg: [texto] } }, igual que en el ingreso.
@@ -705,7 +706,7 @@ const AccesosContent = () => {
 					</div>
 
 					<div className="flex flex-col pl-0 p-4 gap-3 ">
-						<UltimosAccesosTable ultimosAccesos={ultimosAccesos} /> 
+						<UltimosAccesosTable ultimosAccesos={ultimosAccesos} comentariosPase={searchPass?.grupo_instrucciones_pase} /> 
 						<AccesosPermitidosTable accesosPermitidos={accesosPermitidos} />
 					</div>
 

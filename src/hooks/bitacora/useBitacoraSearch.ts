@@ -17,6 +17,8 @@ interface BitacoraSearchInput {
   formattedDates: string[];
   activeDateFilter: string;
   selectedLocation: string | string[];
+  /** Pestaña Vehículos/Equipos: campos propios y conteos por vehículo/equipo. */
+  desglose: string;
 }
 
 export const useBitacoraSearch = ({
@@ -27,12 +29,13 @@ export const useBitacoraSearch = ({
   formattedDates,
   activeDateFilter,
   selectedLocation,
+  desglose,
 }: BitacoraSearchInput) => {
   const { data: searchFields = [] } = useQuery<SearchFieldConfig[]>({
     refetchOnWindowFocus: false,
-    queryKey: ["searchFields", SCRIPT],
+    queryKey: ["searchFields", SCRIPT, desglose],
     staleTime: Infinity,
-    queryFn: async () => (await getSearchFields(SCRIPT))?.response?.data ?? [],
+    queryFn: async () => (await getSearchFields(SCRIPT, "", { desglose }))?.response?.data ?? [],
   });
 
   const searchFacets = useMemo<SearchFacet[]>(() => {
@@ -44,8 +47,13 @@ export const useBitacoraSearch = ({
         values: (Array.isArray(value) ? value : [value]).map(String),
         exact: true,
       }));
-    return [...textFacets, ...panel];
-  }, [dynamicFilters, textFacets]);
+    // Los campos propios de otra pestaña (ej. Placas) no aplican en esta: el back
+    // los ignora, así que tampoco se muestran como chip.
+    const text = searchFields.length
+      ? textFacets.filter((f) => searchFields.some((c) => c.key === f.key))
+      : textFacets;
+    return [...text, ...panel];
+  }, [dynamicFilters, textFacets, searchFields]);
 
   const onSearchFacetsChange = useCallback(
     (next: SearchFacet[]) => {
@@ -77,13 +85,14 @@ export const useBitacoraSearch = ({
           dateTo: formattedDates[1] ?? "",
           filterDate: activeDateFilter ?? "",
           locations,
+          desglose,
         },
         current,
         candidates,
       );
       return (res?.response?.data ?? []) as number[];
     },
-    [formattedDates, activeDateFilter, selectedLocation],
+    [formattedDates, activeDateFilter, selectedLocation, desglose],
   );
 
   return { searchFields, searchFacets, onSearchFacetsChange, fetchSearchCounts };

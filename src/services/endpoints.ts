@@ -282,6 +282,8 @@ export interface BitacoraTransportistaRecordsParams {
   pagination?: boolean;
   /** Filtros del buscador avanzado (panel + chips), ver transportistas_search_fields. */
   facets?: { key: string; values: string[]; exact?: boolean }[];
+  /** Ubicaciones del header; sin esta key el back regresa las de todas. */
+  locations?: string[];
 }
 
 export const getBitacoraTransportistaRecords = (
@@ -306,6 +308,7 @@ export const getBitacoraTransportistaRecords = (
     ...(params.limit !== undefined && { limit: params.limit }),
     ...(params.pagination && { pagination: true }),
     ...(params.facets?.length && { facets: params.facets }),
+    ...(params.locations?.length && { locations: params.locations }),
   });
 
 export const saveInspeccionesTransportista = (record_id: string, inspecciones: unknown[]) =>

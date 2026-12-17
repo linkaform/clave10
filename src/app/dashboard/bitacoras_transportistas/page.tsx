@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
@@ -45,6 +45,7 @@ import { runScript } from "@/lib/facet-search";
 import { useConfigFlujoTransportista } from "@/hooks/transportistas/useConfigFlujoTransportista";
 import useAuthStore from "@/store/useAuthStore";
 import { useBoothStore } from "@/store/useBoothStore";
+import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 import { useGetShift } from "@/hooks/useGetShift";
 
 // ─── Columnas del kanban ────────────────────────────────────────────────────
@@ -339,9 +340,6 @@ function KanbanColumn({
 
 // ─── Página principal ────────────────────────────────────────────────────────
 
-// Transportistas no filtra por ubicación.
-const NO_LOCATIONS: string[] = [];
-
 type ViewMode = "kanban" | "list" | "grid" | "table";
 
 // Vista, página, día, buscador y fecha del panel, para que "Volver al control" desde el detalle
@@ -385,7 +383,13 @@ export default function BitacorasTransportistasPage() {
   const [limit, setLimit] = useState(() => savedView.limit);
 
   const { isAuth } = useAuthStore();
-  const { area, location } = useBoothStore();
+  const { area, location, extra_locations } = useBoothStore();
+  const { selectedLocations } = useSelectedLocationsStore();
+  // Ubicaciones del header; si no hay ninguna elegida, las del turno (nunca todas).
+  const locations = useMemo(
+    () => (selectedLocations.length > 0 ? selectedLocations : [location, ...(extra_locations ?? [])].filter((l): l is string => Boolean(l))),
+    [selectedLocations, location, extra_locations],
+  );
   const { isLoading: loadingShift, turno } = useGetShift(area, location);
 
   const {
@@ -409,7 +413,7 @@ export default function BitacorasTransportistasPage() {
     scriptName: "transportistas_sdk.py",
     panel: { externalFilters, onExternalFiltersChange, activeFiltersCount },
     status: "",
-    locations: NO_LOCATIONS,
+    locations,
     initialFacets: savedView.facets,
   });
 
@@ -431,10 +435,11 @@ export default function BitacorasTransportistasPage() {
         date_to: dateRange.date_to,
         facets,
         candidates,
+        locations,
       });
       return (res?.response?.data ?? []) as number[];
     },
-    [dateRange.date_from, dateRange.date_to],
+    [dateRange.date_from, dateRange.date_to, locations],
   );
 
   // Actualiza el reloj cada minuto para refrescar los tiempos en etapa
@@ -459,10 +464,11 @@ export default function BitacorasTransportistasPage() {
     date_from: dateRange.date_from,
     date_to: dateRange.date_to,
     facets: section.facets,
+    locations,
     // El Kanban no pagina porque agrupa/cuenta TODOS los registros por estatus;
     // Tabla/Lista/Grid sí paginan. En los dos, el filtrado es en el servidor.
     ...(isKanban ? {} : { pagination: true, skip, limit }),
-  });
+  }, locations.length > 0);
 
   // Oculta del kanban las columnas de etapas desactivadas para esta cuenta, y las que
   // la cuenta desmarcó en "Kanban View" (puramente visual — no afecta el flujo real).
@@ -489,7 +495,7 @@ export default function BitacorasTransportistasPage() {
   // para no quedar "colgado" en una página fuera de rango. Compara contra la
   // clave anterior en vez de correr en el mount: así no pisa la página
   // restaurada al volver del detalle.
-  const resetKey = JSON.stringify([fecha, dateRange.date_from, dateRange.date_to, section.facets, viewMode]);
+  const resetKey = JSON.stringify([fecha, dateRange.date_from, dateRange.date_to, section.facets, viewMode, locations]);
   const prevResetKey = useRef(resetKey);
   useEffect(() => {
     if (prevResetKey.current === resetKey) return;

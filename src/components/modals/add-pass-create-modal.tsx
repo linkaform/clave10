@@ -129,6 +129,7 @@ export const EntryPassModalCreate: React.FC<EntryPassModalCreateProps> = ({
           motivo: data.motivo,
           ...(data.fecha_visita ? { tipo_visita_pase: "fecha_fija", fecha_desde_visita: data.fecha_visita } : {}),
           created_from: "auto_registro",
+          link: { link: `${window.location.origin}/dashboard/pase-update`, docs: [] },
           // El backend compara este valor contra el string literal "true"
           // (no "sí"/"no", no un booleano) — ver create_access_pass.
           acepto_aviso_privacidad: data.acepto_aviso_privacidad ? "true" : "false",
@@ -153,6 +154,10 @@ export const EntryPassModalCreate: React.FC<EntryPassModalCreateProps> = ({
           setResponse(response);
           setIsSuccess(true);
           setOpenGeneratedPass(true);
+          // No se encontro a la persona visitada (o no se le pudo avisar): el
+          // pase se creo pero nadie lo tiene en su inbox para autorizarlo.
+          const aviso = response?.json?.autorizacion?.aviso;
+          if (aviso) toast.warning(aviso, { duration: 12000 });
         },
       },
     );

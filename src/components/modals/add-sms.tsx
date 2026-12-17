@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { zodResolver } from "@hookform/resolvers/zod";
-import PhoneInput from "react-phone-number-input";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -21,7 +21,6 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Dispatch, SetStateAction, useEffect } from "react";
-import { toast } from "sonner";
 import { useUpdatePassEmailPhone } from "@/hooks/UseUpdatePassEmail";
 import useAuthStore from "@/store/useAuthStore";
 
@@ -33,14 +32,9 @@ interface Props {
   id:string;
 }
 const formSchema = z.object({
-    telefono_pase: z.string().optional().refine((val) => {
-            if (val && !/^[\w-]+(\.[\w-]+)*@([\w-]+\.)+[a-zA-Z]{2,7}$/.test(val)) {
-                return false;
-            }
-            return true;
-        }, {
-            message: "Por favor, ingresa un correo electrónico válido.",
-        }),
+    telefono_pase: z.string().refine((val) => !!val && isValidPhoneNumber(val), {
+        message: "Por favor, ingresa un teléfono válido.",
+    }),
 });
 
 export const AddSmsModal: React.FC<Props> = ({ title, open, setOpen, id, setOpenPadre}) => {
@@ -60,10 +54,8 @@ export const AddSmsModal: React.FC<Props> = ({ title, open, setOpen, id, setOpen
                 setOpenPadre(false)
             },
           })
+    // El aviso de guardado (o de error) lo da useUpdatePassEmailPhone cuando responde el back
     form.reset();
-    toast.success(
-      "Teleéfono agregado correctamente."
-    );
     setOpen(false);
   }
 

@@ -82,6 +82,8 @@ const filasPersonas = (records: any[]) =>
     "Ubicación": texto(r.ubicacion_incidencia),
     "Incidencia": texto(r.incidencia),
     "Nombre completo": texto(p.nombre_completo),
+    "Tipo de persona": texto(p.tipo_persona),
+    "Empresa": texto(p.empresa),
     "Puesto": texto(p.puesto),
     "Rol": texto(p.rol),
     "Sexo": texto(p.sexo),

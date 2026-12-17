@@ -2,16 +2,16 @@
 
 // Registro facial de empleados desde un usuario de kiosko (ej. kiosko.monterrey).
 // Siempre hay dos personas: quien registra (opera la pantalla) y el empleado.
-// Se elige al empleado, se confirma su consentimiento y se toman 5 capturas
+// Se elige al empleado y se toman 5 capturas (al iniciar se guarda consent_at)
 // guiadas; quien registra presiona "Capturar" (o la barra espaciadora) cuando
 // el empleado ya está en la posición que pide la indicación.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronsLeft, ChevronsRight, ChevronsUp, Glasses, HardHat, Loader2, ScanFace, Search, Sun, Trash2, UserRound, VenetianMask } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { faceEmployees, faceEnroll, faceForget, type FaceEmployee } from "@/lib/face-checkin";
 import { useCamera } from "./use-camera";
+import { activarSonido, sonar } from "./kiosko-sonido";
 import { useFillHeight } from "./use-fill-height";
 
 // Lo que tiene que quitarse o acomodar el empleado antes de las capturas.
@@ -83,7 +83,6 @@ export function RegistroRostro() {
   const [listError, setListError] = useState("");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [consent, setConsent] = useState(false);
 
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -120,7 +119,6 @@ export function RegistroRostro() {
     setStep(0);
     setBusy(false);
     setMsg("");
-    setConsent(false);
   };
 
   const choose = (id: string) => {
@@ -131,6 +129,7 @@ export function RegistroRostro() {
 
   const start = () => {
     if (!selected) return;
+    activarSonido(); // el navegador solo deja sonar después de un toque
     firstRef.current = true;
     setStep(0);
     setMsg("");
@@ -148,13 +147,16 @@ export function RegistroRostro() {
       await faceEnroll(img, selected.employee_id, firstRef.current);
       firstRef.current = false;
       setMsg("");
-      if (step + 1 >= STEPS.length) {
+      const ultima = step + 1 >= STEPS.length;
+      sonar(ultima ? "completo" : "captura");
+      if (ultima) {
         setPhase("done");
         await load();
       } else {
         setStep(step + 1);
       }
     } catch (e) {
+      sonar("error");
       setMsgIsError(true);
       setMsg(`${(e as Error).message}. Acomódalo y vuelve a capturar.`);
     } finally {
@@ -340,14 +342,11 @@ export function RegistroRostro() {
                     <span className="text-muted-foreground">Todavía no tiene rostro registrado.</span>
                   )}
                 </div>
-                <label className="flex items-start gap-2 text-sm cursor-pointer">
-                  <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" />
-                  <span>
-                    {selected.name} autorizó el uso de su rostro para registrar su asistencia (dato biométrico).
-                  </span>
-                </label>
+                <p className="text-sm text-muted-foreground">
+                  Al registrar se guarda la fecha como aceptación de {selected.name} del uso de su rostro para registrar su asistencia (dato biométrico).
+                </p>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="lg" onClick={start} disabled={!consent}>
+                  <Button size="lg" onClick={start}>
                     {selected.captures > 0 ? "Volver a registrar" : "Iniciar registro"}
                   </Button>
                   {selected.captures > 0 && (
