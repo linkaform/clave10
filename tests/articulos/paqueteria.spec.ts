@@ -215,4 +215,35 @@ test.describe("articulos · paqueteria", () => {
     await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-2" }).getByTitle("Ver Paquete")).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-2" }).getByTitle("Entregar Paquete")).toHaveCount(0);
   });
+
+  // TF-232
+  test("entregar manda la fecha, quien recibe, la foto de la identificación y la firma", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, CREADO);
+    back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+    await abrirPaqueteria(page, back);
+    await page.getByTitle("Entregar Paquete").first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Entregar paquete" });
+
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await expect(modal.getByText("Análisis completado. Revisa y corrige si es necesario.")).toBeVisible({ timeout: 15_000 });
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    await page.getByRole("gridcell", { name: "7", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+    await modal.getByPlaceholder("Escribe tu firma...").fill("Recibe QA");
+    // La firma se convierte en imagen y se sube 0.8 s después de dejar de escribir.
+    await expect(modal.getByAltText("Vista previa de firma")).toBeVisible({ timeout: 10_000 });
+    await expect(modal.getByText("Subiendo firma...")).toHaveCount(0, { timeout: 10_000 });
+    await modal.getByRole("button", { name: "Entregar artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_paquete_actualizar: entrega } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("PAQ-QA-1");
+    expect(entrega).toMatchObject({ estatus_paqueteria: ["entregado"], entregado_a_paqueteria: "Recibe QA" });
+    expect(entrega.fecha_entregado_paqueteria).toMatch(/^\d{4}-\d{2}-07 \d{2}:\d{2}:\d{2}$/);
+    expect(entrega.fotografia_entrega_paqueteria).toEqual([{ file_url: "https://f001.backblazeb2.com/file/qa/paquete-qa.jpg", file_name: "paquete-qa.jpg" }]);
+    expect(entrega.firma_entrega_paqueteria).toEqual([{ file_url: "https://f001.backblazeb2.com/file/qa/paquete-qa.jpg", file_name: "paquete-qa.jpg" }]);
+    await expect(page.getByText("Entrega registrada correctamente.")).toBeVisible({ timeout: 10_000 });
+    await expect(modal).toBeHidden();
+  });
 });
