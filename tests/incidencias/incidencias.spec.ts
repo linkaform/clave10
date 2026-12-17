@@ -153,4 +153,20 @@ test.describe("incidencias", () => {
     // Hoy la línea que la manda está comentada: el back la guarda si llega, pero nunca llega.
     expect(back.llamadas(CREAR)[0].data_incidence).toMatchObject({ incidencia: "Persona extraviada", info_coincide_con_videos: "sí" });
   });
+
+  // TF-221
+  test("si el back rechaza eliminar la incidencia no dice que se eliminó", async ({ page, back }) => {
+    // check_status_code del back regresa el código como texto cuando LinkaForm no borra.
+    back.simular("incidencias_sdk.py:delete_incidence", { success: true, response: { data: { status_code: "400" } } });
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Eliminar" }).first().click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Eliminar incidencia" }).getByRole("button", { name: "Eliminar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas("incidencias_sdk.py:delete_incidence").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("incidencias_sdk.py:delete_incidence")[0]).toMatchObject({ folio: ["INC-QA-1"] });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook compara status_code === 400 (número): con "400" lo da por eliminado.
+    expect(await page.getByText("Incidencia eliminada correctamente.").count()).toBe(0);
+  });
 });
