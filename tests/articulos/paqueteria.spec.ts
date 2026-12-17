@@ -193,7 +193,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-227
-  test("en la tabla la columna fecha de entrega muestra la fecha de entrega", async ({ page, back }) => {
+  test("en la tabla la columna fecha de entrega muestra la fecha de entrega", { tag: "@bug-1901" }, async ({ page, back }) => {
     // PAQ-QA-1 ya entregado.
     await abrirPaqueteria(page, back, undefined, {
       paqueteria__get_paquetes: (data) => {
