@@ -277,4 +277,13 @@ test.describe("bitacoras · formulario", () => {
     await expect(valor("Gafete")).toHaveText("Gafete QA 1");
     await expect(valor("Ubicación")).toHaveText("Planta Monterrey");
   });
+
+  // TF-250
+  test("la vista de tabla muestra las mismas visitas", async ({ page }) => {
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    await expect(page.getByRole("row").filter({ hasText: UNO })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("row").filter({ hasText: DOS })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: UNO })).toContainText("101-1");
+  });
 });
