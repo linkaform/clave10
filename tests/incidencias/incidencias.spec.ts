@@ -21,7 +21,7 @@ const CREADA = { success: true, response: { data: { status_code: 201, json: { id
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
 
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
-async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=incidencia`) {
+async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=incidencia`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "incidencias_sdk__get_incidences",
     "incidencias_sdk__get_incidence_permissions",
@@ -30,7 +30,7 @@ async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=inci
     "filters__incidencias",
     "filters__fallas",
     "fallas__get_search_fields",
-  ]);
+  ], cambios);
   await page.addInitScript(
     ({ area, location }) => {
       localStorage.setItem("booth-storage", JSON.stringify({ state: { area, location, extra_locations: [] }, version: 0 }));
@@ -42,8 +42,8 @@ async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=inci
 }
 
 /** Abre Nueva incidencia y elige el tipo, el área y la descripción. */
-async function llenarAlta(page: Page, back: Back, tipo: string) {
-  await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&action=nueva_incidencia`);
+async function llenarAlta(page: Page, back: Back, tipo: string, cambios: Record<string, (data: any) => void> = {}) {
+  await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&action=nueva_incidencia`, cambios);
   const modal = page.getByRole("dialog", { name: "Nueva incidencia" });
   await modal.getByPlaceholder("Busca el tipo de incidencia").click();
   await modal.getByRole("button", { name: new RegExp(`^${tipo}`) }).first().click();
@@ -134,5 +134,23 @@ test.describe("incidencias", () => {
     // Hoy la lista queda vacía ("No hay registros disponibles") sin ningún aviso.
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/no respondi/);
+  });
+
+  // TF-220
+  test("persona extraviada manda si la información coincide con los videos", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona extraviada", {
+      incidencias_sdk__catalogo_incidencias_plano: (data) => {
+        data.push({ incidente: "Persona extraviada", categoria: "Seguridad", sub_categoria: "Personas" });
+      },
+    });
+    await modal.getByRole("button", { name: "Leve", exact: true }).click();
+    const videos = modal.locator("div").filter({ has: page.getByText("La información coincide con los videos?") }).last();
+    await videos.getByRole("button", { name: "Sí", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy la línea que la manda está comentada: el back la guarda si llega, pero nunca llega.
+    expect(back.llamadas(CREAR)[0].data_incidence).toMatchObject({ incidencia: "Persona extraviada", info_coincide_con_videos: "sí" });
   });
 });
