@@ -267,7 +267,24 @@ export type QrCaseta =
         curp?: string;
         empresa: { id: Id; razon_social: string } | null;
       };
-      contratos: { id: Id; folio: string; pendientes: LimitantePendiente[] }[];
+      contratos: {
+        id: Id;
+        folio: string;
+        pendientes: LimitantePendiente[];
+        /** 2612-1869: vigencia y equipos autorizados del contrato. */
+        fin?: string | null;
+        equipos?: { id: Id; nombre: string; clase: string; cantidad: number }[];
+      }[];
+      /** 2612-1869: últimas entradas y salidas del QR (bitácora). */
+      ultimos_accesos?: {
+        folio: string;
+        entrada: string | null;
+        salida: string | null;
+        duracion: string | null;
+        estatus: string;
+      }[];
+      /** 2612-1869: documentos del empleado en esta cuenta. */
+      documentos?: { id: Id; nombre: string; estatus: string; vigencia_fin: string | null }[];
     };
 
 /**
