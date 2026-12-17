@@ -131,7 +131,8 @@ test.describe("accesos · formulario", () => {
     back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
     await abrirNuevoAcceso(page, back);
 
-    await page.locator("button:has(svg.lucide-menu)").click();
+    // El ≡ junto a "Escanear Pase" (el encabezado tiene otro botón con el mismo ícono).
+    await page.getByRole("main").locator("button:has(svg.lucide-menu)").click();
     const modal = page.getByRole("dialog", { name: "Pases Activos" });
     // Hoy usePasses convierte la falla en lista vacía: "No hay resultados disponibles".
     await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
