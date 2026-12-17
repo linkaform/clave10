@@ -259,4 +259,15 @@ test.describe("articulos · paqueteria", () => {
     await expect(detalle.getByRole("link").filter({ has: page.getByAltText("Fotografía de la entrega") })).toHaveAttribute("href", "https://f001.backblazeb2.com/file/qa/entrega-qa.jpg");
     await expect(detalle.getByRole("link").filter({ has: page.getByAltText("Firma de entrega") })).toHaveAttribute("href", "https://f001.backblazeb2.com/file/qa/firma-qa.png");
   });
+
+  // TF-234
+  test("siguiente página pide los paquetes que siguen", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25, status: "" });
+  });
 });
