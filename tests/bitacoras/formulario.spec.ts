@@ -224,4 +224,20 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.getByText("Gafete actualizado correctamente.")).toBeVisible();
     await expect(page.getByRole("dialog")).toBeHidden({ timeout: 5_000 });
   });
+
+  // TF-209
+  test("si la salida masiva falla avisa el error y no dice que salió", async ({ page, back }) => {
+    const mensaje = "Error QA al registrar la salida masiva";
+    // Así contesta el runner cuando el script lanza LKFException.
+    back.simular(SALIDA_MASIVA, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+
+    await page.getByRole("button", { name: "Sacar" }).click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(SALIDA_MASIVA).length, { timeout: 5_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy no revisa success: cierra el modal y muestra un aviso verde vacío.
+    expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
+    await expect(page.getByText(mensaje)).toBeVisible();
+  });
 });
