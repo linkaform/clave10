@@ -128,4 +128,15 @@ test.describe("accesos · formulario", () => {
     await expect(page.getByPlaceholder("Escanear Pase")).toHaveCount(0);
     await expect(page.getByRole("link").filter({ has: page.getByRole("button", { name: "Turnos", exact: true }) })).toHaveAttribute("href", "/dashboard/turnos");
   });
+
+  // TF-242
+  test("borrar quita el pase cargado", async ({ page, back }) => {
+    await escanearPase(page, back, "Entrada");
+
+    await page.locator("button:has(svg.lucide-eraser)").click();
+
+    await expect(page.getByText(VISITANTE)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Registrar Ingreso" })).toHaveCount(0);
+    await expect(page.getByPlaceholder("Escanear Pase")).toHaveValue("");
+  });
 });
