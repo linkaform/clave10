@@ -100,4 +100,24 @@ test.describe("accesos · nueva visita", () => {
     expect(body.access_pass.fecha_desde_visita).toBe(`${fecha} 00:00:00`);
     expect(body.access_pass.fecha_desde_hasta).toBe(`${fecha} 23:59:00`);
   });
+
+  // TF-206
+  test("en fecha fija para hoy no manda una fecha desde en el pasado", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000c2" } } } });
+    await abrirNuevaVisita(page, back);
+    await llenarVisita(page);
+
+    const modal = page.getByRole("dialog");
+    await modal.getByRole("button", { name: "Fecha Fija" }).click();
+    const fecha = modal.locator('input[type="date"][name="fecha_desde_hasta"]');
+    // El mínimo del campo es hoy en la zona del usuario.
+    const hoy = (await fecha.getAttribute("min")) ?? "";
+    await fecha.fill(hoy);
+    await page.getByRole("button", { name: "Crear Visita" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const desde = String(back.llamadas(CREAR)[0].access_pass.fecha_desde_visita).slice(0, 10);
+    // Hoy getPreviousDay manda el día anterior y el back rechaza la visita por "fecha en el pasado".
+    expect(desde >= hoy).toBe(true);
+  });
 });
