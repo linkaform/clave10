@@ -139,4 +139,21 @@ test.describe("accesos · formulario", () => {
     await expect(page.getByRole("button", { name: "Registrar Ingreso" })).toHaveCount(0);
     await expect(page.getByPlaceholder("Escanear Pase")).toHaveValue("");
   });
+
+  // TF-243
+  test("el comentario añadido viaja con el ingreso", async ({ page, back }) => {
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, "Entrada");
+
+    await page.getByRole("button", { name: "Añadir", exact: true }).click();
+    const modal = page.getByRole("dialog", { name: "Comentario al pase" });
+    await modal.getByPlaceholder("Texto").fill("Trae paquete QA para recepción");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(page.getByText("Trae paquete QA para recepción")).toBeVisible();
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByText("Entrada Exitosa")).toBeVisible();
+
+    const [body] = back.llamadas(INGRESO);
+    expect(body.comentario_pase).toEqual(expect.arrayContaining([expect.objectContaining({ comentario_pase: "Trae paquete QA para recepción" })]));
+  });
 });
