@@ -361,4 +361,22 @@ test.describe("articulos · perdidos", () => {
     });
     await expect(page.getByText("Devolución registrada correctamente.")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-240
+  test("crear con fotografía del artículo manda la foto", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+    const subidas = await simularSubidas(page);
+    await abrirPerdidos(page, back);
+
+    const modal = await llenarAlta(page);
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_article.foto_perdido).toEqual([{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }]);
+  });
 });
