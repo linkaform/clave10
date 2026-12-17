@@ -196,4 +196,31 @@ test.describe("fallas", () => {
     // Hoy el hook compara status_code === 400 (número): con "400" lo da por eliminada.
     expect(await page.getByText("Falla eliminada correctamente.").count()).toBe(0);
   });
+
+  // TF-225
+  test("borrar un seguimiento en editar falla manda la lista que queda", async ({ page, back }) => {
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // Dos seguimientos con las llaves que regresa format_seguimiento_fallas.
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => {
+        data.records[0].falla_grupo_seguimiento_formated = [
+          { falla_fecha_seguimiento: "2026-12-02 10:00:00", falla_tiempo_transcurrido: "1 h", falla_accion_realizada: "Se revisó la lámpara QA", falla_personas_involucradas: "", falla_documento_solucion: [], falla_evidencia_solucion: [] },
+          { falla_fecha_seguimiento: "2026-12-03 10:00:00", falla_tiempo_transcurrido: "1 día", falla_accion_realizada: "Se cambió el balastro QA", falla_personas_involucradas: "", falla_documento_solucion: [], falla_evidencia_solucion: [] },
+        ];
+      },
+    });
+    await verFalla(page);
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Editar Falla" });
+    await editor.getByRole("tab", { name: "Seguimiento" }).click({ timeout: 30_000 });
+    await editor.getByRole("row").filter({ hasText: "Se revisó la lámpara QA" }).getByTitle("Borrar").click();
+    await expect(editor.getByText("Se revisó la lámpara QA")).toHaveCount(0);
+    await editor.getByRole("button", { name: "Editar falla", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy falla_grupo_seguimiento está comentado en el payload: el borrado nunca llega al back.
+    const seguimientos = back.llamadas(EDITAR)[0].data_failure_update.falla_grupo_seguimiento;
+    expect(seguimientos).toHaveLength(1);
+    expect(JSON.stringify(seguimientos)).toContain("Se cambió el balastro QA");
+  });
 });
