@@ -194,7 +194,7 @@ test.describe("notas", () => {
   });
 
   // TF-214
-  test("la paginación muestra el rango real de la página", async ({ page, back }) => {
+  test("la paginación muestra el rango real de la página", { tag: "@bug-1889" }, async ({ page, back }) => {
     // 12 notas en páginas de 10: la segunda página trae las 2 guardadas.
     await abrirNotas(page, back, RUTA, (data) => {
       data.total_records = 12;
@@ -204,12 +204,12 @@ test.describe("notas", () => {
     await page.getByRole("button", { name: "Siguiente" }).click();
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(10);
 
-    // Hoy el texto está fijo en "1-{cantidad}": en la página 2 dice "1-2 de 12 registros".
+    // Hoy el texto está fijo en "1-{cantidad}" con el tamaño de página: en la página 2 sigue diciendo "1-10 de 12 registros".
     await expect(page.getByText(/de 12 registros/)).toHaveText(/11\s*-\s*12 de 12 registros/);
   });
 
   // TF-215
-  test("una nota nueva sin comentario no manda un comentario vacío", async ({ page, back }) => {
+  test("una nota nueva sin comentario no manda un comentario vacío", { tag: "@bug-1890" }, async ({ page, back }) => {
     back.simular(CREAR, OK);
     await abrirNotas(page, back);
 

@@ -18,7 +18,7 @@ test.describe("turnos · foto de inicio", () => {
   test.describe.configure({ timeout: 90_000 });
 
   // TF-216
-  test("si falla la subida de la foto de inicio de turno avisa el error", async ({ page, back }) => {
+  test("si falla la subida de la foto de inicio de turno avisa el error", { tag: "@bug-1661" }, async ({ page, back }) => {
     await page.route("**/cloud_upload/**", (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo guardar el archivo." }) }),
     );
