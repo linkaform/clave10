@@ -199,4 +199,20 @@ test.describe("articulos · paqueteria", () => {
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
     expect(back.llamadas(LISTA).at(-1).status).toBe("");
   });
+
+  // TF-231
+  test("entregar sale en un paquete guardado y no en uno entregado", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => {
+        data.records.push({ ...data.records[0], _id: "0000000000000000000000c8", folio: "PAQ-QA-2" });
+        entregado({ records: [data.records[1]] });
+        Object.assign(data, { total_records: 2, records_on_page: 2 });
+      },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-1" }).getByTitle("Entregar Paquete")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-2" }).getByTitle("Ver Paquete")).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-2" }).getByTitle("Entregar Paquete")).toHaveCount(0);
+  });
 });
