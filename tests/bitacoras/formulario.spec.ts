@@ -224,4 +224,17 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.getByText("Gafete actualizado correctamente.")).toBeVisible();
     await expect(page.getByRole("dialog")).toBeHidden({ timeout: 5_000 });
   });
+
+  // TF-246
+  test("entradas, salidas y accesos de hoy piden la bitácora con su filtro", async ({ page, back }) => {
+    const LISTA = "script_turnos.py:list_bitacora2";
+    await abrir(page, "bitacoras?status=entrada");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.dynamic_filters?.status?.includes("entrada")), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, "bitacoras?status=salida");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.dynamic_filters?.status?.includes("salida")), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, "bitacoras?date=today");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.filterDate === "today"), { timeout: 45_000 }).toBe(true);
+  });
 });
