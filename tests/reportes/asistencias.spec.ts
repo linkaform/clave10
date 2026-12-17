@@ -203,4 +203,14 @@ test.describe("reportes/asistencias", () => {
     // Hoy el error se toma como detalle vacío: "Inicio sin foto" / "Cierre sin foto".
     await expect(page.getByText("Inicio sin foto")).toHaveCount(0, { timeout: 5_000 });
   });
+
+  // TF-217
+  test("si la galería no carga avisa el error", async ({ page, back }) => {
+    await fallarCon(page, "get_attendance_data");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de galería" }).click();
+    // Hoy getAttendanceData no revisa success: el 400 se vuelve null y la galería sale vacía sin aviso.
+    await expect(page.getByText("No se pudo consultar las asistencias QA.").first()).toBeVisible({ timeout: 45_000 });
+  });
 });
