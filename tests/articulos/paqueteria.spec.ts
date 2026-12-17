@@ -219,4 +219,17 @@ test.describe("articulos · paqueteria", () => {
     // Hoy la columna "Fecha de entrega" muestra fecha_recibido y "Fecha de devolucion" la de entrega.
     await expect(fila.getByRole("cell").nth(columna)).toHaveText("2026-12-08 17:30:00");
   });
+
+  // TF-228
+  test("si linkaform responde 500 al registrar el paquete no dice que se registró", async ({ page, back }) => {
+    // create_paquete regresa tal cual el status_code de LinkaForm.
+    back.simular(CREAR, { success: true, response: { data: { status_code: 500, json: { error: "Error interno QA" } } } });
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo toma como error 400 y 401: con 500 dice "Paquete registrado correctamente.".
+    expect(await page.getByText("Paquete registrado correctamente.").count()).toBe(0);
+  });
 });
