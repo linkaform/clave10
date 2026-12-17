@@ -137,7 +137,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-220
-  test("persona extraviada manda si la información coincide con los videos", async ({ page, back }) => {
+  test("persona extraviada manda si la información coincide con los videos", { tag: "@bug-1893" }, async ({ page, back }) => {
     back.simular(CREAR, CREADA);
     const modal = await llenarAlta(page, back, "Persona extraviada", {
       incidencias_sdk__catalogo_incidencias_plano: (data) => {
@@ -155,7 +155,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-221
-  test("si el back rechaza eliminar la incidencia no dice que se eliminó", async ({ page, back }) => {
+  test("si el back rechaza eliminar la incidencia no dice que se eliminó", { tag: "@bug-1894" }, async ({ page, back }) => {
     // check_status_code del back regresa el código como texto cuando LinkaForm no borra.
     back.simular("incidencias_sdk.py:delete_incidence", { success: true, response: { data: { status_code: "400" } } });
     await abrirIncidencias(page, back);
