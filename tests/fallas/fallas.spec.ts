@@ -164,4 +164,19 @@ test.describe("fallas", () => {
     // Hoy elegir la ubicación no cambia la que usa el catálogo de áreas: solo se piden las de la caseta.
     await expect.poll(() => back.llamadas(AREAS).map((b) => b.location), { timeout: 10_000 }).toContain(nombre);
   });
+
+  // TF-223
+  test("si el catálogo de fallas no carga el editor no se queda cargando", async ({ page, back }) => {
+    await abrirFallas(page, back);
+    await verFalla(page);
+    // Red caída al pedir el catálogo al abrir el editor.
+    await page.route("**/scripts/run/", (route) =>
+      route.request().postDataJSON()?.option === "catalogo_fallas" ? route.abort("connectionfailed") : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+
+    await expect(page.getByText("Error al cargar catálogo de fallas, intenta de nuevo.")).toBeVisible({ timeout: 10_000 });
+    // Hoy el catch regresa [], truena al leer [].response.data y el spinner nunca se quita.
+    await expect(page.getByRole("dialog", { name: "Editar Falla" }).getByRole("tab", { name: "Datos" })).toBeVisible({ timeout: 10_000 });
+  });
 });
