@@ -213,4 +213,21 @@ test.describe("reportes/asistencias", () => {
     // Hoy getAttendanceData no revisa success: el 400 se vuelve null y la galería sale vacía sin aviso.
     await expect(page.getByText("No se pudo consultar las asistencias QA.").first()).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-218
+  test("si el detalle del día de un empleado no carga avisa en lugar de decir sin foto", async ({ page, back }) => {
+    await fallarCon(page, "get_attendance_day_detail");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    // El día de la lista no trae detalle: el drawer lo pide al abrirlo.
+    const detalle = page.waitForResponse((r) => r.request().postDataJSON()?.option === "get_attendance_day_detail");
+    await page.getByRole("row").filter({ hasText: "Ana QA" }).first().click({ timeout: 45_000 });
+    await detalle;
+    // Que el drawer termine de pintarse con la respuesta antes de revisar (si no, pasaría en falso).
+    await page.waitForTimeout(2_000);
+
+    // Hoy el error se toma como detalle vacío: "Entrada sin foto" (misma causa que el drawer del turno, TF-189).
+    await expect(page.getByText("Entrada sin foto")).toHaveCount(0, { timeout: 5_000 });
+  });
 });
