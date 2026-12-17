@@ -23,7 +23,7 @@ const ERROR_RUNNER = { code: 12, success: false, response: {}, error: { exceptio
 const FOTO = { name: "paquete.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña Paquetería. */
-async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`) {
+async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "paqueteria__get_paquetes",
     "paqueteria__catalogo_destinatarios",
@@ -34,7 +34,7 @@ async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paque
     "pase_de_acceso__catalogos_pase_area",
     "gafetes_lockers__get_lockers",
     "incidencias_sdk__catalogo_area_empleado",
-  ]);
+  ], cambios);
   back.simular("paqueteria.py:get_catalogo_paquetes", { success: true, response: { data: [] } });
   back.simular("paqueteria.py:get_search_fields", { success: true, response: { data: [] } });
   for (const ocr of ["ocr_truck", "ocr_paquete"]) back.simular(`ocr_docs.py:${ocr}`, { success: true, response: { data: {} } });
@@ -194,28 +194,18 @@ test.describe("articulos · paqueteria", () => {
 
   // TF-227
   test("en la tabla la columna fecha de entrega muestra la fecha de entrega", async ({ page, back }) => {
-    back.simular(LISTA, {
-      success: true,
-      response: {
-        data: {
-          records: [{
-            _id: "0000000000000000000000c8", folio: "PAQ-QA-2", estatus_paqueteria: "entregado",
-            ubicacion_paqueteria: "Planta Monterrey", area_paqueteria: "Recepción QA",
-            descripcion_paqueteria: "Caja QA entregada", quien_recibe_paqueteria: "Empleado QA", guardado_en_paqueteria: "Locker QA 1",
-            fecha_recibido_paqueteria: "2026-12-07 09:00:00", fecha_entregado_paqueteria: "2026-12-08 17:30:00", entregado_a_paqueteria: "Recibe QA",
-            fotografia_paqueteria: [], proveedor: "",
-          }],
-          total_records: 1, total_pages: 1, actual_page: 1, records_on_page: 1,
-        },
+    // PAQ-QA-1 ya entregado.
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => {
+        Object.assign(data.records[0], { estatus_paqueteria: "entregado", fecha_entregado_paqueteria: "2026-12-08 17:30:00", entregado_a_paqueteria: "Recibe QA" });
       },
     });
-    await abrirPaqueteria(page, back);
 
     await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await expect(page.getByRole("columnheader", { name: "Fecha de entrega", exact: true })).toBeVisible({ timeout: 10_000 });
     const encabezados = await page.getByRole("columnheader").allInnerTexts();
     const columna = encabezados.findIndex((h) => h.trim() === "Fecha de entrega");
-    expect(columna).toBeGreaterThanOrEqual(0);
-    const fila = page.getByRole("row").filter({ hasText: "PAQ-QA-2" });
+    const fila = page.getByRole("row").filter({ hasText: "PAQ-QA-1" });
     // Hoy la columna "Fecha de entrega" muestra fecha_recibido y "Fecha de devolucion" la de entrega.
     await expect(fila.getByRole("cell").nth(columna)).toHaveText("2026-12-08 17:30:00");
   });
