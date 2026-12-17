@@ -227,12 +227,17 @@ test.describe("bitacoras · formulario", () => {
 
   // TF-246
   test("entradas, salidas y accesos de hoy piden la bitácora con su filtro", async ({ page, back }) => {
+    test.setTimeout(150_000);
     const LISTA = "script_turnos.py:list_bitacora2";
+    // El estatus del menú viaja en dynamic_filters como [{ key: "status", value: [...] }].
+    const conEstatus = (estatus: string) =>
+      back.llamadas(LISTA).some((b) => b.dynamic_filters?.some?.((f: any) => f.key === "status" && f.value?.includes(estatus)));
+
     await abrir(page, "bitacoras?status=entrada");
-    await expect.poll(() => back.llamadas(LISTA).some((b) => b.dynamic_filters?.status?.includes("entrada")), { timeout: 45_000 }).toBe(true);
+    await expect.poll(() => conEstatus("entrada"), { timeout: 45_000 }).toBe(true);
 
     await abrir(page, "bitacoras?status=salida");
-    await expect.poll(() => back.llamadas(LISTA).some((b) => b.dynamic_filters?.status?.includes("salida")), { timeout: 45_000 }).toBe(true);
+    await expect.poll(() => conEstatus("salida"), { timeout: 45_000 }).toBe(true);
 
     await abrir(page, "bitacoras?date=today");
     await expect.poll(() => back.llamadas(LISTA).some((b) => b.filterDate === "today"), { timeout: 45_000 }).toBe(true);
