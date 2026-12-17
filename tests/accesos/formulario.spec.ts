@@ -156,4 +156,22 @@ test.describe("accesos · formulario", () => {
     const [body] = back.llamadas(INGRESO);
     expect(body.comentario_pase).toEqual(expect.arrayContaining([expect.objectContaining({ comentario_pase: "Trae paquete QA para recepción" })]));
   });
+
+  // TF-244
+  test("un equipo desmarcado no viaja con el ingreso", async ({ page, back }) => {
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, "Entrada");
+
+    const equipo = page.getByRole("row").filter({ hasText: "SERIE-QA-1" }).getByRole("checkbox");
+    await expect(equipo).toBeChecked();
+    await equipo.click();
+    await expect(equipo).not.toBeChecked();
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByText("Entrada Exitosa")).toBeVisible();
+
+    const [body] = back.llamadas(INGRESO);
+    expect(body.equipo).toEqual([]);
+    // El vehículo sigue marcado y sí viaja.
+    expect(body.vehiculo).toEqual([expect.objectContaining({ placas: "QA-123" })]);
+  });
 });
