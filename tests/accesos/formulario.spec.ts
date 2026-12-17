@@ -127,7 +127,7 @@ test.describe("accesos · formulario", () => {
   });
 
   // TF-207
-  test("si la lista de pases activos no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de pases activos no carga avisa el error", { tag: "@bug-1883" }, async ({ page, back }) => {
     back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
     await abrirNuevoAcceso(page, back);
 
@@ -139,7 +139,7 @@ test.describe("accesos · formulario", () => {
   });
 
   // TF-208
-  test("si la lista de pases en proceso no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de pases en proceso no carga avisa el error", { tag: "@bug-1884" }, async ({ page, back }) => {
     back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
     await abrirNuevoAcceso(page, back);
 

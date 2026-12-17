@@ -102,7 +102,7 @@ test.describe("accesos · nueva visita", () => {
   });
 
   // TF-206
-  test("en fecha fija para hoy no manda una fecha desde en el pasado", async ({ page, back }) => {
+  test("en fecha fija para hoy no manda una fecha desde en el pasado", { tag: "@bug-1547" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000c2" } } } });
     await abrirNuevaVisita(page, back);
     await llenarVisita(page);
