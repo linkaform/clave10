@@ -191,4 +191,32 @@ test.describe("articulos · paqueteria", () => {
     // Hoy arma el aviso con ${data.error}, que es un objeto: dice "Error: [object Object]".
     await expect(aviso).toContainText("No se pudo consultar los paquetes QA.");
   });
+
+  // TF-227
+  test("en la tabla la columna fecha de entrega muestra la fecha de entrega", async ({ page, back }) => {
+    back.simular(LISTA, {
+      success: true,
+      response: {
+        data: {
+          records: [{
+            _id: "0000000000000000000000c8", folio: "PAQ-QA-2", estatus_paqueteria: "entregado",
+            ubicacion_paqueteria: "Planta Monterrey", area_paqueteria: "Recepción QA",
+            descripcion_paqueteria: "Caja QA entregada", quien_recibe_paqueteria: "Empleado QA", guardado_en_paqueteria: "Locker QA 1",
+            fecha_recibido_paqueteria: "2026-12-07 09:00:00", fecha_entregado_paqueteria: "2026-12-08 17:30:00", entregado_a_paqueteria: "Recibe QA",
+            fotografia_paqueteria: [], proveedor: "",
+          }],
+          total_records: 1, total_pages: 1, actual_page: 1, records_on_page: 1,
+        },
+      },
+    });
+    await abrirPaqueteria(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    const encabezados = await page.getByRole("columnheader").allInnerTexts();
+    const columna = encabezados.findIndex((h) => h.trim() === "Fecha de entrega");
+    expect(columna).toBeGreaterThanOrEqual(0);
+    const fila = page.getByRole("row").filter({ hasText: "PAQ-QA-2" });
+    // Hoy la columna "Fecha de entrega" muestra fecha_recibido y "Fecha de devolucion" la de entrega.
+    await expect(fila.getByRole("cell").nth(columna)).toHaveText("2026-12-08 17:30:00");
+  });
 });
