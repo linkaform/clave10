@@ -207,4 +207,19 @@ test.describe("notas", () => {
     // Hoy el texto está fijo en "1-{cantidad}": en la página 2 dice "1-2 de 12 registros".
     await expect(page.getByText(/de 12 registros/)).toHaveText(/11\s*-\s*12 de 12 registros/);
   });
+
+  // TF-215
+  test("una nota nueva sin comentario no manda un comentario vacío", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirNotas(page, back);
+
+    await page.getByRole("button", { name: "Nueva Nota" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva nota" });
+    await modal.getByRole("textbox").first().fill("Ronda QA sin comentario");
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy manda note_comments [""] y el back agrega una fila de comentario vacía (igual que Editar, 2612-1730).
+    expect(back.llamadas(CREAR)[0].data_notes.note_comments ?? []).not.toContain("");
+  });
 });
