@@ -237,4 +237,20 @@ test.describe("bitacoras · formulario", () => {
     await abrir(page, "bitacoras?date=today");
     await expect.poll(() => back.llamadas(LISTA).some((b) => b.filterDate === "today"), { timeout: 45_000 }).toBe(true);
   });
+
+  // TF-247
+  test("imprimir pase pide el pdf del pase y lo descarga", async ({ page, back }) => {
+    const PDF = "https://f001.backblazeb2.com/file/qa/pase-qa.pdf";
+    back.simular("pase_de_acceso_use_api.py:get_pdf", { success: true, response: { data: { status_code: 200, json: { download_url: PDF } } } });
+    await page.route(PDF, (route) =>
+      route.fulfill({ contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" }, body: "%PDF-1.4 QA" }),
+    );
+
+    const descarga = page.waitForEvent("download");
+    await tarjeta(page, UNO).getByTitle("Imprimir pase").click();
+
+    await expect.poll(() => back.llamadas("pase_de_acceso_use_api.py:get_pdf").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("pase_de_acceso_use_api.py:get_pdf")[0]).toMatchObject({ qr_code: "0000000000000000000000a1" });
+    expect((await descarga).suggestedFilename()).toBe("pase-qa.pdf");
+  });
 });
