@@ -179,7 +179,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-226
-  test("si la lista de paquetes no carga el aviso dice el motivo", async ({ page, back }) => {
+  test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
       if (route.request().postDataJSON()?.option !== "get_paquetes") return route.fallback();
       await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(ERROR_RUNNER) });
@@ -211,7 +211,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-228
-  test("si linkaform responde 500 al registrar el paquete no dice que se registró", async ({ page, back }) => {
+  test("si linkaform responde 500 al registrar el paquete no dice que se registró", { tag: "@bug-1900" }, async ({ page, back }) => {
     // create_paquete regresa tal cual el status_code de LinkaForm.
     back.simular(CREAR, { success: true, response: { data: { status_code: 500, json: { error: "Error interno QA" } } } });
     const modal = await llenarAlta(page, back);
@@ -224,7 +224,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-229
-  test("si linkaform rechaza la edición el modal de editar se queda abierto", async ({ page, back }) => {
+  test("si linkaform rechaza la edición el modal de editar se queda abierto", { tag: "@bug-1787" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, RECHAZADO);
     await abrirPaqueteria(page, back);
 
