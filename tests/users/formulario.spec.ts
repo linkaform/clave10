@@ -204,7 +204,7 @@ test.describe("users · formulario", () => {
     expect(lotes).toEqual([["carla.qa", "beto.qa"], ["eva.qa", "fer.qa"], ["dani.qa"]]);
     for (const username of ["carla.qa", "beto.qa", "eva.qa", "fer.qa"]) {
       const fila = page.getByRole("row").filter({ hasText: username }).last();
-      await expect(fila).toContainText("puede haberse creado", { timeout: 10_000 });
+      await expect(fila).toContainText("Alta sin confirmar", { timeout: 10_000 });
     }
     await expect(page.getByRole("row").filter({ hasText: "dani.qa" })).toHaveCount(0);
   });
