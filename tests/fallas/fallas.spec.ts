@@ -15,10 +15,13 @@ const UBICACION = "Planta QA";
 const CASETA = "Caseta QA";
 const CREAR = "fallas.py:new_failure";
 const SEGUIMIENTO = "fallas.py:update_failure_seguimiento";
+const EDITAR = "fallas.py:update_failure";
+const ELIMINAR = "fallas.py:delete_failure";
+const AREAS = "pase_de_acceso.py:catalogos_pase_area";
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000e2" } } } };
 
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
-async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla`) {
+async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "fallas__get_failures",
     "fallas__get_search_fields",
@@ -29,7 +32,7 @@ async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla
     "incidencias_sdk__get_incidences",
     "pase_de_acceso__catalogos_pase_area",
     "pase_de_acceso__catalogos_pase_location",
-  ]);
+  ], cambios);
   await page.addInitScript(
     ({ area, location }) => {
       localStorage.setItem("booth-storage", JSON.stringify({ state: { area, location, extra_locations: [] }, version: 0 }));
@@ -38,6 +41,12 @@ async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla
     { area: CASETA, location: UBICACION },
   );
   await abrir(page, ruta);
+}
+
+/** Pasa a la vista de tabla y abre "Información de la Falla" de FAL-QA-1. */
+async function verFalla(page: Page) {
+  await page.locator("button:has(svg.lucide-sheet)").click();
+  await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Información de la Falla").click();
 }
 
 /** Abre Crear falla con la ubicación de la caseta y llena Reporta y Descripción. */
@@ -136,5 +145,23 @@ test.describe("fallas", () => {
 
     // Hoy el clic deja ?tab=fallas y la página solo reconoce "falla": abre Incidencias.
     await expect(page.getByRole("button", { name: "Nueva Falla" })).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-222
+  test("en nueva falla elegir otra ubicación pide las áreas de esa ubicación", async ({ page, back }) => {
+    await abrirFallas(page, back, "incidencias?tab=falla&action=nueva_falla", {
+      pase_de_acceso__catalogos_pase_location: (data) => {
+        data.ubicaciones_user.push("Planta Norte QA");
+      },
+    });
+    const modal = page.getByRole("dialog", { name: "Crear falla" });
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Ubicación", { exact: true }) }).click();
+    const otra = page.getByRole("option").filter({ hasNotText: UBICACION }).first();
+    await expect(otra).toBeVisible({ timeout: 10_000 });
+    const nombre = (await otra.textContent())!.trim();
+    await otra.click();
+
+    // Hoy elegir la ubicación no cambia la que usa el catálogo de áreas: solo se piden las de la caseta.
+    await expect.poll(() => back.llamadas(AREAS).map((b) => b.location), { timeout: 10_000 }).toContain(nombre);
   });
 });
