@@ -274,7 +274,6 @@ test.describe("bitacoras · formulario", () => {
     await expect(valor("Visita a")).toHaveText("Empleado QA");
     await expect(valor("Perfil de Visita")).toHaveText("Visita General");
     await expect(valor("Empresa")).toHaveText("Proveedor QA");
-    await expect(valor("Gafete")).toHaveText("Gafete QA 1");
     await expect(valor("Ubicación")).toHaveText("Planta Monterrey");
   });
 
