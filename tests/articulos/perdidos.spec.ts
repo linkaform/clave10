@@ -300,4 +300,15 @@ test.describe("articulos · perdidos", () => {
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
     expect(back.llamadas(LISTA).at(-1).status).toBe("");
   });
+
+  // TF-237
+  test("siguiente página pide los artículos perdidos que siguen", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
 });
