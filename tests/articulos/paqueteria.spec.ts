@@ -246,4 +246,17 @@ test.describe("articulos · paqueteria", () => {
     await expect(page.getByText("Entrega registrada correctamente.")).toBeVisible({ timeout: 10_000 });
     await expect(modal).toBeHidden();
   });
+
+  // TF-233
+  test("el detalle de un paquete entregado muestra la entrega", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, { paqueteria__get_paquetes: entregado });
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: "PAQ-QA-1" }).getByTitle("Ver Paquete").click();
+    const detalle = page.getByRole("dialog").filter({ hasText: "Fecha entregado" });
+    await expect(detalle.getByText("2026-12-08 17:30:00")).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("Recibe QA")).toBeVisible();
+    await expect(detalle.getByRole("link").filter({ has: page.getByAltText("Fotografía de la entrega") })).toHaveAttribute("href", "https://f001.backblazeb2.com/file/qa/entrega-qa.jpg");
+    await expect(detalle.getByRole("link").filter({ has: page.getByAltText("Firma de entrega") })).toHaveAttribute("href", "https://f001.backblazeb2.com/file/qa/firma-qa.png");
+  });
 });
