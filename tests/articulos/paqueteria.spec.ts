@@ -177,7 +177,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-235
-  test("registrar al día siguiente una entrega de ayer deja poner la fecha real", async ({ page, back }) => {
+  test("registrar al día siguiente una entrega de ayer deja poner la fecha real", { tag: "@bug-1902" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, CREADO);
     // El guardia registra el 9 de diciembre un paquete que se entregó el 8.
     await page.clock.setFixedTime(new Date("2026-12-09T10:00:00"));
