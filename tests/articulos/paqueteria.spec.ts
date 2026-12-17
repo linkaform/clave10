@@ -227,8 +227,10 @@ test.describe("articulos · paqueteria", () => {
     await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
     await expect(modal.getByText("Análisis completado. Revisa y corrige si es necesario.")).toBeVisible({ timeout: 15_000 });
     await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    // El calendario no deja elegir días pasados: se elige hoy.
+    const hoy = String(new Date().getDate());
     await modal.getByRole("button", { name: /mm \/ dd/ }).click();
-    await page.getByRole("gridcell", { name: "7", exact: true }).first().click();
+    await page.locator('button[name="day"]:not([disabled])', { hasText: new RegExp(`^${hoy}$`) }).first().click();
     await page.keyboard.press("Escape");
     await modal.getByPlaceholder("Escribe tu firma...").fill("Recibe QA");
     // La firma se convierte en imagen y se sube 0.8 s después de dejar de escribir.
@@ -240,7 +242,7 @@ test.describe("articulos · paqueteria", () => {
     const { folio, data_paquete_actualizar: entrega } = back.llamadas(ACTUALIZAR)[0];
     expect(folio).toBe("PAQ-QA-1");
     expect(entrega).toMatchObject({ estatus_paqueteria: ["entregado"], entregado_a_paqueteria: "Recibe QA" });
-    expect(entrega.fecha_entregado_paqueteria).toMatch(/^\d{4}-\d{2}-07 \d{2}:\d{2}:\d{2}$/);
+    expect(entrega.fecha_entregado_paqueteria).toMatch(new RegExp(`^\\d{4}-\\d{2}-${hoy.padStart(2, "0")} \\d{2}:\\d{2}:\\d{2}$`));
     expect(entrega.fotografia_entrega_paqueteria).toEqual([{ file_url: "https://f001.backblazeb2.com/file/qa/paquete-qa.jpg", file_name: "paquete-qa.jpg" }]);
     expect(entrega.firma_entrega_paqueteria).toEqual([{ file_url: "https://f001.backblazeb2.com/file/qa/paquete-qa.jpg", file_name: "paquete-qa.jpg" }]);
     await expect(page.getByText("Entrega registrada correctamente.")).toBeVisible({ timeout: 10_000 });
