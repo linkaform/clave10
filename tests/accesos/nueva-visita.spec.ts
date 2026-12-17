@@ -108,6 +108,8 @@ test.describe("accesos · nueva visita", () => {
     await llenarVisita(page);
 
     const modal = page.getByRole("dialog");
+    // El tipo de fecha está en las opciones avanzadas.
+    await modal.getByRole("button", { name: "Ver opciones avanzadas" }).click();
     await modal.getByRole("button", { name: "Fecha Fija" }).click();
     const fecha = modal.locator('input[type="date"][name="fecha_desde_hasta"]');
     // El mínimo del campo es hoy en la zona del usuario.
