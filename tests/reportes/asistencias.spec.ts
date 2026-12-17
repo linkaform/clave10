@@ -41,10 +41,10 @@ const TURNO = {
 };
 
 /** Fija la fecha, vacía las ubicaciones del encabezado y simula las lecturas; abre la pantalla. */
-async function abrirReporte(page: Page, back: Back, empleados = [empleado(1, "Ana QA", "Ventas QA")], hora = "10:00:00") {
+async function abrirReporte(page: Page, back: Back, empleados = [empleado(1, "Ana QA", "Ventas QA")], ahora = `${HOY}T10:00:00`) {
   back.simular(REPORTE, (body: any) => ({ success: true, response: { data: body.group_by === "locations" ? [TURNO] : empleados } }));
   back.simular(PLANTILLA, { success: true, response: { data: [] } });
-  await page.clock.setFixedTime(new Date(`${HOY}T${hora}`));
+  await page.clock.setFixedTime(new Date(ahora));
   await page.addInitScript(() => {
     localStorage.setItem("booth-storage", JSON.stringify({ state: { area: "", location: "", extra_locations: [] }, version: 0 }));
     localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [] }, version: 0 }));
@@ -232,15 +232,20 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-219
-  test("un turno de hoy ya cerrado cuenta en el porcentaje de horas de la semana", async ({ page, back }) => {
-    // A las 17:00 Ana QA ya cerró su turno de hoy (08:00 a 16:00, la jornada completa).
-    await abrirReporte(page, back, [empleado(1, "Ana QA", "Ventas QA")], "17:00:00");
+  test("un turno en curso hoy no baja el porcentaje de horas de la semana", async ({ page, back }) => {
+    // Así manda get_report los días: el cerrado trae closed; el de hoy sigue abierto (sin cierre ni closed).
+    const ana = empleado(1, "Ana QA", "Ventas QA");
+    ana.asistencia_mes = [
+      { fecha: HOY, dia: 7, status: "presente", fecha_inicio: `${HOY} 08:00:00`, fecha_cierre: `${HOY} 16:00:00`, closed: true, ubicacion: "Planta QA" } as any,
+      { fecha: "2026-12-08", dia: 8, status: "retardo", fecha_inicio: "2026-12-08 08:20:00", ubicacion: "Planta QA" } as any,
+    ];
+    // Martes 8 a las 12:00: el lunes ya se trabajó completo y el martes va en curso.
+    await abrirReporte(page, back, [ana], "2026-12-08T12:00:00");
 
     await page.getByRole("tablist", { name: "Periodo" }).getByRole("tab", { name: "Semana" }).click();
     await page.getByRole("tab", { name: "Vista de tabla" }).click();
 
-    // Hoy los días de get_report no traen "closed": el turno cerrado cuenta como en curso,
-    // sus horas no se suman pero sus horas esperadas sí, y la fila dice 0%.
+    // Hoy employeeMetrics no suma las horas del día en curso pero sí sus esperadas: 7 de 14 h, 50%.
     await expect(page.getByRole("row").filter({ hasText: "Ana QA" }).first()).toContainText("100%", { timeout: 45_000 });
   });
 });
