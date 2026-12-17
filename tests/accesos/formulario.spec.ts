@@ -116,4 +116,16 @@ test.describe("accesos · formulario", () => {
     const [body] = back.llamadas(ETIQUETA);
     expect(body.qr_code).toBe(QR);
   });
+
+  // TF-241
+  test("sin turno abierto pide iniciar turno y liga a turnos", async ({ page, back }) => {
+    back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"], {
+      script_turnos__load_shift: (data) => (data.guard.status_turn = "Turno Cerrado"),
+    });
+    await abrir(page, "accesos");
+
+    await expect(page.getByText("Inicia turno para comenzar...")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByPlaceholder("Escanear Pase")).toHaveCount(0);
+    await expect(page.getByRole("link").filter({ has: page.getByRole("button", { name: "Turnos", exact: true }) })).toHaveAttribute("href", "/dashboard/turnos");
+  });
 });
