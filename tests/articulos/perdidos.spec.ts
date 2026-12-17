@@ -311,4 +311,22 @@ test.describe("articulos · perdidos", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
   });
+
+  // TF-238
+  test("el detalle de un artículo entregado muestra la entrega", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => {
+        data.records[1].recibe_perdido = "Recibe QA";
+      },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-2" }).getByTitle("Ver Artículo").click();
+    const detalle = page.getByRole("dialog").filter({ hasText: "Fecha hallazgo" });
+    await expect(detalle.getByText("Llaves QA")).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("2026-11-27 09:00:00")).toBeVisible();
+    await expect(detalle.getByText("2026-11-28 12:00:00")).toBeVisible();
+    await expect(detalle.getByText("Recibe QA")).toBeVisible();
+    await expect(detalle.getByText("Locker QA 1")).toBeVisible();
+  });
 });
