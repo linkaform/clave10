@@ -232,4 +232,23 @@ test.describe("articulos · paqueteria", () => {
     // Hoy el hook solo toma como error 400 y 401: con 500 dice "Paquete registrado correctamente.".
     expect(await page.getByText("Paquete registrado correctamente.").count()).toBe(0);
   });
+
+  // TF-229
+  test("si linkaform rechaza la edición el modal de editar se queda abierto", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, RECHAZADO);
+    await abrirPaqueteria(page, back);
+
+    await page.getByTitle("Editar Paquete").first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar Paqueteria" });
+    await modal.getByPlaceholder("Escribe una descripción...").fill("Caja QA editada");
+    await modal.getByRole("button", { name: "Editar paquetería" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
+    await page.waitForTimeout(1_000);
+    // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde la edición.
+    expect(await modal.count()).toBe(1);
+    await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada");
+  });
 });
