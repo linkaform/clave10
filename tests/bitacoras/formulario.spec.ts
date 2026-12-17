@@ -240,4 +240,25 @@ test.describe("bitacoras · formulario", () => {
     expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
     await expect(page.getByText(mensaje)).toBeVisible();
   });
+
+  // TF-210
+  test("si agregar vehículo falla el aviso muestra el motivo del back", async ({ page, back }) => {
+    const mensaje = "Error QA al actualizar la entrada";
+    back.simular(AGREGAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+    back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
+    back.simular("pase_de_acceso_use_api.py:catalago_estados", { success: true, response: { data: [] } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Agregar vehículo").click();
+    await elegir(page, "* Tipo de vehículo", "Autobús");
+    await elegir(page, "Marca", "AYATS");
+    await elegir(page, "Modelo", "Bravo");
+    await elegir(page, "Color", "Blanco");
+    await page.getByRole("dialog").getByLabel("Placas").fill("QA-123");
+    await page.getByRole("dialog").getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
+    // Hoy useUpdateBitacora lee response.data.status_code de una respuesta sin data y el aviso es un error de JavaScript.
+    await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
+  });
 });
