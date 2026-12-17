@@ -319,6 +319,20 @@ test.describe("rondines", () => {
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Filtros QA no disponibles" }).first()).toBeVisible({ timeout: 45_000 });
   });
 
+  // TF-206
+  test("si el runner rechaza la petición el aviso trae su mensaje", async ({ page, back }) => {
+    // Cuando el runner rechaza antes de correr el script (JWT vencido, script privado)
+    // contesta { success: false, error: "<texto>" } y el front mostraba "Error 400".
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.script_name !== "filters_sdk.py") return route.fallback();
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ success: false, error: "Missing params." }) });
+    });
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Missing params." }).first()).toBeVisible({ timeout: 45_000 });
+    expect(await page.getByText("Error 400").count()).toBe(0);
+  });
+
   // TF-199
   test("el filtro de fecha de incidencias de rondín manda las fechas", { tag: "@bug-1829" }, async ({ page, back }) => {
     await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`, ["rondines_sdk__get_incidencias_rondines"]);

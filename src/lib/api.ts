@@ -15,10 +15,13 @@ interface ApiPostOptions {
 // El runner responde HTTP 400 con { success: false, error: { exception: { msg } } }
 // cuando el script falla (p. ej. un *_sdk.py al que sanic le contestó >= 400).
 // Se saca ese msg para que el usuario vea el error real y no "Error 400".
-type CuerpoError = { error?: { exception?: { msg?: unknown } }; message?: unknown };
+// Si el runner rechaza la petición antes de correr el script (JWT vencido,
+// script privado, script inexistente) contesta { success: false, error: "<texto>" }.
+type CuerpoError = { error?: string | { exception?: { msg?: unknown } }; message?: unknown };
 
 function mensajeDeError(data: CuerpoError, status: number): string {
-  const msg = data?.error?.exception?.msg ?? data?.message;
+  const error = data?.error;
+  const msg = (typeof error === "string" ? error : error?.exception?.msg) ?? data?.message;
   if (Array.isArray(msg) && msg.length) return msg.join(", ");
   if (typeof msg === "string" && msg) return msg;
   return `Error ${status}`;

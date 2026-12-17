@@ -134,6 +134,8 @@ function Kiosko() {
     const img = grab();
     if (!img) return { faces: 0, close_enough: false };
     const d = await faceDetect(img);
+    // El back ya respondió: un error de una llamada anterior ya no aplica.
+    setError("");
     setBox(d.faces && d.box_rel ? d.box_rel : null);
     return d;
   }, [grab]);

@@ -4,20 +4,34 @@ import useAuthStore from "@/store/useAuthStore";
 
 let renewPromise: Promise<string | null> | null = null;
 
+// Se renueva un minuto antes de que venza, para que no llegue vencido al runner
+// (un JWT que no sirve lo rechaza con 400 "Missing params.").
+const MARGEN_RENOVAR_S = 60;
+// Si la renovación anticipada falla, no se reintenta en cada petición.
+const ESPERA_REINTENTO_MS = 15_000;
+let ultimoFallo = 0;
+
 export const getValidToken = async (): Promise<string | null> => {
   const userJwt = localStorage.getItem("access_token") || "";
 
   if (!userJwt) return null;
 
-  if (!isTokenExpired(userJwt)) return userJwt;
+  if (!isTokenExpired(userJwt, MARGEN_RENOVAR_S)) return userJwt;
+  if (!isTokenExpired(userJwt) && Date.now() - ultimoFallo < ESPERA_REINTENTO_MS) return userJwt;
 
   // evita renovaciones duplicadas si varias peticiones detectan expiración a la vez
   if (!renewPromise) {
     renewPromise = renewJwt(userJwt)
       .then((result) => {
         if (result?.success && result.jwt) {
+          ultimoFallo = 0;
           useAuthStore.getState().setToken(result.jwt);
           return result.jwt;
+        }
+        // Renovó antes de tiempo y falló: el token todavía sirve, no se cierra la sesión.
+        if (!isTokenExpired(userJwt)) {
+          ultimoFallo = Date.now();
+          return userJwt;
         }
         useAuthStore.getState().logout();
         return null;
