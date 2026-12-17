@@ -137,4 +137,15 @@ test.describe("accesos · formulario", () => {
     await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
   });
 
+  // TF-208
+  test("si la lista de pases en proceso no carga avisa el error", async ({ page, back }) => {
+    back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
+    await abrirNuevoAcceso(page, back);
+
+    await page.getByRole("button", { name: "Pases en Proceso" }).click();
+    const modal = page.getByRole("dialog", { name: "Pases en Proceso" });
+    await expect.poll(() => back.llamadas(LISTA_PASES).some((b) => b.inActive === "true"), { timeout: 10_000 }).toBe(true);
+    // Hoy el modal toma response.data o una lista vacía, sin aviso.
+    await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
+  });
 });
