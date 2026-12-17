@@ -192,4 +192,19 @@ test.describe("notas", () => {
     await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({ folio: "900-10", data_update: { note_status: "cerrado" } });
   });
+
+  // TF-214
+  test("la paginación muestra el rango real de la página", async ({ page, back }) => {
+    // 12 notas en páginas de 10: la segunda página trae las 2 guardadas.
+    await abrirNotas(page, back, RUTA, (data) => {
+      data.total_records = 12;
+      data.total_pages = 2;
+    });
+
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(10);
+
+    // Hoy el texto está fijo en "1-{cantidad}": en la página 2 dice "1-2 de 12 registros".
+    await expect(page.getByText(/de 12 registros/)).toHaveText(/11\s*-\s*12 de 12 registros/);
+  });
 });
