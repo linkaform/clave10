@@ -226,7 +226,7 @@ test.describe("bitacoras · formulario", () => {
   });
 
   // TF-209
-  test("si la salida masiva falla avisa el error y no dice que salió", async ({ page, back }) => {
+  test("si la salida masiva falla avisa el error y no dice que salió", { tag: "@bug-1885" }, async ({ page, back }) => {
     const mensaje = "Error QA al registrar la salida masiva";
     // Así contesta el runner cuando el script lanza LKFException.
     back.simular(SALIDA_MASIVA, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
@@ -242,7 +242,7 @@ test.describe("bitacoras · formulario", () => {
   });
 
   // TF-210
-  test("si agregar vehículo falla el aviso muestra el motivo del back", async ({ page, back }) => {
+  test("si agregar vehículo falla el aviso muestra el motivo del back", { tag: "@bug-1886" }, async ({ page, back }) => {
     const mensaje = "Error QA al actualizar la entrada";
     back.simular(AGREGAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
     back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
@@ -258,7 +258,7 @@ test.describe("bitacoras · formulario", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Agregar", exact: true }).click();
 
     await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
-    // Hoy useUpdateBitacora lee response.data.status_code de una respuesta sin data y el aviso es un error de JavaScript.
+    // Hoy avisa "Vehículo agregado correctamente." antes de la respuesta y, con el error, useUpdateBitacora truena al leer status_code.
     await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
   });
 });
