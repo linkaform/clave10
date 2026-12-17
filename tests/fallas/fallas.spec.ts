@@ -148,7 +148,7 @@ test.describe("fallas", () => {
   });
 
   // TF-222
-  test("en nueva falla elegir otra ubicación pide las áreas de esa ubicación", async ({ page, back }) => {
+  test("en nueva falla elegir otra ubicación pide las áreas de esa ubicación", { tag: "@bug-1896" }, async ({ page, back }) => {
     await abrirFallas(page, back, "incidencias?tab=falla&action=nueva_falla", {
       pase_de_acceso__catalogos_pase_location: (data) => {
         data.ubicaciones_user.push("Planta Norte QA");
@@ -166,7 +166,7 @@ test.describe("fallas", () => {
   });
 
   // TF-223
-  test("si el catálogo de fallas no carga el editor no se queda cargando", async ({ page, back }) => {
+  test("si el catálogo de fallas no carga el editor no se queda cargando", { tag: "@bug-1897" }, async ({ page, back }) => {
     await abrirFallas(page, back);
     await verFalla(page);
     // Red caída al pedir el catálogo al abrir el editor.
@@ -181,7 +181,7 @@ test.describe("fallas", () => {
   });
 
   // TF-224
-  test("si el back rechaza eliminar la falla no dice que se eliminó", async ({ page, back }) => {
+  test("si el back rechaza eliminar la falla no dice que se eliminó", { tag: "@bug-1894" }, async ({ page, back }) => {
     // check_status_code del back regresa el código como texto cuando LinkaForm no borra.
     back.simular(ELIMINAR, { success: true, response: { data: { status_code: "400" } } });
     await abrirFallas(page, back);
@@ -198,7 +198,7 @@ test.describe("fallas", () => {
   });
 
   // TF-225
-  test("borrar un seguimiento en editar falla manda la lista que queda", async ({ page, back }) => {
+  test("borrar un seguimiento en editar falla manda la lista que queda", { tag: "@bug-1898" }, async ({ page, back }) => {
     back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     // Dos seguimientos con las llaves que regresa format_seguimiento_fallas.
     await abrirFallas(page, back, undefined, {
