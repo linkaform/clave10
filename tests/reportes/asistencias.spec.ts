@@ -205,7 +205,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-217
-  test("si la galería no carga avisa el error", async ({ page, back }) => {
+  test("si la galería no carga avisa el error", { tag: "@bug-1891" }, async ({ page, back }) => {
     await fallarCon(page, "get_attendance_data");
     await abrirReporte(page, back);
 
@@ -215,7 +215,7 @@ test.describe("reportes/asistencias", () => {
   });
 
   // TF-218
-  test("si el detalle del día de un empleado no carga avisa en lugar de decir sin foto", async ({ page, back }) => {
+  test("si el detalle del día de un empleado no carga avisa en lugar de decir sin foto", { tag: "@bug-1825" }, async ({ page, back }) => {
     await fallarCon(page, "get_attendance_day_detail");
     await abrirReporte(page, back);
 
