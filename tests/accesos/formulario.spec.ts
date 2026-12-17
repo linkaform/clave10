@@ -25,6 +25,15 @@ const errorDelBack = (mensaje: string) => ({
   error: { exception: { msg: [mensaje] } },
 });
 
+const LISTA_PASES = "script_turnos.py:lista_pases";
+
+/** Abre Nuevo Acceso con turno abierto y sin pase cargado. */
+async function abrirNuevoAcceso(page: Page, back: Back) {
+  back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"]);
+  await abrir(page, "accesos");
+  await expect(page.getByPlaceholder("Escanear Pase")).toBeVisible({ timeout: 45_000 });
+}
+
 /** Abre Nuevo Acceso con turno abierto y escanea el pase; `movimiento` = lo que toca hacer. */
 async function escanearPase(page: Page, back: Back, movimiento: "Entrada" | "Salida") {
   back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats", PASE], {
@@ -116,4 +125,16 @@ test.describe("accesos · formulario", () => {
     const [body] = back.llamadas(ETIQUETA);
     expect(body.qr_code).toBe(QR);
   });
+
+  // TF-207
+  test("si la lista de pases activos no carga avisa el error", async ({ page, back }) => {
+    back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
+    await abrirNuevoAcceso(page, back);
+
+    await page.locator("button:has(svg.lucide-menu)").click();
+    const modal = page.getByRole("dialog", { name: "Pases Activos" });
+    // Hoy usePasses convierte la falla en lista vacía: "No hay resultados disponibles".
+    await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
+  });
+
 });
