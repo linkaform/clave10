@@ -174,4 +174,18 @@ test.describe("accesos · formulario", () => {
     // El vehículo sigue marcado y sí viaja.
     expect(body.vehiculo).toEqual([expect.objectContaining({ placas: "QA-123" })]);
   });
+
+  // TF-245
+  test("la tarjeta visitas en el día abre la bitácora con las entradas de hoy", async ({ page, back }) => {
+    back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"]);
+    back.simularDesde("bitacoras", ["script_turnos__list_bitacora2", "filters__in_and_out"]);
+    await abrir(page, "accesos");
+
+    await page.getByText("Visitas En El Día").click({ timeout: 45_000 });
+
+    await expect(page).toHaveURL(/\/dashboard\/bitacoras/, { timeout: 30_000 });
+    await expect
+      .poll(() => back.llamadas("script_turnos.py:list_bitacora2").some((b) => b.filterDate === "today"), { timeout: 45_000 })
+      .toBe(true);
+  });
 });
