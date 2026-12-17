@@ -110,7 +110,7 @@ const StackedRows = ({ rows, series }: { rows: BarRow[]; series: Serie[] }) => {
 type Bucket = { key: string; label: string; sub: string; title: string; values: (number | null)[]; nota?: string; detalle?: TipItem[] };
 
 // Línea por serie, una columna por día (o por mes si el periodo es largo).
-// Hover gris por columna; los días por venir quedan sin punto (null corta la línea).
+// Hover gris por columna; los días por venir o sin nadie esperado quedan sin punto (null corta la línea).
 const Trend = ({ buckets, series, max, unit = "" }: { buckets: Bucket[]; series: Serie[]; max: number; unit?: string }) => {
   const tip = useChartTip();
   const n = buckets.length;
@@ -239,8 +239,8 @@ export const EmployeeCharts = ({ employees, days, quick, onSelectEmployee }: { e
   const { groups, byMonth } = groupDays(days);
   const trendSeries = EMP_SERIES.filter(s => ["presente", "retardo", "falta"].includes(s.key) && (!quick.length || quick.includes(s.key)));
   // % sobre los que se esperaban (asistencia, retardo, sin salida o falta); descansos y asuetos no cuentan.
-  // Un día sin nadie esperado (descanso o asueto) vale 0 % para que la línea no se corte;
-  // hoy, mientras todos estén por llegar, queda vacío.
+  // Un día sin nadie esperado (descanso o asueto) corta la línea; si alguien debía ir y faltó, baja.
+  // Hoy, mientras todos estén por llegar, también queda vacío.
   const buckets: Bucket[] = groups.map(g => {
     const c = countOf(employees, g.dates);
     const esperados = employees.reduce((n, e) => n + g.dates.filter(f => ESPERADOS_DIA.includes(e.dias[f]?.status ?? "")).length, 0);
@@ -249,7 +249,7 @@ export const EmployeeCharts = ({ employees, days, quick, onSelectEmployee }: { e
     return {
       key: g.key, label: g.label, sub: g.sub, title: g.title,
       nota: sinEsperados ? "sin empleados esperados (descanso o asueto)" : undefined,
-      values: trendSeries.map(s => (esperados ? Math.round(((c[s.key] ?? 0) / esperados) * 100) : sinEsperados ? 0 : null)),
+      values: trendSeries.map(s => (esperados ? Math.round(((c[s.key] ?? 0) / esperados) * 100) : null)),
     };
   });
 
@@ -258,10 +258,12 @@ export const EmployeeCharts = ({ employees, days, quick, onSelectEmployee }: { e
   const rolesPeriodo = Array.from(new Set(employees.flatMap(e => fechas.flatMap(f => e.dias[f]?.roles ?? []))))
     .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
   const rolSeries: Serie[] = rolesPeriodo.map((rol, i) => ({ key: rol, label: rol, ...ROL_COLORES[i % ROL_COLORES.length], match: () => false }));
-  const rolBuckets: Bucket[] = groups.map(g => ({
-    key: g.key, label: g.label, sub: g.sub, title: g.title,
-    values: rolesPeriodo.map(rol => (g.dates.length ? employees.reduce((n, e) => n + g.dates.filter(f => e.dias[f]?.roles?.includes(rol)).length, 0) : null)),
-  }));
+  const rolBuckets: Bucket[] = groups.map((g, i) => {
+    const values = rolesPeriodo.map(rol => employees.reduce((n, e) => n + g.dates.filter(f => e.dias[f]?.roles?.includes(rol)).length, 0));
+    // Misma regla que en Total: sin nadie esperado (y sin check-ins) la línea se corta
+    const nota = values.some(v => v > 0) ? undefined : buckets[i].nota;
+    return { key: g.key, label: g.label, sub: g.sub, title: g.title, nota, values: g.dates.length && !nota ? values : values.map(() => null) };
+  });
   const rolMax = Math.max(2, Math.ceil(Math.max(0, ...rolBuckets.flatMap(b => b.values.map(v => v ?? 0))) / 2) * 2);
   const porRol = trendBy === "rol";
   const trendTabs = (
@@ -343,12 +345,12 @@ export const LocationCharts = ({ rows, days, quick, ubicaciones = [] }: { rows: 
     const detalle = ubis.length > 1 && prog
       ? Object.entries(porUbi).sort(([a], [b]) => a.localeCompare(b, "es")).map(([u, c]) => ({ label: u, value: `${c.open} de ${c.prog} · ${Math.round((c.open / c.prog) * 100)}%` }))
       : undefined;
-    // Sin turnos programados (descanso) el día vale 0 % para que la línea no se corte;
-    // hoy, si solo hay turnos por abrir, queda vacío.
+    // Sin turnos programados (descanso) la línea se corta; si había turno y nadie abrió, baja a 0 %.
+    // Hoy, si solo hay turnos por abrir, también queda vacío.
     const sinTurnos = !prog && !porAbrir;
     return {
       key: g.key, label: g.label, sub: g.sub, title: g.title,
-      values: [prog ? Math.round((open / prog) * 100) : sinTurnos ? 0 : null],
+      values: [prog ? Math.round((open / prog) * 100) : null],
       nota: sinTurnos ? "sin turnos programados (descanso)" : undefined,
       detalle,
     };
