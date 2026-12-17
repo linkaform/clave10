@@ -203,8 +203,10 @@ test.describe("articulos · paqueteria", () => {
 
     await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
     await expect(page.getByRole("columnheader", { name: "Fecha de entrega", exact: true })).toBeVisible({ timeout: 10_000 });
-    const encabezados = await page.getByRole("columnheader").allInnerTexts();
+    // textContent y no innerText: los encabezados van en mayúsculas por CSS.
+    const encabezados = await page.getByRole("columnheader").allTextContents();
     const columna = encabezados.findIndex((h) => h.trim() === "Fecha de entrega");
+    expect(columna).toBeGreaterThanOrEqual(0);
     const fila = page.getByRole("row").filter({ hasText: "PAQ-QA-1" });
     // Hoy la columna "Fecha de entrega" muestra fecha_recibido y "Fecha de devolucion" la de entrega.
     await expect(fila.getByRole("cell").nth(columna)).toHaveText("2026-12-08 17:30:00");
