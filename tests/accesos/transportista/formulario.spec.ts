@@ -290,4 +290,16 @@ test.describe("accesos/transportista · formulario", () => {
     expect(back.llamadas(AVISO)[0]).toMatchObject({ record_id: ID, email_to: ["almacen@qa.test", "calidad@qa.test"] });
     await expect(page.getByText("Aviso enviado")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-256
+  test("enviar aviso sin correo pide escribir uno y no manda nada", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    await expect(page.getByText("Escribe al menos un correo")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(AVISO)).toHaveLength(0);
+  });
 });
