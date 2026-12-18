@@ -276,4 +276,18 @@ test.describe("accesos/transportista · formulario", () => {
     // Hoy el campo está fijo en null: dice "Sin información" aunque el back manda la fecha.
     await expect(descarga).toContainText(/0?9:30/);
   });
+
+  // TF-255
+  test("enviar aviso por correo manda el registro y los correos", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByPlaceholder("correo1@ejemplo.com, correo2@ejemplo.com").fill("almacen@qa.test, calidad@qa.test");
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AVISO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(AVISO)[0]).toMatchObject({ record_id: ID, email_to: ["almacen@qa.test", "calidad@qa.test"] });
+    await expect(page.getByText("Aviso enviado")).toBeVisible({ timeout: 10_000 });
+  });
 });
