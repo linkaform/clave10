@@ -53,6 +53,12 @@ async function llenarAlta(page: Page, back: Back, tipo: string) {
   return modal;
 }
 
+/** Abre el detalle de INC-QA-1: el botón Ver solo está en la vista de tabla. */
+async function verIncidencia(page: Page) {
+  await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+  await page.locator("[data-ver-incidencia]").first().click({ timeout: 10_000 });
+}
+
 test.describe("incidencias", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -157,7 +163,7 @@ test.describe("incidencias", () => {
     back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirIncidencias(page, back);
 
-    await page.locator("[data-ver-incidencia]").first().click({ timeout: 45_000 });
+    await verIncidencia(page);
     await page.getByRole("button", { name: "Cerrar incidencia" }).click();
     await page.getByRole("dialog", { name: "Cerrar incidencia" }).getByRole("button", { name: "Cerrar incidencia" }).click();
 
@@ -173,7 +179,7 @@ test.describe("incidencias", () => {
     back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirIncidencias(page, back);
 
-    await page.locator("[data-ver-incidencia]").first().click({ timeout: 45_000 });
+    await verIncidencia(page);
     await page.getByRole("button", { name: "Cerrar incidencia" }).click();
     const confirmacion = page.getByRole("dialog", { name: "Cerrar incidencia" });
     await confirmacion.getByRole("button", { name: "Cancelar" }).click();
@@ -192,7 +198,7 @@ test.describe("incidencias", () => {
     );
     await abrirIncidencias(page, back);
 
-    await page.locator("[data-ver-incidencia]").first().click({ timeout: 45_000 });
+    await verIncidencia(page);
     const descarga = page.waitForEvent("download");
     await page.getByRole("button", { name: "Imprimir comprobante" }).click();
 
