@@ -267,4 +267,14 @@ test.describe("configuracion · menús", () => {
     expect(body.user_id).toBe(101);
     expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
   });
+
+  // TF-302
+  test("exportar menús descarga el excel", async ({ page, back }) => {
+    await abrirMenus(page, back);
+
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Exportar Men/ }).click();
+
+    expect((await descarga).suggestedFilename()).toBe("Default Menus.xlsx");
+  });
 });
