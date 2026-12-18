@@ -126,4 +126,19 @@ test.describe("script-logs · formulario", () => {
 
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(limit);
   });
+
+  // TF-298
+  test("el filtro estado con error pide los terminados con error", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    // Estado viene desplegado en el panel; si no, se abre con su encabezado.
+    const conError = page.getByRole("button", { name: "Con error", exact: true });
+    if (!(await conError.isVisible())) await page.getByRole("button", { name: "Estado" }).click();
+    await conError.click();
+
+    // "Con error" es un estado derivado: terminado (done) y run_success false.
+    await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ status: "done", run_success: false });
+  });
 });
