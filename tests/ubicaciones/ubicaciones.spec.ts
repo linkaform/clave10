@@ -316,4 +316,12 @@ test.describe("ubicaciones", () => {
     // Hoy solo dice "No se encontraron ubicaciones. Selecciona una ubicación en el menú superior.".
     await expect(page.getByText(/No se pudieron consultar las ubicaciones/)).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-289
+  test("entrar con action nueva_ubicacion abre el alta", async ({ page, back }) => {
+    simularLecturas(back);
+    await abrir(page, `${RUTA}?action=nueva_ubicacion`);
+
+    await expect(page.getByRole("dialog", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
+  });
 });
