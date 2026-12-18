@@ -323,4 +323,17 @@ test.describe("pase-entrada-transportista · formulario", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(CREAR)[0].payload.material).toMatchObject({ proveedor_cliente: "Proveedor Material QA", orden_compra: "OC-QA-0001" });
   });
+
+  // TF-262
+  test("el andén de entrega elegido viaja en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByRole("combobox").filter({ hasText: "Seleccionar andén..." }).click();
+    await page.getByRole("option", { name: "Andén QA 2", exact: true }).click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.lugar_entrega_recepcion).toMatchObject({ ubicacion: UBICACION, anden: "Andén QA 2" });
+  });
 });
