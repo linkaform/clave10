@@ -115,4 +115,21 @@ test.describe("pases · formulario", () => {
     await expect.poll(() => back.llamadas(lista).length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect(back.llamadas(lista).at(-1).tab_status).toBe("activos");
   });
+
+  // TF-257
+  test("activos, por autorizar, en proceso y todos piden los pases con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const MIS_PASES = "pase_de_acceso.py:get_my_pases";
+    back.simularDesde(RUTA, [LISTA, "filters__pases"]);
+    const pidio = (estatus: string) => back.llamadas(MIS_PASES).some((b) => b.tab_status === estatus);
+
+    for (const estatus of ["activos", "por_autorizar", "en_proceso"]) {
+      await abrir(page, `pases?status=${estatus}`);
+      await expect.poll(() => pidio(estatus), { timeout: 45_000 }).toBe(true);
+    }
+    const antes = back.llamadas(MIS_PASES).length;
+    await abrir(page, "pases");
+    await expect.poll(() => back.llamadas(MIS_PASES).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(MIS_PASES).at(-1).tab_status).toBe("");
+  });
 });
