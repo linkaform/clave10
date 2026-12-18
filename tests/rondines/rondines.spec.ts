@@ -363,4 +363,15 @@ test.describe("rondines", () => {
     await abrir(page, `${RUTA}?tab=rondines`);
     await expect.poll(() => back.llamadas(BITACORA).length, { timeout: 45_000 }).toBeGreaterThan(0);
   });
+
+  // TF-285
+  test("check de áreas con area en la url filtra por esa área", async ({ page, back }) => {
+    back.simular(CHECKS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas&area=Caseta%20QA`);
+
+    // El área de la URL viaja como filtro del buscador en get_all_checks.
+    await expect
+      .poll(() => back.llamadas(CHECKS).some((b) => JSON.stringify(b.facets ?? []).includes("Caseta QA")), { timeout: 45_000 })
+      .toBe(true);
+  });
 });
