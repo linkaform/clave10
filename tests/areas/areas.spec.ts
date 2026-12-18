@@ -267,4 +267,17 @@ test.describe("areas", () => {
 
     await expect(page.getByRole("dialog", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-294
+  test("siguiente página pide las áreas que siguen", async ({ page, back }) => {
+    await prepararAreas(page, back);
+    back.simularDesde(RUTA, ["rondines_sdk__get_catalog_areas_formatted"], {
+      rondines_sdk__get_catalog_areas_formatted: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+    await abrir(page, RUTA);
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
 });
