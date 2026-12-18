@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -51,6 +52,7 @@ import { es } from "date-fns/locale";
 import { Switch } from "@/components/ui/switch";
 import { useUploadImage } from "@/hooks/useUploadImage";
 import { reemplazarGuionMinuscula, requisitoAplicaA } from "@/lib/utils";
+import { tieneMinCaracteres } from "@/config/documentos-transportista";
 import { useCreatePaseTransportista } from "@/hooks/useCreatePaseTransportista";
 import { ConfirmPaseTransportistaModal } from "@/components/modals/confirm-pase-transportista-modal";
 import { PaseTransportistaSuccessModal } from "@/components/modals/pase-transportista-success-modal";
@@ -287,6 +289,7 @@ const formSchema = z
     // Lugar de entrega / recepción
     ubicacion: z.string().optional(),
     direccion_lugar: z.string().optional(),
+    usar_rango_fechas: z.boolean().optional(),
     fecha_pase_transportista_desde: z.string().optional(),
     fecha_pase_transportista_hasta: z.string().optional(),
     horario: z.string().optional(),
@@ -318,6 +321,25 @@ const formSchema = z
       add("recibe_el_pase_nombre", "El nombre es requerido.");
     if (!data.recibe_el_pase_email)
       add("recibe_el_pase_email", "El email es requerido.");
+    // Mismo mínimo que Nuevo acceso y Registrar llegada.
+    if (!tieneMinCaracteres(data.material_orden_compra ?? ""))
+      add("material_orden_compra", "Mínimo 4 caracteres.");
+    if (!data.ubicacion) add("ubicacion", "La ubicación es requerida.");
+
+    // La fecha única es opcional; el rango, si se activa, va completo y en orden.
+    if (data.usar_rango_fechas) {
+      const desde = data.fecha_pase_transportista_desde;
+      const hasta = data.fecha_pase_transportista_hasta;
+      if (!desde)
+        add("fecha_pase_transportista_desde", "La fecha es requerida.");
+      if (!hasta)
+        add("fecha_pase_transportista_hasta", "La fecha es requerida.");
+      else if (desde && desde > hasta)
+        add(
+          "fecha_pase_transportista_hasta",
+          "Hasta no puede ser anterior a Desde.",
+        );
+    }
 
     if (
       ["recoleccion_materia_prima", "entrega_producto_terminado"].includes(
@@ -1040,10 +1062,12 @@ function SeccionMaterial({
           name="material_orden_compra"
           render={({ field }) => (
             <FormItem>
-              <FieldLabel ia>Orden de compra</FieldLabel>
+              <FieldLabel required ia>
+                Factura / Orden de compra
+              </FieldLabel>
               <FormControl>
                 <Input
-                  placeholder="Extraído del documento..."
+                  placeholder="Mín. 4 caracteres"
                   className="rounded-xl border-gray-200 bg-gray-50"
                   {...field}
                 />
@@ -1671,10 +1695,10 @@ function SeccionProgramacion({
   isLoadingAndenes?: boolean;
   locations?: string[];
 }) {
-  const [usarRango, setUsarRango] = useState(false);
   const [usarHorario, setUsarHorario] = useState(false);
 
   const ubicacion = form.watch("ubicacion");
+  const usarRango = form.watch("usar_rango_fechas") ?? false;
 
   const { data: locationData, isFetching: isFetchingLocation } = useQuery({
     queryKey: ["getLocationData", ubicacion],
@@ -1789,8 +1813,14 @@ function SeccionProgramacion({
               <Switch
                 checked={usarRango}
                 onCheckedChange={(c) => {
-                  setUsarRango(c);
-                  if (!c) form.setValue("fecha_pase_transportista_hasta", "");
+                  form.setValue("usar_rango_fechas", c);
+                  if (!c) {
+                    form.setValue("fecha_pase_transportista_hasta", "");
+                    form.clearErrors([
+                      "fecha_pase_transportista_desde",
+                      "fecha_pase_transportista_hasta",
+                    ]);
+                  }
                 }}
                 className="data-[state=checked]:bg-blue-600"
               />
@@ -1806,7 +1836,12 @@ function SeccionProgramacion({
                   <FormControl>
                     <FechaEsInput
                       value={field.value ?? ""}
-                      onChange={field.onChange}
+                      onChange={(v) => {
+                        field.onChange(v);
+                        // El error de orden vive en Hasta: se revisa al corregir Desde.
+                        if (form.formState.isSubmitted)
+                          form.trigger("fecha_pase_transportista_hasta");
+                      }}
                       onDayChange={onDiaChange}
                       label="Selecciona una fecha"
                     />
@@ -2226,6 +2261,7 @@ const PaseEntradaTransportistaPage = () => {
       material_orden_compra: "",
       ubicacion: "",
       direccion_lugar: "",
+      usar_rango_fechas: false,
       fecha_pase_transportista_desde: "",
       fecha_pase_transportista_hasta: "",
       horario: "",
@@ -2343,6 +2379,10 @@ const PaseEntradaTransportistaPage = () => {
 
   const onSubmit = (data: FormValues) => {
     setModalPayload(buildPayload(data) as Record<string, any>);
+  };
+
+  const onInvalid = () => {
+    toast.error("Revisa los campos marcados en rojo.");
   };
 
   const programacionProps = {
@@ -2569,7 +2609,7 @@ const PaseEntradaTransportistaPage = () => {
             {/* Generar y enviar pase */}
             <SeccionGenerarPase
               tipo={tipoOperacion}
-              onEnviar={() => form.handleSubmit(onSubmit)()}
+              onEnviar={() => form.handleSubmit(onSubmit, onInvalid)()}
               isPending={isPending}
             />
           </div>

@@ -35,10 +35,11 @@ async function abrirNuevoPase(page: Page, back: Back) {
   await expect(page.getByPlaceholder("Nombre completo")).toBeVisible({ timeout: 45_000 });
 }
 
-/** Llena la segunda persona (proveedor o cliente): nombre y correo son obligatorios. */
-async function llenarSegundaPersona(page: Page) {
+/** Llena la segunda persona (nombre y correo) y la Factura / OC, que son obligatorios. */
+async function llenarObligatorios(page: Page) {
   await page.getByPlaceholder("Nombre completo").fill("Proveedor Contacto QA");
   await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa@ejemplo.com");
+  await page.getByPlaceholder("Mín. 4 caracteres").fill("OC-QA-0001");
 }
 
 /** Quita la ubicación precargada con la X del campo Ubicación. */
@@ -76,7 +77,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("entrega de materia prima manda el pase con quien recibe, el proveedor y la ubicación", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
     await page.getByRole("button", { name: "Confirmar y enviar" }).click();
 
@@ -100,7 +101,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
     await abrirNuevoPase(page, back);
 
     await page.getByRole("button", { name: /Recolección de materia prima/ }).click();
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByPlaceholder("Buscar o escribir proveedor...").fill("Proveedor QA");
     await page.getByRole("button", { name: "Proveedor QA", exact: true }).click();
     // La primera fecha de la página es la de la recolección.
@@ -128,7 +129,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("manda los materiales y documentos capturados y omite las filas vacías", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByPlaceholder("Buscar tipo...").fill("Factura");
     await page.getByRole("button", { name: "Factura", exact: true }).click();
     await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
@@ -164,13 +165,13 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("sin ubicación no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await quitarUbicacion(page);
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
 
     // Se da un momento para que abra la confirmación si la validación la deja pasar.
     await page.waitForTimeout(2_000);
-    // Hoy la ubicación no se valida: abre la confirmación y el pase se crea sin ubicación.
+    await expect(page.getByText("La ubicación es requerida.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
   });
 
@@ -178,12 +179,27 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("sin fecha hasta no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
+    // Sin rango la fecha es opcional; "Hasta" solo se exige con el rango activo.
+    await page.getByText("Rango de fechas").locator("..").getByRole("switch").click();
+    await page.getByRole("button", { name: "Selecciona una fecha" }).first().click();
+    await elegirDia15(page);
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
 
     // Se da un momento para que abra la confirmación si la validación la deja pasar.
     await page.waitForTimeout(2_000);
-    // Hoy "Hasta *" no se valida: abre la confirmación sin vigencia final.
+    await expect(page.getByText("La fecha es requerida.")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+  });
+
+  test("sin factura u orden de compra de 4 caracteres no deja enviar el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("Mín. 4 caracteres").fill("OC-1");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    await expect(page.getByText("Mínimo 4 caracteres.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
   });
 
@@ -208,7 +224,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("el resumen muestra el material aunque solo traiga producto", { tag: "@bug-1753" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByPlaceholder("Resina PET", { exact: true }).first().fill("Resina PET QA");
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
 
@@ -224,7 +240,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
     // transportistas_sdk.py convierte el error de Sanic en excepción: el runner responde HTTP 400.
     await fallarCon(page, "create_pass_transportista", "No se pudo crear el pase: el andén no existe.");
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
     await page.getByRole("button", { name: "Confirmar y enviar" }).click();
 
@@ -241,7 +257,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
     );
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByPlaceholder("Buscar tipo...").fill("Factura");
     await page.getByRole("button", { name: "Factura", exact: true }).click();
     await page.getByPlaceholder("Ej. BL-2026-001").fill("FAC-QA-1");
@@ -266,7 +282,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("con Desde después de Hasta no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
 
-    await llenarSegundaPersona(page);
+    await llenarObligatorios(page);
     await page.getByText("Rango de fechas").locator("..").getByRole("switch").click();
     // Primero Hasta (día 15) y después Desde (día 20): Desde no tiene mínimo.
     await page.getByRole("button", { name: "Selecciona una fecha" }).nth(1).click();
