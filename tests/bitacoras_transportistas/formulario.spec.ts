@@ -229,4 +229,18 @@ test.describe("bitacoras_transportistas · formulario", () => {
     const columna = page.locator("div").filter({ has: page.getByText("Arribo", { exact: true }) }).filter({ has: tarjeta }).last();
     await expect(columna).not.toContainText("Inspección entrada");
   });
+
+  // TF-254
+  test("descartar una tarjeta del kanban la manda como descartada", async ({ page, back }) => {
+    const GUARDAR = "transportistas_sdk.py:save_bitac_transportista_record";
+    back.simular(GUARDAR, { success: true, response: { data: { status_code: 200, msg: "OK" } } });
+    await abrirConUnidad(page, back);
+
+    await page.getByRole("link").filter({ hasText: UNIDAD.placas }).getByTitle("Descartar registro").click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Descartar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { estatus: "descartado" } });
+    await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
+  });
 });
