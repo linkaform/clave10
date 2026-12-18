@@ -115,4 +115,20 @@ test.describe("pases · formulario", () => {
     await expect.poll(() => back.llamadas(lista).length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect(back.llamadas(lista).at(-1).tab_status).toBe("activos");
   });
+
+  // TF-211
+  test("con un pase cancelado Enviar SMS no manda nada", { tag: "@bug-1680" }, async ({ page, back }) => {
+    back.simular(ENVIAR, OK);
+    await verPase(page, back, (pase) => {
+      pase.estatus = "cancelado";
+      pase.status_pase = "cancelado";
+    });
+
+    // El pase guardado ya trae teléfono: Enviar SMS manda directo, sin pedirlo.
+    await page.getByRole("button", { name: "Enviar SMS" }).click();
+
+    // Hoy manda envio:[""] igual que Enviar Correo y el back reactiva el pase.
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(ENVIAR)).toEqual([]);
+  });
 });
