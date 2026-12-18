@@ -153,4 +153,26 @@ test.describe("fallas", () => {
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
     expect(back.llamadas(LISTA).at(-1).status).toBe("");
   });
+
+  // TF-282
+  test("el concepto y el subconcepto elegidos viajan en la falla", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    // Sin tipo el catálogo regresa conceptos; con tipo, los subconceptos de ese concepto.
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "catalogo_fallas") return route.fallback();
+      const data = body.tipo ? ["Lámpara QA"] : ["Eléctrica QA"];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+    });
+    const modal = await llenarAlta(page, back);
+
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Sub concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Lámpara QA", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure).toMatchObject({ falla: "Eléctrica QA", falla_objeto_afectado: "Lámpara QA" });
+  });
 });
