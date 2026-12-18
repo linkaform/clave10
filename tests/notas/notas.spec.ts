@@ -255,4 +255,18 @@ test.describe("notas", () => {
     await expect(detalle.getByText("Creado", { exact: true }).locator("xpath=following::p[1]")).toHaveText("2026-12-01 10:00:00");
     await expect(detalle.getByText("Reporta", { exact: true }).locator("xpath=following::p[1]")).toHaveText("Guardia QA");
   });
+
+  // TF-269
+  test("cancelar en cerrar nota no manda nada", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-check").click();
+    const modal = page.getByRole("dialog", { name: "Cerrar Nota" });
+    await modal.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(modal).toBeHidden({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
 });
