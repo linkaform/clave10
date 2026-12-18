@@ -244,4 +244,15 @@ test.describe("notas", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(JSON.stringify(back.llamadas(CREAR)[0].data_notes.note_file)).toContain("nota-qa.jpg");
   });
+
+  // TF-268
+  test("el detalle de una nota muestra su contenido", async ({ page, back }) => {
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-eye").click();
+    const detalle = page.getByRole("dialog", { name: "Ronda sin novedad QA" });
+    await expect(detalle.getByText("Todo en orden")).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("Creado", { exact: true }).locator("xpath=following::p[1]")).toHaveText("2026-12-01 10:00:00");
+    await expect(detalle.getByText("Reporta", { exact: true }).locator("xpath=following::p[1]")).toHaveText("Guardia QA");
+  });
 });
