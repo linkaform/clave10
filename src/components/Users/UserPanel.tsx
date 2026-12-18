@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ExternalLink, KeyRound, Pencil } from "lucide-react";
+import { Copy, ExternalLink, KeyRound, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,32 @@ import { UserEditForm } from "./UserEditForm";
 import { EDITABLE_USER_STATUSES, UserStatusBadge } from "./users-columns";
 
 const RECORD_URL = "https://app.linkaform.com/#/records/detail/";
+
+/** Valor de un campo con botón para copiarlo al portapapeles. */
+function CopyValue({ value, label }: { value?: string | number; label: string }) {
+  const text = value == null ? "" : String(value);
+  if (!text) return <>—</>;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span>{text}</span>
+      <button
+        type="button"
+        title={`Copiar ${label}`}
+        className="text-slate-400 hover:text-slate-700"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            toast.success(`${label} copiado`);
+          } catch {
+            toast.error(`No se pudo copiar ${label}`);
+          }
+        }}
+      >
+        <Copy size={12} />
+      </button>
+    </span>
+  );
+}
 
 function EmployeeItem({ employee }: { employee: LinkedEmployee }) {
   const active = employee.status === "activo";
@@ -178,8 +204,14 @@ export function UserPanel({
               <DetailSection title="Datos del usuario">
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <DetailField label="Nombre" value={user.name} />
-                  <DetailField label="Username" value={user.username} />
-                  <DetailField label="Email" value={user.email} />
+                  <DetailField
+                    label="Username"
+                    value={<CopyValue value={user.username} label="Username" />}
+                  />
+                  <DetailField
+                    label="Email"
+                    value={<CopyValue value={user.email} label="Email" />}
+                  />
                   <DetailField label="Teléfono" value={user.phone} />
                   <DetailField label="Puesto" value={user.role} />
                   <DetailField
@@ -188,7 +220,10 @@ export function UserPanel({
                   />
                   <DetailField label="Idioma" value={user.language_label} />
                   <DetailField label="Uso Horario" value={user.timezone} />
-                  <DetailField label="Id de usuario" value={user.user_id} />
+                  <DetailField
+                    label="Id de usuario"
+                    value={<CopyValue value={user.user_id} label="ID de usuario" />}
+                  />
                 </dl>
               </DetailSection>
             )}
