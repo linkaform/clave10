@@ -239,4 +239,14 @@ test.describe("turnos", () => {
     await expect.poll(() => back.llamadas("script_turnos.py:load_shift").length, { timeout: 45_000 }).toBeGreaterThan(0);
     expect(back.llamadas("script_turnos.py:load_shift")[0]).toMatchObject({ area: CASETA, location: UBICACION });
   });
+
+  // TF-271
+  test("la barra lateral muestra la ubicación y la caseta", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+
+    // Datos de location en la respuesta guardada de load_shift.
+    for (const dato of [UBICACION, "Monterrey", "Nuevo León", "Av. Prueba 100", CASETA]) {
+      await expect(page.getByText(dato, { exact: true }).first()).toBeVisible({ timeout: 45_000 });
+    }
+  });
 });
