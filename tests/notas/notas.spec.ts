@@ -228,4 +228,20 @@ test.describe("notas", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(JSON.stringify(back.llamadas(CREAR)[0].data_notes.note_pic)).toContain("nota-qa.jpg");
   });
+
+  // TF-267
+  test("nueva nota con archivo manda el archivo", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    const subidas = await simularSubidas(page, back);
+    await abrirNotas(page, back);
+    const modal = await llenarNueva(page);
+
+    // El último campo de archivo es "Subir un archivo"; los de antes son de la foto.
+    await modal.locator('input[type="file"]').last().setInputFiles(DOC);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(JSON.stringify(back.llamadas(CREAR)[0].data_notes.note_file)).toContain("nota-qa.jpg");
+  });
 });
