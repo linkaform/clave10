@@ -82,6 +82,7 @@ import {
   origenAlTeclear,
 } from "@/components/transportista/agregar-unidad-modal";
 import { SeleccionAndenModal } from "@/components/modals/SeleccionAndenModal";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { InspeccionRecordModal, InspeccionRecordContent } from "@/components/transportista/InspeccionRecordModal";
 import { DesgloseMaterialesModal } from "@/components/transportista/desglose-materiales-modal";
 import {
@@ -3559,6 +3560,7 @@ export default function DetalleTransportistaPage() {
   // Un doble clic dispara dos clics antes de que React vuelva a pintar: el
   // segundo caería en el documento que sube a su lugar y lo borraría también.
   const borrandoDocRef = useRef(false);
+  const [docAEliminar, setDocAEliminar] = useState<{ index: number; nombre: string } | null>(null);
   const deleteDocumento = async (index: number) => {
     if (borrandoDocRef.current) return;
     borrandoDocRef.current = true;
@@ -4306,7 +4308,7 @@ export default function DetalleTransportistaPage() {
                         ? <div className="w-3.5 h-3.5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
                         : <Camera className="w-3.5 h-3.5" />}
                     </button>
-                    <button type="button" onClick={() => deleteDocumento(docIdx)}
+                    <button type="button" onClick={() => setDocAEliminar({ index: docIdx, nombre: value.file_name })}
                       disabled={savingRegistroCompartido || subiendo}
                       title={savingRegistroCompartido ? "Espera a que termine el guardado en curso" : "Eliminar documento"}
                       aria-label={`Eliminar ${value.file_name}`}
@@ -5413,6 +5415,17 @@ export default function DetalleTransportistaPage() {
           onNoAplicaChange={setInspeccionMaterialesNoAplica}
         />
       )}
+      <ConfirmModal
+        open={!!docAEliminar}
+        onClose={() => setDocAEliminar(null)}
+        onConfirm={() => {
+          if (docAEliminar) deleteDocumento(docAEliminar.index);
+          setDocAEliminar(null);
+        }}
+        title="Eliminar documento"
+        description={`¿Seguro que quieres eliminar ${docAEliminar?.nombre || "este documento"}? Esta acción no se puede deshacer.`}
+        confirmText="Eliminar"
+      />
       {showAndenModal && (
         <SeleccionAndenModal
           folio={data?.folio}

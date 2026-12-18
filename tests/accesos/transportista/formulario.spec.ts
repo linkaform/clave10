@@ -143,6 +143,7 @@ test.describe("accesos/transportista · formulario", () => {
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
     await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(GUARDAR);
@@ -157,8 +158,9 @@ test.describe("accesos/transportista · formulario", () => {
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
     // El primer clic quita el documento de la lista antes de que responda el
-    // back; el segundo cae en el botón del documento que sube a su lugar.
-    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).dblclick();
+    // back; el segundo no debe borrar otro.
+    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).dblclick();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(2_000);
