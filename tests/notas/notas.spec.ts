@@ -213,4 +213,19 @@ test.describe("notas", () => {
 
     await expect(page.getByRole("dialog", { name: "Nueva nota" })).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-266
+  test("nueva nota con foto manda la foto", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    const subidas = await simularSubidas(page, back);
+    await abrirNotas(page, back);
+    const modal = await llenarNueva(page);
+
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(JSON.stringify(back.llamadas(CREAR)[0].data_notes.note_pic)).toContain("nota-qa.jpg");
+  });
 });
