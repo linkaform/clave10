@@ -115,4 +115,56 @@ test.describe("pases · formulario", () => {
     await expect.poll(() => back.llamadas(lista).length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect(back.llamadas(lista).at(-1).tab_status).toBe("activos");
   });
+
+  // TF-257
+  test("activos, por autorizar, en proceso y todos piden los pases con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const MIS_PASES = "pase_de_acceso.py:get_my_pases";
+    back.simularDesde(RUTA, [LISTA, "filters__pases"]);
+    const pidio = (estatus: string) => back.llamadas(MIS_PASES).some((b) => b.tab_status === estatus);
+
+    for (const estatus of ["activos", "por_autorizar", "en_proceso"]) {
+      await abrir(page, `pases?status=${estatus}`);
+      await expect.poll(() => pidio(estatus), { timeout: 45_000 }).toBe(true);
+    }
+    const antes = back.llamadas(MIS_PASES).length;
+    await abrir(page, "pases");
+    await expect.poll(() => back.llamadas(MIS_PASES).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(MIS_PASES).at(-1).tab_status).toBe("");
+  });
+
+  // TF-258
+  test("descargar pase como pdf pide el pdf del pase y lo descarga", async ({ page, back }) => {
+    const PDF = "https://f001.backblazeb2.com/file/qa/pase-entrada-qa.pdf";
+    back.simular("pase_de_acceso_use_api.py:get_pdf", { success: true, response: { data: { status_code: 200, data: { download_url: PDF } } } });
+    await page.route(PDF, (route) =>
+      route.fulfill({ contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" }, body: "%PDF-1.4 QA" }),
+    );
+    await verPase(page, back);
+
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Descargar Pase" }).click();
+    await page.getByText("Descargar como PDF").click();
+
+    await expect.poll(() => back.llamadas("pase_de_acceso_use_api.py:get_pdf").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("pase_de_acceso_use_api.py:get_pdf")[0]).toMatchObject({ qr_code: ID });
+    await descarga;
+    await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-259
+  test("agregar correo guarda el correo del pase", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await verPase(page, back, (pase) => (pase.email = ""));
+    // Sin correo, Enviar Correo abre "Agregar Correo" en vez de enviar.
+    await page.getByRole("button", { name: "Enviar Correo" }).click();
+    const modal = page.getByRole("dialog", { name: "Agregar Correo" });
+    await modal.getByPlaceholder("Correo").fill("visitante@qa.test");
+    await modal.getByRole("button", { name: "Actualizar" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    expect(body.folio).toBe(ID);
+    expect(body.access_pass).toEqual({ email_pase: "visitante@qa.test" });
+  });
 });
