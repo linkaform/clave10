@@ -273,7 +273,8 @@ test.describe("accesos/transportista · formulario", () => {
 
     const descarga = page.locator("div").filter({ has: page.getByText("Fecha y Hora de Descarga", { exact: true }) }).last();
     await expect(descarga).toBeVisible();
-    // Hoy el campo está fijo en null: dice "Sin información" aunque el back manda la fecha.
+    // Antes el campo estaba fijo en null y decía "Sin información" aunque el back mandara la fecha.
+  // Corregido en 21b69163.
     await expect(descarga).toContainText(/0?9:30/);
   });
 });
