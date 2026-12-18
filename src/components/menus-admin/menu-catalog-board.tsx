@@ -151,7 +151,29 @@ export const MenuCatalogBoard: React.FC<MenuCatalogBoardProps> = ({
 
   const handleSubmitSection = (values: SectionFormValues) => {
     if (!selectedModule) return;
-    if (editingSection) {
+    if (editingSection && values.moduleKey && values.moduleKey !== selectedModule.menuKey) {
+      // Mover la sección a otro módulo: sus filas conservan _id y key, solo cambia el menu_key.
+      const moved: SectionGroup = {
+        ...editingSection,
+        seccion: values.seccion,
+        seccionHref: values.seccionHref,
+        seccionIcon: values.seccionIcon,
+        seccionIconColor: values.seccionIconColor,
+        seccionDescription: values.seccionDescription,
+        column: 1,
+      };
+      updateModules((mods) =>
+        mods.map((m) => {
+          if (m.menuKey === selectedModule.menuKey) {
+            return { ...m, sections: m.sections.filter((s) => s.seccionKey !== editingSection.seccionKey) };
+          }
+          if (m.menuKey === values.moduleKey) {
+            return { ...m, sections: [...m.sections, moved] };
+          }
+          return m;
+        }),
+      );
+    } else if (editingSection) {
       updateModules((mods) =>
         mods.map((m) =>
           m.menuKey !== selectedModule.menuKey
@@ -491,6 +513,8 @@ export const MenuCatalogBoard: React.FC<MenuCatalogBoardProps> = ({
               }
             : null
         }
+        modules={modules.map((m) => ({ menuKey: m.menuKey, menu: m.menu }))}
+        currentModuleKey={selectedModule?.menuKey}
         isSaving={false}
         onSubmit={handleSubmitSection}
       />
