@@ -324,4 +324,17 @@ test.describe("ubicaciones", () => {
 
     await expect(page.getByRole("dialog", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-290
+  test("siguiente página pide las ubicaciones que siguen", async ({ page, back }) => {
+    simularLecturas(back);
+    back.simularDesde(RUTA, ["location_sdk__get_catalog_ubicaciones_formatted"], {
+      location_sdk__get_catalog_ubicaciones_formatted: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+    await abrir(page, RUTA);
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(CATALOGO).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(CATALOGO).at(-1)).toMatchObject({ limit: 25 });
+  });
 });
