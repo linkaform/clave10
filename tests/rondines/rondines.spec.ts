@@ -347,4 +347,20 @@ test.describe("rondines", () => {
     // Hoy useFacetSection calcula las fechas, pero la página no las pasa y get_incidencias_rondines va sin date_from.
     await expect.poll(() => back.llamadas(INCIDENCIAS).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
   });
+
+  // TF-284
+  test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    back.simular(CHECKS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    back.simular(INCIDENCIAS, { success: true, response: { data: { data: [], total_records: 0 } } });
+
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await abrir(page, `${RUTA}?tab=incidencias-rondines`);
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await abrir(page, `${RUTA}?tab=rondines`);
+    await expect.poll(() => back.llamadas(BITACORA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+  });
 });
