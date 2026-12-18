@@ -347,4 +347,17 @@ test.describe("ubicaciones", () => {
     await expect(panel.getByRole("heading", { name: "Planta QA" })).toBeVisible({ timeout: 10_000 });
     await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
   });
+
+  // TF-292
+  test("cancelar el alta cierra el modal y quita action", async ({ page, back }) => {
+    simularLecturas(back);
+    await abrir(page, `${RUTA}?action=nueva_ubicacion`);
+    const modal = page.getByRole("dialog", { name: "Nueva ubicación" });
+
+    await modal.getByRole("button", { name: "Cancelar" }).click({ timeout: 45_000 });
+
+    await expect(modal).toBeHidden({ timeout: 10_000 });
+    await expect(page).not.toHaveURL(/action=nueva_ubicacion/);
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
 });
