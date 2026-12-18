@@ -259,6 +259,8 @@ test.describe("accesos/transportista · formulario", () => {
       buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
     });
 
+    // Antes la subida fallaba sin aviso y el espacio de la foto quedaba vacío.
+    // Corregido en cf23c918.
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
   });
 
