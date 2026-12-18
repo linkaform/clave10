@@ -241,4 +241,13 @@ test.describe("configuracion · menús", () => {
     // Hoy solo revisa status_code 400/401: con errores avisa "Catálogo importado correctamente.".
     expect(await page.getByText("Catálogo importado correctamente.").count()).toBe(0);
   });
+
+  // TF-300
+  test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
+    back.simularDesde(RUTA, RESPUESTAS);
+    await abrir(page, "admin/menus");
+
+    await expect(page).toHaveURL(/\/dashboard\/configuracion\?tab=menus/, { timeout: 45_000 });
+    await expect(page.getByRole("tablist", { name: "Vista de menús" })).toBeVisible({ timeout: 45_000 });
+  });
 });
