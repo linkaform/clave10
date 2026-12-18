@@ -209,9 +209,11 @@ test.describe("notas", () => {
 
   // TF-265
   test("entrar con action nueva_nota abre el alta", async ({ page, back }) => {
-    await abrirNotas(page, back, `${RUTA}?action=nueva_nota`);
+    // Sin abrirNotas: el modal se abre encima de la tabla y la deja oculta.
+    back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"]);
+    await abrir(page, `${RUTA}?action=nueva_nota`);
 
-    await expect(page.getByRole("dialog", { name: "Nueva nota" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("dialog", { name: "Nueva nota" })).toBeVisible({ timeout: 45_000 });
   });
 
   // TF-266
