@@ -280,4 +280,17 @@ test.describe("areas", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
   });
+
+  // TF-295
+  test("imprimir qr del detalle pide el pdf del área", async ({ page, back }) => {
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: { download_url: PDF_QA } } } });
+    await page.route(PDF_QA, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4\n%QA\n" }));
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Imprimir QR" }).click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
+    // El QR físico del área es su record_id.
+    expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "rec-area-qa-1" });
+  });
 });
