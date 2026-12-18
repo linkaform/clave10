@@ -263,4 +263,21 @@ test.describe("articulos · concesionados", () => {
     // Hoy descargarPdfPase se traga el error de la descarga y el hook avisa "PDF descargado.".
     expect(await page.getByText("PDF descargado.").count()).toBe(0);
   });
+
+  // TF-287
+  test("pendientes, parciales, devueltos y todos piden las concesiones con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const LISTA = "articulos_consecionados.py:get_articles";
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&status=abierto`);
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "abierto"), { timeout: 45_000 }).toBe(true);
+
+    for (const estatus of ["parcial", "devuelto"]) {
+      await abrir(page, `${RUTA}?tab=articulos_concesionados&status=${estatus}`);
+      await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === estatus), { timeout: 45_000 }).toBe(true);
+    }
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, `${RUTA}?tab=articulos_concesionados`);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).status).toBe("");
+  });
 });
