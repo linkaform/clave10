@@ -140,9 +140,18 @@ body {
   --c10-acc-b: #BFDBFE;        /* borde */
   --c10-acc-m: #93C5FD;        /* medio: anillos, barras */
 }
+/* Contratistas cumple WCAG AA (4.5:1 en texto, 3:1 en íconos y bordes). Por
+   ahora solo ahí: el resto de la plataforma conserva el azul de :root. */
+[data-c10-acc="propio"] {
+  --c10-acc: #1D6AD6;
+  --c10-acc-h: #1D4ED8;
+}
+html:not(.dark) [data-c10-acc] {
+  --c10-faint: #64748B;        /* #94A3B8 no llega a 4.5:1 en metadatos */
+}
 [data-c10-acc="ctr"] {
-  --c10-acc: #EA580C;
-  --c10-acc-h: #C2410C;
+  --c10-acc: #C2410C;
+  --c10-acc-h: #9A3412;
   --c10-acc-l: #FFEDD5;
   --c10-acc-s: #FFF7ED;
   --c10-acc-b: #FED7AA;
@@ -260,6 +269,30 @@ body {
 @keyframes shimmer {
   0%   { transform: translateX(-100%); }
   100% { transform: translateX(200%); }
+}
+
+/* Skeleton de contratistas: brillo que recorre el placeholder. Con el color sólido
+   de animate-pulse no se nota que está cargando. */
+.c10-sk {
+  background: linear-gradient(90deg, var(--c10-skeleton) 25%, var(--c10-line) 50%, var(--c10-skeleton) 75%);
+  background-size: 300% 100%;
+  animation: c10-sk 1.2s ease-in-out infinite;
+}
+@keyframes c10-sk {
+  0%   { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+/* Registro nuevo o recién ligado en contratistas: el acento se desvanece solo. */
+.c10-new-row {
+  animation: c10-new-row 2600ms ease-in-out;
+}
+@keyframes c10-new-row {
+  0%, 35% { background-color: var(--c10-acc-l); }
+  100%    { background-color: var(--c10-surface); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c10-sk, .c10-new-row { animation: none; }
 }
 
 /* Contratistas RG-02: línea que recorre la hoja mientras se lee un documento. */

@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { ArrowDown01, ArrowDown10, ArrowDownAZ, ArrowDownZA, ArrowUpDown, Bell, Download, Eye } from "lucide-react";
 import { useMatriz } from "@/hooks/Contratistas/useMatriz";
 import {
-  ESTADOS, colorAvatar, colorPct, csvMatriz, descargarCsv, esIncumplimiento, estadosDe, fmtPct, iniciales, posicionPopover,
+  ESTADOS, colorAvatar, colorPct, csvMatriz, descargarCsv, esIncumplimiento, estadosDe, fmtPct, iniciales, nombreCortoDoc, posicionPopover,
 } from "@/lib/contratistas/matriz";
 import type {
   ContenidoPopover, EstadoCelda, MatrizCelda, MatrizColumna, MatrizFila, OrdenDir,
@@ -77,7 +77,7 @@ export interface MatrizProps {
 
 const IcOrden = ({ d, num }: { d: OrdenDir; num?: boolean }) => {
   const I = d === "asc" ? (num ? ArrowDown01 : ArrowDownAZ) : d === "desc" ? (num ? ArrowDown10 : ArrowDownZA) : ArrowUpDown;
-  return <I className="size-3.5" style={{ color: d ? "var(--c10-acc,#2F80ED)" : "#94A3B8" }} />;
+  return <I className="size-3.5" style={{ color: d ? "var(--c10-acc,#2F80ED)" : "var(--c10-faint)" }} />;
 };
 
 const BOTON_FILA =
@@ -221,16 +221,16 @@ export function Matriz(p: MatrizProps) {
                   <div onClick={p.onFilaClick ? () => p.onFilaClick!(f) : undefined} title={p.onFilaClick ? "Ver detalle" : undefined}
                     className={`sticky z-[2] flex min-w-0 items-center gap-2.5 self-stretch bg-inherit px-3 py-2 shadow-[1px_0_0_#E2E8F0] ${p.onFilaClick ? "cursor-pointer" : ""}`}
                     style={{ left: anchoAcc }}>
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: colorAvatar(f.id) }}>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: colorAvatar(f.nombre) }}>
                       {f.iniciales ?? iniciales(f.nombre)}
                     </span>
                     <span className="flex min-w-0 flex-col gap-px">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span title={f.nombre} className="truncate text-sm font-semibold text-[#0F172A]">{f.nombre}</span>
+                        <span title={f.nombre} className="line-clamp-2 text-sm font-semibold leading-[1.3] text-[#0F172A] [overflow-wrap:anywhere]">{nombreCortoDoc(f.nombre)}</span>
                         {f.punto && <span title={f.punto.titulo} className="size-2 shrink-0 rounded-full" style={{ background: f.punto.color }} />}
                       </span>
                       {(f.subtitulo || f.marca) && (
-                        <span className="flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-[#94A3B8]">{f.subtitulo}{f.marca}</span>
+                        <span className="flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-c10-faint">{f.subtitulo}{f.marca}</span>
                       )}
                     </span>
                   </div>
@@ -238,7 +238,7 @@ export function Matriz(p: MatrizProps) {
                     title={cp.pct == null ? "Nada aplica" : `${cp.cumplidas} de ${cp.aplican} cumplidas${x.incumplimientos ? ` · ${x.incumplimientos} sin cumplir` : ""}`}>
                     <span className="flex items-baseline justify-between gap-1.5">
                       <span className="text-[13px] font-semibold leading-none tabular-nums" style={{ color: colorPct(cp.pct) }}>{fmtPct(cp.pct)}</span>
-                      <span className="whitespace-nowrap text-xs tabular-nums text-[#94A3B8]">{cp.cumplidas} de {cp.aplican}</span>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-c10-faint">{cp.cumplidas} de {cp.aplican}</span>
                     </span>
                     <span className="h-1.5 overflow-hidden rounded-full bg-[#E2E8F0]">
                       <span className="block h-full rounded-full" style={{ width: `${cp.pct ?? 0}%`, background: colorPct(cp.pct) }} />

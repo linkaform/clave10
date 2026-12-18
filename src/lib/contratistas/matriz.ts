@@ -13,20 +13,20 @@ export interface EstiloEstado {
   punto: string;
 }
 
-/** Colores del diseño (ST, línea 5836+). */
+/** Colores del diseño (ST, línea 5836+), con contraste AA. Vencido es rojo como en el resto de contratistas. */
 export const ESTADOS: Record<EstadoCelda, EstiloEstado> = {
-  ok:    { etiqueta: "Aceptado",        plural: "Aceptados",     bg: "#DCFCE7", fg: "#16A34A", texto: "#15803D", punto: "#16A34A" },
-  rev:   { etiqueta: "Por revisar",     plural: "Por revisar",   bg: "#DBEAFE", fg: "#2F80ED", texto: "#1E6FDB", punto: "#2F80ED" },
+  ok:    { etiqueta: "Aceptado",        plural: "Aceptados",     bg: "#DCFCE7", fg: "#15803D", texto: "#166534", punto: "#15803D" },
+  rev:   { etiqueta: "Por revisar",     plural: "Por revisar",   bg: "#DBEAFE", fg: "#1D6AD6", texto: "#1D4ED8", punto: "#1D6AD6" },
   rech:  { etiqueta: "Rechazado",       plural: "Rechazados",    bg: "#FEE2E2", fg: "#DC2626", texto: "#B91C1C", punto: "#DC2626" },
-  venc:  { etiqueta: "Vencido",         plural: "Vencidos",      bg: "#FFEDD5", fg: "#EA580C", texto: "#C2410C", punto: "#EA580C" },
-  pend:  { etiqueta: "Por subir",       plural: "Por subir",     bg: "#F1F5F9", fg: "#64748B", texto: "#475569", punto: "#94A3B8" },
+  venc:  { etiqueta: "Vencido",         plural: "Vencidos",      bg: "#FEE2E2", fg: "#DC2626", texto: "#B91C1C", punto: "#DC2626" },
+  pend:  { etiqueta: "Por subir",       plural: "Por subir",     bg: "#F1F5F9", fg: "#64748B", texto: "#475569", punto: "#64748B" },
   falta: { etiqueta: "No entregado",    plural: "No entregados", bg: "#FEE2E2", fg: "#DC2626", texto: "#B91C1C", punto: "#DC2626" },
-  na:    { etiqueta: "No aplica",       plural: "No aplica",     bg: "transparent", fg: "#64748B", texto: "#475569", punto: "#94A3B8" },
+  na:    { etiqueta: "No aplica",       plural: "No aplica",     bg: "transparent", fg: "#64748B", texto: "#475569", punto: "#64748B" },
   par:   { etiqueta: "Parcial",         plural: "Parciales",     bg: "rgba(245,158,11,.14)", fg: "#F59E0B", texto: "#B45309", punto: "#F59E0B" },
-  fut:   { etiqueta: "Por transcurrir", plural: "Por transcurrir", bg: "#F8FAFC", fg: "#CBD5E1", texto: "#94A3B8", punto: "#CBD5E1" },
-  asis:  { etiqueta: "Asistencia",      plural: "Asistencia",    bg: "#DCFCE7", fg: "#16A34A", texto: "#15803D", punto: "#16A34A" },
+  fut:   { etiqueta: "Por transcurrir", plural: "Por transcurrir", bg: "#F8FAFC", fg: "#CBD5E1", texto: "#64748B", punto: "#CBD5E1" },
+  asis:  { etiqueta: "Asistencia",      plural: "Asistencia",    bg: "#DCFCE7", fg: "#15803D", texto: "#166534", punto: "#15803D" },
   aus:   { etiqueta: "Falta",           plural: "Falta",         bg: "#FEE2E2", fg: "#DC2626", texto: "#B91C1C", punto: "#DC2626" },
-  prog:  { etiqueta: "Programado",      plural: "Programado",    bg: "#F1F5F9", fg: "#64748B", texto: "#475569", punto: "#94A3B8" },
+  prog:  { etiqueta: "Programado",      plural: "Programado",    bg: "#F1F5F9", fg: "#64748B", texto: "#475569", punto: "#64748B" },
 };
 
 /** Chips por defecto, en el orden del diseño. */
@@ -81,9 +81,16 @@ export function cumplimiento(celdas: (MatrizCelda | undefined)[]): Cumplimiento 
 
 /** Umbrales: ≥90 verde, 51–89 ámbar, ≤50 rojo. */
 export function colorPct(pct: number | null): string {
-  if (pct == null) return "#94A3B8";
-  return pct >= 90 ? "#16A34A" : pct > 50 ? "#B45309" : "#DC2626";
+  if (pct == null) return "#64748B";
+  return pct >= 90 ? "#15803D" : pct > 50 ? "#B45309" : "#DC2626";
 }
+
+/**
+ * Nombre corto de un documento para filas angostas: lo que distingue a las opiniones
+ * (SAT, IMSS, INFONAVIT) queda al final y se perdía al cortar. El completo va en el title.
+ */
+export const nombreCortoDoc = (nombre: string) =>
+  nombre.replace(/^Opinión de cumplimiento /i, "Opinión ").replace(/^Declaración informativa /i, "Decl. informativa ");
 
 export const fmtPct = (pct: number | null) => (pct == null ? "—" : `${pct}%`);
 
@@ -94,7 +101,7 @@ export function iniciales(nombre: string): string {
   return (w.length ? w : nombre.split(/\s+/)).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
 }
 
-const AVATARES = ["#192A4E", "#2F80ED", "#0891B2", "#7C3AED", "#DB2777", "#EA580C"];
+const AVATARES = ["#192A4E", "#1D6AD6", "#0E7490", "#BE185D", "#4D7C0F", "#475569"];
 export function colorAvatar(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;

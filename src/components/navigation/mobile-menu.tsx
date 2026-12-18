@@ -153,10 +153,16 @@ export function MobileMenu({ modules, basePath = "/dashboard" }: MobileMenuProps
                       );
                       return (
                         <div key={section.id} className="flex flex-col gap-1">
-                          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                          <span className={cn("text-xs font-semibold uppercase tracking-wide", section.deshabilitado ? "text-muted-foreground/50" : "text-muted-foreground")}>
                             {section.label}
                           </span>
-                          {sortedItems.map((item) => (
+                          {sortedItems.map((item) =>
+                            item.deshabilitado || section.deshabilitado ? (
+                              // Deshabilitada: la pantalla aún no existe, así que no navega.
+                              <span key={item.key} aria-disabled="true" className="py-1 text-sm text-muted-foreground/50">
+                                {item.label}
+                              </span>
+                            ) : (
                             <Link
                               key={item.key}
                               href={resolveHref(
@@ -175,7 +181,8 @@ export function MobileMenu({ modules, basePath = "/dashboard" }: MobileMenuProps
                               )}>
                               {item.label}
                             </Link>
-                          ))}
+                            ),
+                          )}
                         </div>
                       );
                     })}

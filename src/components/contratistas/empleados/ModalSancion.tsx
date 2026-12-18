@@ -232,7 +232,7 @@ export function ModalSancion({
       onCerrar={cerrar}
       titulo={editar ? "Editar sanción" : "Levantar sanción"}
       descripcion={empleado.nombre}
-      ancho={600}
+      ancho={560}
       pie={
         <>
           <Boton variante="cancelar" className="ml-auto w-40" onClick={cerrar} disabled={guardando}>Cancelar</Boton>
@@ -340,7 +340,7 @@ export function ModalSancion({
           onDrop={soltar}
           className={cn(
             "flex flex-col rounded-2xl border transition-[border-color,box-shadow,background] duration-150",
-            arrastre ? "border-c10-acc bg-c10-acc-s shadow-[0_0_0_3px_rgba(59,130,246,.15)]" : "border-transparent bg-c10-sunken",
+            arrastre ? "border-c10-acc bg-c10-acc-s shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]" : "border-transparent bg-c10-sunken",
           )}
         >
           {hayHilo && (
@@ -426,7 +426,7 @@ export function ModalSancion({
                   maxLength={2000}
                   placeholder="Escribe un comentario o arrastra archivos aquí"
                   aria-label="Comentario"
-                  className="h-[62px] min-w-0 flex-1 resize-none rounded-xl border border-c10-line-strong bg-c10-surface px-3 py-2.5 text-sm leading-5 text-c10-title outline-none transition-[border-color,box-shadow] placeholder:text-c10-faint focus:border-c10-acc focus:shadow-[0_0_0_3px_rgba(59,130,246,.15)]"
+                  className="h-[62px] min-w-0 flex-1 resize-none rounded-xl border border-c10-line-strong bg-c10-surface px-3 py-2.5 text-sm leading-5 text-c10-title outline-none transition-[border-color,box-shadow] placeholder:text-c10-faint focus:border-c10-acc focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]"
                 />
               </>
             )}

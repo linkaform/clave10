@@ -37,7 +37,7 @@ const Punto = ({ estatus }: { estatus: { texto: string; activo: boolean } }) => 
   <span
     title={estatus.texto}
     aria-label={estatus.texto}
-    className={cn("size-2 shrink-0 rounded-full", estatus.activo ? "bg-green-600" : "bg-slate-400")}
+    className={cn("size-2 shrink-0 rounded-full", estatus.activo ? "bg-green-600" : "bg-slate-500")}
   />
 );
 

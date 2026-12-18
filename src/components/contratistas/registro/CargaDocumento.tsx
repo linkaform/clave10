@@ -34,7 +34,7 @@ export function ZonaCarga({ titulo, onArchivo, error }: { titulo: string; onArch
         aria-describedby={error ? idError : undefined}
         className={cn(
           "flex w-full flex-col items-center gap-2.5 rounded-xl border-2 border-dashed px-6 py-12 text-center outline-none transition-colors duration-150",
-          "focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]",
+          "focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]",
           error ? "border-red-300 bg-c10-red-subtle" : encima ? "border-c10-acc bg-c10-acc-subtle" : "border-c10-acc-border bg-c10-acc-subtle hover:border-c10-acc",
         )}
       >

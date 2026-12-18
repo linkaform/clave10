@@ -75,7 +75,7 @@ export function useAlAbrir(abierto: boolean, reiniciar: () => void) {
  *   onLigar={(ids) => { guardar(ids); resaltar(ids); }}
  *   <tr className={resaltados.includes(r.id) ? "bg-c10-acc-subtle" : ""}>
  */
-export function useResaltados(ms = 2700) {
+export function useResaltados(ms = 3000) {
   const [resaltados, setResaltados] = useState<string[]>([]);
   const t = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(t.current), []);

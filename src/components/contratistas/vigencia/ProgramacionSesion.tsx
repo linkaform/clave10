@@ -170,7 +170,7 @@ function OpcionTermina({ on, onElegir, texto, children }: { on: boolean; onElegi
         role="radio"
         aria-checked={on}
         onClick={onElegir}
-        className="flex w-[104px] shrink-0 items-center gap-2.5 rounded-md py-1.5 text-left text-sm text-c10-label outline-none focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.25)]"
+        className="flex w-[104px] shrink-0 items-center gap-2.5 rounded-md py-1.5 text-left text-sm text-c10-label outline-none focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_25%,transparent)]"
       >
         <span
           className={cn(

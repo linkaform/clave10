@@ -24,6 +24,10 @@ import { getEmpresa, getIncumplimientos, listCumplimiento, notificarIncumplimien
 import type { Empresa, Relacion } from "@/types/contratistas";
 import { ConexionCuenta } from "./ConexionCuenta";
 import { estadoPendiente, totalIncumplimientos, tramosCumplimiento, type TramoCumplimiento } from "./relacionDetalle";
+import { semaforo } from "@/mappers/contratistas.mapper";
+
+// Escala única de cumplimiento (≥ 90 verde, 51–89 ámbar, ≤ 50 rojo).
+const COLOR_SEMAFORO = { verde: "text-green-700", ambar: "text-amber-700", rojo: "text-red-600" } as const;
 
 /* ---------------------------------------------------------------- Generales */
 
@@ -175,7 +179,7 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
             <Dona tramos={tramos} />
             <span className="absolute flex flex-col items-center">
               <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
-              <span className={cn("text-xl font-semibold tabular-nums", pct != null && pct >= 100 ? "text-green-600" : "text-c10-title")}>{txtPct(pct)}</span>
+              <span className={cn("text-xl font-semibold tabular-nums", pct == null ? "text-c10-title" : COLOR_SEMAFORO[semaforo(pct)])}>{txtPct(pct)}</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">

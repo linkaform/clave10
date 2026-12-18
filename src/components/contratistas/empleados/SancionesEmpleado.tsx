@@ -262,7 +262,7 @@ function DetalleSancion({
     <Modal
       abierto={!!s}
       onCerrar={onCerrar}
-      ancho={600}
+      ancho={560}
       titulo={
         s && (
           <span className="flex flex-col gap-2">

@@ -13,7 +13,7 @@ import { FiltrosCabecera } from "../filtros";
 import { colorAvatar, iniciales } from "../documento/formato";
 import { ariaMarcado, type EstadoGrupo } from "./seleccion";
 
-const ANILLO_FOCO = "outline-none focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]";
+const ANILLO_FOCO = "outline-none focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]";
 
 /**
  * Casilla solo dibujada: la usan los botones de esta carpeta, que ya son el control.

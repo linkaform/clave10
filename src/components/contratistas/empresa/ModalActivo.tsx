@@ -162,7 +162,7 @@ export function ModalActivo({
   };
 
   return (
-    <Modal abierto={abierto} onCerrar={onCerrar} titulo={editando ? "Editar activo" : "Nuevo activo"} ancho={600}
+    <Modal abierto={abierto} onCerrar={onCerrar} titulo={editando ? "Editar activo" : "Nuevo activo"} ancho={560}
       onGuardar={guardar} etiquetaGuardar={editando ? "Guardar Cambios" : "Dar de Alta"} guardando={guardando}>
       <Campo etiqueta="Foto del activo" obligatorio={!editando} error={err.foto}>
         <button type="button" onClick={() => input.current?.click()} disabled={subiendo}

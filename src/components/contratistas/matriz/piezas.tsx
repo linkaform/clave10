@@ -91,13 +91,13 @@ export function ChipsEstado({
             style={activo ? { background: gris ? "#E2E8F0" : S.bg, color: S.texto, fontWeight: 600 } : { color: "#0F172A", fontWeight: 500 }}
           >
             <span className="grid size-5 place-items-center rounded-full"
-              style={{ background: estado === "na" ? "#F1F5F9" : S.bg, color: estado === "na" ? "#94A3B8" : S.fg }}>
+              style={{ background: estado === "na" ? "#F1F5F9" : S.bg, color: estado === "na" ? "var(--c10-faint)" : S.fg }}>
               <IconoEstado estado={estado} className="size-[13px]" />
             </span>
             {S.plural}
             <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] font-bold tabular-nums"
               style={activo
-                ? { background: estado === "na" ? "#94A3B8" : S.fg, color: "#FFFFFF" }
+                ? { background: estado === "na" ? "var(--c10-faint)" : S.fg, color: "#FFFFFF" }
                 : { background: estado === "na" ? "#F1F5F9" : S.bg, color: S.texto }}>
               {cuenta}
             </span>
@@ -113,12 +113,24 @@ export function ChipsEstado({
   );
 }
 
-/** Barra azul flotante al pie: "N seleccionados" + acciones. */
-export function BarraFlotante({ etiqueta, onQuitar, children }: { etiqueta: string; onQuitar?: () => void; children: ReactNode }) {
+/**
+ * Barra flotante al pie: "N seleccionados" + acciones, en el color de la sección.
+ * Con `cambios` es la de cambios sin guardar: oscura y con contador ámbar, para que
+ * no se confunda con la de selección.
+ */
+export function BarraFlotante({
+  etiqueta, onQuitar, cambios, children,
+}: { etiqueta: string; onQuitar?: () => void; cambios?: boolean; children: ReactNode }) {
   return (
     <div className="pointer-events-none sticky bottom-4 z-[8] flex justify-center">
-      <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl bg-[var(--c10-acc,#2F80ED)] py-2.5 pl-3.5 pr-2.5 shadow-[0_16px_40px_rgba(47,128,237,.35)] animate-in fade-in slide-in-from-bottom-2 duration-200">
-        <span className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-white pl-3 pr-1.5 text-[13px] font-semibold tabular-nums text-[var(--c10-acc-h,#1E6FDB)]">
+      <div className={`pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl py-2.5 pl-3.5 pr-2.5 ${
+        cambios
+          ? "bg-slate-900 shadow-[0_16px_40px_rgba(15,23,42,.35)] dark:bg-slate-700"
+          : "bg-[var(--c10-acc,#2F80ED)] shadow-[0_16px_40px_color-mix(in_srgb,var(--c10-acc)_35%,transparent)]"
+      } animate-in fade-in slide-in-from-bottom-2 duration-200`}>
+        <span className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full pl-3 text-[13px] font-semibold tabular-nums ${
+          cambios ? "bg-amber-100 pr-3 text-amber-700" : "bg-white pr-1.5 text-[var(--c10-acc-h,#1E6FDB)]"
+        }`}>
           {etiqueta}
           {onQuitar && (
             <button type="button" onClick={onQuitar} title="Quitar selección" aria-label="Quitar selección" className="grid size-5 place-items-center rounded-full">

@@ -127,7 +127,7 @@ export function ModalRevisarDocumento({
               type="button"
               onClick={() => archivo?.file_url && abrirVisor(archivo.file_url)}
               title={archivo ? `Ver ${archivo.name}` : undefined}
-              className="flex h-12 min-w-0 items-center gap-2.5 overflow-hidden rounded-[20px] bg-c10-sunken p-2 text-left transition-[background,transform] duration-150 hover:bg-c10-line active:scale-[.99]"
+              className="flex h-12 min-w-0 items-center gap-2.5 overflow-hidden rounded-[20px] bg-c10-sunken p-2 text-left transition-[background,transform] duration-150 hover:bg-c10-line"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-c10-acc text-white">
                 <FileText className="size-4" aria-hidden />

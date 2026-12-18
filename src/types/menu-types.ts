@@ -11,6 +11,8 @@ export interface MenuItem {
   href?: string;
   action?: string; // Para items especiales como "Abrir dashboard"
   variant?: "default" | "primary" | "destructive"; // Para estilos especiales
+  /** Opción deshabilitada (pantalla aún no hecha): se ve en gris y no navega. */
+  deshabilitado?: boolean;
 }
 
 export interface MenuSection {
@@ -21,6 +23,10 @@ export interface MenuSection {
   column: number; // Columna donde se mostrará (1, 2, 3, etc.)
   href?: string; // URL opcional para la cabecera de la sección
   items: MenuItem[];
+  /** Sección deshabilitada (pantalla aún no hecha): encabezado y opciones en gris, sin enlace. */
+  deshabilitado?: boolean;
+  /** Encabezado sin opciones (como "Generales" del menú de contratistas): se pinta aunque no tenga items. */
+  soloEncabezado?: boolean;
 }
 
 export interface MenuModule {
@@ -93,9 +99,10 @@ export function separateItemsByType(items: MenuItem[]): {
 export function navigableMenuConfig(config: MenuConfig): MenuConfig {
   const modules = config.modules
     .map((m) => {
-      const sections = m.sections
-        .map((s) => ({ ...s, items: s.items.filter((i) => i.type !== "action") }))
-        .filter((s) => s.items.length > 0);
+      const sections = m.sections.flatMap((s) => {
+        const items = s.items.filter((i) => i.type !== "action");
+        return items.length > 0 || s.soloEncabezado ? [{ ...s, items }] : [];
+      });
       return { ...m, sections };
     })
     .filter((m) => m.sections.length > 0 || !!m.href);

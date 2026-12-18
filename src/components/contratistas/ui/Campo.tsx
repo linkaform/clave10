@@ -18,7 +18,7 @@ const CampoCtx = createContext<{ id?: string; errorId?: string; invalido?: boole
 /** Lo que comparten input, select y textarea: borde, foco y error. */
 const CONTROL =
   "w-full border bg-c10-surface text-sm text-c10-title outline-none transition-[border-color,box-shadow] duration-150 ease-in-out placeholder:text-c10-faint " +
-  "focus:border-c10-acc focus:shadow-[0_0_0_3px_rgba(59,130,246,.15)] disabled:cursor-not-allowed disabled:opacity-50";
+  "focus:border-c10-acc focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
 const borde = (invalido?: boolean) => (invalido ? "border-red-600" : "border-c10-line");
 
 /** Etiqueta de campo: uppercase 11px, semibold. */
@@ -168,7 +168,7 @@ export function Selector<V extends string>({
           "flex items-center justify-between gap-2 rounded-lg text-left",
           compacto ? "h-8 min-w-16 pl-3 pr-2 font-medium tabular-nums" : "h-10 px-3",
           borde(inv),
-          abierto && "border-c10-acc shadow-[0_0_0_3px_rgba(59,130,246,.15)]",
+          abierto && "border-c10-acc shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]",
           !sel && "text-c10-faint",
         )}
       >
@@ -246,7 +246,7 @@ export function Casilla({
       }}
       className={cn(
         "inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] text-white outline-none transition-colors duration-150",
-        "focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)] disabled:cursor-not-allowed disabled:opacity-40",
+        "focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)] disabled:cursor-not-allowed disabled:opacity-40",
         on ? "border-c10-acc bg-c10-acc" : "border-c10-line-strong bg-c10-surface",
         className,
       )}
@@ -256,12 +256,15 @@ export function Casilla({
   );
 }
 
-/** Label de consejo azul: mide lo que ocupa su texto, no todo el ancho. */
+/**
+ * Label de consejo azul: mide lo que ocupa su texto, no todo el ancho. Siempre azul
+ * informativo, nunca el color de la sección: en naranja se leería como advertencia.
+ */
 export function Consejo({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        "flex w-fit max-w-full items-start gap-2 rounded-lg bg-c10-acc-s px-3 py-2.5 text-[13px] leading-[1.45] text-c10-acc-h shadow-[inset_0_0_0_1px_var(--c10-acc-b)]",
+        "flex w-fit max-w-full items-start gap-2 rounded-lg bg-c10-blue-subtle px-3 py-2.5 text-[13px] leading-[1.45] text-blue-700 shadow-[inset_0_0_0_1px_var(--c10-blue-border)]",
         className,
       )}
     >

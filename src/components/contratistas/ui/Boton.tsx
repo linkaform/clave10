@@ -11,11 +11,11 @@ export type VarianteBoton = "primario" | "crear" | "peligro" | "cancelar" | "con
 
 const VARIANTE: Record<VarianteBoton, string> = {
   primario: "bg-c10-acc font-semibold text-white hover:bg-c10-acc-h",
-  crear: "bg-green-600 font-semibold text-white hover:bg-green-700",
+  crear: "bg-green-700 font-semibold text-white hover:bg-green-800",
   peligro: "bg-red-600 font-semibold text-white hover:bg-red-700",
   cancelar: "bg-c10-sunken font-medium text-c10-label hover:bg-c10-line",
   contorno:
-    "border border-c10-line bg-c10-surface font-medium text-c10-label hover:border-c10-acc hover:text-c10-acc focus-visible:border-c10-acc focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]",
+    "border border-c10-line bg-c10-surface font-medium text-c10-label hover:border-c10-acc hover:text-c10-acc focus-visible:border-c10-acc focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]",
   // Texto inline (Editar, Agregar): sin fondo ni alto fijo; el hover solo subraya
   texto: "h-auto gap-1.5 px-0 font-semibold text-c10-acc hover:underline",
 };
@@ -81,7 +81,7 @@ export const BotonIcono = forwardRef<HTMLButtonElement, BotonIconoProps>(functio
       aria-label={titulo}
       className={cn(
         "inline-flex size-8 shrink-0 items-center justify-center outline-none transition-colors duration-150 ease-in-out",
-        "disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4 focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]",
+        "disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4 focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]",
         enTabla ? "rounded-lg" : "rounded-full",
         sinFondo
           ? cn("text-c10-faint", peligro ? "hover:text-red-600" : "hover:text-c10-acc")

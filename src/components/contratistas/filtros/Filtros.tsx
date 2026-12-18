@@ -464,7 +464,7 @@ export function FiltrosCabecera({
         onClick={() => setAbierto((v) => !v)}
         className={cn(
           "relative flex size-10 items-center justify-center rounded-lg border outline-none transition-[border-color,color,box-shadow] duration-150",
-          "hover:border-c10-acc hover:text-c10-acc focus-visible:border-c10-acc focus-visible:text-c10-acc focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]",
+          "hover:border-c10-acc hover:text-c10-acc focus-visible:border-c10-acc focus-visible:text-c10-acc focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]",
           marcado ? "border-c10-acc text-c10-acc" : "border-c10-line text-c10-meta",
           cuenta > 0 ? "bg-c10-acc-subtle" : "bg-c10-surface",
         )}
