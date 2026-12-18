@@ -200,7 +200,8 @@ test.describe("incidencias", () => {
 
     await verIncidencia(page);
     const descarga = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Imprimir comprobante" }).click();
+    // También hay uno en la fila de la tabla: se usa el del detalle.
+    await page.getByRole("dialog", { name: /Incidencia INC-QA-1/ }).getByRole("button", { name: "Imprimir comprobante" }).click();
 
     await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
