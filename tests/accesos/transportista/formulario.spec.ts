@@ -165,6 +165,20 @@ test.describe("accesos/transportista · formulario", () => {
     expect(back.llamadas(GUARDAR)).toHaveLength(1);
   });
 
+  // TF-264
+  test("eliminar un documento pide confirmación antes de borrarlo", { tag: "@bug-1709" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
+
+    // Un solo clic no debe borrar: primero pregunta.
+    await page.waitForTimeout(2_000);
+    // Hoy no pregunta: el clic manda delete_documentos de inmediato.
+    expect(back.llamadas(GUARDAR)).toHaveLength(0);
+    await expect(page.getByRole("alertdialog").or(page.getByRole("dialog"))).toBeVisible();
+  });
+
   // TF-136
   test("guardar documentos manda la foto con su tipo", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
