@@ -1,18 +1,16 @@
 import { API_ENDPOINTS } from "@/config/api";
-import { getValidToken } from "./get-valid-token";
+import { authHeaders } from "./get-valid-token";
 
   export const getMenu = async () => {
     const payload = {
       option: "get_user_menu",
       script_name: "script_turnos.py",
     };
-    const userJwt = await getValidToken();
+    // authHeaders omite Authorization si no hay token; antes mandaba
+    // "Bearer null" y el script tronaba con "Not enough segments".
     const response = await fetch(API_ENDPOINTS.runScript, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${userJwt}`,
-      },
+      headers: await authHeaders(),
       body: JSON.stringify(payload),
     });
   
