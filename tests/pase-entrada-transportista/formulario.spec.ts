@@ -311,4 +311,16 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(payload.empresa_transportista).toBe("Transportes QA");
     expect(String(payload.recibe_el_pase.telefono)).toContain("8112345678");
   });
+
+  // TF-261
+  test("el proveedor y la orden de compra del material viajan en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("Extraído del documento...").fill("Proveedor Material QA");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.material).toMatchObject({ proveedor_cliente: "Proveedor Material QA", orden_compra: "OC-QA-0001" });
+  });
 });
