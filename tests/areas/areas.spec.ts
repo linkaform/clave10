@@ -259,4 +259,12 @@ test.describe("areas", () => {
     await expect(modal.getByText("Ingresa un número de páginas mayor a 0.")).toBeVisible();
     await expect(modal.getByRole("button", { name: "Imprimir plantilla" })).toBeDisabled();
   });
+
+  // TF-293
+  test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
+    await prepararAreas(page, back);
+    await abrir(page, `${RUTA}?action=nueva_area`);
+
+    await expect(page.getByRole("dialog", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+  });
 });
