@@ -244,10 +244,13 @@ test.describe("turnos", () => {
   test("la barra lateral muestra la ubicación y la caseta", async ({ page, back }) => {
     await abrirTurnos(page, back);
 
-    // Datos de location en la respuesta guardada de load_shift.
-    for (const dato of [UBICACION, "Monterrey", "Nuevo León", "Av. Prueba 100", CASETA]) {
-      await expect(page.getByText(dato, { exact: true }).first()).toBeVisible({ timeout: 45_000 });
-    }
+    // Cada dato es una etiqueta seguida de su valor (location de la respuesta guardada de load_shift).
+    const valor = (etiqueta: string) => page.getByText(etiqueta, { exact: true }).locator("xpath=following::p[1]");
+    await expect(valor("Ubicación:")).toHaveText(UBICACION, { timeout: 45_000 });
+    await expect(valor("Ciudad:")).toHaveText("Monterrey");
+    await expect(valor("Estado:")).toHaveText("Nuevo León");
+    await expect(valor("Dirección:")).toHaveText("Av. Prueba 100");
+    await expect(valor("Caseta:")).toHaveText(CASETA);
   });
 
   // TF-272
