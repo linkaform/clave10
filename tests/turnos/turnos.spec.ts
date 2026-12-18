@@ -267,4 +267,21 @@ test.describe("turnos", () => {
     await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(INICIAR)[0].roles).toEqual(["Guardia", "Rondinero"]);
   });
+
+  // TF-273
+  test("las tarjetas del resumen ligan a su pantalla", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+
+    const tarjetas: [string, string][] = [
+      ["Visitas Dentro", "/dashboard/bitacoras"],
+      ["Incidencias Pendientes", "/dashboard/incidencias"],
+      ["Fallas Pendientes", "/dashboard/incidencias"],
+      ["Articulos Concesionados", "/dashboard/articulos"],
+      ["Vehículos Dentro", "/dashboard/bitacoras"],
+      ["Equipos Dentro", "/dashboard/bitacoras"],
+    ];
+    for (const [titulo, liga] of tarjetas) {
+      await expect(page.getByRole("link").filter({ hasText: titulo })).toHaveAttribute("href", liga, { timeout: 45_000 });
+    }
+  });
 });
