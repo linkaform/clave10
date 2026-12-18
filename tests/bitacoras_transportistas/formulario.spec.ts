@@ -44,13 +44,13 @@ async function subidaDeFotos(page: Page, ok: boolean) {
   );
 }
 
-async function abrirControlDePatio(page: Page, back: Back) {
+async function abrirControlDePatio(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde("bitacoras_transportistas", [
     "script_turnos__load_shift",
     "transportistas_sdk__get_bitac_transportista_records",
     "filters_sdk__transportistas",
     "transportistas_sdk__get_pass_transportista",
-  ]);
+  ], cambios);
   await abrir(page, "bitacoras_transportistas");
   // Mientras llegan las lecturas reales (encabezado, menús) la página se
   // queda en el spinner; tras un update de prod puede pasar de 30 s.
@@ -72,6 +72,23 @@ async function buscarPasePorFolio(page: Page) {
   await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
   await page.getByRole("button", { name: "Buscar" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
+}
+
+/** Unidad en Arribo para el kanban (la lista guardada viene vacía). */
+const UNIDAD = {
+  _id: "0000000000000000000000f2", folio: "BT-QA-2", estatus: "arribo", placas: "QA-777-T",
+  proveedor_cliente: "Proveedor QA", tipo_de_operacion: "Entrega", ubicacion: "Planta Monterrey", area: "Caseta Principal",
+};
+
+/** Abre Control de patio con UNIDAD en la lista y las etapas de la cuenta guardadas. */
+async function abrirConUnidad(page: Page, back: Back) {
+  back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas"]);
+  await abrirControlDePatio(page, back, {
+    transportistas_sdk__get_bitac_transportista_records: (data) => {
+      data.records.push(UNIDAD);
+      Object.assign(data, { total_records: 1, records_on_page: 1 });
+    },
+  });
 }
 
 test.describe("bitacoras_transportistas · formulario", () => {
@@ -197,5 +214,32 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(page.getByText("Página 2 de 3")).toBeVisible({ timeout: 10_000 });
     // Hoy el texto está fijo en "1 - {records_on_page}": en la página 2 dice "1 - 25 de 60 registros".
     await expect(page.getByText(/de 60 registros/)).toHaveText(/26 - 50 de 60 registros/);
+  });
+
+  // TF-253
+  test("una unidad en arribo sale en la columna arribo del kanban", async ({ page, back }) => {
+    await abrirConUnidad(page, back);
+
+    const tarjeta = page.getByRole("link").filter({ hasText: UNIDAD.placas });
+    await expect(tarjeta).toBeVisible({ timeout: 10_000 });
+    await expect(tarjeta).toContainText(UNIDAD.folio);
+    await expect(tarjeta).toHaveAttribute("href", `/dashboard/accesos/transportista/${UNIDAD._id}`);
+    // La tarjeta queda bajo el encabezado de su columna.
+    const columna = page.locator("div").filter({ has: page.getByText("Arribo", { exact: true }) }).filter({ has: tarjeta }).last();
+    await expect(columna).not.toContainText("Inspección entrada");
+  });
+
+  // TF-254
+  test("descartar una tarjeta del kanban la manda como descartada", async ({ page, back }) => {
+    const GUARDAR = "transportistas_sdk.py:save_bitac_transportista_record";
+    back.simular(GUARDAR, { success: true, response: { data: { status_code: 200, msg: "OK" } } });
+    await abrirConUnidad(page, back);
+
+    await page.getByRole("link").filter({ hasText: UNIDAD.placas }).getByTitle("Descartar registro").click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Descartar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { estatus: "descartado" } });
+    await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
   });
 });
