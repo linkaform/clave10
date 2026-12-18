@@ -151,4 +151,20 @@ test.describe("pases · formulario", () => {
     await descarga;
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-259
+  test("agregar correo guarda el correo del pase", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await verPase(page, back, (pase) => (pase.email = ""));
+    // Sin correo, Enviar Correo abre "Agregar Correo" en vez de enviar.
+    await page.getByRole("button", { name: "Enviar Correo" }).click();
+    const modal = page.getByRole("dialog", { name: "Agregar Correo" });
+    await modal.getByPlaceholder("Correo").fill("visitante@qa.test");
+    await modal.getByRole("button", { name: "Actualizar" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(ACTUALIZAR);
+    expect(body.folio).toBe(ID);
+    expect(body.access_pass).toEqual({ email_pase: "visitante@qa.test" });
+  });
 });
