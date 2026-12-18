@@ -150,4 +150,20 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
     expect(back.llamadas(LISTA).at(-1).estatus).toBe("");
   });
+
+  // TF-278
+  test("cerrar incidencia la manda con estatus cerrado", async ({ page, back }) => {
+    const EDITAR = "incidencias_sdk.py:update_incidence";
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await page.locator("[data-ver-incidencia]").first().click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Cerrar incidencia" }).click();
+    await page.getByRole("dialog", { name: "Cerrar incidencia" }).getByRole("button", { name: "Cerrar incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update.estatus).toBe("cerrado");
+  });
 });
