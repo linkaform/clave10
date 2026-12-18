@@ -50,6 +50,20 @@ async function llenarNueva(page: Page) {
   return modal;
 }
 
+/** Simula la subida a cloud_upload (fuera de scripts/run) y el OCR de las fotos; cuenta las subidas. */
+async function simularSubidas(page: Page, back: Back) {
+  back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+  const subidas = { total: 0 };
+  await page.route("**/cloud_upload/**", (route) => {
+    subidas.total += 1;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/nota-qa.jpg", file_name: "nota-qa.jpg" }) });
+  });
+  return subidas;
+}
+
+const FOTO = { name: "nota.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
+const DOC = { name: "nota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") };
+
 test.describe("notas", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -191,5 +205,12 @@ test.describe("notas", () => {
 
     await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({ folio: "900-10", data_update: { note_status: "cerrado" } });
+  });
+
+  // TF-265
+  test("entrar con action nueva_nota abre el alta", async ({ page, back }) => {
+    await abrirNotas(page, back, `${RUTA}?action=nueva_nota`);
+
+    await expect(page.getByRole("dialog", { name: "Nueva nota" })).toBeVisible({ timeout: 10_000 });
   });
 });
