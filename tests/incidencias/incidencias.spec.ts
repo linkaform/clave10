@@ -135,4 +135,19 @@ test.describe("incidencias", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/no respondi/);
   });
+
+  // TF-277
+  test("abiertas, cerradas y todos piden las incidencias con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&status=abierto`);
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.estatus === "abierto"), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, `${RUTA}?tab=incidencia&status=cerrado`);
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.estatus === "cerrado"), { timeout: 45_000 }).toBe(true);
+
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, `${RUTA}?tab=incidencia`);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).estatus).toBe("");
+  });
 });
