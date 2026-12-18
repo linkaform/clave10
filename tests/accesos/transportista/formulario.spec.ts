@@ -158,8 +158,9 @@ test.describe("accesos/transportista · formulario", () => {
     back.simular(GUARDAR, OK);
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
-    // El primer clic quita el documento de la lista antes de que responda el
-    // back; el segundo cae en el botón del documento que sube a su lugar.
+    // Antes el primer clic quitaba el documento de la lista antes de que respondiera
+    // el back y el segundo caía en el botón del documento que subía a su lugar.
+    // El doble clic se corrigió en c407e8fb; falta pedir confirmación (2612-1709).
     await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).dblclick();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
