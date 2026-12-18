@@ -77,4 +77,28 @@ test.describe("workflow-logs · formulario", () => {
 
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(limit);
   });
+
+  // TF-299
+  test("el filtro evento manda el evento elegido", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, {
+      success: true,
+      response: {
+        data: {
+          rule: [], workflow: [], form: [], user: [],
+          // Valores reales de record_status (datos reales 2026-12-17: created y edited).
+          event: [{ value: "created", label: "Creado" }, { value: "edited", label: "Editado" }],
+        },
+      },
+    });
+    await abrir(page, "workflow-logs");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const editado = page.getByRole("button", { name: "Editado", exact: true });
+    if (!(await editado.isVisible())) await page.getByRole("button", { name: "Evento" }).click();
+    await editado.click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.events, { timeout: 10_000 }).toEqual(["edited"]);
+  });
 });
