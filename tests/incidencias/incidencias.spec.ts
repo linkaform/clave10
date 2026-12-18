@@ -53,6 +53,12 @@ async function llenarAlta(page: Page, back: Back, tipo: string) {
   return modal;
 }
 
+/** Abre el detalle de INC-QA-1: el botón Ver solo está en la vista de tabla. */
+async function verIncidencia(page: Page) {
+  await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+  await page.locator("[data-ver-incidencia]").first().click({ timeout: 10_000 });
+}
+
 test.describe("incidencias", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -134,5 +140,71 @@ test.describe("incidencias", () => {
     // Hoy la lista queda vacía ("No hay registros disponibles") sin ningún aviso.
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 45_000 });
     await expect(page.locator("[data-sonner-toast]").first()).toContainText(/no respondi/);
+  });
+
+  // TF-277
+  test("abiertas, cerradas y todos piden las incidencias con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&status=abierto`);
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.estatus === "abierto"), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, `${RUTA}?tab=incidencia&status=cerrado`);
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.estatus === "cerrado"), { timeout: 45_000 }).toBe(true);
+
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, `${RUTA}?tab=incidencia`);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).estatus).toBe("");
+  });
+
+  // TF-278
+  test("cerrar incidencia la manda con estatus cerrado", async ({ page, back }) => {
+    const EDITAR = "incidencias_sdk.py:update_incidence";
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Cerrar incidencia" }).click();
+    await page.getByRole("dialog", { name: "Cerrar incidencia" }).getByRole("button", { name: "Cerrar incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update.estatus).toBe("cerrado");
+  });
+
+  // TF-279
+  test("cancelar al cerrar la incidencia no manda nada", async ({ page, back }) => {
+    const EDITAR = "incidencias_sdk.py:update_incidence";
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Cerrar incidencia" }).click();
+    const confirmacion = page.getByRole("dialog", { name: "Cerrar incidencia" });
+    await confirmacion.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(confirmacion).toBeHidden({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    expect(back.llamadas(EDITAR)).toHaveLength(0);
+  });
+
+  // TF-280
+  test("imprimir comprobante descarga el pdf de la incidencia", async ({ page, back }) => {
+    const PDF = "https://f001.backblazeb2.com/file/qa/incidencia-qa.pdf";
+    back.simular("incidencias.py:get_pdf_incidencia", { success: true, response: { data: { status_code: 200, json: { download_url: PDF } } } });
+    await page.route(PDF, (route) =>
+      route.fulfill({ contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" }, body: "%PDF-1.4 QA" }),
+    );
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    const descarga = page.waitForEvent("download");
+    // También hay uno en la fila de la tabla: se usa el del detalle.
+    await page.getByRole("dialog", { name: /Incidencia INC-QA-1/ }).getByRole("button", { name: "Imprimir comprobante" }).click();
+
+    await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
+    expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
+    await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
   });
 });
