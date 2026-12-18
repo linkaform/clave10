@@ -200,12 +200,13 @@ interface Props {
 export function TareaFormModal({ open, tareaId, onOpenChange, mode = "tareas" }: Props) {
   const isEdit = !!tareaId;
   const requestsMode = mode === "solicitudes";
-  const { data: options } = useTareaOptions();
+  const { data: options, isLoading: loadingOptions } = useTareaOptions();
   const detail = useTarea(open && tareaId ? tareaId : null);
   const tarea = detail.data ?? null;
   const create = useCreateTarea();
   const update = useUpdateTarea();
   const isPending = create.isPending || update.isPending;
+  const [uploadingMedia, setUploadingMedia] = React.useState(false);
   const { selectedLocations } = useSelectedLocationsStore();
   // Multimedia con la misma barra de Incidencias (EvidenciaCaptura): fotos por
   // un lado; video, nota de voz y documentos por otro.
@@ -277,7 +278,12 @@ export function TareaFormModal({ open, tareaId, onOpenChange, mode = "tareas" }:
 
   // Lo mismo con el tipo: si la cuenta no ofrece el que arrancó (Tarea), se pasa al primero que sí.
   React.useEffect(() => {
-    if (open && !isEdit && !types.some((x) => x.value === form.getValues("type"))) {
+    // Sin tipos todavía (Solicitudes antes de que lleguen las opciones) no hay a dónde pasar, y
+    // asignar el mismo valor re-renderiza por el watch: con `types` nuevo en cada render eso
+    // era un ciclo infinito ("Maximum update depth exceeded").
+    if (!open || isEdit || !types.length) return;
+    const current = form.getValues("type");
+    if (!types.some((x) => x.value === current) && current !== defaultType) {
       form.setValue("type", defaultType);
     }
   }, [open, isEdit, types, defaultType, form]);
@@ -307,6 +313,19 @@ export function TareaFormModal({ open, tareaId, onOpenChange, mode = "tareas" }:
   const manages =
     !requestsMode && (!isRequest || (isEdit ? !requesterOnly : !!options?.is_supervisor));
   const typeChoices = isEdit ? types.filter((x) => !x.request) : types;
+
+  // Al cambiar la ubicación, el responsable y la prioridad por defecto son los del renglón de esa
+  // ubicación en Tipos habilitados (si lo hay); si no, los genéricos.
+  const locationDefaults = typeOption?.defaults_by_location?.[location];
+  React.useEffect(() => {
+    if (!open || isEdit || !locationDefaults) return;
+    form.setValue("priority", locationDefaults.priority);
+    form.setValue(
+      "responsible",
+      locationDefaults.responsible.user_id ? String(locationDefaults.responsible.user_id) : "",
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isEdit, location, typeOption?.value]);
 
   const onTypeChange = (value: string) => {
     const next = types.find((x) => x.value === value);
@@ -623,6 +642,7 @@ export function TareaFormModal({ open, tareaId, onOpenChange, mode = "tareas" }:
         setEvidencia={setPhotos}
         documento={docs}
         setDocumento={setDocs}
+        onUploadingChange={setUploadingMedia}
       />
     </div>
   );
@@ -645,7 +665,15 @@ export function TareaFormModal({ open, tareaId, onOpenChange, mode = "tareas" }:
         <FormItem>
           <FormLabel>* Tipo</FormLabel>
           {!typeChoices.length ? (
-            <p className="text-sm text-slate-500">Cargando los tipos...</p>
+            loadingOptions ? (
+              <p className="text-sm text-slate-500">Cargando los tipos...</p>
+            ) : (
+              <p className="text-sm text-amber-600">
+                {requestsMode
+                  ? "Esta cuenta no tiene tipos de solicitud habilitados. Pide a un administrador que los habilite en Configuración de Tareas > Tipos habilitados."
+                  : "No hay tipos disponibles para tu usuario."}
+              </p>
+            )
           ) : typeChoices.length <= 3 ? (
             <div
               className="grid h-11 overflow-hidden rounded-lg border border-gray-200"
@@ -866,11 +894,11 @@ export function TareaFormModal({ open, tareaId, onOpenChange, mode = "tareas" }:
                 </Button>
                 <Button
                   type="submit"
-                  disabled={isPending}
+                  disabled={isPending || uploadingMedia}
                   className="w-full bg-blue-500 hover:bg-blue-600 text-white flex items-center justify-center gap-2"
                 >
-                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isEdit ? "Guardar cambios" : `Crear ${kind}`}
+                  {(isPending || uploadingMedia) && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {uploadingMedia ? "Subiendo archivo..." : isEdit ? "Guardar cambios" : `Crear ${kind}`}
                 </Button>
               </div>
             </form>

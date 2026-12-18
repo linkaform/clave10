@@ -26,6 +26,8 @@ interface EvidenciaCapturaProps {
    * destino solo guarda fotos (las fotos de cierre de una tarea); `documento` no se usa.
    */
   soloFotos?: boolean;
+  /** Avisa si hay un archivo (foto, video, audio) subiéndose, para bloquear el guardado. */
+  onUploadingChange?: (subiendo: boolean) => void;
 }
 
 const MAX_VIDEO_MB = 50;
@@ -78,10 +80,20 @@ const duracionVideo = (archivo: File) =>
 
 // Barra de evidencia de los modales de incidencias: Foto, Video, Documento y
 // nota de voz (micrófono).
-export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDocumento, onTranscripcion, soloFotos = false }: EvidenciaCapturaProps) => {
+export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDocumento, onTranscripcion, soloFotos = false, onUploadingChange }: EvidenciaCapturaProps) => {
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [panel, setPanel] = useState<"foto" | "video" | "documento" | null>(soloFotos ? "foto" : null);
   const { uploadImageMutation } = useUploadImage();
   const [subiendo, setSubiendo] = useState<"video" | "audio" | null>(null);
+  // Si se cierra el panel de foto, LoadImage se desmonta y ya no avisa del fin de la subida.
+  useEffect(() => { if (panel !== "foto") setSubiendoFoto(false); }, [panel]);
+  const hayCarga = subiendoFoto || !!subiendo;
+  useEffect(() => {
+    onUploadingChange?.(hayCarga);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hayCarga]);
+  // Si el componente se desmonta a media subida, no dejar el guardado bloqueado.
+  useEffect(() => () => onUploadingChange?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [analizando, setAnalizando] = useState(false);
   // El onstop del grabador se arma al empezar a grabar: con la ref usa siempre
   // el callback más reciente del modal.
@@ -413,15 +425,9 @@ export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDo
 
       {panel && (
         <div className="relative mt-3 rounded-xl border border-gray-100 p-4">
-          <button
-            type="button"
-            onClick={() => setPanel(null)}
-            className="absolute right-3 top-3 text-gray-400 hover:text-gray-600"
-            aria-label="Cerrar">
-            <X className="h-4 w-4" />
-          </button>
           {panel === "foto" ? (
             <LoadImage
+              onLoadingChange={setSubiendoFoto}
               id={`${id}-foto`}
               titulo="Foto"
               setImg={setEvidencia}

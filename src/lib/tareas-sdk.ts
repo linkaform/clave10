@@ -195,6 +195,8 @@ export interface TareaTypeOption extends TareaOption {
   fields: TareaTypeField[];
   /** Solo para un supervisor y en las solicitudes: lo que la cuenta pone por defecto en Configuración de Tareas. */
   defaults?: { priority: string; responsible: TareaUserRef };
+  /** Lo mismo por ubicación, para las que tienen renglón propio en Tipos habilitados; gana sobre `defaults`. */
+  defaults_by_location?: Record<string, { priority: string; responsible: TareaUserRef }>;
 }
 
 export interface TareaOptions {
