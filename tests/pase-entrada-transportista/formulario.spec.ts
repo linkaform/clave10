@@ -296,4 +296,19 @@ test.describe("pase-entrada-transportista · formulario", () => {
 
     expect(back.llamadas(CREAR)).toHaveLength(0);
   });
+
+  // TF-260
+  test("la empresa transportista y el teléfono del proveedor viajan en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("Teléfono").first().fill("8112345678");
+    await page.getByPlaceholder("Nombre de la empresa transportista").fill("Transportes QA");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { payload } = back.llamadas(CREAR)[0];
+    expect(payload.empresa_transportista).toBe("Transportes QA");
+    expect(String(payload.recibe_el_pase.telefono)).toContain("8112345678");
+  });
 });
