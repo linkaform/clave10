@@ -250,4 +250,21 @@ test.describe("configuracion · menús", () => {
     await expect(page).toHaveURL(/\/dashboard\/configuracion\?tab=menus/, { timeout: 45_000 });
     await expect(page.getByRole("tablist", { name: "Vista de menús" })).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-301
+  test("asignar un módulo a un usuario y guardar manda sus menús", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("tab", { name: "Asignación" }).click();
+    // Usuario QA solo tiene qa_salidas: marcar el módulo le asigna también qa_entradas.
+    await page.getByRole("checkbox", { name: "Asignar o quitar Accesos QA a Usuario QA" }).click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_USUARIO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(GUARDAR_USUARIO)[0];
+    expect(body.user_id).toBe(101);
+    expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
+  });
 });
