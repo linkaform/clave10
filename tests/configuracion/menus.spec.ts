@@ -277,4 +277,24 @@ test.describe("configuracion · menús", () => {
 
     expect((await descarga).suggestedFilename()).toBe("Default Menus.xlsx");
   });
+
+  // TF-303
+  test("descartar en el catálogo regresa a lo guardado sin mandar nada", async ({ page, back }) => {
+    back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
+    back.simular(GUARDAR_CATALOGO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+
+    const fila = page.locator("div").filter({ hasText: "Salidas QA" }).filter({ has: page.getByRole("button", { name: "Eliminar menú" }) }).last();
+    await fila.hover();
+    await fila.getByRole("button", { name: "Eliminar menú" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
+    await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible();
+
+    await page.getByRole("button", { name: "Descartar", exact: true }).click();
+
+    await expect(page.getByText("Tienes cambios sin guardar")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByText("Salidas QA").first()).toBeVisible();
+    expect(back.llamadas(BORRAR)).toHaveLength(0);
+    expect(back.llamadas(GUARDAR_CATALOGO)).toHaveLength(0);
+  });
 });
