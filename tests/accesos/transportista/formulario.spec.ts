@@ -84,6 +84,8 @@ test.describe("accesos/transportista · formulario", () => {
       visita.materiales.push({ ...visita.materiales[0], lugar: "vehiculo", no_referencia: null, producto: "Producto en vehículo QA" });
     });
 
+    // Antes el total del sello contaba la unidad "solo vehículo" (1 de 2) y el botón no aparecía.
+    // Corregido en 95f9b485.
     await expect(page.getByRole("button", { name: "Pasar a etapa · Carga / Descarga" })).toBeVisible();
   });
 
