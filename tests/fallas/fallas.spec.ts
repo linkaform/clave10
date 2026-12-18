@@ -137,4 +137,54 @@ test.describe("fallas", () => {
     // Hoy el clic deja ?tab=fallas y la página solo reconoce "falla": abre Incidencias.
     await expect(page.getByRole("button", { name: "Nueva Falla" })).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-281
+  test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const LISTA = "fallas.py:get_failures";
+    await abrirFallas(page, back, "incidencias?tab=falla&status=abierto");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "abierto"), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, "incidencias?tab=falla&status=resuelto");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "resuelto"), { timeout: 45_000 }).toBe(true);
+
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, "incidencias?tab=falla");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).status).toBe("");
+  });
+
+  // TF-282
+  test("el concepto y el subconcepto elegidos viajan en la falla", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    // Sin tipo el catálogo regresa conceptos; con tipo, los subconceptos de ese concepto.
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "catalogo_fallas") return route.fallback();
+      const data = body.tipo ? ["Lámpara QA"] : ["Eléctrica QA"];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+    });
+    const modal = await llenarAlta(page, back);
+
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Sub concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Lámpara QA", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure).toMatchObject({ falla: "Eléctrica QA", falla_objeto_afectado: "Lámpara QA" });
+  });
+
+  // TF-283
+  test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
+    await abrirFallas(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Información de la Falla").click();
+    const detalle = page.getByRole("dialog", { name: "Información de la Falla" });
+    for (const dato of ["FAL-QA-1", "Eléctrica QA", "Lámpara fundida en la caseta QA", "Guardia QA", UBICACION]) {
+      await expect(detalle.getByText(dato, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    }
+  });
 });
