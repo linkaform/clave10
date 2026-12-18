@@ -301,7 +301,8 @@ test.describe("pase-entrada-transportista · formulario", () => {
   test("la empresa transportista y el teléfono del proveedor viajan en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
     await llenarObligatorios(page);
-    await page.getByPlaceholder("Teléfono").first().fill("8112345678");
+    // El primer Teléfono es el de quien recibe; el segundo, el del proveedor.
+    await page.getByPlaceholder("Teléfono").nth(1).fill("8112345678");
     await page.getByPlaceholder("Nombre de la empresa transportista").fill("Transportes QA");
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
     await page.getByRole("button", { name: "Confirmar y enviar" }).click();
