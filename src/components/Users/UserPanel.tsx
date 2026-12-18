@@ -26,7 +26,7 @@ import { EDITABLE_USER_STATUSES, UserStatusBadge } from "./users-columns";
 const RECORD_URL = "https://app.linkaform.com/#/records/detail/";
 
 /** Valor de un campo con botón para copiarlo al portapapeles. */
-function CopyValue({ value, label }: { value?: string | number; label: string }) {
+function CopyValue({ value, label }: { value?: string | number | null; label: string }) {
   const text = value == null ? "" : String(value);
   if (!text) return <>—</>;
   return (
