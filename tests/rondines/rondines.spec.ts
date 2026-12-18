@@ -374,4 +374,20 @@ test.describe("rondines", () => {
       .poll(() => back.llamadas(CHECKS).some((b) => JSON.stringify(b.facets ?? []).includes("Caseta QA")), { timeout: 45_000 })
       .toBe(true);
   });
+
+  // TF-286
+  test("ver un recorrido abre su detalle", async ({ page, back }) => {
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"]);
+    // Un recorrido en la lista (abrirRondines la deja vacía).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_recorridos") return route.fallback();
+      const records = [{ _id: ID, folio: "REC-QA-1", nombre_del_rondin: "Recorrido QA", estatus_rondin: "activo", ubicacion: UBICACION }];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data: { records, total_records: 1 } } }) });
+    });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Ver Rondin").click({ timeout: 45_000 });
+
+    await expect(page).toHaveURL(new RegExp(`/dashboard/ver-recorrido/${ID}`), { timeout: 30_000 });
+  });
 });
