@@ -182,4 +182,22 @@ test.describe("incidencias", () => {
     await page.waitForTimeout(1_000);
     expect(back.llamadas(EDITAR)).toHaveLength(0);
   });
+
+  // TF-280
+  test("imprimir comprobante descarga el pdf de la incidencia", async ({ page, back }) => {
+    const PDF = "https://f001.backblazeb2.com/file/qa/incidencia-qa.pdf";
+    back.simular("incidencias.py:get_pdf_incidencia", { success: true, response: { data: { status_code: 200, json: { download_url: PDF } } } });
+    await page.route(PDF, (route) =>
+      route.fulfill({ contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" }, body: "%PDF-1.4 QA" }),
+    );
+    await abrirIncidencias(page, back);
+
+    await page.locator("[data-ver-incidencia]").first().click({ timeout: 45_000 });
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Imprimir comprobante" }).click();
+
+    await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
+    expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
+    await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
 });
