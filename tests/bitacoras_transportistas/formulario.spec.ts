@@ -44,13 +44,13 @@ async function subidaDeFotos(page: Page, ok: boolean) {
   );
 }
 
-async function abrirControlDePatio(page: Page, back: Back) {
+async function abrirControlDePatio(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde("bitacoras_transportistas", [
     "script_turnos__load_shift",
     "transportistas_sdk__get_bitac_transportista_records",
     "filters_sdk__transportistas",
     "transportistas_sdk__get_pass_transportista",
-  ]);
+  ], cambios);
   await abrir(page, "bitacoras_transportistas");
   // Mientras llegan las lecturas reales (encabezado, menús) la página se
   // queda en el spinner; tras un update de prod puede pasar de 30 s.
@@ -83,13 +83,12 @@ const UNIDAD = {
 /** Abre Control de patio con UNIDAD en la lista y las etapas de la cuenta guardadas. */
 async function abrirConUnidad(page: Page, back: Back) {
   back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas"]);
-  back.simularDesde("bitacoras_transportistas", ["transportistas_sdk__get_bitac_transportista_records"], {
+  await abrirControlDePatio(page, back, {
     transportistas_sdk__get_bitac_transportista_records: (data) => {
       data.records.push(UNIDAD);
       Object.assign(data, { total_records: 1, records_on_page: 1 });
     },
   });
-  await abrirControlDePatio(page, back);
 }
 
 test.describe("bitacoras_transportistas · formulario", () => {
