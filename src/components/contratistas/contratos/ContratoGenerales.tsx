@@ -242,8 +242,8 @@ const ICONO_RECURSO: Record<TarjetaRecurso["clave"], LucideIcon> = {
   Herramienta: Boxes,
 };
 
-const COLOR_RECURSO = (k: TarjetaRecurso["clave"]) =>
-  k === "perfiles" ? "bg-c10-acc-l text-c10-acc" : k === "servicios" ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-800";
+// Categoría, no estado: chip neutro (perfiles, servicios y equipos se distinguen por el ícono).
+const COLOR_RECURSO = "bg-c10-sunken text-c10-label";
 
 function Recursos({ c }: { c: Contrato }) {
   const tarjetas = tarjetasRecursos(c);
@@ -255,7 +255,7 @@ function Recursos({ c }: { c: Contrato }) {
           return (
             <div key={t.clave} className="flex min-w-0 flex-col gap-2.5 rounded-xl bg-c10-panel p-3.5">
               <div className="flex items-center gap-2.5">
-                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4", COLOR_RECURSO(t.clave))} aria-hidden>
+                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4", COLOR_RECURSO)} aria-hidden>
                   <Icono />
                 </span>
                 <span className="flex min-w-0 flex-col">
@@ -528,8 +528,8 @@ function RailCerrado({ c, onAbrir }: { c: Contrato; onAbrir: () => void }) {
 function Esqueleto() {
   return (
     <div className="grid gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="h-[640px] animate-pulse rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)]" />
-      <div className="h-[420px] animate-pulse rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)]" />
+      <div className="h-[640px] rounded-xl c10-sk shadow-[0_0_0_1px_var(--c10-line-card)]" />
+      <div className="h-[420px] rounded-xl c10-sk shadow-[0_0_0_1px_var(--c10-line-card)]" />
     </div>
   );
 }

@@ -144,7 +144,7 @@ export function Pastillas<V extends string | number>({
               onClick={() => alternar(o.valor)}
               className={cn(
                 "inline-flex h-[30px] items-center whitespace-nowrap rounded-full px-3 text-[13px] outline-none transition-colors duration-150",
-                "focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.25)]",
+                "focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_25%,transparent)]",
                 on ? "bg-c10-acc font-semibold text-white" : "bg-c10-surface font-medium text-c10-label hover:bg-c10-line",
                 error && !on && "ring-1 ring-red-600/40",
               )}

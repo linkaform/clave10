@@ -83,7 +83,7 @@ function ChipConLista({ titulo, lista, ambito }: { titulo: string; lista: string
         onFocus={(e) => mostrar(e.currentTarget)}
         onBlur={() => setPos(null)}
         className={cn(
-          CLASE_CHIP, "cursor-default gap-1.5 outline-none focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]",
+          CLASE_CHIP, "cursor-default gap-1.5 outline-none focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]",
           ambito ? TONO_AMBITO[ambito] : "bg-c10-sunken text-c10-label",
         )}
       >

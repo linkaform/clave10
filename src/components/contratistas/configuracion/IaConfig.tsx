@@ -93,7 +93,7 @@ export function IaConfig({ pestanas }: { pestanas: ReactNode }) {
 
             <div className="flex justify-end">
               <Button
-                className="bg-green-600 hover:bg-green-700"
+                className="bg-green-700 hover:bg-green-800"
                 onClick={() => guardar.mutate()}
                 disabled={guardar.isPending || sinCambios}
               >

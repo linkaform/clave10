@@ -69,8 +69,8 @@ export function ContratosLista() {
     </>
   );
 
-  const columnas = useMemo<ColumnDef<Contrato, unknown>[]>(
-    () => [
+  const columnas = useMemo<ColumnDef<Contrato, unknown>[]>(() => {
+    const cols: ColumnDef<Contrato, unknown>[] = [
       {
         id: "objeto", header: "Objeto del contrato", accessorFn: (c) => c.objeto, meta: { principal: true },
         cell: ({ row: { original: c } }) => (
@@ -142,9 +142,10 @@ export function ContratosLista() {
         id: "estatus", header: "Estatus", enableSorting: false,
         cell: ({ row: { original: c } }) => <ChipEstado texto={c.estatus} tono={ESTATUS_CONTRATO_TONO[c.estatus]} />,
       },
-    ],
-    [etiquetas.kSg, miEmpresa],
-  );
+    ];
+    // En el detalle de un contratista todos los contratos son con él: la columna sobra.
+    return modo === "detalle" ? cols.filter((col) => col.id !== "contraparte") : cols;
+  }, [etiquetas.kSg, miEmpresa, modo]);
 
   const tabla = useTabla({ datos, columnas, getId: (c) => c.id, porPagina: 25 });
 

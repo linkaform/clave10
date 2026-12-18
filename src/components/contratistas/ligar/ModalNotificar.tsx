@@ -85,7 +85,7 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
           ))}
         </ul>
       </div>
-      <Campo etiqueta="Motivo" obligatorio error={intento && vacio && "Escribe el motivo"}>
+      <Campo etiqueta="Mensaje" obligatorio error={intento && vacio && "Escribe el mensaje"}>
         <AreaTexto
           value={motivo}
           onChange={(e) => setMotivo(e.target.value)}

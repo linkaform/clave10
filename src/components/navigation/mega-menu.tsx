@@ -154,8 +154,10 @@ function MenuSectionComponent({
   const SectionLabel = () => (
     <h4
       className={cn(
-        "mb-2.5 text-sm font-bold text-c10-title transition-colors duration-150",
-        section.href && "w-max hover:text-[#2F80ED]",
+        "mb-2.5 flex items-center gap-1.5 text-sm font-bold transition-colors duration-150",
+        section.deshabilitado ? "text-c10-faint" : "text-c10-title",
+        section.href && !section.deshabilitado && "w-max hover:text-[#2F80ED]",
+        !section.items.length && "mb-0",
       )}>
       {section.label}
     </h4>
@@ -163,7 +165,7 @@ function MenuSectionComponent({
 
   return (
     <div className="flex flex-col [&+&]:mt-4 [&+&]:border-t [&+&]:border-c10-line-card [&+&]:pt-3.5">
-      {section.href ? (
+      {section.href && !section.deshabilitado ? (
         <Link
           href={
             section.href.startsWith("/") && !section.href.startsWith(basePath)
@@ -175,17 +177,20 @@ function MenuSectionComponent({
       ) : (
         <SectionLabel />
       )}
-      <ul className="flex flex-col gap-0.5">
-        {sortedItems.map((item) => (
-          <MenuItemComponent
-            key={item.key}
-            item={item}
-            basePath={basePath}
-            moduleKey={moduleKey}
-            sectionKey={section.key}
-          />
-        ))}
-      </ul>
+      {sortedItems.length > 0 && (
+        <ul className="flex flex-col gap-0.5">
+          {sortedItems.map((item) => (
+            <MenuItemComponent
+              key={item.key}
+              item={item}
+              seccionDeshabilitada={section.deshabilitado}
+              basePath={basePath}
+              moduleKey={moduleKey}
+              sectionKey={section.key}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -195,6 +200,8 @@ interface MenuItemComponentProps {
   basePath: string;
   moduleKey: string;
   sectionKey: string;
+  /** Toda la sección está deshabilitada. */
+  seccionDeshabilitada?: boolean;
 }
 
 function MenuItemComponent({
@@ -202,6 +209,7 @@ function MenuItemComponent({
   basePath,
   moduleKey,
   sectionKey,
+  seccionDeshabilitada,
 }: MenuItemComponentProps) {
   let href = item.href;
 
@@ -215,6 +223,25 @@ function MenuItemComponent({
   }
 
   const isAction = item.label.trim().startsWith("+");
+  const contenido = isAction ? (
+    <>
+      <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+      <span className="italic">{item.label.trim().replace(/^\+\s*/, "")}</span>
+    </>
+  ) : (
+    item.label
+  );
+
+  // Deshabilitada: la pantalla aún no existe, así que no navega.
+  if (item.deshabilitado || seccionDeshabilitada) {
+    return (
+      <li>
+        <span aria-disabled="true" className="flex cursor-not-allowed items-center gap-1.5 py-1 text-sm text-c10-faint">
+          {contenido}
+        </span>
+      </li>
+    );
+  }
 
   return (
     <li>
@@ -224,14 +251,7 @@ function MenuItemComponent({
           "flex items-center gap-1.5 py-1 text-sm text-c10-secondary transition-colors duration-150 hover:text-[#2F80ED]",
           item.type === "link" && item.variant === "primary" && "text-[#2F80ED]",
         )}>
-        {isAction ? (
-          <>
-            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            <span className="italic">{item.label.trim().replace(/^\+\s*/, "")}</span>
-          </>
-        ) : (
-          item.label
-        )}
+        {contenido}
       </Link>
     </li>
   );

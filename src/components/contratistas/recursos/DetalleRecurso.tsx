@@ -307,7 +307,7 @@ function Requerimientos({
 
 type FilaContrato = AplicacionRecurso["contratos"][number];
 
-const banda = (p: number | null) => (p == null ? "Sin requerimientos" : p >= 100 ? "100%" : p > 50 ? "51% a 99%" : "50% o menos");
+const banda = (p: number | null) => (p == null ? "Sin requerimientos" : p >= 90 ? "90% o más" : p > 50 ? "51% a 89%" : "50% o menos");
 
 function Contratos({ a, cargando, error, sustantivo }: { a?: AplicacionRecurso; cargando: boolean; error: unknown; sustantivo: string }) {
   const [q, setQ] = useState("");

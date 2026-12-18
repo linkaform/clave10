@@ -153,7 +153,7 @@ function ChipSugerido({ etiqueta, ayuda, estado }: { etiqueta: string; ayuda: st
       <span
         className={cn(
           "flex size-5 items-center justify-center rounded-full [&_svg]:size-3",
-          estado === "listo" ? "bg-green-600 text-white" : estado === "error" ? "bg-red-600 text-white" : estado === "inconsistencia" ? "bg-amber-500 text-white" : "shadow-[inset_0_0_0_1.5px_var(--c10-line)]",
+          estado === "listo" ? "bg-green-700 text-white" : estado === "error" ? "bg-red-600 text-white" : estado === "inconsistencia" ? "bg-amber-500 text-white" : "shadow-[inset_0_0_0_1.5px_var(--c10-line)]",
         )}
       >
         {estado === "listo" && <Check strokeWidth={3} />}

@@ -144,7 +144,7 @@ export function FormularioEmpleado({
     <Modal
       abierto
       onCerrar={cerrar}
-      ancho={640}
+      ancho={560}
       titulo={esNuevo ? "Nuevo empleado" : "Editar empleado"}
       descripcion={paso === 1 ? "Documentos del empleado" : "Datos generales"}
       cabecera={esNuevo ? <Pasos pasos={PASOS} actual={paso} /> : undefined}

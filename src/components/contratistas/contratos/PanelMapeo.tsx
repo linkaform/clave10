@@ -120,7 +120,7 @@ function Abierto({ c, onCerrar }: { c: Contrato; onCerrar: () => void }) {
 
       {mapeoQ.isLoading ? (
         <div className="flex flex-col gap-2 p-4">
-          {[0, 1, 2].map((i) => <span key={i} className="h-16 animate-pulse rounded-lg bg-c10-skeleton" />)}
+          {[0, 1, 2].map((i) => <span key={i} className="h-16 rounded-lg c10-sk" />)}
         </div>
       ) : mapeoQ.error ? (
         <div className="flex flex-col items-start gap-2 p-4 text-sm text-red-700">
@@ -300,7 +300,7 @@ function FilaHomologacion({
             aria-label={`Homologar «${f.origen}»`}
             value={r && todos.some((x) => x.id === r.id) ? r.id : ""}
             onChange={(e) => onElegir(todos.find((x) => x.id === e.target.value) ?? null)}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-c10-line bg-c10-surface px-2 text-[13px] text-c10-title outline-none focus:border-c10-acc focus:shadow-[0_0_0_3px_rgba(59,130,246,.15)]"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-c10-line bg-c10-surface px-2 text-[13px] text-c10-title outline-none focus:border-c10-acc focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]"
           >
             <option value="">Sin homologar…</option>
             {grupos.map((g) => (

@@ -26,6 +26,10 @@ import { CLAVE_CUMPLIMIENTO } from "./cumplimiento";
 import { GeneralesEmpresa } from "./GeneralesEmpresa";
 import { ModalAcuse, type InicialAcuse } from "./ModalAcuse";
 import { Cargando } from "./piezas";
+import { semaforo } from "@/mappers/contratistas.mapper";
+
+// Escala única de cumplimiento (≥ 90 verde, 51–89 ámbar, ≤ 50 rojo).
+const COLOR_SEMAFORO = { verde: "text-green-700", ambar: "text-amber-700", rojo: "text-red-600" } as const;
 
 const CLAVE_EMPRESA = ["contratistas", "mi-empresa"];
 const CLAVE_RESUMEN = ["contratistas", "cumplimiento", "resumen"];
@@ -466,7 +470,7 @@ function PanelPendientes({
             <Dona tramos={tramos} />
             <span className="absolute flex flex-col items-center">
               <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
-              <span className={cn("text-xl font-semibold tabular-nums", pct != null && pct >= 100 ? "text-green-600" : "text-c10-title")}>{pct == null ? "—" : `${pct}%`}</span>
+              <span className={cn("text-xl font-semibold tabular-nums", pct == null ? "text-c10-title" : COLOR_SEMAFORO[semaforo(pct)])}>{pct == null ? "—" : `${pct}%`}</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">

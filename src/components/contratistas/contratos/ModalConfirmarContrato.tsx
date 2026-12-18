@@ -34,7 +34,7 @@ export function ModalConfirmarContrato({ ed, cat, relacion, guardando, onCerrar,
 
   return (
     <Modal
-      abierto onCerrar={guardando ? () => {} : onCerrar} ancho={640} titulo="Confirmar contrato"
+      abierto onCerrar={guardando ? () => {} : onCerrar} ancho={560} titulo="Confirmar contrato"
       descripcion="Revisa la información antes de guardar el contrato."
       pie={
         <div className="flex justify-end gap-2.5 border-t border-c10-sunken px-6 py-4">

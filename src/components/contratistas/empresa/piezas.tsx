@@ -35,7 +35,7 @@ export function CampoDato({
 
 export const Vacio = () => <span className="text-c10-faint">---</span>;
 
-export const Cargando = () => <span className="inline-block h-4 w-24 animate-pulse rounded bg-c10-skeleton align-middle" />;
+export const Cargando = () => <span className="inline-block h-4 w-24 rounded c10-sk align-middle" />;
 
 export function ConCopiar({ valor, etiqueta }: { valor?: string | null; etiqueta: string }) {
   if (!valor) return <Vacio />;

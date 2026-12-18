@@ -246,7 +246,7 @@ function Foto({ e, editable, onGuardar }: { e: EmpleadoContratista; editable: bo
           aria-label={tiene ? "Cambiar o eliminar foto" : "Subir foto"}
           onClick={() => (tiene ? setMenu((m) => !m) : elegir())}
           disabled={subiendo}
-          className="group block rounded-full outline-none focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.35)]"
+          className="group block rounded-full outline-none focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_35%,transparent)]"
         >
           {circulo}
         </button>

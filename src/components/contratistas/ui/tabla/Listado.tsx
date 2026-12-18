@@ -224,7 +224,7 @@ export function BotonFlotante({ etiqueta, onClick, icono }: { etiqueta: string; 
         type="button"
         onClick={onClick}
         aria-label={etiqueta}
-        className="group pointer-events-auto flex h-[60px] max-w-[60px] items-center overflow-hidden whitespace-nowrap rounded-full bg-green-600 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(22,163,74,.3)] transition-[max-width,background-color] duration-[250ms] ease-in-out [clip-path:inset(0_round_999px)] hover:max-w-[360px] hover:bg-green-700 focus-visible:max-w-[360px] focus-visible:bg-green-700"
+        className="group pointer-events-auto flex h-[60px] max-w-[60px] items-center overflow-hidden whitespace-nowrap rounded-full bg-green-700 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(21,128,61,.3)] transition-[max-width,background-color] duration-[250ms] ease-in-out [clip-path:inset(0_round_999px)] hover:max-w-[360px] hover:bg-green-800 focus-visible:max-w-[360px] focus-visible:bg-green-800"
       >
         <span className="relative z-[1] flex size-[60px] shrink-0 items-center justify-center rounded-full [&_svg]:size-6">{icono ?? <Plus />}</span>
         <span className="-translate-x-[60px] pl-0.5 pr-[22px] opacity-0 transition-[transform,opacity] duration-[250ms] ease-in-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">

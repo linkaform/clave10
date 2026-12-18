@@ -90,11 +90,18 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
       <main className="flex w-full flex-col gap-6 px-4 pb-20 pt-6 min-[1080px]:px-6">
         <div className="sticky top-[var(--c10-header-h,65px)] z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-3 bg-c10-canvas px-4 py-2 min-[1080px]:mx-0 min-[1080px]:px-0">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <nav aria-label="Migas" className="flex items-center gap-1.5 text-[13px] text-c10-meta">
+            <nav aria-label="Migas" className="flex min-w-0 items-center gap-1.5 text-[13px] text-c10-meta">
               <Link href={migaBase.href} className="hover:text-c10-acc">
                 {migaBase.label}
               </Link>
               <ChevronRight className="h-3.5 w-3.5 text-c10-faint" aria-hidden />
+              {/* En el detalle, la razón social completa entre la lista y la pestaña. */}
+              {modo === "detalle" && contraparte && (
+                <>
+                  <span className="max-w-[360px] truncate">{contraparte.razon_social}</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-c10-faint" aria-hidden />
+                </>
+              )}
               <span className="font-medium text-c10-label">{pestana.activa.miga ?? pestana.activa.label}</span>
             </nav>
 

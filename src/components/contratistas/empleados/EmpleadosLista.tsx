@@ -295,7 +295,7 @@ export function EmpleadosLista({
             />
           )}
 
-          {vista !== "tabla" && consulta.isLoading && <div className="h-[280px] animate-pulse rounded-xl bg-c10-skeleton" />}
+          {vista !== "tabla" && consulta.isLoading && <div className="h-[280px] rounded-xl c10-sk" />}
           {vista !== "tabla" && !filasPagina.length && !consulta.isLoading && (
             <div className="rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)]">{vacio}</div>
           )}

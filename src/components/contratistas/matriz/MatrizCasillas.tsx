@@ -155,7 +155,7 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
                   <div className="sticky left-0 z-[2] flex min-w-0 items-center gap-2 self-stretch bg-inherit px-3 py-2 shadow-[1px_0_0_#E2E8F0]">
                     <Casilla tam={20} marcada={filaOn} mixto={!filaOn && n > 0} titulo={filaOn ? "Quitar todos" : "Solicitar todos"} onClick={() => alternarFila(f.id)} deshabilitada={bloqueada || !cols.length} />
                     <span className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
-                      style={{ background: f.invitacionPendiente ? "#94A3B8" : colorAvatar(f.id) }}>
+                      style={{ background: f.invitacionPendiente ? "var(--c10-faint)" : colorAvatar(f.nombre) }}>
                       {f.iniciales ?? iniciales(f.nombre)}
                     </span>
                     <button type="button" onClick={p.onFilaClick ? () => p.onFilaClick!(f) : undefined} title={p.onFilaClick ? "Ver detalle" : f.nombre}
@@ -163,9 +163,9 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
                       <span className="flex min-w-0 max-w-full items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-[#0F172A]">{f.nombre}</span>
                         {f.punto && <span title={f.punto.titulo} className="size-2 shrink-0 rounded-full" style={{ background: f.punto.color }} />}
-                        {sucia && <span title="Cambios sin guardar" className="size-1.5 shrink-0 rounded-full bg-[var(--c10-acc,#2F80ED)]" />}
+                        {sucia && <span title="Cambios sin guardar" className="size-1.5 shrink-0 rounded-full bg-amber-500" />}
                       </span>
-                      <span className="flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-[#94A3B8]">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-c10-faint">
                         {f.subtitulo}
                         {f.invitacionPendiente && (
                           <span className="inline-flex h-[18px] items-center rounded-full bg-[rgba(245,158,11,.14)] px-2 text-[11px] font-semibold text-[#B45309]">Invitación pendiente</span>
@@ -199,7 +199,7 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
       {p.paginacion?.(p.filas.length)}
 
       {sucias.length > 0 && (
-        <BarraFlotante etiqueta={`${sucias.length} ${p.unidad[sucias.length === 1 ? 0 : 1]} con cambios`}>
+        <BarraFlotante cambios etiqueta={`${sucias.length} ${p.unidad[sucias.length === 1 ? 0 : 1]} con cambios`}>
           <BotonBarra onClick={() => setBorrador({})} deshabilitado={guardando}><X />Descartar Cambios</BotonBarra>
           <BotonBarra blanco onClick={guardar} deshabilitado={guardando}><Save />{guardando ? "Guardando…" : "Guardar Cambios"}</BotonBarra>
         </BarraFlotante>

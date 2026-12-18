@@ -124,7 +124,7 @@ export function ModalLigarContrato({
       descripcion={
         paso === 1 ? "Elige el contrato activo al que se ligará el empleado." : "Selecciona los perfiles del contrato que cubrirá el empleado."
       }
-      ancho={640}
+      ancho={560}
       alto={680}
       cabecera={cabecera}
       claseCuerpo="gap-2 px-6 py-4"
@@ -177,7 +177,7 @@ export function ModalLigarContrato({
               {tiene(p) ? (
                 <span className="text-xs font-medium text-green-700">Ya está en sus perfiles</span>
               ) : (
-                <span className="mt-1 flex items-center gap-1.5 self-start rounded-lg bg-c10-acc-s px-2.5 py-1.5 text-xs text-c10-acc-h shadow-[inset_0_0_0_1px_var(--c10-acc-b)]">
+                <span className="mt-1 flex items-center gap-1.5 self-start rounded-lg bg-c10-blue-subtle px-2.5 py-1.5 text-xs text-blue-700 shadow-[inset_0_0_0_1px_var(--c10-blue-border)]">
                   <Info className="size-3.5 shrink-0" aria-hidden />
                   No está en sus perfiles: se agregará al asignarlo.
                 </span>

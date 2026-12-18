@@ -11,7 +11,7 @@ export const TONO: Record<Tono, { chip: string; punto: string }> = {
   warning: { chip: "bg-amber-100 text-amber-700", punto: "bg-amber-500" },
   danger: { chip: "bg-red-100 text-red-700", punto: "bg-red-600" },
   info: { chip: "bg-c10-blue-light text-blue-700", punto: "bg-blue-500" },
-  neutral: { chip: "bg-c10-sunken text-c10-secondary", punto: "bg-slate-400" },
+  neutral: { chip: "bg-c10-sunken text-c10-secondary", punto: "bg-slate-500" },
 };
 
 export type Prioridad = "Alta" | "Media" | "Baja";

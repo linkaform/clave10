@@ -31,9 +31,9 @@ export function ComboConfianza({ etiqueta, placeholder, opciones, valor, confian
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button type="button" aria-label={etiqueta}
-            className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm ${error ? "border-[#DC2626]" : "border-[#E5E7EB]"} focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_rgba(59,130,246,.15)]`}>
-            <span className={`flex-1 truncate ${actual ? "text-[#0F172A]" : "text-[#94A3B8]"}`}>{actual?.nombre ?? placeholder}</span>
-            <Search className="size-4 text-[#94A3B8]" />
+            className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm ${error ? "border-[#DC2626]" : "border-[#E5E7EB]"} focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]`}>
+            <span className={`flex-1 truncate ${actual ? "text-[#0F172A]" : "text-c10-faint"}`}>{actual?.nombre ?? placeholder}</span>
+            <Search className="size-4 text-c10-faint" />
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
@@ -45,7 +45,7 @@ export function ComboConfianza({ etiqueta, placeholder, opciones, valor, confian
                 <CommandItem key={o.id} value={`${o.nombre} ${o.sub ?? ""}`} onSelect={() => { onChange(o.id); setOpen(false); }}
                   className={o.id === valor ? "bg-[var(--c10-acc-s,#EFF6FF)]" : ""}>
                   <span className="flex-1 truncate">{o.nombre}</span>
-                  {o.sub && <span className="text-xs text-[#94A3B8]">{o.sub}</span>}
+                  {o.sub && <span className="text-xs text-c10-faint">{o.sub}</span>}
                 </CommandItem>
               ))}
             </CommandList>

@@ -54,7 +54,9 @@ export const iniciales = (nombre: string) =>
     .join("") || "?";
 
 /** Color fijo por autor, para que su avatar no cambie entre comentarios. */
-const AVATARES = ["bg-blue-500", "bg-emerald-500", "bg-violet-500", "bg-amber-500", "bg-rose-500", "bg-cyan-600", "bg-slate-500"];
+// Paleta AA con texto blanco, igual a la de lib/contratistas/matriz.ts; sin naranja ni morado
+// para no confundirse con el color de la sección. slate-700/800 no cambian en modo oscuro.
+const AVATARES = ["bg-slate-800", "bg-blue-700", "bg-cyan-700", "bg-pink-700", "bg-lime-700", "bg-slate-700"];
 export const colorAvatar = (nombre: string) => {
   let h = 0;
   for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) >>> 0;

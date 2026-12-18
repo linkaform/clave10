@@ -144,15 +144,15 @@ export const UploaderIA = forwardRef<UploaderIAHandle, UploaderIAProps>(function
 
         {/* Visor: "Ver <archivo>" abre el PDF en pestaña nueva */}
         <button onClick={() => abrirVisor(s.archivo!.file_url)} className="flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2 text-left text-sm hover:border-[var(--c10-acc,#2F80ED)]" title={`Ver ${s.file!.name}`}>
-          <FileText className="size-4 text-[var(--c10-acc,#2F80ED)]" /><span className="flex-1 truncate">{s.file!.name}</span><Check className="size-4 text-[#16A34A]" />
+          <FileText className="size-4 text-[var(--c10-acc,#2F80ED)]" /><span className="flex-1 truncate">{s.file!.name}</span><Check className="size-4 text-[#15803D]" />
         </button>
 
         {/* NUEVO: inconsistencias (dupAlerts), no dibujadas en el diseño. Pendiente validar ubicación con Paco. */}
         {an?.alertas.filter((x) => !(x.accion?.tipo === "usar_valor" && s.registro === x.accion.valor)).map((al) => (
-          <div key={al.titulo} role="alert" className={`flex gap-3 rounded-lg border p-3 ${al.nivel === "error" ? "border-[#FECACA] bg-[#FEF2F2]" : "border-[#FED7AA] bg-[#FFF7ED]"}`}>
-            {al.nivel === "error" ? <AlertCircle className="size-4 shrink-0 text-[#DC2626]" /> : <TriangleAlert className="size-4 shrink-0 text-[#EA580C]" />}
+          <div key={al.titulo} role="alert" className={`flex gap-3 rounded-lg border p-3 ${al.nivel === "error" ? "border-[#FECACA] bg-[#FEF2F2]" : "border-[#FDE68A] bg-[#FFFBEB]"}`}>
+            {al.nivel === "error" ? <AlertCircle className="size-4 shrink-0 text-[#DC2626]" /> : <TriangleAlert className="size-4 shrink-0 text-[#B45309]" />}
             <div className="flex-1 text-[13px]">
-              <div className={`font-semibold ${al.nivel === "error" ? "text-[#B91C1C]" : "text-[#C2410C]"}`}>{al.titulo}</div>
+              <div className={`font-semibold ${al.nivel === "error" ? "text-[#B91C1C]" : "text-[#B45309]"}`}>{al.titulo}</div>
               <div className="text-[#475569]">{al.detalle}</div>
               {al.accion && (
                 <button className="mt-1 font-semibold text-[var(--c10-acc,#2F80ED)] hover:underline" onClick={() =>
@@ -167,7 +167,7 @@ export const UploaderIA = forwardRef<UploaderIAHandle, UploaderIAProps>(function
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-semibold uppercase text-[#334155]">Nombre del documento<span className="text-[#DC2626]">*</span></span>
           <input value={s.nombre} onChange={(e) => a.set({ nombre: e.target.value })} placeholder="Escribe el nombre del documento"
-            className={`h-10 rounded-lg border px-3 text-sm outline-none focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_rgba(59,130,246,.15)] ${nomErr ? "border-[#DC2626]" : "border-[#E5E7EB]"}`} />
+            className={`h-10 rounded-lg border px-3 text-sm outline-none focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)] ${nomErr ? "border-[#DC2626]" : "border-[#E5E7EB]"}`} />
           {nomErr && <span role="alert" className="flex items-center gap-1 text-xs text-[#DC2626]"><AlertCircle className="size-3.5" />
             {nombreRepetido ? "Ya existe un documento con este nombre. Usa otro nombre." : "Escribe el nombre del documento."}</span>}
         </label>
@@ -187,10 +187,10 @@ export const UploaderIA = forwardRef<UploaderIAHandle, UploaderIAProps>(function
           <span className="text-[11px] font-semibold uppercase text-[#334155]">Comentarios</span>
           <textarea value={s.comentario} onChange={(e) => a.set({ comentario: e.target.value })} rows={3}
             placeholder="Escribe un comentario para quien revise el documento"
-            className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_rgba(59,130,246,.15)]" />
+            className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]" />
         </label>
 
-        <div className="flex w-fit items-center gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[13px] text-[#1E6FDB]">
+        <div className="flex w-fit items-center gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[13px] text-[#1D4ED8]">
           <Info className="size-4 shrink-0" />Revisa el documento y su propietario. Al subirlo queda en Por revisar hasta que Administración lo apruebe.
         </div>
 
@@ -213,6 +213,6 @@ function Indicador({ fase, pct }: { fase: string; pct: number }) {
       </span>
     );
   if (fase === "analizando") return <span className="grid size-16 place-items-center rounded-full bg-[var(--c10-acc-l,#DBEAFE)]"><Sparkles className="size-7 animate-pulse text-[var(--c10-acc,#2F80ED)]" /></span>;
-  if (fase === "listo") return <span className="grid size-16 place-items-center rounded-full bg-[#DCFCE7]"><Check className="size-7 text-[#16A34A]" /></span>;
+  if (fase === "listo") return <span className="grid size-16 place-items-center rounded-full bg-[#DCFCE7]"><Check className="size-7 text-[#15803D]" /></span>;
   return <span className="grid size-16 place-items-center rounded-full bg-[#FEE2E2]"><X className="size-7 text-[#DC2626]" /></span>;
 }

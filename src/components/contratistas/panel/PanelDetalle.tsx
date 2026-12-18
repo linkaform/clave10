@@ -127,20 +127,20 @@ export function PanelDetalle({
     if (abierto) setMontado(true);
   }, [abierto]);
 
-  // Entrada: desliza desde la derecha (320 ms) y el velo aparece
+  // Entrada: desliza desde la derecha (250 ms ease-in-out, como todo el movimiento de contratistas) y el velo aparece
   useLayoutEffect(() => {
     if (!abierto || !montado || !panel.current) return;
     setAncho(leerAncho());
-    panel.current.animate([{ transform: "translateX(100%)" }, { transform: "translateX(0)" }], { duration: 320, easing: "cubic-bezier(.22,.8,.24,1)" });
-    velo.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+    panel.current.animate([{ transform: "translateX(100%)" }, { transform: "translateX(0)" }], { duration: 250, easing: "ease-in-out" });
+    velo.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-in-out" });
     panel.current.focus({ preventScroll: true });
   }, [abierto, montado]);
 
-  // Salida: sale a la derecha (260 ms) y luego se desmonta
+  // Salida: sale a la derecha (250 ms) y luego se desmonta
   useEffect(() => {
     if (abierto || !montado || !panel.current) return;
-    velo.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" });
-    const a = panel.current.animate([{ transform: "translateX(0)" }, { transform: "translateX(100%)" }], { duration: 260, easing: "cubic-bezier(.4,0,.8,.4)", fill: "forwards" });
+    velo.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: "ease-in-out", fill: "forwards" });
+    const a = panel.current.animate([{ transform: "translateX(0)" }, { transform: "translateX(100%)" }], { duration: 250, easing: "ease-in-out", fill: "forwards" });
     a.onfinish = () => setMontado(false);
     return () => a.cancel();
   }, [abierto, montado]);
@@ -361,7 +361,7 @@ function TituloEditable({ titulo, onRenombrar }: { titulo: string; onRenombrar: 
             setEditando(false);
           }
         }}
-        className="-my-[3px] h-9 w-full min-w-0 rounded-lg border border-c10-acc bg-c10-surface px-2.5 text-xl font-semibold tracking-[-0.02em] text-c10-title shadow-[0_0_0_3px_rgba(59,130,246,.15)] outline-none"
+        className="-my-[3px] h-9 w-full min-w-0 rounded-lg border border-c10-acc bg-c10-surface px-2.5 text-xl font-semibold tracking-[-0.02em] text-c10-title shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)] outline-none"
       />
     );
   }
@@ -385,7 +385,7 @@ function TituloEditable({ titulo, onRenombrar }: { titulo: string; onRenombrar: 
 }
 
 const Hueso = ({ className, style }: { className?: string; style?: React.CSSProperties }) => (
-  <span style={style} className={cn("block animate-pulse rounded-full bg-c10-skeleton", className)} />
+  <span style={style} className={cn("block rounded-full c10-sk", className)} />
 );
 
 /** Skeleton de una tarjeta de datos (diseño: pnSkCards). */

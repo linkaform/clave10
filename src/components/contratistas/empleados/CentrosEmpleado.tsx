@@ -371,9 +371,9 @@ function EsqueletoCentros() {
     <div aria-busy="true" aria-label="Cargando información" className="grid gap-4 md:grid-cols-2">
       {[5, 6].map((n, k) => (
         <div key={k} className="flex flex-col gap-2 rounded-xl bg-c10-surface p-4 shadow-[0_0_0_1px_var(--c10-line-card)]">
-          <span className="mb-1 block h-3.5 w-1/2 animate-pulse rounded-full bg-c10-skeleton" />
+          <span className="mb-1 block h-3.5 w-1/2 rounded-full c10-sk" />
           {Array.from({ length: n }, (_, i) => (
-            <span key={i} className="block h-[52px] animate-pulse rounded-[10px] bg-c10-panel" />
+            <span key={i} className="block h-[52px] rounded-[10px] c10-sk" />
           ))}
         </div>
       ))}

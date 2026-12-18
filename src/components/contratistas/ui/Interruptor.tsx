@@ -23,7 +23,7 @@ export function Interruptor({
       onClick={() => onCambio(!valor)}
       className={cn(
         "relative h-5 w-9 shrink-0 rounded-full outline-none transition-colors duration-150",
-        "focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)] disabled:cursor-not-allowed disabled:opacity-50",
+        "focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)] disabled:cursor-not-allowed disabled:opacity-50",
         valor ? "bg-c10-acc" : "bg-c10-line-strong",
         className,
       )}

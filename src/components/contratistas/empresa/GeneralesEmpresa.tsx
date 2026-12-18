@@ -278,9 +278,9 @@ function Esqueleto() {
     <div className="flex flex-col gap-4">
       <div className="flex h-[560px] flex-col gap-4 rounded-xl bg-c10-surface p-5 shadow-[0_0_0_1px_var(--c10-line-card)]">
         <Cargando />
-        <div className="flex-1 animate-pulse rounded-xl bg-c10-sunken" />
+        <div className="flex-1 rounded-xl c10-sk" />
       </div>
-      <div className="h-[160px] animate-pulse rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)]" />
+      <div className="h-[160px] rounded-xl c10-sk shadow-[0_0_0_1px_var(--c10-line-card)]" />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { normal } from "@/components/contratistas/filtros";
 import { Matriz, SelectorPeriodo, type MatrizColumna, type MatrizFila } from "@/components/contratistas/matriz";
+import { nombreCortoDoc } from "@/lib/contratistas/matriz";
 import { AprobacionDeDocumento, PanelDocumento } from "@/components/contratistas/documento";
 import { fmtFecha } from "@/components/contratistas/documento/formato";
 import {
@@ -109,7 +110,7 @@ export function CumplimientoDocumental() {
       {datos && datos.pestanas.length > 0 && (
         <div className="ml-auto flex max-w-full items-center gap-3">
           <button type="button" onClick={() => setDescargar(true)} title="Descarga de cumplimiento masivo" aria-label="Descarga de cumplimiento masivo"
-            className="grid size-10 shrink-0 place-items-center rounded-lg bg-green-600 text-white transition-colors duration-150 hover:bg-green-700">
+            className="grid size-10 shrink-0 place-items-center rounded-lg border border-c10-line bg-c10-surface text-c10-label transition-colors duration-150 hover:border-c10-acc hover:text-c10-acc">
             <FileDown className="size-[18px]" aria-hidden />
           </button>
           <div role="tablist" aria-label="Periodicidad"
@@ -325,7 +326,7 @@ function TablaVigencia({
         id: "cumplimiento", header: "Cumplimiento", accessorFn: (f) => f.requerimiento.nombre, meta: { principal: true },
         cell: ({ row: { original: f } }) => (
           <span className="flex min-w-0 flex-col gap-px">
-            <span className="truncate font-semibold text-c10-title" title={f.requerimiento.nombre}>{f.requerimiento.nombre}</span>
+            <span className="line-clamp-2 font-semibold leading-[1.3] text-c10-title [overflow-wrap:anywhere]" title={f.requerimiento.nombre}>{nombreCortoDoc(f.requerimiento.nombre)}</span>
             {f.documento && <span className="truncate text-xs text-c10-faint">{f.documento.folio} · {f.documento.archivo.name}</span>}
           </span>
         ),

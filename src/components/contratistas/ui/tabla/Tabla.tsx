@@ -182,13 +182,18 @@ export function Tabla<T>({
                   <tr key={i}>
                     {Array.from({ length: columnas }, (_, j) => (
                       <td key={j} className="h-12 border-t border-c10-sunken px-3">
-                        <span className="block h-3.5 w-3/4 animate-pulse rounded bg-c10-skeleton" />
+                        <span className="block h-3.5 w-3/4 rounded c10-sk" />
                       </td>
                     ))}
                   </tr>
                 ))
               : filas.map((r) => {
-                  const fondo = r.getIsSelected() || filaActiva === r.id || resaltadas?.includes(r.id) ? "bg-c10-acc-s" : "bg-c10-surface group-hover:bg-c10-panel";
+                  // Recién ligada o creada: el fondo del acento se desvanece solo (c10-new-row, 2600 ms).
+                  const fondo = r.getIsSelected() || filaActiva === r.id
+                    ? "bg-c10-acc-s"
+                    : resaltadas?.includes(r.id)
+                      ? "c10-new-row bg-c10-surface"
+                      : "bg-c10-surface group-hover:bg-c10-panel";
                   return (
                     <tr key={r.id} className={cn("group transition-colors duration-150", fondo)}>
                       {conAcciones && (

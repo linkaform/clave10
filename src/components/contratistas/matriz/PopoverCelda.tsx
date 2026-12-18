@@ -111,7 +111,7 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
                     <span className="grid h-8 w-full place-items-center rounded-lg"
                       style={{
                         background: m.enCurso ? "#FFFFFF" : m.estado === "na" ? "#F1F5F9" : M.bg,
-                        color: m.enCurso ? "#94A3B8" : M.fg,
+                        color: m.enCurso ? "var(--c10-faint)" : M.fg,
                         boxShadow: fut || m.enCurso ? "inset 0 0 0 1px #E2E8F0" : "none",
                       }}>
                       {fut ? <CircleDashed className="size-3.5" /> : m.enCurso ? <Hourglass className="size-3.5" /> : <IconoEstado estado={m.estado} className="size-3.5" />}
@@ -129,7 +129,7 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
           <div className="flex flex-col gap-2.5">
             {c.campos.map((f) => (
               <div key={f.etiqueta} className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[11px] font-medium uppercase tracking-[.05em] text-[#94A3B8]">{f.etiqueta}</span>
+                <span className="text-[11px] font-medium uppercase tracking-[.05em] text-c10-faint">{f.etiqueta}</span>
                 <span className="break-words text-[13px] font-medium leading-[1.35] tabular-nums" style={{ color: f.color ?? "#0F172A" }}>{f.valor}</span>
               </div>
             ))}
@@ -142,7 +142,7 @@ export function PopoverCelda({ pos, estado, contenido: c, onCerrar }: Props) {
           </div>
         )}
         {c.nota && (
-          <div className="flex w-fit max-w-full items-start gap-2 rounded-lg border border-[var(--c10-acc-b,#BFDBFE)] bg-[var(--c10-acc-s,#EFF6FF)] px-2.5 py-2 text-xs leading-[1.45] text-[var(--c10-acc-h,#1E6FDB)]">
+          <div className="flex w-fit max-w-full items-start gap-2 rounded-lg border border-c10-blue-border bg-c10-blue-subtle px-2.5 py-2 text-xs leading-[1.45] text-blue-700">
             <Info className="mt-0.5 size-3.5 shrink-0" /><span>{c.nota}</span>
           </div>
         )}

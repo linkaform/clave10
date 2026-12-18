@@ -81,7 +81,7 @@ export function ExitoRegistro({ datos }: { datos: DatosRegistro }) {
         </Link>
         <Link
           href="/dashboard/contratistas/mi-empresa"
-          className="ml-auto inline-flex h-11 items-center gap-2 rounded-lg bg-c10-acc px-6 text-sm font-semibold text-white outline-none transition-colors duration-150 hover:bg-c10-acc-h focus-visible:shadow-[0_0_0_3px_rgba(59,130,246,.15)]"
+          className="ml-auto inline-flex h-11 items-center gap-2 rounded-lg bg-c10-acc px-6 text-sm font-semibold text-white outline-none transition-colors duration-150 hover:bg-c10-acc-h focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]"
         >
           Ir a Mi empresa
           <ChevronRight className="size-4" aria-hidden />

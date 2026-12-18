@@ -14,7 +14,7 @@ const DURACION = 3500;
 
 // Colores sólidos con texto blanco en los dos temas (bg-*-600 no se remapea en oscuro).
 const ESTILO: Record<TipoAviso, { fondo: string; sombra: string; Icono: typeof Info }> = {
-  exito: { fondo: "bg-green-600", sombra: "shadow-[0_10px_24px_rgba(22,163,74,.3)]", Icono: CircleCheck },
+  exito: { fondo: "bg-green-700", sombra: "shadow-[0_10px_24px_rgba(21,128,61,.3)]", Icono: CircleCheck },
   error: { fondo: "bg-red-600", sombra: "shadow-[0_10px_24px_rgba(220,38,38,.3)]", Icono: CircleAlert },
   // El Toaster vive fuera de la pantalla (no hereda data-c10-acc): c10-acc es siempre el azul #2F80ED
   info: { fondo: "bg-c10-acc", sombra: "shadow-[0_10px_24px_rgba(47,128,237,.3)]", Icono: Info },
