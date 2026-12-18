@@ -231,4 +231,12 @@ test.describe("turnos", () => {
     await expect(page.getByText("Checkout de guardias realizado correctamente.").first()).toBeVisible({ timeout: 10_000 });
     expect(salidas).toBe(1);
   });
+
+  // TF-270
+  test("la pantalla pide el turno de la caseta guardada", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+
+    await expect.poll(() => back.llamadas("script_turnos.py:load_shift").length, { timeout: 45_000 }).toBeGreaterThan(0);
+    expect(back.llamadas("script_turnos.py:load_shift")[0]).toMatchObject({ area: CASETA, location: UBICACION });
+  });
 });
