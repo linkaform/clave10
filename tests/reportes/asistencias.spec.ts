@@ -214,4 +214,20 @@ test.describe("reportes/asistencias", () => {
     await expect.poll(() => back.llamadas(REPORTE).some((b) => b.group_by === "locations"), { timeout: 10_000 }).toBe(true);
     await expect(page.getByText("Caseta QA").first()).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-275
+  test("quincena y mes piden el reporte con su rango de fechas", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    await expect(page.getByText("Ana QA").first()).toBeVisible({ timeout: 45_000 });
+    const periodo = page.getByRole("tablist", { name: "Periodo" });
+    const pidio = (desde: string, hasta: string) =>
+      back.llamadas(REPORTE).some((b) => String(b.date_from).startsWith(desde) && String(b.date_to).startsWith(hasta));
+
+    // La fecha del navegador es el lunes 2026-12-07.
+    await periodo.getByRole("tab", { name: "Quincena" }).click();
+    await expect.poll(() => pidio("2026-12-01", "2026-12-15"), { timeout: 10_000 }).toBe(true);
+
+    await periodo.getByRole("tab", { name: "Mes" }).click();
+    await expect.poll(() => pidio("2026-12-01", "2026-12-31"), { timeout: 10_000 }).toBe(true);
+  });
 });
