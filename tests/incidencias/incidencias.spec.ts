@@ -166,4 +166,20 @@ test.describe("incidencias", () => {
     expect(body.folio).toBe("INC-QA-1");
     expect(body.data_incidence_update.estatus).toBe("cerrado");
   });
+
+  // TF-279
+  test("cancelar al cerrar la incidencia no manda nada", async ({ page, back }) => {
+    const EDITAR = "incidencias_sdk.py:update_incidence";
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await page.locator("[data-ver-incidencia]").first().click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Cerrar incidencia" }).click();
+    const confirmacion = page.getByRole("dialog", { name: "Cerrar incidencia" });
+    await confirmacion.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(confirmacion).toBeHidden({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    expect(back.llamadas(EDITAR)).toHaveLength(0);
+  });
 });
