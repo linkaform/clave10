@@ -3556,7 +3556,12 @@ export default function DetalleTransportistaPage() {
     }
   };
 
+  // Un doble clic dispara dos clics antes de que React vuelva a pintar: el
+  // segundo caería en el documento que sube a su lugar y lo borraría también.
+  const borrandoDocRef = useRef(false);
   const deleteDocumento = async (index: number) => {
+    if (borrandoDocRef.current) return;
+    borrandoDocRef.current = true;
     const previous = queryClient.getQueryData<import("@/hooks/useGetVisitTransportista").VisitaTransportista>(["visitaTransportista", id]);
     queryClient.setQueryData<import("@/hooks/useGetVisitTransportista").VisitaTransportista>(
       ["visitaTransportista", id],
@@ -3582,6 +3587,8 @@ export default function DetalleTransportistaPage() {
       queryClient.setQueryData(["visitaTransportista", id], previous);
       setDocDrafts(draftsPrevios);
       toast.error("Error al eliminar el archivo");
+    } finally {
+      borrandoDocRef.current = false;
     }
   };
 
