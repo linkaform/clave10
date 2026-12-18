@@ -1616,12 +1616,13 @@ function InspeccionSelloModalContent({
     setUploadingSlots((p) => new Set(p).add(target));
     try {
       const res = await uploadImage(file);
-      if (res?.file) {
-        setUnitsData((p) => p.map((d, i) => i !== ui ? d : {
-          ...d,
-          evidencias: { ...d.evidencias, [slotKey]: { file_url: res.file, file_name: res.file_name } },
-        }));
-      }
+      if (!res?.file) throw new Error("upload failed");
+      setUnitsData((p) => p.map((d, i) => i !== ui ? d : {
+        ...d,
+        evidencias: { ...d.evidencias, [slotKey]: { file_url: res.file, file_name: res.file_name } },
+      }));
+    } catch {
+      toast.error("Error al subir la evidencia");
     } finally {
       setUploadingSlots((p) => {
         const next = new Set(p);
