@@ -337,4 +337,14 @@ test.describe("ubicaciones", () => {
     await expect.poll(() => back.llamadas(CATALOGO).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(CATALOGO).at(-1)).toMatchObject({ limit: 25 });
   });
+
+  // TF-291
+  test("editar ubicación abre el panel en configuración", async ({ page, back }) => {
+    await abrirUbicaciones(page, back);
+
+    await page.getByTitle("Editar ubicación").first().click();
+    const panel = page.getByRole("dialog", { name: "Detalle de la ubicación" });
+    await expect(panel.getByRole("heading", { name: "Planta QA" })).toBeVisible({ timeout: 10_000 });
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  });
 });
