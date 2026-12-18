@@ -203,4 +203,15 @@ test.describe("reportes/asistencias", () => {
     // Hoy el error se toma como detalle vacío: "Inicio sin foto" / "Cierre sin foto".
     await expect(page.getByText("Inicio sin foto")).toHaveCount(0, { timeout: 5_000 });
   });
+
+  // TF-274
+  test("agrupar por ubicaciones pide el reporte por ubicaciones", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    await expect(page.getByText("Ana QA").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+
+    await expect.poll(() => back.llamadas(REPORTE).some((b) => b.group_by === "locations"), { timeout: 10_000 }).toBe(true);
+    await expect(page.getByText("Caseta QA").first()).toBeVisible({ timeout: 10_000 });
+  });
 });
