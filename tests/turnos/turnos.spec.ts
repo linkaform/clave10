@@ -249,4 +249,22 @@ test.describe("turnos", () => {
       await expect(page.getByText(dato, { exact: true }).first()).toBeVisible({ timeout: 45_000 });
     }
   });
+
+  // TF-272
+  test("iniciar turno con dos roles manda los dos", async ({ page, back }) => {
+    back.simular(INICIAR, OK);
+    await abrirTurnos(page, back);
+
+    await page.getByRole("button", { name: "Iniciar Turno" }).click({ timeout: 45_000 });
+    const foto = page.getByRole("dialog", { name: "Tomar Fotografía" });
+    for (const rol of ["Guardia", "Rondinero"]) {
+      await foto.getByRole("combobox").fill(rol);
+      await page.keyboard.press("Enter");
+    }
+    await foto.getByRole("button", { name: "Continuar sin foto" }).click();
+    await page.getByRole("dialog", { name: "Confirmación" }).getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INICIAR)[0].roles).toEqual(["Guardia", "Rondinero"]);
+  });
 });
