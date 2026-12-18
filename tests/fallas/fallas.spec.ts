@@ -137,4 +137,20 @@ test.describe("fallas", () => {
     // Hoy el clic deja ?tab=fallas y la página solo reconoce "falla": abre Incidencias.
     await expect(page.getByRole("button", { name: "Nueva Falla" })).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-281
+  test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const LISTA = "fallas.py:get_failures";
+    await abrirFallas(page, back, "incidencias?tab=falla&status=abierto");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "abierto"), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, "incidencias?tab=falla&status=resuelto");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "resuelto"), { timeout: 45_000 }).toBe(true);
+
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, "incidencias?tab=falla");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).status).toBe("");
+  });
 });
