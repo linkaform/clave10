@@ -175,4 +175,16 @@ test.describe("fallas", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(CREAR)[0].data_failure).toMatchObject({ falla: "Eléctrica QA", falla_objeto_afectado: "Lámpara QA" });
   });
+
+  // TF-283
+  test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
+    await abrirFallas(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Información de la Falla").click();
+    const detalle = page.getByRole("dialog", { name: "Información de la Falla" });
+    for (const dato of ["FAL-QA-1", "Eléctrica QA", "Lámpara fundida en la caseta QA", "Guardia QA", UBICACION]) {
+      await expect(detalle.getByText(dato, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    }
+  });
 });
