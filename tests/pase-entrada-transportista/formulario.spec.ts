@@ -336,4 +336,19 @@ test.describe("pase-entrada-transportista · formulario", () => {
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(CREAR)[0].payload.lugar_entrega_recepcion).toMatchObject({ ubicacion: UBICACION, anden: "Andén QA 2" });
   });
+
+  // TF-263
+  test("copiar url copia la liga del pase creado", async ({ page, back, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+    await expect(page.getByText("Folio 999-1")).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole("button", { name: "Copiar URL" }).click();
+
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()), { timeout: 5_000 })
+      .toContain("/transportistas/preview/transportista/0000000000000000000000e1");
+  });
 });
