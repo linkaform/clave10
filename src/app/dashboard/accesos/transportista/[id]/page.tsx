@@ -3681,7 +3681,7 @@ export default function DetalleTransportistaPage() {
     salida: { completados: 0, total: 17 },
     sello: {
       completados: (data?.inspecciones ?? []).filter((i) => i.tipo.startsWith("sello_")).length,
-      total: unidades.length,
+      total: unidadesConSello.length,
     },
     selloSalida: {
       completados: (data?.inspecciones ?? []).filter((i) => i.tipo.startsWith("salida_sello_")).length,
@@ -4856,7 +4856,7 @@ export default function DetalleTransportistaPage() {
             // Solo Recolección: el sello no se pide en entrada (ver cardSello), así
             // que no debe bloquear el avance a la siguiente etapa. Tampoco se exige
             // sin remolques registrados — no hay nada que sellar todavía.
-            const selloCompleto = sinInspecciones || esRecoleccion || unidades.length === 0 || (inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total);
+            const selloCompleto = sinInspecciones || esRecoleccion || inspecciones.sello.completados >= inspecciones.sello.total;
             if (!entradaCompleta || !selloCompleto) return null;
             const requiereInspeccionMateriales = etapasActivas.includes("inspeccion_materiales");
             const materialesRegistrados = !requiereInspeccionMateriales || (data?.materiales ?? []).some((m) => m.producto && m.producto.trim() !== "");
@@ -5062,7 +5062,7 @@ export default function DetalleTransportistaPage() {
               // Pickup sin remolque: no hay caja que sellar.
               if (sinInspecciones && inspecciones.sello.completados === 0) return null;
               const selloTodasDone = inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total;
-              const sinUnidades = unidades.length === 0;
+              const sinUnidades = unidadesConSello.length === 0;
               return (
                 <div key="sello" className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
