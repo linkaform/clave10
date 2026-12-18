@@ -230,4 +230,25 @@ test.describe("reportes/asistencias", () => {
     await periodo.getByRole("tab", { name: "Mes" }).click();
     await expect.poll(() => pidio("2026-12-01", "2026-12-31"), { timeout: 10_000 }).toBe(true);
   });
+
+  // TF-276
+  test("el buscador deja solo al empleado buscado en la tabla", async ({ page, back }) => {
+    await abrirReporte(page, back, [
+      empleado(1, "Ana QA", "Ventas QA"),
+      empleado(2, "Beto QA", "Operación QA"),
+    ]);
+
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Ana QA" })).toBeVisible({ timeout: 45_000 });
+    const buscador = page.getByPlaceholder("Buscar empleado, departamento, jornada...");
+    await buscador.fill("Beto QA");
+    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja pierde el placeholder.
+    await expect(async () => {
+      if (await buscador.count()) await buscador.press("Enter");
+      await expect(buscador).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Beto QA" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Ana QA" })).toHaveCount(0);
+  });
 });
