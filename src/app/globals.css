@@ -74,6 +74,9 @@ body {
     --c10-meta: #64748B;
     --c10-faint: #94A3B8;        /* placeholder, íconos inactivos */
     --c10-grip: #CBD5E1;         /* ícono de arrastre */
+    --c10-thead: #E8ECF1;        /* cabecera de tabla y pestaña de carpeta superior */
+    --c10-thead-line: #D5DBE3;   /* divisor de la columna fija en la cabecera */
+    --c10-inv: #FEF3C7;          /* fila que pasa a inactiva (se desvanece) */
 
   }
   .dark {
@@ -123,6 +126,9 @@ body {
     --c10-meta: #94A3B8;
     --c10-faint: #7C8AA0;
     --c10-grip: #475569;
+    --c10-thead: #1E2A44;
+    --c10-thead-line: #3A4762;
+    --c10-inv: #3A2E12;
     --c10-border: #26324A;
     --c10-text-primary: #E5E7EB;
   }
@@ -291,8 +297,115 @@ html:not(.dark) [data-c10-acc] {
   0%, 35% { background-color: var(--c10-acc-l); }
   100%    { background-color: var(--c10-surface); }
 }
+/* ---------- Contratistas · movimiento (Inicio.dc.html, <style> del inicio) ----------
+   Duraciones y curvas también en components/contratistas/ui/movimiento.ts. */
+
+/* Card nueva o editada: entra 8px desde abajo con anillo del acento que se desvanece. */
+.c10-new-card { animation: c10-new-card 2600ms ease-in-out; }
+@keyframes c10-new-card {
+  0%      { opacity: 0; transform: translateY(8px); }
+  12%     { opacity: 1; transform: none; }
+  0%, 40% { box-shadow: 0 0 0 2px var(--c10-acc), 0 0 0 6px color-mix(in srgb, var(--c10-acc) 15%, transparent); background-color: var(--c10-acc-l); }
+  100%    { box-shadow: 0 0 0 1px var(--c10-line-card), 0 1px 2px rgba(15,23,42,.05); background-color: var(--c10-surface); }
+}
+/* Una sola celda (matriz de cumplimiento). */
+.c10-cell-hi { animation: c10-cell-hi 3600ms ease-in-out; }
+@keyframes c10-cell-hi {
+  0%, 40% { background-color: var(--c10-acc-l); }
+  100%    { background-color: transparent; }
+}
+/* Fila que pasa a inactiva: ámbar que se desvanece. */
+.c10-inv-row { animation: c10-inv-row 2400ms ease-in-out; }
+@keyframes c10-inv-row {
+  0%, 35% { background-color: var(--c10-inv); }
+  100%    { background-color: var(--c10-surface); }
+}
+/* Riel lateral (pendientes del contrato): entra y sale por la derecha. */
+.c10-pend-in  { animation: c10-pend-in 320ms cubic-bezier(.22,1,.36,1) backwards; }
+.c10-pend-out { animation: c10-pend-out 300ms cubic-bezier(.4,0,.2,1) forwards; }
+@keyframes c10-pend-in  { from { transform: translateX(calc(100% + 32px)); } to { transform: none; } }
+@keyframes c10-pend-out { from { transform: none; } to { transform: translateX(calc(100% + 32px)); } }
+/* Modal que sube con escala (subir documento, resultado de IA). */
+.c10-pop { animation: c10-pop 280ms cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes c10-pop { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+/* Aparece subiendo 8px (barra masiva, mensajes). */
+.c10-msg { animation: c10-msg 250ms ease-in-out backwards; }
+@keyframes c10-msg { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Menús y capas flotantes. */
+.c10-menu-in { animation: c10-msg 200ms ease-in-out backwards; }
+.c10-fade-in { animation: c10-fade-in 200ms ease-in-out backwards; }
+@keyframes c10-fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* Punto "en vivo". */
+.c10-live { animation: c10-live 1.6s ease-out infinite; }
+@keyframes c10-live {
+  0%   { box-shadow: 0 0 0 0 rgba(22,163,74,.55); }
+  70%  { box-shadow: 0 0 0 6px rgba(22,163,74,0); }
+  100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+}
+/* Ícono de mapeo automático. */
+.c10-halo    { animation: c10-halo 1.1s ease-out 2; }
+.c10-twinkle { animation: c10-twinkle 1.1s ease-in-out 2; }
+@keyframes c10-halo    { 0% { box-shadow: 0 0 0 0 rgba(100,116,139,.35); } 100% { box-shadow: 0 0 0 8px rgba(100,116,139,0); } }
+@keyframes c10-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.85); } }
+/* Ícono de la zona para soltar archivos. */
+.c10-bounce { animation: c10-bounce 1100ms infinite; }
+@keyframes c10-bounce {
+  0%, 100% { transform: translateY(0); animation-timing-function: cubic-bezier(.5,0,.5,1); }
+  50%      { transform: translateY(-14px); animation-timing-function: cubic-bezier(.5,0,.5,1); }
+}
+/* Contenido de una pestaña de carpeta: entra 28px desde el lado de la nueva. */
+.c10-sl-r { animation: c10-sl-r 280ms cubic-bezier(.2,.8,.2,1) backwards; }
+.c10-sl-l { animation: c10-sl-l 280ms cubic-bezier(.2,.8,.2,1) backwards; }
+.c10-sl-d { animation: c10-sl-d 280ms cubic-bezier(.2,.8,.2,1) backwards; }
+.c10-sl-u { animation: c10-sl-u 280ms cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes c10-sl-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes c10-sl-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes c10-sl-d { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes c10-sl-u { from { opacity: 0; transform: translateY(-28px); } to { opacity: 1; transform: none; } }
+/* Toast: entra de lado. sonner anima el <li> desde abajo; en los avisos de contratistas
+   solo se desvanece al salir. Quitar su transform apaga también el swipe para descartar;
+   no hace falta porque avisar() usa un id fijo y hay un solo aviso a la vez. */
+[data-sonner-toast].c10-aviso { transform: none !important; transition: opacity 250ms ease-in-out !important; }
+.c10-toast-in  { animation: c10-toast-in 300ms cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes c10-toast-in { from { opacity: 0; transform: translateX(calc(100% + 32px)); } to { opacity: 1; transform: none; } }
+/* "Analizando con IA": borde que corre, texto con brillo, pasos y check. */
+.c10-ai-borde {
+  background: linear-gradient(var(--c10-surface), var(--c10-surface)) padding-box,
+    linear-gradient(90deg, var(--c10-acc), #7C3AED, #22D3EE, var(--c10-acc)) border-box;
+  background-size: 100% 100%, 200% 100%;
+  border: 1.5px solid transparent;
+  animation: c10-ai-flow 1.6s linear infinite;
+}
+@keyframes c10-ai-flow { 0% { background-position: 0% 50%, 0% 50%; } 100% { background-position: 0% 50%, 200% 50%; } }
+.c10-ai-texto {
+  background: linear-gradient(90deg, var(--c10-acc) 0%, #7C3AED 35%, var(--c10-acc) 70%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: c10-ai-text 1.8s linear infinite;
+}
+@keyframes c10-ai-text { 0% { background-position: 200% 50%; } 100% { background-position: -200% 50%; } }
+.c10-ai-paso  { animation: c10-ai-step 300ms ease-in-out both; }
+.c10-ai-check { animation: c10-ai-check 300ms ease-in-out both; }
+.c10-ai-chispa { animation: c10-ai-spark 1.2s ease-in-out infinite; }
+@keyframes c10-ai-step  { 0% { opacity: .35; } 100% { opacity: 1; } }
+@keyframes c10-ai-check { 0% { transform: scale(0); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes c10-ai-spark { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.15) rotate(12deg); } }
+
+/* Movimiento reducido: todo queda en su estado final y nada se mueve solo. Aplica a las
+   clases de arriba y a las de tailwindcss-animate dentro de contratistas. Los indicadores
+   de carga (animate-spin) siguen girando: sin ellos la carga se ve congelada. */
 @media (prefers-reduced-motion: reduce) {
-  .c10-sk, .c10-new-row { animation: none; }
+  .c10-sk, .c10-new-row, .c10-new-card, .c10-cell-hi, .c10-inv-row, .c10-pend-in, .c10-pop, .c10-msg,
+  .c10-menu-in, .c10-fade-in, .c10-live, .c10-halo, .c10-twinkle, .c10-bounce, .c10-sl-r, .c10-sl-l,
+  .c10-sl-d, .c10-sl-u, .c10-toast-in, .c10-ai-borde, .c10-ai-texto, .c10-ai-paso, .c10-ai-check, .c10-ai-chispa,
+  [data-c10-acc] .animate-in, [data-c10-acc].animate-in {
+    animation: none !important;
+  }
+  .c10-pend-out { animation-duration: 1ms !important; }
+  .c10-ai-texto { color: var(--c10-acc); background: none; }
+  [data-c10-acc] *, [data-c10-acc] { transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }
 
 /* Contratistas RG-02: línea que recorre la hoja mientras se lee un documento. */

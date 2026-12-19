@@ -150,12 +150,12 @@ export function PanelDetalle({
     // Paneles encimados (el documento sobre el empleado, ME-04): Esc cierra solo el de arriba.
     const yo = Symbol();
     PILA.push(yo);
-    // Esc cierra, salvo que haya un modal abierto encima (ese se cierra primero). Va en
-    // document con captura: corre antes que Radix (que cerraría el modal y ya no se vería
-    // abierto) y después del Selector, que en window detiene el Esc de su menú.
+    // Esc cierra, salvo que haya un modal o una capa (lista de un Selector, fecha, hora)
+    // abierta encima: esa se cierra primero. Va en document con captura; si una capa se
+    // registró antes, ella detiene el Esc (Capa.tsx) y este no corre.
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || PILA[PILA.length - 1] !== yo) return;
-      if (document.querySelector('[role=dialog][data-state=open],[role=alertdialog][data-state=open]')) return;
+      if (document.querySelector("[role=dialog][data-state=open],[role=alertdialog][data-state=open],[data-c10-capa][data-state=open]")) return;
       // Renombrando: Esc cancela la edición del título, no cierra el panel
       if ((e.target as HTMLElement).closest?.("[data-panel-titulo]")) return;
       cerrar.current();
@@ -163,7 +163,8 @@ export function PanelDetalle({
     // En vista tabla no hay velo: un clic fuera del panel lo cierra
     const fuera = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
-      if (panel.current?.contains(t) || t.closest("[data-panel-ojo],[data-panel-velo],[role=dialog],[role=alertdialog],[data-sonner-toaster]")) return;
+      // Las capas (listas de Selector, fecha, hora) viven en un portal en body, fuera del modal.
+      if (panel.current?.contains(t) || t.closest("[data-panel-ojo],[data-panel-velo],[role=dialog],[role=alertdialog],[data-sonner-toaster],[data-c10-capa],[data-radix-popper-content-wrapper]")) return;
       cerrar.current();
     };
     const alCambiar = () => setAncho((w) => acotar(w));

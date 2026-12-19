@@ -7,17 +7,18 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Image from "next/image";
 import type { Table } from "@tanstack/react-table";
-import { CheckCheck, LayoutGrid, List, Plus, Table2, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, CheckCheck, LayoutGrid, List, Plus, Table2, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ---------- Modos de vista ----------
 
-export type Vista = "cards" | "lista" | "tabla";
+export type Vista = "cards" | "lista" | "tabla" | "calendario";
 
 export const VISTAS: { k: Vista; etiqueta: string; Icono: LucideIcon }[] = [
   { k: "cards", etiqueta: "Cards compactas", Icono: LayoutGrid },
   { k: "lista", etiqueta: "Lista de cards", Icono: List },
   { k: "tabla", etiqueta: "Tabla", Icono: Table2 },
+  { k: "calendario", etiqueta: "Calendario", Icono: CalendarDays },
 ];
 
 /** Vista elegida, recordada por sección en el navegador. */
@@ -83,12 +84,14 @@ export function SelectorVista({
  * con el acento. El clic abre el detalle; los botones y checkboxes de adentro no lo abren.
  */
 export function Tarjeta({
-  onAbrir, etiqueta, seleccionada, className, children,
+  onAbrir, etiqueta, seleccionada, resaltada, className, children,
 }: {
   onAbrir?: () => void;
   /** "Ver detalle de Ternium México" */
   etiqueta: string;
   seleccionada?: boolean;
+  /** Recién creada o editada: entra 8px desde abajo con anillo del acento que se desvanece (2600 ms). */
+  resaltada?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -110,6 +113,7 @@ export function Tarjeta({
         "shadow-[0_0_0_1px_var(--c10-line-card),0_1px_2px_rgba(15,23,42,.05)] hover:-translate-y-[3px] hover:shadow-[0_0_0_1px_var(--c10-line-card),0_12px_28px_rgba(15,23,42,.12)]",
         "active:translate-y-0 active:shadow-[0_0_0_2px_var(--c10-acc),0_2px_6px_rgba(15,23,42,.08)] focus-visible:shadow-[0_0_0_2px_var(--c10-acc)]",
         seleccionada && "bg-c10-acc-s",
+        resaltada && "c10-new-card",
         className,
       )}
     >
@@ -151,8 +155,12 @@ export function BarraSeleccion<T>({ tabla, children }: { tabla: Table<T>; childr
   const total = tabla.getPrePaginationRowModel().rows.length;
   const todos = tabla.getIsAllRowsSelected();
   return (
-    <div className="pointer-events-none sticky bottom-4 z-[8] flex justify-center">
-      <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl bg-c10-acc py-2.5 pl-3.5 pr-2.5 shadow-[0_16px_40px_rgba(15,23,42,.25)] animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <>
+    {/* Fija no ocupa lugar: este hueco deja ver la paginación al llegar al pie. */}
+    <div aria-hidden className="h-20" />
+    {/* Fija a 24px del pie, centrada (dcSelBar del diseño), con sombra del acento. */}
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[40] flex justify-center px-4">
+      <div className="c10-msg pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl bg-c10-acc py-2.5 pl-3.5 pr-2.5 shadow-[0_16px_40px_color-mix(in_srgb,var(--c10-acc)_35%,transparent)]">
         {/* eslint-disable-next-line no-restricted-syntax -- pastilla blanca sobre el acento en ambos temas */}
         <span className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-[#FFFFFF] pl-3 pr-1.5 text-[13px] font-semibold tabular-nums text-c10-acc-h">
           {n.toLocaleString("es-MX")} {n === 1 ? "seleccionado" : "seleccionados"}
@@ -177,6 +185,7 @@ export function BarraSeleccion<T>({ tabla, children }: { tabla: Table<T>; childr
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -203,7 +212,7 @@ export function EstadoVacio({
 }: { tipo: TipoVacio; titulo?: string; texto?: string; accion?: ReactNode; className?: string }) {
   const v = VACIO[tipo];
   return (
-    <div role={tipo === "error" || tipo === "tiempo" ? "alert" : "status"} className={cn("flex min-h-[360px] flex-1 flex-col items-center justify-center gap-3 p-6 text-center", className)}>
+    <div role={tipo === "error" || tipo === "tiempo" ? "alert" : "status"} className={cn("flex min-h-[240px] flex-1 flex-col items-center justify-center gap-3 p-6 text-center", className)}>
       <Image src={`/contratistas/empty-${v.img}.png`} alt="" width={120} height={120} className="size-[120px] object-contain" />
       <span className="flex max-w-[360px] flex-col items-center gap-1">
         <span className="text-base font-semibold text-c10-title">{titulo ?? v.titulo}</span>

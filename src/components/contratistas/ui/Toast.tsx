@@ -38,7 +38,8 @@ export function avisar(mensaje: string, tipo: TipoAviso = tipoDe(mensaje)) {
       <div
         role={tipo === "error" ? "alert" : "status"}
         className={cn(
-          "flex min-h-[52px] w-[360px] font-[Arial,Helvetica,sans-serif] max-w-[calc(100vw-32px)] gap-3 rounded-[14px] py-2.5 pl-4 pr-2 text-white",
+          // Entra de lado (c10-toast-in, 300 ms), como toast(m) del diseño.
+          "c10-toast-in flex min-h-[52px] w-[360px] font-[Arial,Helvetica,sans-serif] max-w-[calc(100vw-32px)] gap-3 rounded-[14px] py-2.5 pl-4 pr-2 text-white",
           info ? "items-start" : "items-center",
           fondo,
           sombra,
@@ -61,7 +62,8 @@ export function avisar(mensaje: string, tipo: TipoAviso = tipoDe(mensaje)) {
       id: ID,
       duration: DURACION,
       // El Toaster global le pone fondo, borde y sombra de shadcn a cada aviso; aquí no van.
-      className: "!border-0 !bg-transparent !p-0 !shadow-none",
+      // c10-aviso apaga la subida propia de sonner (globals.css): el aviso solo entra de lado.
+      className: "c10-aviso !border-0 !bg-transparent !p-0 !shadow-none",
     },
   );
 }

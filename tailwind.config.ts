@@ -83,6 +83,8 @@ const config: Config = {
   				'meta': 'var(--c10-meta)',
   				'faint': 'var(--c10-faint)',
   				'grip': 'var(--c10-grip)',
+  				'thead': 'var(--c10-thead)',
+  				'thead-line': 'var(--c10-thead-line)',
   				'acc': 'var(--c10-acc)',
   				'acc-h': 'var(--c10-acc-h)',
   				'acc-l': 'var(--c10-acc-l)',

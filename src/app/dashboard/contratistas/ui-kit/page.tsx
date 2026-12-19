@@ -9,6 +9,7 @@ import {
   avisar, folio, type EntidadFolio,
 } from "@/components/contratistas/ui";
 import type { Acento } from "@/lib/contratistas/contexto";
+import { MuestraBase } from "./MuestraBase";
 import { MuestraDocumento } from "./MuestraDocumento";
 import { MuestraFiltros } from "./MuestraFiltros";
 import { MuestraLigar } from "./MuestraLigar";
@@ -235,6 +236,10 @@ export default function UiKitPage() {
               Toast de info
             </Boton>
           </Fila>
+        </Bloque>
+
+        <Bloque titulo="Base del diseño: selectores, fecha, hora, pestañas, IA y tooltip">
+          <MuestraBase />
         </Bloque>
 
         <Bloque titulo="Tabla, lista y cards">

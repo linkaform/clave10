@@ -33,7 +33,7 @@ const Globito = ({ n, className }: { n: number; className?: string }) => (
 /** Título "Filtros", contador, "Limpiar" (solo con filtros puestos) y, a la izquierda, ocultar o a la derecha, cerrar. */
 function Cabecera({ cuenta, onLimpiar, onOcultar, onCerrar }: { cuenta: number; onLimpiar: () => void; onOcultar?: () => void; onCerrar?: () => void }) {
   return (
-    <div className="flex items-center gap-2 border-b border-c10-line-card pb-2.5">
+    <div className="flex shrink-0 items-center gap-2 border-b border-c10-line-card pb-2.5">
       {onOcultar && (
         <button
           type="button"
@@ -49,7 +49,7 @@ function Cabecera({ cuenta, onLimpiar, onOcultar, onCerrar }: { cuenta: number; 
       {cuenta > 0 && <Globito n={cuenta} className="bg-c10-acc text-white" />}
       <span className="ml-auto flex items-center gap-1">
         {cuenta > 0 && (
-          <button type="button" onClick={onLimpiar} className="h-7 rounded-md px-2 text-sm font-semibold text-c10-acc transition-colors hover:bg-c10-acc-subtle">
+          <button type="button" onClick={onLimpiar} className="h-7 px-1 text-sm font-semibold text-c10-acc underline-offset-2 hover:underline">
             Limpiar
           </button>
         )}
@@ -83,7 +83,10 @@ export function GrupoFiltro({ titulo, extra, children }: { titulo: string; extra
 }
 
 /** Lista de grupos con su espaciado; lo comparten el panel, el cajón y el popover. */
-const Cuerpo = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-3.5">{children}</div>;
+const Cuerpo = ({ children, scroll }: { children: ReactNode; scroll?: boolean }) => (
+  // En el panel y el cajón la cabecera queda fija y solo el cuerpo hace scroll (padding derecho aquí).
+  <div className={cn("flex flex-col gap-3.5", scroll && "min-h-0 flex-1 overflow-y-auto pr-[18px] [scrollbar-width:thin]")}>{children}</div>
+);
 
 // ---------- Controles ----------
 
@@ -281,16 +284,23 @@ function useCerrarFuera(caja: RefObject<HTMLElement | null>, abierto: boolean, c
     const fuera = (e: MouseEvent) => {
       const t = e.target as Node;
       if (caja.current?.contains(t) || ignorar?.current?.contains(t)) return;
-      // Los menús del Selector se pintan dentro de la caja; los de Radix (portal) no se tocan aquí
+      // Las listas de Selector, fecha y hora son capas de Radix en un portal: no cuentan como fuera
       if ((t as Element).closest?.("[data-radix-popper-content-wrapper]")) return;
       cerrar();
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && cerrar();
+    // Con una capa abierta (lista de un Selector, fecha, hora), Esc cierra solo esa. Si este
+    // listener corre después que el de la capa, ella ya detuvo el Esc (Capa.tsx); si corre
+    // antes, la ve abierta y sale. No se mira defaultPrevented: dentro de un Modal, este lo
+    // marca para no cerrarse él.
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("[data-c10-capa][data-state=open]")) return;
+      cerrar();
+    };
     document.addEventListener("mousedown", fuera);
-    document.addEventListener("keydown", esc);
+    document.addEventListener("keydown", esc, true);
     return () => {
       document.removeEventListener("mousedown", fuera);
-      document.removeEventListener("keydown", esc);
+      document.removeEventListener("keydown", esc, true);
     };
   }, [abierto, caja, cerrar, ignorar]);
 }
@@ -355,13 +365,30 @@ export function ConFiltros({
 }) {
   const ancho = useAncho(ANCHO_PANEL);
   const [cerradoA, setCerrado] = useState<boolean | null>(null);
-  const [cajon, setCajon] = useState(false);
+  const [cajon, setCajonAbierto] = useState(false);
+  // El cajón sigue montado 200 ms al cerrarse para que salga deslizándose.
+  const [saliendo, setSaliendo] = useState(false);
+  const salida = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(salida.current), []);
+  const setCajon = (v: boolean) => {
+    clearTimeout(salida.current);
+    if (v) {
+      setSaliendo(false);
+      setCajonAbierto(true);
+    } else if (cajon) {
+      setSaliendo(true);
+      salida.current = setTimeout(() => {
+        setCajonAbierto(false);
+        setSaliendo(false);
+      }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
+    }
+  };
   const cerrado = cerradoA ?? vista === "tabla";
   const caja = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const contenido = useRef<HTMLDivElement>(null);
   const foto = useDeslizar(contenido, cerrado);
-  useCerrarFuera(caja, cajon, () => setCajon(false));
+  useCerrarFuera(caja, cajon && !saliendo, () => setCajon(false));
 
   const voltear = (c: boolean) => {
     if (vista !== "tabla") foto();
@@ -375,7 +402,7 @@ export function ConFiltros({
 
   // Al pasar a pantalla ancha el cajón ya no hace falta
   useEffect(() => {
-    if (ancho) setCajon(false);
+    if (ancho) setCajonAbierto(false);
   }, [ancho]);
 
   const lateral = ancho;
@@ -397,17 +424,16 @@ export function ConFiltros({
             ref={panel}
             aria-label="Filtros"
             aria-hidden={cerrado}
-            className="flex w-[280px] flex-col gap-3.5 rounded-2xl bg-c10-surface px-[18px] pb-[18px] pt-4 shadow-[0_1px_2px_rgba(15,23,42,.04),0_6px_20px_rgba(15,23,42,.04)]"
+            className="flex w-[280px] flex-col gap-3.5 overflow-hidden rounded-2xl bg-c10-surface pb-[18px] pl-[18px] pt-4 shadow-[0_1px_2px_rgba(15,23,42,.04),0_6px_20px_rgba(15,23,42,.04)] [&>div:first-child]:mr-[18px]"
             style={{
               maxHeight: `calc(100vh - ${tope} - 24px)`,
-              overflowY: cerrado ? "hidden" : "auto",
               clipPath: cerrado ? "inset(0 280px 0 0 round 16px)" : "inset(0 0 0 0 round 16px)",
               opacity: cerrado ? 0 : 1,
               transition: cerrado ? "clip-path 250ms ease-in-out, opacity 0ms linear 250ms" : "clip-path 250ms ease-in-out, opacity 0ms linear 0ms",
             }}
           >
             <Cabecera cuenta={cuenta} onLimpiar={onLimpiar} onOcultar={() => voltear(true)} />
-            <Cuerpo>{filtros}</Cuerpo>
+            <Cuerpo scroll>{filtros}</Cuerpo>
           </aside>
         </div>
       )}
@@ -418,18 +444,25 @@ export function ConFiltros({
 
       {!lateral && cajon && (
         <>
-          <div aria-hidden className="fixed inset-0 z-[150] bg-[color-mix(in_srgb,var(--c10-canvas)_72%,transparent)] animate-in fade-in duration-200" />
+          <div
+            aria-hidden
+            className={cn(
+              "fixed inset-0 z-[150] bg-[color-mix(in_srgb,var(--c10-canvas)_72%,transparent)] duration-200",
+              saliendo ? "animate-out fade-out fill-mode-forwards" : "animate-in fade-in",
+            )}
+          />
           <div
             ref={caja}
             role="dialog"
             aria-label="Filtros"
             className={cn(
-              "fixed inset-y-0 left-0 z-[151] flex w-[316px] max-w-[calc(100vw-32px)] flex-col gap-3.5 overflow-y-auto bg-c10-surface px-4 py-5 animate-in slide-in-from-left-4 fade-in duration-200",
+              "fixed inset-y-0 left-0 z-[151] flex w-[316px] max-w-[calc(100vw-32px)] flex-col gap-3.5 overflow-hidden bg-c10-surface py-5 pl-4 duration-200 [&>div:first-child]:mr-4",
+              saliendo ? "animate-out slide-out-to-left-4 fade-out fill-mode-forwards" : "animate-in slide-in-from-left-4 fade-in",
               SOMBRA_CAJA,
             )}
           >
             <Cabecera cuenta={cuenta} onLimpiar={onLimpiar} onCerrar={() => setCajon(false)} />
-            <Cuerpo>{filtros}</Cuerpo>
+            <Cuerpo scroll>{filtros}</Cuerpo>
           </div>
         </>
       )}
