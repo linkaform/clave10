@@ -8,10 +8,13 @@ import { fmtFecha } from "@/components/contratistas/documento/formato";
 import { fmtMoneda } from "@/components/contratistas/contratos/contratoEmpleados";
 import type { Contrato, EmpleadoContratista } from "@/types/contratistas";
 import { nombreContrato } from "./empleados";
+import type { TabEmpleado } from "./panelEmpleado";
 
 export interface EmpleadoAbierto {
   e: EmpleadoContratista;
   enTabla: boolean;
+  /** Pestaña con la que abre el detalle con pestañas (la barra de cumplimiento abre Documentos). */
+  tab?: TabEmpleado;
 }
 
 export function DetalleEmpleado({ abierto, contrato, onCerrar }: { abierto: EmpleadoAbierto | null; contrato?: Contrato; onCerrar: () => void }) {

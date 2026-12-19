@@ -1,7 +1,9 @@
 "use client";
 // CF-02 · Alta / edición de un servicio, perfil o equipo: nombre, tipo (Equipos), categoría
 // (Servicios y Equipos; la de Equipos depende del tipo), descripción y requerimientos.
-// Diseño: plataforma.dc.html, svEdOpen (~2303–2323) y svEd en svVals (~7708–7767).
+// Diseño: plataforma.dc.html, svEdOpen (~2303–2323) y svEd en svVals (~7708–7767). Medidas de
+// Inicio.dc.html (~2444, svEW): 720×860; el diseño solo lo abre a 1040 en el modo de columnas,
+// que hoy no usa (siempre "tbl").
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { AreaTexto, Campo, Entrada, Modal, Selector, avisar } from "@/components/contratistas/ui";
@@ -67,7 +69,7 @@ export function EditorRecurso({
 
   return (
     <Modal
-      abierto onCerrar={() => !guardando && onCerrar()} ancho={760} alto={840}
+      abierto onCerrar={() => !guardando && onCerrar()} ancho={720} alto={860}
       titulo={`${recurso ? "Editar" : "Nuevo"} ${c.sustantivo}`}
       onGuardar={guardar} guardando={guardando}
       etiquetaGuardar={recurso ? "Guardar Cambios" : `Crear ${c.etiqueta}`}

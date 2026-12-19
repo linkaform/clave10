@@ -283,7 +283,8 @@ export function DocumentosEmpresa({ contratoId, dueno, soloLectura }: { contrato
           <UploaderIA ref={uploader} existentes={existentes} opcionesMapeo={opcionesMapeo} opcionesPropietario={opcionesPropietario} onSubmit={guardar} />
           {masiva && (
             <CargaMasivaDocumentos
-              archivos={masiva} empresa={empresa} contratoId={contratoId} propietarios={new Set(opcionesPropietario.map((o) => o.id))}
+              archivos={masiva} empresa={empresa} contratoId={contratoId} opcionesPropietario={opcionesPropietario} opcionesMapeo={opcionesMapeo}
+              existentes={existentes.map((d) => d.nombre)}
               onCerrar={() => setMasiva(null)} onTermino={refrescar}
             />
           )}

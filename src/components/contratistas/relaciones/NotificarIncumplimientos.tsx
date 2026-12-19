@@ -3,7 +3,7 @@
 // destinatarios (get_incumplimientos), abre el modal de F0-15 con el motivo sugerido y
 // envía (notificar_incumplimientos: correo al representante legal + aviso en el portal).
 // Ficha: lkf-claude, contratistas_mx03_notificar.md. Diseño: plataforma.dc.html, ccNtf
-// (~2921) y openN / ntf (~5891).
+// (~2921) y openN / ntf (~5891). En masivo, el modal deja buscar y quitar destinatarios.
 //
 //   const n = useNotificarIncumplimientos({ periodo: "2026" });
 //   <Matriz onNotificar={(ids) => n.abrir(ids)} … />
@@ -39,9 +39,8 @@ export function useNotificarIncumplimientos({ periodo }: { periodo: string }) {
     }
   };
 
-  const enviar = async (motivo: string) => {
-    if (!abierto) return;
-    const ids = abierto.items.map((i) => i.relacion_id);
+  const enviar = async (motivo: string, ids: Id[]) => {
+    if (!abierto || !ids.length) return;
     const r = await notificarIncumplimientos(ids, motivo, abierto.requerimiento?.id);
     setEnviadas((s) => new Set([...s, ...r.items.map((i) => i.relacion_id)]));
     qc.invalidateQueries({ queryKey: ["contratistas", "relaciones"] });

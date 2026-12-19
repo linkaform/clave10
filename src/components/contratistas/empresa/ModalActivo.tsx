@@ -5,8 +5,9 @@
 // Al editar, "Asignado a" es obligatorio. Diseño: plataforma.dc.html, avfOpen (~3725–3778).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, Loader2, Sparkles } from "lucide-react";
-import { Campo, Entrada, Modal, Selector, avisar } from "@/components/contratistas/ui";
+import { Camera, Sparkles } from "lucide-react";
+import { AnalizandoIA, Campo, Entrada, Modal, Selector, SelectorFecha, avisar } from "@/components/contratistas/ui";
+import { AnilloProgreso } from "@/components/contratistas/uploader/Progreso";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import { analizarFotoActivo, createActivo, getOpcionesActivo, listEmpleados, updateActivo } from "@/services/contratistas";
 import type { Activo, ActivoInput, AnalisisFotoActivo, Archivo, ClaseActivo, InventarioActivo } from "@/types/contratistas";
@@ -61,6 +62,8 @@ export function ModalActivo({
   const [f, setF] = useState<Form>(vacio);
   const [ia, setIa] = useState<AnalisisFotoActivo | null>(null);
   const [subiendo, setSubiendo] = useState(false);
+  /** null: no está subiendo; número: % de la subida; "ia": la IA está leyendo la foto. */
+  const [progreso, setProgreso] = useState<number | "ia" | null>(null);
   const [intento, setIntento] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -88,10 +91,12 @@ export function ModalActivo({
     if (!/\.(jpe?g|png)$/i.test(file.name)) return avisar("No se pudo subir: la foto debe ser JPG o PNG");
     if (file.size > MAX_MB * 1024 * 1024) return avisar(`No se pudo subir: la foto pesa más de ${MAX_MB} MB`);
     setSubiendo(true);
+    setProgreso(0);
     try {
-      const a = await subirArchivo(file, () => {}, new AbortController().signal);
+      const a = await subirArchivo(file, setProgreso, new AbortController().signal);
       const foto = { name: a.name, file_url: a.file_url };
       p({ foto });
+      setProgreso("ia");
       try {
         const r = await analizarFotoActivo(foto);
         setIa(r);
@@ -111,6 +116,7 @@ export function ModalActivo({
       avisar(`No se pudo subir la foto: ${(e as Error).message}`);
     } finally {
       setSubiendo(false);
+      setProgreso(null);
     }
   };
 
@@ -168,7 +174,11 @@ export function ModalActivo({
         <button type="button" onClick={() => input.current?.click()} disabled={subiendo}
           className={`flex h-40 w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-c10-sunken transition-colors hover:border-c10-acc ${err.foto ? "border-red-400" : "border-c10-line"}`}>
           {subiendo ? (
-            <span className="flex flex-col items-center gap-2 text-sm text-c10-meta"><Loader2 className="size-6 animate-spin text-c10-acc" aria-hidden />Analizando con IA</span>
+            progreso === "ia" ? (
+              <AnalizandoIA pasos={["Identificando el activo", "Leyendo marca y modelo"]} className="w-[260px] text-left" />
+            ) : (
+              <span className="flex flex-col items-center gap-2 text-sm text-c10-meta"><AnilloProgreso pct={progreso ?? 0} tamano={56} grosor={5} />Subiendo foto</span>
+            )
           ) : f.foto ? (
             <img src={f.foto.file_url} alt="" className="size-full object-contain" /> // eslint-disable-line @next/next/no-img-element
           ) : (
@@ -233,9 +243,9 @@ export function ModalActivo({
             <Campo etiqueta="Serie de motor 1"><Entrada value={f.serie_motor1} onChange={(e) => p({ serie_motor1: e.target.value })} /></Campo>
             {f.serie_motor1.trim() && <Campo etiqueta="Serie de motor 2"><Entrada value={f.serie_motor2} onChange={(e) => p({ serie_motor2: e.target.value })} /></Campo>}
             <Campo etiqueta="Kilometraje"><Entrada type="number" min={0} value={f.km} onChange={(e) => p({ km: e.target.value })} /></Campo>
-            <Campo etiqueta="Fecha del kilometraje"><Entrada type="date" value={f.km_fecha} onChange={(e) => p({ km_fecha: e.target.value })} /></Campo>
+            <Campo etiqueta="Fecha del kilometraje"><SelectorFecha valor={f.km_fecha} onCambio={(v) => p({ km_fecha: v })} /></Campo>
             <Campo etiqueta="Horómetro"><Entrada type="number" min={0} value={f.horas} onChange={(e) => p({ horas: e.target.value })} /></Campo>
-            <Campo etiqueta="Fecha del horómetro"><Entrada type="date" value={f.horas_fecha} onChange={(e) => p({ horas_fecha: e.target.value })} /></Campo>
+            <Campo etiqueta="Fecha del horómetro"><SelectorFecha valor={f.horas_fecha} onCambio={(v) => p({ horas_fecha: v })} /></Campo>
           </>
         ) : (
           <>
@@ -243,8 +253,8 @@ export function ModalActivo({
             <Campo etiqueta={<>Modelo {marcaIA("modelo")}</>}><Entrada value={f.modelo} onChange={(e) => p({ modelo: e.target.value })} /></Campo>
           </>
         )}
-        <Campo etiqueta="Fecha de adquisición"><Entrada type="date" value={f.adquisicion} onChange={(e) => p({ adquisicion: e.target.value })} /></Campo>
-        <Campo etiqueta="Último mantenimiento"><Entrada type="date" value={f.ultimo_mantenimiento} onChange={(e) => p({ ultimo_mantenimiento: e.target.value })} /></Campo>
+        <Campo etiqueta="Fecha de adquisición"><SelectorFecha valor={f.adquisicion} onCambio={(v) => p({ adquisicion: v })} /></Campo>
+        <Campo etiqueta="Último mantenimiento"><SelectorFecha valor={f.ultimo_mantenimiento} onCambio={(v) => p({ ultimo_mantenimiento: v })} /></Campo>
         {editando && (
           <Campo etiqueta="Asignado a" obligatorio error={err.asignado}>
             <Selector valor={f.asignado_id} invalido={!!err.asignado} placeholder="Selecciona a quién se asigna" onCambio={(id) => p({ asignado_id: id })} opciones={empleados} />

@@ -112,10 +112,10 @@ export function MatrizCasillas(p: MatrizCasillasProps) {
       {p.barra && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{p.barra}</div>}
       <div className="rounded-xl bg-white shadow-[0_0_0_1px_#E2E8F0]">
         <div className="sticky z-[4]" style={{ top: p.stickyTop ?? 0 }}>
-          <div ref={hdRef} className="overflow-hidden rounded-t-xl bg-[var(--c10-acc-l,#DBEAFE)]">
+          <div ref={hdRef} className="overflow-hidden rounded-t-xl bg-c10-thead">
             <div style={{ minWidth: minW }}>
               <div className="grid min-h-14" style={{ gridTemplateColumns: grid }}>
-                <span className="sticky left-0 z-[2] flex items-center gap-2 whitespace-nowrap bg-[var(--c10-acc-l,#DBEAFE)] px-3 py-2 text-xs font-semibold uppercase tracking-[.05em] text-[#475569] shadow-[1px_0_0_var(--c10-acc-b,#BFDBFE)]">
+                <span className="sticky left-0 z-[2] flex items-center gap-2 whitespace-nowrap bg-c10-thead px-3 py-2 text-xs font-semibold uppercase tracking-[.05em] text-[#475569] shadow-[1px_0_0_var(--c10-thead-line)]">
                   <Casilla tam={20} marcada={todo} mixto={!todo && totalOn > 0} titulo={todo ? "Quitar todos" : "Marcar todos"} onClick={alternarTodo} deshabilitada={!ids.length || !cols.length} />
                   {p.etiquetaFila}
                 </span>

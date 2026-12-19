@@ -1,11 +1,14 @@
 "use client";
 // ME-07 · Subir acuse con OCR: PDF → "Subiendo acuse" → "Analizando con IA" → revisar
 // obligación, periodo y fecha (cada uno con su % de confianza) y Declaración en ceros
-// en cuatrimestrales. Diseño: plataforma.dc.html, cmLoad (~4370) y cmUpOpen (~4384);
+// en cuatrimestrales. Diseño: Inicio.dc.html, cmLoad (~5025: anillo con %, AnalizandoIA) y
+// cmUpOpen (~5038: 680px, campos en dos columnas);
 // lógica cmStart / cmIntake (~5516). Datos: subir_acuse (ME-07-B) y analizar_documento (F0-11).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, Loader2, Sparkles, Upload } from "lucide-react";
-import { Campo, Entrada, Interruptor, Modal, Selector, avisar } from "@/components/contratistas/ui";
+import { FileText, Upload } from "lucide-react";
+import { Campo, Interruptor, Modal, Selector, SelectorFecha, avisar } from "@/components/contratistas/ui";
+import { ChipConfianza } from "@/components/contratistas/uploader/ComboConfianza";
+import { ModalProgreso } from "@/components/contratistas/uploader/Progreso";
 import { analizarDocumento, subirArchivo, type ArchivoSubido } from "@/services/contratistas/analisis";
 import { subirAcuse } from "@/services/contratistas";
 import type { CumplimientoDocumental } from "@/types/contratistas";
@@ -40,6 +43,7 @@ export function ModalAcuse({
   const [fase, setFase] = useState<"archivo" | "subiendo" | "analizando" | "form">("archivo");
   const [pct, setPct] = useState(0);
   const [archivo, setArchivo] = useState<ArchivoSubido | null>(null);
+  const [archivoNombre, setArchivoNombre] = useState("");
   const [analisis, setAnalisis] = useState<AnalisisIA | null>(null);
   const [reqId, setReqId] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<string | null>(null);
@@ -79,6 +83,7 @@ export function ModalAcuse({
     const c = new AbortController();
     ctrl.current = c;
     try {
+      setArchivoNombre(file.name);
       setFase("subiendo");
       const a = await subirArchivo(file, setPct, c.signal);
       setArchivo(a);
@@ -130,12 +135,21 @@ export function ModalAcuse({
 
   // Confianza de la IA por campo: "96%" si lo leyó, "Manual" si no.
   const campos = (analisis?.campos ?? {}) as CamposAcuse;
-  const conf = (leido: boolean) => (analisis && leido ? `${analisis.confianza}%` : "Manual");
-  const confReq = analisis && analisis.mapeo.id && analisis.mapeo.id === reqId ? `${analisis.mapeo.confianza}%` : "Manual";
+  const conf = (leido: boolean) => (analisis && leido ? `${analisis.confianza}%` : "");
+  const confReq = analisis && analisis.mapeo.id && analisis.mapeo.id === reqId ? `${analisis.mapeo.confianza}%` : "";
+  const ocupado = fase === "subiendo" || fase === "analizando";
 
   return (
+    <>
+    <ModalProgreso
+      abierto={abierto && ocupado} fase={fase === "subiendo" ? "subiendo" : "analizando"} pct={pct} onCancelar={cerrar}
+      titulo={fase === "subiendo" ? "Subiendo acuse" : "Analizando con IA"}
+      subtitulo={fase === "subiendo" ? "No cierres esta ventana" : "Extrayendo y validando los datos del acuse"}
+      pasos={["Identificando la obligación", "Leyendo periodo y fecha", "Validando contra tu cumplimiento"]}
+      archivo={archivoNombre}
+    />
     <Modal
-      abierto={abierto} onCerrar={cerrar} titulo="Subir acuse" ancho={520}
+      abierto={abierto && !ocupado} onCerrar={cerrar} titulo="Subir acuse" ancho={680}
       descripcion={fase === "form" ? "Revisa los datos que leyó la IA antes de guardar." : "SAT, IMSS, INFONAVIT, ICSOE o SISUB. Solo PDF, máximo 50 MB."}
       {...(fase === "form" ? { onGuardar: guardar, etiquetaGuardar: "Guardar Acuse", guardando } : {})}
     >
@@ -157,20 +171,6 @@ export function ModalAcuse({
         </button>
       )}
 
-      {(fase === "subiendo" || fase === "analizando") && (
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 text-center">
-          {fase === "subiendo" ? <Loader2 className="size-7 animate-spin text-c10-acc" aria-hidden /> : <Sparkles className="size-7 animate-pulse text-c10-acc" aria-hidden />}
-          <span className="text-sm font-semibold text-c10-title">{fase === "subiendo" ? "Subiendo acuse" : "Analizando con IA"}</span>
-          {fase === "subiendo" ? (
-            <div className="h-1.5 w-56 overflow-hidden rounded-full bg-c10-sunken">
-              <div className="h-full rounded-full bg-c10-acc transition-[width]" style={{ width: `${pct}%` }} />
-            </div>
-          ) : (
-            <span className="text-xs text-c10-meta">Leyendo obligación, periodo y fecha del acuse</span>
-          )}
-        </div>
-      )}
-
       {fase === "form" && (
         <>
           <div className="flex items-center gap-2.5 rounded-lg bg-c10-sunken px-3 py-2.5">
@@ -178,7 +178,8 @@ export function ModalAcuse({
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-c10-title">{archivo?.name}</span>
             {!analisis && <span className="shrink-0 text-xs text-c10-meta">No se pudo leer: captura los datos</span>}
           </div>
-          <Campo etiqueta={<Etiqueta texto="Obligación" conf={confReq} />} obligatorio error={errReq}>
+          <div className="grid gap-4 min-[640px]:grid-cols-2">
+          <Campo etiqueta="Obligación" extra={<Etiqueta conf={confReq} />} obligatorio error={errReq} className="min-[640px]:col-span-2">
             <Selector
               valor={reqId} invalido={!!errReq}
               onCambio={(v) => { setReqId(v); setPeriodo(null); setEnCeros(false); }}
@@ -186,14 +187,15 @@ export function ModalAcuse({
             />
           </Campo>
           {columnas.length > 0 && (
-            <Campo etiqueta={<Etiqueta texto={cuatri ? `Cuatrimestre · ${datos?.anio}` : `Periodo · ${datos?.anio}`} conf={conf(!!campos.periodo && campos.periodo === periodo)} />} obligatorio error={errPer}>
+            <Campo etiqueta={cuatri ? `Cuatrimestre · ${datos?.anio}` : `Periodo · ${datos?.anio}`} extra={<Etiqueta conf={conf(!!campos.periodo && campos.periodo === periodo)} />} obligatorio error={errPer}>
               <Selector valor={periodo} invalido={!!errPer} onCambio={setPeriodo}
                 opciones={columnas.map((c) => ({ valor: c.clave, etiqueta: periodoLargo(c) }))} />
             </Campo>
           )}
-          <Campo etiqueta={<Etiqueta texto="Fecha de emisión o presentación" conf={conf(!!campos.vigencia_inicio && campos.vigencia_inicio === fecha)} />} obligatorio error={errFecha}>
-            <Entrada type="date" value={fecha} invalido={!!errFecha} onChange={(e) => setFecha(e.target.value)} />
+          <Campo etiqueta="Fecha de emisión o presentación" extra={<Etiqueta conf={conf(!!campos.vigencia_inicio && campos.vigencia_inicio === fecha)} />} obligatorio error={errFecha}>
+            <SelectorFecha valor={fecha} invalido={!!errFecha} onCambio={setFecha} />
           </Campo>
+          </div>
           {cuatri && (
             <div className="flex items-start justify-between gap-3 rounded-lg ring-1 ring-c10-line px-3 py-2.5">
               <span className="flex flex-col">
@@ -211,16 +213,11 @@ export function ModalAcuse({
         </>
       )}
     </Modal>
+    </>
   );
 }
 
-function Etiqueta({ texto, conf }: { texto: string; conf: string }) {
-  return (
-    <span className="inline-flex items-center gap-2">
-      {texto}
-      <span className={`inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-semibold ${conf === "Manual" ? "bg-c10-sunken text-c10-meta" : "bg-c10-acc-l text-c10-acc-h"}`}>
-        {conf !== "Manual" && <Sparkles className="size-3" aria-hidden />}{conf}
-      </span>
-    </span>
-  );
+/** Chip de confianza de la extracción a la derecha de la etiqueta (solo si lo leyó la IA). */
+function Etiqueta({ conf }: { conf: string }) {
+  return conf ? <span className="ml-auto"><ChipConfianza confianza={conf} titulo="Confianza de la extracción con OCR" /></span> : null;
 }

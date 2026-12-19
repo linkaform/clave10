@@ -4,7 +4,7 @@
 // pueden quitar o reponer (requerimientos_excluidos). Diseño: nuevo-contrato.dc.html
 // 335–391, nTabsRec / nFilasRec / CAMPOS_REC (~4006).
 import { useState } from "react";
-import { Plus, Trash2, UsersRound, Wrench } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Entrada, ModalConfirmar, Selector } from "@/components/contratistas/ui";
 import { cn } from "@/lib/utils";
 import type { Id, RecursoContrato, TipoRequerimiento } from "@/types/contratistas";
@@ -48,27 +48,26 @@ export function RecursosContrato(p: RecursosContratoProps) {
     setBorrar(null);
   };
 
+  // Diseño (cnResTabs): solo el nombre, sin ícono ni contador.
   const pestanas = [
-    { key: "perfiles" as const, label: "Perfiles", icono: <UsersRound />, n: p.perfiles.length },
-    { key: "equipos" as const, label: "Equipo", icono: <Wrench />, n: p.equipos.length },
+    { key: "perfiles" as const, label: "Perfiles" },
+    { key: "equipos" as const, label: "Equipos" },
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" className="-mt-2 flex gap-1 border-b border-c10-line">
+      <div role="tablist" aria-label="Recursos" className="-mt-2 flex gap-5 shadow-[inset_0_-1px_0_var(--c10-line)]">
         {pestanas.map((t) => {
           const on = t.key === p.pestana;
           return (
             <button
               key={t.key} type="button" role="tab" aria-selected={on} onClick={() => p.onPestana(t.key)}
               className={cn(
-                "-mb-px flex h-[42px] items-center gap-2 border-b-2 px-3.5 text-sm font-semibold transition-colors [&_svg]:size-4",
-                on ? "border-c10-acc text-c10-acc" : "border-transparent text-c10-meta hover:text-c10-title",
+                "flex h-10 items-center px-0.5 text-sm transition-colors duration-150",
+                on ? "font-semibold text-c10-acc shadow-[inset_0_-2px_0_var(--c10-acc)]" : "font-medium text-c10-secondary hover:text-c10-title",
               )}
             >
-              {t.icono}{t.label}
-              <span className={cn("flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
-                on ? "bg-c10-acc text-white" : "bg-c10-sunken text-c10-meta")}>{t.n}</span>
+              {t.label}
             </button>
           );
         })}

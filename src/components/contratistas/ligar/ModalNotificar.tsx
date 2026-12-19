@@ -2,9 +2,12 @@
 // F0-15 · Notificar incumplimiento a uno o varios contratistas: destinatarios, motivo
 // prellenado y editable, envío. Diseño: plataforma.dc.html, ccNtf (~2921, ~5891) y
 // cmNtfVals (~5819, desde el detalle del contratista). El envío real (correo y portal) es de MX-03.
-import { useState } from "react";
-import { Loader2, Send } from "lucide-react";
-import { AreaTexto, Boton, Campo, ChipEstado, Consejo, Etiqueta, Modal } from "../ui";
+// Con varios destinatarios (Inicio.dc.html, ccNm ~3180): buscador "Buscar contratista" y
+// "Quitar destinatario" por renglón; se envía solo a los que quedan.
+import { useMemo, useState } from "react";
+import { Loader2, Send, Trash2 } from "lucide-react";
+import { AreaTexto, Boton, BotonIcono, Buscador, Campo, CLASE_CHIP, ChipEstado, Consejo, Etiqueta, Modal } from "../ui";
+import { coincide } from "../filtros";
 import { Avatar } from "./piezas";
 import { cuantos, useAlAbrir, useGuardar } from "./seleccion";
 
@@ -25,19 +28,27 @@ export interface ModalNotificarProps {
   destinatarios: DestinatarioNotificar[];
   /** Texto con el que arranca el motivo (motivoIncumplimiento()). */
   motivoInicial: string;
-  onEnviar: (motivo: string) => unknown;
+  /** Recibe el motivo y los ids de los destinatarios que quedaron (se pueden quitar). */
+  onEnviar: (motivo: string, ids: string[]) => unknown;
 }
 
 export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, motivoInicial, onEnviar }: ModalNotificarProps) {
   const [motivo, setMotivo] = useState(motivoInicial);
   const [intento, setIntento] = useState(false);
+  const [quitados, setQuitados] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState("");
   const g = useGuardar(onCerrar);
   useAlAbrir(abierto, () => {
     setMotivo(motivoInicial);
     setIntento(false);
+    setQuitados(new Set());
+    setQ("");
   });
   const vacio = !motivo.trim();
-  const n = destinatarios.length;
+  const quedan = useMemo(() => destinatarios.filter((d) => !quitados.has(d.id)), [destinatarios, quitados]);
+  const visibles = useMemo(() => quedan.filter((d) => coincide(q, d.razonSocial, d.representante, d.correo)), [quedan, q]);
+  const n = quedan.length;
+  const varios = destinatarios.length > 1;
 
   const enviar = () => {
     if (vacio) {
@@ -45,7 +56,7 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
       return;
     }
     g.guardar(
-      () => onEnviar(motivo.trim()),
+      () => onEnviar(motivo.trim(), quedan.map((d) => d.id)),
       n === 1 ? "Se envió la notificación" : `Se enviaron ${n} notificaciones`,
       "No se pudo enviar la notificación. Intenta de nuevo.",
     );
@@ -62,16 +73,25 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
           <Boton variante="cancelar" flex onClick={g.cerrar} disabled={g.guardando}>
             Cancelar
           </Boton>
-          <Boton flex onClick={enviar} disabled={g.guardando} icono={g.guardando ? <Loader2 className="animate-spin" /> : <Send />}>
+          <Boton flex onClick={enviar} disabled={g.guardando || !n} icono={g.guardando ? <Loader2 className="animate-spin" /> : <Send />}>
             Enviar Notificación
           </Boton>
         </>
       }
     >
       <div className="flex flex-col gap-2">
-        <Etiqueta>Destinatarios</Etiqueta>
+        <Etiqueta>
+          <span className="inline-flex items-center gap-1.5">
+            Destinatarios
+            {varios && <span className={`${CLASE_CHIP} bg-c10-acc-l tabular-nums normal-case text-c10-acc-h`}>{n}</span>}
+          </span>
+        </Etiqueta>
+        {varios && (
+          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" aria-label="Buscar contratista" />
+        )}
         <ul className="m-0 flex max-h-[196px] list-none flex-col gap-1.5 overflow-y-auto p-0 [scrollbar-width:thin]">
-          {destinatarios.map((d) => (
+          {!visibles.length && <li className="py-4 text-center text-sm text-c10-meta">No se encontraron registros</li>}
+          {visibles.map((d) => (
             <li key={d.id} className="flex items-center gap-2.5 rounded-[10px] bg-c10-panel px-2.5 py-2">
               <Avatar nombre={d.razonSocial} tam={32} />
               <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -81,6 +101,12 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
                 </span>
               </span>
               <ChipEstado texto={cuantos(d.incumplimientos, "incumplimiento")} tono="danger" className="tabular-nums" />
+              {varios && (
+                <BotonIcono
+                  titulo="Quitar destinatario" icono={<Trash2 />} sinFondo peligro disabled={n <= 1}
+                  onClick={() => setQuitados((s) => new Set([...s, d.id]))}
+                />
+              )}
             </li>
           ))}
         </ul>

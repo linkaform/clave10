@@ -176,7 +176,7 @@ export function RelacionesLista() {
 
   return (
     <div className="flex flex-col gap-4">
-      <CabeceraLista titulo={kPl} kpi={base.length} onRecargar={() => q0.refetch()}>
+      <CabeceraLista titulo={kPl} kpi={base.length} cargando={q0.isLoading} onRecargar={() => q0.refetch()}>
         <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
         <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${kSgL}`} className="w-[260px]" />
       </CabeceraLista>

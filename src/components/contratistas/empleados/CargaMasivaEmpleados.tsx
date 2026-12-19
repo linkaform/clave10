@@ -4,9 +4,9 @@
 // archivo es válido; las CURP repetidas se omiten. Diseño: plataforma.dc.html,
 // bkOpen (~4437–4464) y emBulkVals (~5483–5527).
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { AlertTriangle, Check, Download, FileSpreadsheet, FileUp, Info, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, Download, FileSpreadsheet, FileUp, Info, Loader2, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Boton, Modal, avisar } from "@/components/contratistas/ui";
+import { AnalizandoIA, Boton, Modal, avisar } from "@/components/contratistas/ui";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import { cargarEmpleados, validarCargaEmpleados } from "@/services/contratistas";
 import type { Archivo, ResultadoCargaEmpleados, ValidacionCargaEmpleados } from "@/types/contratistas";
@@ -152,13 +152,7 @@ export function CargaMasivaEmpleados({ onCerrar, onCargados }: { onCerrar: () =>
       )}
 
       {fase.f === "analizando" && (
-        <div className="flex flex-col gap-3 rounded-xl bg-c10-acc-s p-4 shadow-[inset_0_0_0_1px_var(--c10-acc-b)]">
-          <span className="flex items-center gap-2 text-sm font-semibold text-c10-acc-h [&_svg]:size-4"><Sparkles />Analizando con IA</span>
-          <span className="flex flex-col gap-1.5 text-[13px] text-c10-secondary">
-            <span className="flex items-center gap-2 [&_svg]:size-3.5"><Loader2 className="animate-spin text-c10-acc" />Validando columnas</span>
-            <span className="flex items-center gap-2 [&_svg]:size-3.5"><Loader2 className="animate-spin text-c10-acc" />Revisando empleados</span>
-          </span>
-        </div>
+        <AnalizandoIA pasos={["Validando columnas", "Revisando empleados"]} />
       )}
 
       {fase.f === "listo" && !fase.v.errores.length && (

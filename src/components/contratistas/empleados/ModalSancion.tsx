@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import useAuthStore from "@/store/useAuthStore";
-import { Boton, Campo, Entrada, Interruptor, Modal, avisar } from "@/components/contratistas/ui";
+import { Boton, Campo, Entrada, Interruptor, Modal, SelectorFecha, avisar } from "@/components/contratistas/ui";
 import { commentSancion, getOpcionesSancion, saveSancion } from "@/services/contratistas";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import type { Archivo, ComentarioSancion, EmpleadoContratista, MotivoSancion, Sancion, SancionInput } from "@/types/contratistas";
@@ -320,7 +320,7 @@ export function ModalSancion({
                 </div>
               </div>
               <Campo etiqueta="Fecha de inicio" className="min-w-[180px] flex-1">
-                <Entrada type="date" value={ini} onChange={(ev) => setIni(ev.target.value)} />
+                <SelectorFecha valor={ini} onCambio={setIni} etiqueta="Fecha de inicio" />
               </Campo>
             </div>
             <span className="flex items-start gap-1.5 text-xs text-c10-acc-h">

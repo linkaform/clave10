@@ -1,7 +1,8 @@
 "use client";
 // ME-04 · Detalle del empleado en Mi empresa: panel lateral (F0-07) con foto, nombre
-// editable, usuario e ID de cuenta, y las pestañas Generales, Centros, Documentos y
-// Configuraciones. Contratos y Sanciones son de ME-05; Sesiones no tiene tarea.
+// editable, usuario e ID de cuenta, y las pestañas Generales, Centros, Documentos,
+// Contratos, Sesiones, Sanciones y Configuraciones (sin contadores, como el diseño
+// Inicio.dc.html). Contratos y Sanciones son de ME-05; Sesiones sale de list_sesiones.
 // Ficha: lkf-claude, contratistas_me04_empleado_detalle.md. Diseño: plataforma.dc.html,
 // edEOpen (~3906–3927) y emplVals (~8187–8370).
 import { useEffect, useRef, useState } from "react";
@@ -12,9 +13,7 @@ import { BotonIcono, ChipEstado, ChipFolio, avisar } from "@/components/contrati
 import { PanelDetalle } from "@/components/contratistas/panel";
 import { colorAvatar, iniciales } from "@/components/contratistas/documento/formato";
 import {
-  changeStatusEmpleado, getCentrosEmpleado, getEmpleado, levantarVetoEmpleado, listContratosEmpleado, listDocumentosEmpleado, listSanciones,
-  restaurarPasswordEmpleado, updateEmpleado,
-  updatePreferenciasEmpleado, vetarEmpleado,
+  changeStatusEmpleado, getEmpleado, levantarVetoEmpleado, restaurarPasswordEmpleado, updateEmpleado, updatePreferenciasEmpleado, vetarEmpleado,
 } from "@/services/contratistas";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import type { EmpleadoContratista, EmpleadoInput } from "@/types/contratistas";
@@ -24,6 +23,7 @@ import { ConfigEmpleado, type AccionesConfig } from "./ConfigEmpleado";
 import type { EmpleadoAbierto } from "./DetalleEmpleado";
 import { DocumentosEmpleado } from "./DocumentosEmpleado";
 import { SancionesEmpleado } from "./SancionesEmpleado";
+import { SesionesDelEmpleado } from "./SesionesDelEmpleado";
 import { Copiar, GeneralesEmpleado } from "./GeneralesEmpleado";
 import { tabsEmpleado, type TabEmpleado } from "./panelEmpleado";
 
@@ -46,37 +46,18 @@ export function PanelEmpleado({
   const [tab, setTab] = useState<TabEmpleado>(tabInicial);
   // "N de M pendientes" en Contratos abre Documentos filtrado por origen Contrato.
   const [origenDocs, setOrigenDocs] = useState<{ v: string[]; n: number }>({ v: [], n: 0 });
+  // La barra de cumplimiento de la lista abre directo en Documentos (abierto.tab).
+  const tabAbierto = abierto?.tab;
   useEffect(() => {
-    setTab(tabInicial);
+    setTab(tabAbierto ?? tabInicial);
     setOrigenDocs({ v: [], n: 0 });
-  }, [id, tabInicial]);
+  }, [id, tabInicial, tabAbierto, abierto]);
 
   const detalleQ = useQuery({
     queryKey: ["contratistas", "empleados", "detalle", id],
     queryFn: () => getEmpleado(id!),
     enabled: !!id,
     placeholderData: abierto?.e,
-  });
-  const docsQ = useQuery({
-    queryKey: ["contratistas", "empleados", "documentos", id],
-    queryFn: () => listDocumentosEmpleado(id!, { limit: 1000 }),
-    enabled: !!id,
-  });
-  const centrosQ = useQuery({
-    queryKey: ["contratistas", "empleados", "centros", id],
-    queryFn: () => getCentrosEmpleado(id!),
-    enabled: !!id,
-  });
-  // Las listas de ME-05 usan estas mismas llaves: el conteo de la pestaña sale de caché.
-  const contratosQ = useQuery({
-    queryKey: ["contratistas", "empleados", "contratos", id],
-    queryFn: () => listContratosEmpleado(id!, { limit: 200 }),
-    enabled: !!id,
-  });
-  const sancionesQ = useQuery({
-    queryKey: ["contratistas", "empleados", "sanciones", id],
-    queryFn: () => listSanciones({ empleado_id: id!, sujeto_tipo: "Empleado", limit: 200 }),
-    enabled: !!id,
   });
   const e = detalleQ.data ?? abierto?.e;
   const editable = editableLista && e?.editable !== false;
@@ -132,19 +113,10 @@ export function PanelEmpleado({
           </>
         )
       }
-      tabs={
-        e
-          ? tabsEmpleado(e, {
-              pendientes: docsQ.data?.pendientes,
-              centros: centrosQ.data?.centros.filter((c) => c.asignado).length,
-              contratos: contratosQ.data?.total,
-              sanciones: sancionesQ.data?.total,
-            })
-          : []
-      }
+      tabs={e ? tabsEmpleado() : []}
       tab={tab}
       onTab={(k) => setTab(k as TabEmpleado)}
-      cargando={cargando && !["documentos", "centros", "contratos", "sanciones"].includes(tab)}
+      cargando={cargando && !["documentos", "centros", "contratos", "sesiones", "sanciones"].includes(tab)}
     >
       {e && tab === "generales" && <GeneralesEmpleado e={e} editable={editable} onGuardar={guardar} />}
       {e && tab === "centros" && <CentrosEmpleado e={e} editable={editable} />}
@@ -159,6 +131,7 @@ export function PanelEmpleado({
           }}
         />
       )}
+      {e && tab === "sesiones" && <SesionesDelEmpleado e={e} editable={editable} />}
       {e && tab === "sanciones" && <SancionesEmpleado e={e} />}
       {e && tab === "configuraciones" && <ConfigEmpleado e={e} editable={editable} acciones={acciones} />}
     </PanelDetalle>

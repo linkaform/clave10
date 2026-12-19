@@ -5,7 +5,7 @@
 import { useId, type ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Casilla, Entrada, Etiqueta, Selector } from "../ui";
+import { Casilla, Etiqueta, Selector, SelectorFecha, SelectorHora } from "../ui";
 import { EditorRecurrencia } from "./EditorRecurrencia";
 import { Numero, PanelVigencia } from "./piezas";
 import {
@@ -39,27 +39,25 @@ export function ProgramacionSesion({ horario: h, onHorario, recurrencia: v, onRe
         <Clock className="mt-3 size-4 shrink-0 text-c10-meta" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Entrada
-              type="date"
-              aria-label="Fecha de inicio"
-              value={h.fecha}
-              onChange={(ev) => setH({ fecha: ev.target.value, fechaFin: h.fechaFin && h.fechaFin < ev.target.value ? ev.target.value : h.fechaFin })}
+            <SelectorFecha
+              etiqueta="Fecha de inicio"
+              valor={h.fecha}
+              onCambio={(fecha) => setH({ fecha, fechaFin: h.fechaFin && fecha && h.fechaFin < fecha ? fecha : h.fechaFin })}
               invalido={!!e?.horario}
               className="w-[168px]"
             />
             {!h.todoElDia && (
               <>
-                <Entrada type="time" aria-label="Hora de inicio" value={h.inicio} onChange={(ev) => setH({ inicio: ev.target.value })} invalido={!!e?.horario} className="w-[120px]" />
+                <SelectorHora etiqueta="Hora de inicio" valor={h.inicio} onCambio={(inicio) => setH({ inicio })} invalido={!!e?.horario} className="w-[140px]" />
                 <span className="text-c10-meta" aria-hidden>–</span>
-                <Entrada type="time" aria-label="Hora de fin" value={h.fin} onChange={(ev) => setH({ fin: ev.target.value })} invalido={!!e?.horario} className="w-[120px]" />
+                <SelectorHora etiqueta="Hora de fin" valor={h.fin} onCambio={(fin) => setH({ fin })} invalido={!!e?.horario} className="w-[140px]" />
               </>
             )}
-            <Entrada
-              type="date"
-              aria-label="Fecha de fin"
-              value={h.fechaFin}
+            <SelectorFecha
+              etiqueta="Fecha de fin"
+              valor={h.fechaFin}
               min={h.fecha || undefined}
-              onChange={(ev) => setH({ fechaFin: ev.target.value })}
+              onCambio={(fechaFin) => setH({ fechaFin })}
               invalido={!!e?.horario}
               className="w-[168px]"
             />
@@ -129,16 +127,17 @@ function Termina({
       <div role="radiogroup" aria-labelledby={id} className="flex flex-col gap-2">
         <OpcionTermina on={t.modo === "nunca"} onElegir={() => elegir("nunca")} texto="Nunca" />
         <OpcionTermina on={t.modo === "fecha"} onElegir={() => elegir("fecha")} texto="El">
-          <Entrada
-            type="date"
-            aria-label="Fecha de término"
-            value={t.fecha}
-            min={fechaSesion || undefined}
-            onFocus={() => elegir("fecha")}
-            onChange={(ev) => onCambio({ ...t, modo: "fecha", fecha: ev.target.value })}
-            invalido={t.modo === "fecha" && !!error}
-            className={cn("w-[200px]", apagado("fecha"))}
-          />
+          {/* El selector no expone onFocus: el foco de su botón sube hasta este span. */}
+          <span onFocus={() => elegir("fecha")}>
+            <SelectorFecha
+              etiqueta="Fecha de término"
+              valor={t.fecha}
+              min={fechaSesion || undefined}
+              onCambio={(fecha) => onCambio({ ...t, modo: "fecha", fecha })}
+              invalido={t.modo === "fecha" && !!error}
+              className={cn("w-[200px]", t.modo !== "fecha" && "[&_button]:bg-c10-panel [&_button]:text-c10-faint")}
+            />
+          </span>
           {t.modo === "fecha" && <span className="text-xs text-c10-meta">Sugerencia: 3 meses después del inicio</span>}
         </OpcionTermina>
         <OpcionTermina on={t.modo === "repeticiones"} onElegir={() => elegir("repeticiones")} texto="Después de">

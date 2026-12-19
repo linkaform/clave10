@@ -72,6 +72,19 @@ export interface MatrizProps {
   vacio?: ReactNode;
   /** Offset del encabezado pegajoso (alto del header de la app). */
   stickyTop?: number;
+  /**
+   * Barra superior (periodo, chips) y encabezado fijos juntos debajo de la cabecera de la
+   * pantalla (diseño: ccTab, sticky en ccHdTop). Sin stickyTop se pegan en
+   * --c10-header-h + --c10-shell-h (los pone ContratistasShell).
+   */
+  fija?: boolean;
+  /** Primera carga: skeleton en lugar de las filas (la barra sigue visible). */
+  cargando?: boolean;
+  /**
+   * Celda que acaba de cambiar o a la que se llegó desde otra pantalla: anillo y fondo que se
+   * desvanece (c10-cell-hi). Cambia `vez` para repetir la animación en la misma celda.
+   */
+  resaltada?: { filaId: string; columnaId: string; vez?: number } | null;
   anchoNombre?: number;
 }
 
@@ -134,35 +147,43 @@ export function Matriz(p: MatrizProps) {
   const cerrar = a.cerrarPopover;
   const poContenido = poFila && poCol && poCelda && p.popover ? p.popover(poFila, poCol, poCelda, cerrar) : null;
 
+  const topFija = p.stickyTop != null ? `${p.stickyTop}px` : "calc(var(--c10-header-h, 65px) + var(--c10-shell-h, 0px))";
+  const bordeX = "border-x border-c10-line bg-c10-surface";
+
+  const barra = (
+    <div className="flex flex-col gap-3 rounded-t-xl border border-b-0 border-c10-line bg-c10-surface px-4 py-3">
+      {p.encabezado}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {p.barra}
+        <ChipsEstado chips={m.chips} onAlternar={a.alternarChip} onLimpiar={a.limpiarFiltro} izquierda={p.chipsIzquierda} />
+        {p.trasChips}
+      </div>
+    </div>
+  );
+
   const sincronizar = useCallback((ev: React.UIEvent<HTMLDivElement>) => {
     if (hdRef.current) hdRef.current.scrollLeft = ev.currentTarget.scrollLeft;
   }, []);
 
   return (
     <section className="relative flex min-w-0 flex-col">
-      {/* Barra superior: periodo (de la pantalla) + chips */}
-      <div className="flex flex-col gap-3 rounded-t-xl border border-b-0 border-[#E2E8F0] bg-white px-4 py-3">
-        {p.encabezado}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {p.barra}
-          <ChipsEstado chips={m.chips} onAlternar={a.alternarChip} onLimpiar={a.limpiarFiltro} izquierda={p.chipsIzquierda} />
-          {p.trasChips}
-        </div>
-      </div>
+      {/* Barra superior: periodo (de la pantalla) + chips. Con `fija` va pegada junto con el encabezado. */}
+      {!p.fija && barra}
 
-      <div className="border-x border-[#E2E8F0] bg-white">
+      <div className={p.fija ? "" : bordeX}>
         {/* Encabezado pegajoso con scroll horizontal sincronizado */}
-        <div className="sticky z-[4] bg-white" style={{ top: p.stickyTop ?? 0 }}>
-          <div ref={hdRef} className="overflow-hidden bg-[var(--c10-acc-l,#DBEAFE)]">
+        <div className={p.fija ? "sticky z-[5] bg-c10-canvas" : "sticky z-[4] bg-c10-surface"} style={{ top: p.fija ? topFija : p.stickyTop ?? 0 }}>
+          {p.fija && barra}
+          <div ref={hdRef} className={`overflow-hidden bg-c10-thead ${p.fija ? "border-x border-c10-line" : ""}`}>
             <div style={{ minWidth: minW }}>
-              <div className="grid min-h-[52px] bg-[var(--c10-acc-l,#DBEAFE)]" style={{ gridTemplateColumns: grid }}>
-                <span className={`sticky left-0 z-[2] bg-[var(--c10-acc-l,#DBEAFE)] ${conSeleccion ? "flex items-center px-3" : th}`}>
+              <div className="grid min-h-[52px] bg-c10-thead" style={{ gridTemplateColumns: grid }}>
+                <span className={`sticky left-0 z-[2] bg-c10-thead ${conSeleccion ? "flex items-center px-3" : th}`}>
                   {conSeleccion ? (
                     <Casilla marcada={m.todasSeleccionadas} mixto={!m.todasSeleccionadas && m.seleccionadas.length > 0}
                       titulo="Seleccionar todos" onClick={a.alternarTodas} deshabilitada={!total} />
                   ) : "Acciones"}
                 </span>
-                <span className={`${th} sticky z-[2] bg-[var(--c10-acc-l,#DBEAFE)] shadow-[1px_0_0_var(--c10-acc-b,#BFDBFE)]`} style={{ left: anchoAcc }}>
+                <span className={`${th} sticky z-[2] bg-c10-thead shadow-[1px_0_0_var(--c10-thead-line)]`} style={{ left: anchoAcc }}>
                   <button type="button" onClick={a.ordenarNombre} className="flex items-center gap-1.5 uppercase"
                     title={m.ordenNombre === "asc" ? "Orden Z-A" : m.ordenNombre === "desc" ? "Quitar orden" : "Ordenar A-Z"}>
                     {p.etiquetaFila}<IcOrden d={m.ordenNombre} />
@@ -194,7 +215,19 @@ export function Matriz(p: MatrizProps) {
         </div>
 
         {/* Cuerpo */}
-        <div className="overflow-x-auto" onScroll={sincronizar}>
+        {p.cargando ? (
+          <div aria-busy="true" aria-label="Cargando información" className={`flex flex-col ${p.fija ? bordeX : ""}`}>
+            {Array.from({ length: 6 }, (_, k) => (
+              <div key={k} className="flex items-center gap-3 border-t border-c10-sunken px-3 py-3">
+                <span className="c10-sk size-9 shrink-0 rounded-full" />
+                <span className="c10-sk h-3.5 w-[180px] max-w-[30%] rounded-full" />
+                <span className="c10-sk ml-6 h-3.5 w-[96px] rounded-full" />
+                <span className="c10-sk ml-auto h-[30px] w-[40%] rounded-lg" />
+              </div>
+            ))}
+          </div>
+        ) : (
+        <div className={`overflow-x-auto ${p.fija ? bordeX : ""}`} onScroll={sincronizar}>
           <div style={{ minWidth: minW }}>
             {filasPagina.map((x) => {
               const f = x.fila, sel = conSeleccion && m.seleccion.has(f.id), puede = conCampana && notificable(x.celdas);
@@ -248,9 +281,11 @@ export function Matriz(p: MatrizProps) {
                     const cel = x.celdas[i];
                     if (!cel) return <span key={c.id} />;
                     const activa = !!po && po.filaId === f.id && po.columnaId === c.id;
+                    const hi = p.resaltada?.filaId === f.id && p.resaltada.columnaId === c.id;
                     return (
-                      <span key={c.id} className="flex items-center justify-center self-stretch px-1.5 py-2">
-                        <CeldaEstado celda={cel} activa={activa} atenuada={m.hayFiltro && !m.coincide(cel)}
+                      <span key={hi ? `${c.id}-hi-${p.resaltada?.vez ?? 0}` : c.id}
+                        className={`flex items-center justify-center self-stretch px-1.5 py-2 ${hi ? "c10-cell-hi" : ""}`}>
+                        <CeldaEstado celda={cel} activa={activa || hi} atenuada={m.hayFiltro && !m.coincide(cel)}
                           titulo={cel.titulo ?? `${c.etiqueta}: ${ESTADOS[cel.estado].etiqueta}`}
                           onClick={p.popover ? (ev) => a.abrirPopover({
                             filaId: f.id, columnaId: c.id,
@@ -286,12 +321,17 @@ export function Matriz(p: MatrizProps) {
             )}
           </div>
         </div>
+        )}
 
-        {total === 0 && (p.vacio ?? (
-          <div className="flex min-h-[240px] items-center justify-center border-t border-[#F1F5F9] text-sm text-[#64748B]">
-            {m.hayFiltro ? "No se encontraron resultados" : "No existen registros"}
+        {!p.cargando && total === 0 && (
+          <div className={p.fija ? bordeX : ""}>
+            {p.vacio ?? (
+              <div className="flex min-h-[240px] items-center justify-center border-t border-[#F1F5F9] text-sm text-[#64748B]">
+                {m.hayFiltro ? "No se encontraron resultados" : "No existen registros"}
+              </div>
+            )}
           </div>
-        ))}
+        )}
       </div>
 
       <div className={`rounded-b-xl border border-[#E2E8F0] border-t-[#F1F5F9] bg-white ${p.paginacion ? "px-4 py-3" : "h-3"}`}>
