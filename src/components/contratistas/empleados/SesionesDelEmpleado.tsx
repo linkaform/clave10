@@ -4,9 +4,10 @@
 // con filtros Estatus, Tipo y Fecha, buscador e "Inscribir en sesión".
 // Diseño: Inicio.dc.html, edTSes y sesData (spec CLAUDE.md §8 "Sesiones del empleado").
 //
-// Datos: list_sesiones completo (misma consulta y caché que Configuraciones › Sesiones),
-// filtrado por participante en el front. Pendiente para back: un filtro empleado_id en
-// list_sesiones para no traer todas las sesiones de la cuenta. Lógica en estadoSesionEmpleado.ts.
+// Datos: list_sesiones con empleado_id (el back filtra antes de su tope de 500). La lista
+// completa (misma caché que Configuraciones › Sesiones) solo se pide al abrir "Inscribir en
+// sesión". Las dos claves cuelgan de CLAVE_SESIONES, así que invalidarla refresca ambas.
+// Lógica en estadoSesionEmpleado.ts.
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -32,14 +33,18 @@ const SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 export function SesionesDelEmpleado({ e, editable }: { e: EmpleadoContratista; editable: boolean }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: CLAVE_SESIONES, queryFn: () => listSesiones({ limit: 1000 }) });
-  const todas = useMemo(() => q.data?.items ?? [], [q.data]);
-  const mias = useMemo(() => sesionesDe(todas, e.id), [todas, e.id]);
+  const q = useQuery({
+    queryKey: [...CLAVE_SESIONES, "empleado", e.id],
+    queryFn: () => listSesiones({ empleado_id: e.id, limit: 500 }),
+  });
+  const mias = useMemo(() => sesionesDe(q.data?.items ?? [], e.id), [q.data, e.id]);
 
   const [vista, setVista] = useVista("empleado-sesiones", "lista");
   const [busca, setBusca] = useState("");
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [inscribir, setInscribir] = useState(false);
+  const qTodas = useQuery({ queryKey: CLAVE_SESIONES, queryFn: () => listSesiones({ limit: 1000 }), enabled: inscribir });
+  const todas = useMemo(() => qTodas.data?.items ?? [], [qTodas.data]);
   const f = useFiltros({ estatus: [] as string[], tipo: [] as string[], fecha: FECHA_TODOS }, { url: false });
   const v = f.valores;
 
@@ -162,7 +167,7 @@ export function SesionesDelEmpleado({ e, editable }: { e: EmpleadoContratista; e
 
       {editable && (
         <ModalInscribirEmpleado
-          abierto={inscribir} onCerrar={() => setInscribir(false)} e={e} sesiones={sesionesParaInscribir(todas, e.id)}
+          abierto={inscribir} onCerrar={() => setInscribir(false)} e={e} sesiones={sesionesParaInscribir(todas, e.id)} cargando={qTodas.isLoading}
           onInscrito={() => qc.invalidateQueries({ queryKey: CLAVE_SESIONES })}
         />
       )}
@@ -295,8 +300,8 @@ function TarjetaSesion({ s, empleadoId, abierta, onAlternar }: { s: Sesion; empl
 /* ---------- Inscribir en sesión ---------- */
 
 function ModalInscribirEmpleado({
-  abierto, onCerrar, e, sesiones, onInscrito,
-}: { abierto: boolean; onCerrar: () => void; e: EmpleadoContratista; sesiones: Sesion[]; onInscrito: () => unknown }) {
+  abierto, onCerrar, e, sesiones, cargando, onInscrito,
+}: { abierto: boolean; onCerrar: () => void; e: EmpleadoContratista; sesiones: Sesion[]; cargando?: boolean; onInscrito: () => unknown }) {
   const [sel, setSel] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -329,7 +334,11 @@ function ModalInscribirEmpleado({
     >
       <div className="flex flex-col gap-3">
         <Buscador value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Buscar sesión o instructor" />
-        {!lista.length ? (
+        {cargando ? (
+          <div className="flex flex-col gap-2" aria-busy="true">
+            {[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-lg c10-sk" />)}
+          </div>
+        ) : !lista.length ? (
           <EstadoVacio tipo={busca.trim() ? "sin-resultados" : "sin-registros"} titulo="Sin sesiones disponibles" texto="No hay sesiones Programadas o En curso con lugar para este empleado." />
         ) : (
           <div role="radiogroup" aria-label="Sesiones" className="flex flex-col gap-1.5">

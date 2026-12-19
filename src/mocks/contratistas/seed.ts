@@ -50,7 +50,7 @@ export const EMPRESAS: Empresa[] = [
     rfc: "LIN150301KZ2",
     tipo_persona: "moral",
     estatus_sat: "Activo",
-    repse: { folio: "AR12345/2023", inicio: "2023-06-01", fin: "2026-12-20", estatus: "Por vencer", aviso: pdf("repse-limpieza.pdf") },
+    repse: { folio: "AR12345/2023", folio_ingreso: "67430", inicio: "2023-06-01", fin: "2026-12-20", estatus: "Por vencer", aviso: pdf("repse-limpieza.pdf") },
     actividades_stps: [{ clave: "8121", descripcion: "Servicios de limpieza de inmuebles" }],
     contactos: [{ nombre: "Jorge Salinas", rol: "Representante legal", email: "jorge@limpiezanorte.mx" }],
     registros_patronales: [{ nrp: "B9876543210", trabajadores_registrados: 45 }],
