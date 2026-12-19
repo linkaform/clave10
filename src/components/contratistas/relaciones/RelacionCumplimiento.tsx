@@ -68,6 +68,8 @@ export function RelacionCumplimiento() {
     [anio, anioHoy, hoy],
   );
 
+  // Relación inactiva: no se notifica (campana y popover).
+  const activa = relacion?.estatus === "Activo";
   const filaDe = useCallback(
     (reqId: string, mes: string) => (porReq.get(reqId) ?? []).find((x) => {
       const d = mitad(anio, Number(mes));
@@ -120,7 +122,6 @@ export function RelacionCumplimiento() {
   };
 
   if (!relacion) return null;
-  const activa = relacion.estatus === "Activo";
   const vacio = (
     <div className="flex min-h-[240px] items-center justify-center border-t border-c10-line">
       <EstadoVacio
