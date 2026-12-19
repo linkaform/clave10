@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, Copy, Info, Loader2, Pencil, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Campo, Entrada, Selector, avisar } from "@/components/contratistas/ui";
+import { Campo, Entrada, Selector, SelectorFecha, avisar } from "@/components/contratistas/ui";
 import { listRecursos } from "@/services/contratistas";
 import type { EmpleadoContratista, EmpleadoInput, Ref } from "@/types/contratistas";
 import {
@@ -210,9 +210,11 @@ function CampoEdicion({ c, valor, error, onCambio }: { c: CampoSeccion; valor: s
           onCambio={onCambio}
           placeholder="Selecciona una opción"
         />
+      ) : ed === "fecha" ? (
+        <SelectorFecha valor={valor || null} onCambio={onCambio} invalido={!!error} etiqueta={c.etiqueta} />
       ) : (
         <Entrada
-          type={ed === "fecha" ? "date" : "text"}
+          type="text"
           inputMode={ed === "numero" ? "decimal" : undefined}
           value={valor}
           onChange={(ev) => onCambio(ev.target.value)}

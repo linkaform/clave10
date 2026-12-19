@@ -5,14 +5,14 @@
 // (get/save_asignacion_requerimientos). Solo existe del lado contratista.
 import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, RotateCw } from "lucide-react";
-import { Boton, Buscador, EstadoVacio, Paginacion, avisar, tipoVacio, useTabla } from "@/components/contratistas/ui";
+import { ArrowLeft, ExternalLink, RotateCw } from "lucide-react";
+import { Boton, BotonIcono, Buscador, EstadoVacio, Paginacion, avisar, tipoVacio, useTabla } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroChips, FiltrosCabecera, enLista, useFiltros } from "@/components/contratistas/filtros";
 import { MatrizCasillas, type ColumnaCasillas, type FilaCasillas } from "@/components/contratistas/matriz";
 import { textoAviso, textoVigencia } from "@/components/contratistas/requerimientos/requerimientos";
-import { BASE } from "@/lib/contratistas/contexto";
+import { BASE, hrefPestana } from "@/lib/contratistas/contexto";
 import { getAsignacionRequerimientos, saveAsignacionRequerimientos } from "@/services/contratistas";
 import type { ColumnaAsignacion, FilaAsignacion, Requerimiento } from "@/types/contratistas";
 import { urlSegura } from "@/components/contratistas/sesiones/sesiones";
@@ -22,6 +22,7 @@ const AVISO_ENTRADA = "Marca los requerimientos de empresa que se solicitarán a
 
 export function AsignacionRequerimientos() {
   const router = useRouter();
+  const pathname = usePathname();
   const qc = useQueryClient();
 
   // El buscador va al back: también busca por correo de los contactos.
@@ -103,7 +104,10 @@ export function AsignacionRequerimientos() {
 
   return (
     <div className="flex flex-col gap-4">
-      <CabeceraLista titulo="Asignación de requerimientos" kpi={datos.length} onRecargar={() => q0.refetch()}>
+      <CabeceraLista
+        titulo="Asignación de requerimientos" kpi={datos.length} cargando={q0.isLoading} onRecargar={() => q0.refetch()}
+        antes={<BotonIcono titulo="Volver a Cumplimiento" icono={<ArrowLeft />} onClick={() => router.push(hrefPestana(pathname, "cumplimiento"), { scroll: false })} />}
+      >
         <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
         <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" className="w-[260px]" />
       </CabeceraLista>

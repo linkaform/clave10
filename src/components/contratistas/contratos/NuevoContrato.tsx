@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, CloudUpload, FileText, Loader2, Sparkles, X } from "lucide-react";
-import { AreaTexto, Boton, Campo, Entrada, Interruptor, avisar } from "@/components/contratistas/ui";
+import { AnalizandoIA, AreaTexto, Boton, Campo, Entrada, Interruptor, SelectorFecha, avisar } from "@/components/contratistas/ui";
 import { RecurrenciaContrato, erroresContrato } from "@/components/contratistas/vigencia";
 import { BASE, desdeSeguro } from "@/lib/contratistas/contexto";
 import { cn } from "@/lib/utils";
@@ -238,6 +238,9 @@ export function NuevoContrato() {
 
 /* ---------------------------------------------------------------- 1 · Documento */
 
+/** Pasos de "Analizando con IA" del diseño (cnAi). */
+const PASOS_IA = ["Leyendo contrato", "Extrayendo datos"];
+
 type FaseIA = { fase: "subiendo"; pct: number } | { fase: "leyendo" } | { fase: "listo" } | { fase: "falla"; msg: string };
 
 function DocumentoFirmado({ ed, setEd, relaciones }: {
@@ -283,10 +286,14 @@ function DocumentoFirmado({ ed, setEd, relaciones }: {
   const ocupado = ia?.fase === "subiendo" || ia?.fase === "leyendo";
   const estado =
     ia?.fase === "subiendo" ? `Subiendo… ${ia.pct}%`
-      : ia?.fase === "leyendo" ? "Extrayendo datos con IA..."
-        : ia?.fase === "falla" ? ia.msg
-          : ia?.fase === "listo" ? (ed.ia.length ? "Datos extraídos y precargados en el formulario" : "No encontramos datos nuevos; captúralos manualmente")
-            : "Documento adjunto";
+      : ia?.fase === "falla" ? ia.msg
+        : ia?.fase === "listo" ? (ed.ia.length ? "Datos extraídos y precargados en el formulario" : "No encontramos datos nuevos; captúralos manualmente")
+          : "Documento adjunto";
+
+  // Diseño (cnAi): mientras la IA lee, la fila del archivo cede su lugar a "Analizando con IA" con sus pasos.
+  if (ia?.fase === "leyendo") {
+    return <AnalizandoIA pasos={PASOS_IA} />;
+  }
 
   if (ed.archivo || ocupado) {
     return (
@@ -353,7 +360,7 @@ function DatosGenerales({ ed, setDato, err, relaciones, cargandoRel }: {
   );
   const fecha = (k: "inicio" | "fin", etiqueta: string) => (
     <Campo etiqueta={etiqueta} obligatorio error={err[k]} extra={marca(k)} className="flex-[1_1_200px]">
-      <Entrada type="date" value={d[k]} min={k === "fin" ? d.inicio || undefined : undefined} onChange={(e) => setDato(k, e.target.value)} />
+      <SelectorFecha valor={d[k]} min={k === "fin" ? d.inicio || undefined : undefined} onCambio={(v) => setDato(k, v)} etiqueta={etiqueta} />
     </Campo>
   );
 

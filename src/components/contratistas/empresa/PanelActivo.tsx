@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
-  AreaTexto, Boton, BotonIcono, Campo, ChipEstado, ChipFolio, ChipPrioridad, Entrada, Interruptor, Modal, ModalConfirmar, Selector, avisar,
+  AreaTexto, Boton, BotonIcono, Campo, ChipEstado, ChipFolio, ChipPrioridad, Interruptor, Modal, ModalConfirmar, Selector, SelectorFecha, avisar,
 } from "@/components/contratistas/ui";
 import { Dato, Datos, PanelDetalle, TarjetaPanel } from "@/components/contratistas/panel";
 import { fmtFecha, fmtFechaHora } from "@/components/contratistas/documento/formato";
@@ -306,7 +306,7 @@ function ModalMantenimiento({
           <Selector valor={prioridad} onCambio={setPrioridad} opciones={PRIORIDADES.map((x) => ({ valor: x, etiqueta: x }))} />
         </Campo>
         <Campo etiqueta="Fecha límite" obligatorio error={intento && !limite ? "La fecha límite es obligatoria" : null}>
-          <Entrada type="date" value={limite} invalido={intento && !limite} onChange={(e) => setLimite(e.target.value)} />
+          <SelectorFecha valor={limite} invalido={intento && !limite} onCambio={setLimite} />
         </Campo>
       </div>
       <Campo etiqueta="Descripción">

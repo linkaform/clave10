@@ -130,7 +130,7 @@ function Nomina({ e }: { e: EmpleadoContratista }) {
         <div className="flex flex-col">
           <div className="overflow-x-auto rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)]">
             <div className="min-w-[660px]">
-              <div className={cn("grid h-10 items-center gap-3 bg-c10-acc-l px-3 text-xs font-semibold text-c10-acc-h", COLUMNAS_NOMINA)}>
+              <div className={cn("grid h-10 items-center gap-3 bg-c10-thead px-3 text-xs font-semibold uppercase tracking-[.06em] text-c10-meta", COLUMNAS_NOMINA)}>
                 <span />
                 <span>Periodo</span>
                 <span>Pago</span>
@@ -296,7 +296,7 @@ function Documentos({ e, editable, origen }: { e: EmpleadoContratista; editable:
         <div className="flex flex-col">
           <div className="overflow-x-auto rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)]">
             <div className="min-w-[960px]">
-              <div className={cn("grid h-10 items-center gap-3 bg-c10-acc-l px-3 text-xs font-semibold text-c10-acc-h", COLUMNAS)}>
+              <div className={cn("grid h-10 items-center gap-3 bg-c10-thead px-3 text-xs font-semibold uppercase tracking-[.06em] text-c10-meta", COLUMNAS)}>
                 <span />
                 <span>Documento</span>
                 <span>Origen</span>

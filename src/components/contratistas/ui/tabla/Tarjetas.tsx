@@ -145,14 +145,16 @@ interface BaseCard {
   /** Botones de ícono redondos (Editar, Eliminar). */
   acciones?: ReactNode;
   children?: ReactNode;
+  /** Recién creada o editada: entra con c10-new-card. */
+  resaltada?: boolean;
 }
 
 /** Card compacta: foto arriba, nombre con punto de estatus, filas y pie de acciones. Sin folio (spec §3.11). */
 export function TarjetaCompacta({
-  etiqueta, onAbrir, seleccion, imagen, textoSinImagen, titulo, estatus, acciones, children,
+  etiqueta, onAbrir, seleccion, imagen, textoSinImagen, titulo, estatus, acciones, children, resaltada,
 }: BaseCard & { estatus?: { texto: string; activo: boolean } }) {
   return (
-    <Tarjeta etiqueta={etiqueta} onAbrir={onAbrir} seleccionada={seleccion?.marcada} className="flex flex-col overflow-hidden">
+    <Tarjeta etiqueta={etiqueta} onAbrir={onAbrir} seleccionada={seleccion?.marcada} resaltada={resaltada} className="flex flex-col overflow-hidden">
       <div className="relative h-[176px] shrink-0 overflow-hidden border-b border-c10-line-card bg-c10-sunken">
         {imagen ?? <SinImagen texto={textoSinImagen} />}
         {seleccion && <CasillaFoto s={seleccion} />}
@@ -171,10 +173,10 @@ export function TarjetaCompacta({
 
 /** Card de la lista: foto a la izquierda; nombre, chips (estatus, folio), datos y acciones a la derecha. */
 export function TarjetaLista({
-  etiqueta, onAbrir, seleccion, imagen, textoSinImagen, titulo, chips, acciones, children,
+  etiqueta, onAbrir, seleccion, imagen, textoSinImagen, titulo, chips, acciones, children, resaltada,
 }: BaseCard & { chips?: ReactNode }) {
   return (
-    <Tarjeta etiqueta={etiqueta} onAbrir={onAbrir} seleccionada={seleccion?.marcada} className="flex flex-wrap gap-x-6 gap-y-5 p-5">
+    <Tarjeta etiqueta={etiqueta} onAbrir={onAbrir} seleccionada={seleccion?.marcada} resaltada={resaltada} className="flex flex-wrap gap-x-6 gap-y-5 p-5">
       <div className="relative h-[232px] max-w-full flex-[0_0_300px] overflow-hidden rounded-lg bg-c10-panel shadow-[inset_0_0_0_1px_var(--c10-line-card)]">
         {imagen ?? <SinImagen texto={textoSinImagen} />}
         {seleccion && <CasillaFoto s={seleccion} />}

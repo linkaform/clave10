@@ -1,11 +1,30 @@
 "use client";
-// Combobox buscable con chip de confianza IA ("96%" o "Manual").
-// Popover + cmdk, que ya están en el repo (components/ui/command, popover).
-import { useState } from "react";
-import { Search, Sparkles } from "lucide-react";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+// Selector con buscador y chip de confianza de la IA ("96%" o "Manual"). Diseño:
+// Inicio.dc.html, nomRows (~7190): chip de 18px a la derecha de la etiqueta (o arriba del
+// campo dentro de una tabla); hasta 85% va en ámbar, arriba de eso en el acento de la sección.
+import { Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Selector } from "@/components/contratistas/ui";
 import type { OpcionCombo } from "@/types/contratistas/uploader";
+
+/** "96%", "Manual" o "" (sin chip: la IA no propuso nada). */
+export function ChipConfianza({ confianza, titulo = "Confianza de la IA" }: { confianza: string; titulo?: string }) {
+  if (!confianza) return null;
+  const manual = confianza === "Manual";
+  const baja = !manual && parseInt(confianza, 10) <= 85;
+  return (
+    <span
+      title={manual ? "Elegido manualmente" : titulo}
+      className={cn(
+        "inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-full pl-1 pr-1.5 text-[10px] font-bold normal-case tracking-[.02em] tabular-nums",
+        manual ? "bg-c10-sunken pl-1.5 text-c10-secondary" : baja ? "bg-amber-100 text-amber-800" : "bg-c10-acc-l text-c10-acc-h",
+      )}
+    >
+      {!manual && <Sparkles className="size-[11px]" aria-hidden />}
+      {confianza}
+    </span>
+  );
+}
 
 interface Props {
   etiqueta: string;
@@ -14,44 +33,36 @@ interface Props {
   valor: string | null;
   confianza: string;
   error?: boolean;
+  /** Dentro de una tabla: sin etiqueta visible, el chip va arriba del campo. */
+  enTabla?: boolean;
   onChange: (id: string) => void;
 }
 
-export function ComboConfianza({ etiqueta, placeholder, opciones, valor, confianza, error, onChange }: Props) {
-  const [open, setOpen] = useState(false);
-  const actual = opciones.find((o) => o.id === valor);
+export function ComboConfianza({ etiqueta, placeholder, opciones, valor, confianza, error, enTabla, onChange }: Props) {
+  const selector = (
+    <Selector
+      etiqueta={etiqueta} placeholder={placeholder} valor={valor} invalido={error} onCambio={onChange}
+      opciones={opciones.map((o) => ({ valor: o.id, etiqueta: o.nombre, detalle: o.sub }))}
+    />
+  );
+  if (enTabla) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex h-[18px] items-center">
+          <ChipConfianza confianza={confianza} />
+        </div>
+        {selector}
+      </div>
+    );
+  }
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="flex items-center gap-2 text-[11px] font-semibold uppercase text-[#334155]">
+    <div className="flex min-w-0 flex-col gap-2">
+      <span className="flex min-h-[18px] items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.04em] text-c10-label">
         {etiqueta}
-        <span title="Confianza de la IA" className="inline-flex h-[20px] items-center gap-1 rounded-full bg-[var(--c10-acc-l,#DBEAFE)] px-2 normal-case text-[var(--c10-acc-h,#1E6FDB)]">
-          {confianza !== "Manual" && <Sparkles className="size-3" />}{confianza}
-        </span>
+        <span className="flex-1" />
+        <ChipConfianza confianza={confianza} />
       </span>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button type="button" aria-label={etiqueta}
-            className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm ${error ? "border-[#DC2626]" : "border-[#E5E7EB]"} focus:border-[var(--c10-acc,#2F80ED)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--c10-acc)_20%,transparent)]`}>
-            <span className={`flex-1 truncate ${actual ? "text-[#0F172A]" : "text-c10-faint"}`}>{actual?.nombre ?? placeholder}</span>
-            <Search className="size-4 text-c10-faint" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-          <Command>
-            <CommandInput placeholder={placeholder} />
-            <CommandList className="max-h-60">
-              <CommandEmpty>Sin resultados</CommandEmpty>
-              {opciones.map((o) => (
-                <CommandItem key={o.id} value={`${o.nombre} ${o.sub ?? ""}`} onSelect={() => { onChange(o.id); setOpen(false); }}
-                  className={o.id === valor ? "bg-[var(--c10-acc-s,#EFF6FF)]" : ""}>
-                  <span className="flex-1 truncate">{o.nombre}</span>
-                  {o.sub && <span className="text-xs text-c10-faint">{o.sub}</span>}
-                </CommandItem>
-              ))}
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+      {selector}
     </div>
   );
 }

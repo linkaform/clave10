@@ -3,7 +3,7 @@
 // datos extraídos. Diseño: registro.dc.html 99–216. La lectura real es de RG-03.
 import { useId } from "react";
 import { Check } from "lucide-react";
-import { Campo, ChipEstado, Consejo, Entrada, Etiqueta } from "../ui";
+import { Campo, ChipEstado, Consejo, Entrada, Etiqueta, SelectorFecha } from "../ui";
 import { ArchivoSubido, DatosExtraidos, LeyendoDocumento, Omitir, ZonaCarga, subirDocumento } from "./CargaDocumento";
 import { DOCUMENTO_VACIO, erroresRepse, leerRepse, mesesRestantes, type DatosRepse } from "./documentos";
 import type { PasoProps } from "./PasosTipo";
@@ -67,10 +67,10 @@ function FormRepse({ d, moral, onCambio }: { d: DatosRepse; moral: boolean; onCa
         <Etiqueta>Vigencia del registro</Etiqueta>
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo etiqueta={<span className="normal-case tracking-normal text-c10-meta">Inicio de vigencia</span>}>
-            <Entrada type="date" {...campo("inicio")} />
+            <SelectorFecha valor={d.inicio} onCambio={(v) => onCambio({ inicio: v })} />
           </Campo>
           <Campo etiqueta={<span className="normal-case tracking-normal text-c10-meta">Fin de vigencia</span>}>
-            <Entrada type="date" {...campo("fin")} min={d.inicio || undefined} />
+            <SelectorFecha valor={d.fin} onCambio={(v) => onCambio({ fin: v })} min={d.inicio || undefined} />
           </Campo>
         </div>
         {meses !== null &&

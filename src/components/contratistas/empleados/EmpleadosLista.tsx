@@ -7,10 +7,10 @@
 // Ficha: lkf-claude, contratistas_me03_empleados.md. Diseño: plataforma.dc.html,
 // emTab (~2620) y emplVals (~8151).
 import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, Download, Eye, FileText, Fingerprint, HardHat, IdCard, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { Building2, Download, Eye, FileText, FolderCheck, HardHat, IdCard, MapPin, Pencil, RotateCw, Trash2 } from "lucide-react";
 import {
   BarraCumplimiento, BarraSeleccion, Boton, BotonBarra, BotonCopiar, BotonIcono, Buscador, ChipEstado, ChipFolio, ChipTipo,
   ColumnaLista, DatoLista, EstadoVacio, FilaDato, Paginacion, RejillaCards, SelectorVista, Tabla, TarjetaCompacta, TarjetaLista, avisar,
@@ -86,8 +86,13 @@ function Contratista({ e, c, onVer }: { e: EmpleadoContratista; c?: Contratistas
   );
 }
 
-const Cumplimiento = ({ e, variante }: { e: EmpleadoContratista; variante?: "bloque" }) =>
-  e.cumplimiento_pct == null ? <span className="text-c10-faint">Sin requerimientos</span> : <BarraCumplimiento pct={e.cumplimiento_pct} variante={variante} />;
+/** Clic: abre el detalle en Documentos (diseño: e.cmGo). */
+const Cumplimiento = ({ e, onVer }: { e: EmpleadoContratista; onVer?: () => void }) =>
+  e.cumplimiento_pct == null ? (
+    <span className="text-c10-faint">Sin requerimientos</span>
+  ) : (
+    <BarraCumplimiento pct={e.cumplimiento_pct} detalle={`Cumplimiento documental: ${e.cumplimiento_pct}% · Ver documentos`} onClick={onVer} />
+  );
 
 export interface EmpleadosListaProps {
   /** Para recordar la vista elegida y el ancho de la columna principal. */
@@ -135,6 +140,8 @@ export function EmpleadosLista({
   const [q, setQ] = useState("");
   const [vista, setVista] = useVista(clave, "cards");
   const [abierto, setAbierto] = useState<EmpleadoAbierto | null>(null);
+  // Las columnas se memorizan: la celda de cumplimiento abre por esta referencia.
+  const abrirRef = useRef<(e: EmpleadoContratista, enTabla: boolean, tab?: EmpleadoAbierto["tab"]) => void>(() => {});
   const f = useFiltros(
     { usuario: false, estatus: [] as string[], cumplimiento: [] as string[], perfil: [] as string[], contratista: [] as string[], contrato: [] as string[] },
     { url: conContratos },
@@ -205,7 +212,7 @@ export function EmpleadosLista({
             cell: ({ row: { original: e } }: { row: { original: EmpleadoContratista } }) => <Contratista e={e} c={contratistaDe(e, contratistas)} onVer={() => verContratista(e)} />,
           }]
         : []),
-      { id: "cumplimiento", header: "Cumplimiento", accessorFn: (e) => e.cumplimiento_pct ?? -1, meta: { minimo: 160 }, cell: ({ row }) => <Cumplimiento e={row.original} /> },
+      { id: "cumplimiento", header: "Cumplimiento", accessorFn: (e) => e.cumplimiento_pct ?? -1, meta: { minimo: 160 }, cell: ({ row }) => <Cumplimiento e={row.original} onVer={() => abrirRef.current(row.original, true, "documentos")} /> },
       { id: "perfiles", header: "Perfiles", enableSorting: false, meta: { minimo: 200 }, cell: ({ row }) => <Perfiles lista={perfilesDe(row.original)} /> },
       { id: "curp", header: "CURP", accessorFn: (e) => e.curp, cell: ({ row }) => <Copiable valor={row.original.curp} etiqueta="CURP" /> },
       { id: "nss", header: "NSS", accessorFn: (e) => e.nss ?? "", cell: ({ row }) => <Copiable valor={row.original.nss} etiqueta="NSS" /> },
@@ -224,11 +231,12 @@ export function EmpleadosLista({
   const tabla = useTabla({ datos, columnas, getId: (e) => e.id });
   const filasPagina = tabla.getRowModel().rows;
 
-  const abrir = (e: EmpleadoContratista, enTabla: boolean) => {
-    setAbierto({ e, enTabla });
+  const abrir = (e: EmpleadoContratista, enTabla: boolean, tab?: EmpleadoAbierto["tab"]) => {
+    setAbierto({ e, enTabla, tab });
     // El panel propio trae su detalle.
     if (!detalle) getEmpleado(e.id).then((x) => setAbierto((a) => (a?.e.id === x.id ? { ...a, e: x } : a))).catch(() => {});
   };
+  abrirRef.current = abrir;
 
   const descargar = () => {
     const elegidos = tabla.getSelectedRowModel().rows.map((r) => r.original);
@@ -270,7 +278,9 @@ export function EmpleadosLista({
     );
   const casilla = (r: (typeof filasPagina)[number]) =>
     seleccion ? { marcada: r.getIsSelected(), onCambio: (x: boolean) => r.toggleSelected(x), titulo: `Seleccionar ${r.original.nombre}` } : undefined;
-  const resaltar = (id: string) => (resaltados.includes(id) ? "rounded-xl ring-2 ring-c10-acc" : undefined);
+  // La barra de cumplimiento abre el detalle en Documentos (diseño: e.cmGo).
+  const verCumplimiento = (e: EmpleadoContratista) => abrir(e, false, "documentos");
+  const tituloCumplimiento = (e: EmpleadoContratista) => `Cumplimiento documental: ${e.cumplimiento_pct}% · Ver documentos`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -305,19 +315,21 @@ export function EmpleadosLista({
               {filasPagina.map((r) => {
                 const e = r.original;
                 return (
-                  <div key={r.id} className={resaltar(e.id)}>
+                  <div key={r.id}>
                     <TarjetaCompacta
-                      etiqueta={`Ver detalle de ${e.nombre}`} onAbrir={() => abrir(e, false)} seleccion={casilla(r)} imagen={foto(e)}
+                      resaltada={resaltados.includes(e.id)} etiqueta={`Ver detalle de ${e.nombre}`} onAbrir={() => abrir(e, false)} seleccion={casilla(r)} imagen={foto(e)}
                       textoSinImagen="Sin foto" titulo={e.nombre} estatus={{ texto: e.estatus, activo: e.estatus === "Activo" }}
                       acciones={accionesCard(e)}
                     >
-                      {e.cumplimiento_pct != null && <BarraCumplimiento pct={e.cumplimiento_pct} />}
+                      {e.cumplimiento_pct != null && (
+                        <BarraCumplimiento pct={e.cumplimiento_pct} icono={<FolderCheck />} detalle={tituloCumplimiento(e)} onClick={() => verCumplimiento(e)} />
+                      )}
                       {contratistas && <FilaDato icono={<Building2 />} etiqueta="Contratista">{nombreContratista(e) || undefined}</FilaDato>}
                       <FilaDato icono={<HardHat />} etiqueta="Perfiles">{perfilesDe(e).length ? <Perfiles lista={perfilesDe(e)} cuantos={1} /> : undefined}</FilaDato>
                       <FilaDato icono={<IdCard />} etiqueta="RFC" copiar={e.rfc}>{e.rfc}</FilaDato>
-                      <FilaDato icono={<Fingerprint />} etiqueta="CURP" copiar={e.curp}>{e.curp}</FilaDato>
+                      <FilaDato icono={<IdCard />} etiqueta="CURP" copiar={e.curp}>{e.curp}</FilaDato>
                       <FilaDato icono={<IdCard />} etiqueta="NSS" copiar={e.nss}>{e.nss}</FilaDato>
-                      <FilaDato icono={<Building2 />} etiqueta="Centro">{e.centro_trabajo?.nombre}</FilaDato>
+                      <FilaDato icono={<MapPin />} etiqueta="Centro">{e.centro_trabajo?.nombre}</FilaDato>
                       {conContratos && <FilaDato icono={<FileText />} etiqueta="Contratos"><Contratos e={e} /></FilaDato>}
                     </TarjetaCompacta>
                   </div>
@@ -331,24 +343,26 @@ export function EmpleadosLista({
               {filasPagina.map((r) => {
                 const e = r.original;
                 return (
-                  <div key={r.id} className={resaltar(e.id)}>
+                  <div key={r.id}>
                     <TarjetaLista
-                      etiqueta={`Ver detalle de ${e.nombre}`} onAbrir={() => abrir(e, false)} seleccion={casilla(r)} imagen={foto(e)}
+                      resaltada={resaltados.includes(e.id)} etiqueta={`Ver detalle de ${e.nombre}`} onAbrir={() => abrir(e, false)} seleccion={casilla(r)} imagen={foto(e)}
                       textoSinImagen="Sin foto" titulo={e.nombre} chips={<><Estatus e={e} />{e.folio && <ChipFolio folio={e.folio} />}</>}
                       acciones={accionesCard(e)}
                     >
+                      {/* Orden del diseño (emRows.metas): cumplimiento arriba y sin Usuario. */}
+                      {e.cumplimiento_pct != null && (
+                        <BarraCumplimiento pct={e.cumplimiento_pct} variante="bloque" onClick={() => verCumplimiento(e)} />
+                      )}
                       {contratistas && <DatoLista nombre="Contratista">{nombreContratista(e) || undefined}</DatoLista>}
-                      <DatoLista nombre="Perfiles"><Perfiles lista={perfilesDe(e)} /></DatoLista>
+                      <DatoLista nombre="Perfiles"><Perfiles lista={perfilesDe(e)} cuantos={1} /></DatoLista>
+                      <DatoLista nombre="Centros de trabajo">{e.centro_trabajo?.nombre}</DatoLista>
                       <DatoLista nombre="CURP" copiar={e.curp}>{e.curp}</DatoLista>
                       <DatoLista nombre="RFC" copiar={e.rfc}>{e.rfc}</DatoLista>
                       <DatoLista nombre="NSS" copiar={e.nss}>{e.nss}</DatoLista>
-                      <DatoLista nombre="Centro de trabajo">{e.centro_trabajo?.nombre}</DatoLista>
-                      <DatoLista nombre="Reg. patronal">{e.registro_patronal}</DatoLista>
+                      <DatoLista nombre="Registro patronal">{e.registro_patronal}</DatoLista>
                       <DatoLista nombre="SBC">{fmtMoneda(e.salario_base_cotizacion)}</DatoLista>
                       <DatoLista nombre="Alta IMSS">{e.alta_imss ? fmtFecha(e.alta_imss) : undefined}</DatoLista>
-                      <DatoLista nombre="Usuario">{e.usuario?.username}</DatoLista>
                       {conContratos && <DatoLista nombre="Contratos"><Contratos e={e} /></DatoLista>}
-                      {e.cumplimiento_pct != null && <BarraCumplimiento pct={e.cumplimiento_pct} variante="bloque" />}
                     </TarjetaLista>
                   </div>
                 );

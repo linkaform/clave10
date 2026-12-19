@@ -4,7 +4,7 @@
 // e historial; pausar / reanudar y cancelar. Ficha: lkf-claude,
 // contratistas_me10_contrato_generales.md. Diseño: plataforma.dc.html, ctoGenTab
 // (~2929), ctoVals (~5550). Datos: ME-14 (contrato e historial) y ME-01 (empresas).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Boton, BotonIcono, ChipEstado, CLASE_CHIP, TONO } from "@/components/contratistas/ui";
+import { Boton, BotonIcono, ChipEstado, CLASE_CHIP, CURVA, DURACION, TONO, useMovimientoReducido } from "@/components/contratistas/ui";
 import { Bloque, CampoDato as Campo, Cargando, ConCopiar, Vacio } from "@/components/contratistas/empresa/piezas";
 import { colorAvatar, fmtFecha, fmtFechaHora, iniciales } from "@/components/contratistas/documento/formato";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
@@ -32,6 +32,7 @@ export function ContratoGenerales() {
   const { contrato, perspectiva } = useContratistasContexto();
   const [accion, setAccion] = useState<AccionEstatus | null>(null);
   const [railCerrado, setRailCerrado] = useState(false);
+  const rail = useRiel(setRailCerrado);
   if (!contrato) return <Esqueleto />;
 
   return (
@@ -42,10 +43,39 @@ export function ContratoGenerales() {
       )}
     >
       <InformacionContrato c={contrato} somosCliente={perspectiva?.somosCliente ?? true} onAccion={setAccion} />
-      {railCerrado ? <RailCerrado c={contrato} onAbrir={() => setRailCerrado(false)} /> : <Rail c={contrato} onCerrar={() => setRailCerrado(true)} />}
+      {railCerrado ? <RailCerrado c={contrato} onAbrir={rail.abrir} /> : <Rail c={contrato} onCerrar={rail.cerrar} className={rail.clase} />}
       {accion && <ModalEstatusContrato contrato={contrato} accion={accion} onCerrar={() => setAccion(null)} />}
     </div>
   );
+}
+
+/**
+ * Riel que entra y sale de lado (diseño: ctoSideCollapse / ctoSideExpand). Al colapsar se queda
+ * montado con c10-pend-out hasta que termina la salida; al abrir entra con c10-pend-in.
+ */
+function useRiel(setCerrado: (v: boolean) => void) {
+  const reducido = useMovimientoReducido();
+  const [fase, setFase] = useState<"quieto" | "entra" | "sale">("quieto");
+  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const cerrar = () => {
+    if (fase === "sale") return;
+    clearTimeout(t.current);
+    if (reducido) return setCerrado(true);
+    setFase("sale");
+    t.current = setTimeout(() => {
+      setCerrado(true);
+      setFase("quieto");
+    }, DURACION.rielSale - 10);
+  };
+  const abrir = () => {
+    clearTimeout(t.current);
+    setCerrado(false);
+    if (reducido) return setFase("quieto");
+    setFase("entra");
+    t.current = setTimeout(() => setFase("quieto"), DURACION.rielEntra + 20);
+  };
+  return { abrir, cerrar, clase: fase === "sale" ? "c10-pend-out" : fase === "entra" ? "c10-pend-in" : undefined };
 }
 
 /* ---------------------------------------------------------------- cuerpo */
@@ -371,21 +401,39 @@ const pct = (n: number | null) => Math.max(0, Math.min(100, Math.round(n || 0)))
 const txtPct = (n: number | null) => (n == null ? "—" : `${pct(n)}%`);
 const tituloPct = (nombre: string, n: number | null) => `${nombre}: ${n == null ? "sin requerimientos" : `${pct(n)}%`}`;
 
-/** Un anillo partido en tres tramos (Contrato, Empleados, Periódicos), cada uno lleno según su %. */
+/** Lo que tarda cada tramo de la dona en dibujarse al entrar; el siguiente arranca un poco después. */
+const DIBUJO_MS = 800;
+const DIBUJO_DESFASE_MS = 150;
+
+/**
+ * Un anillo partido en tres tramos (Contrato, Empleados, Periódicos), cada uno lleno según su %.
+ * Al montarse el trazo crece desde 0; con movimiento reducido aparece ya lleno.
+ */
 function Dona({ c }: { c: Contrato }) {
   const R = 42;
   const C = 2 * Math.PI * R;
   const tramo = C / ANILLOS.length;
+  const reducido = useMovimientoReducido();
+  const [dibujada, setDibujada] = useState(false);
+  useEffect(() => {
+    // Doble frame: el navegador pinta primero el trazo en 0 y luego anima hasta su valor.
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => setDibujada(true));
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const ver = dibujada || reducido;
   return (
     <svg viewBox="0 0 100 100" width={112} height={112} className="-rotate-90" aria-hidden>
       <circle cx={50} cy={50} r={R} fill="none" stroke="var(--c10-sunken)" strokeWidth={12} />
       {ANILLOS.map((a, i) => {
         const p = pct(c.cumplimiento[a.k]);
-        const lleno = Math.max(0, (tramo - 2) * (p / 100));
+        const lleno = ver ? Math.max(0, (tramo - 2) * (p / 100)) : 0;
         return (
           <circle
             key={a.k} cx={50} cy={50} r={R} fill="none" stroke={a.color} strokeWidth={12}
             strokeDasharray={`${lleno.toFixed(2)} ${(C - lleno).toFixed(2)}`} strokeDashoffset={(-tramo * i).toFixed(2)}
+            style={reducido ? undefined : { transition: `stroke-dasharray ${DIBUJO_MS}ms ${CURVA.entra} ${i * DIBUJO_DESFASE_MS}ms` }}
           >
             <title>{tituloPct(a.nombre, c.cumplimiento[a.k])}</title>
           </circle>
@@ -395,7 +443,7 @@ function Dona({ c }: { c: Contrato }) {
   );
 }
 
-function Rail({ c, onCerrar }: { c: Contrato; onCerrar: () => void }) {
+function Rail({ c, onCerrar, className }: { c: Contrato; onCerrar: () => void; className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const { desde } = useContratistasContexto();
@@ -409,6 +457,7 @@ function Rail({ c, onCerrar }: { c: Contrato; onCerrar: () => void }) {
       className={cn(
         "order-1 flex min-w-0 flex-col overflow-hidden rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line-card)] min-[1100px]:order-2",
         "min-[1100px]:sticky min-[1100px]:top-[calc(var(--c10-header-h,65px)+112px)] min-[1100px]:max-h-[calc(100vh-var(--c10-header-h,65px)-136px)]",
+        className,
       )}
     >
       <div className="flex flex-col gap-4 border-b border-c10-sunken p-5">
@@ -434,9 +483,12 @@ function Rail({ c, onCerrar }: { c: Contrato; onCerrar: () => void }) {
             ))}
           </div>
         </div>
-        <Boton variante="contorno" tam="sm" icono={<ListChecks />} onClick={() => router.push(hrefPestana(pathname, "requerimientos", desde), { scroll: false })}>
-          Ver requerimientos
-        </Boton>
+        {/* Diseño: enlace de texto bajo la dona, separado por una línea (ctoGoReq). */}
+        <div className="flex border-t border-c10-sunken pt-3">
+          <Boton variante="texto" icono={<ListChecks />} onClick={() => router.push(hrefPestana(pathname, "requerimientos", desde), { scroll: false })}>
+            Ver requerimientos
+          </Boton>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 px-5 pb-2 pt-4">

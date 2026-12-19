@@ -20,6 +20,8 @@ export interface Opcion<V extends string = string> {
   icono?: ReactNode;
   /** Chip contador a la derecha ("N registros" del filtro). */
   conteo?: number;
+  /** Texto gris a la derecha (p. ej. "Empresa" / "Empleado"). También se busca por él. */
+  detalle?: string;
 }
 
 /** "Selecciona el tipo" → "Buscar tipo…", como phOf de c10-select.js. */
@@ -97,6 +99,7 @@ function Lista<V extends string>({
           >
             {o.icono}
             <span className="min-w-0 flex-1 truncate">{o.etiqueta}</span>
+            {o.detalle && <span className="shrink-0 text-xs font-normal text-c10-faint">{o.detalle}</span>}
             {o.conteo != null && <ChipConteo n={o.conteo} />}
             {on && <Check className="!size-3.5 text-c10-acc" aria-hidden />}
           </button>
@@ -156,7 +159,7 @@ export function Selector<V extends string>({
   const input = useRef<HTMLInputElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const sel = opciones.find((o) => o.valor === valor);
-  const lista = useMemo(() => (q ? opciones.filter((o) => coincide(o.etiqueta, q)) : opciones), [opciones, q]);
+  const lista = useMemo(() => (q ? opciones.filter((o) => coincide(`${o.etiqueta} ${o.detalle ?? ""}`, q)) : opciones), [opciones, q]);
 
   const uid = useId();
   const listaId = `${a.id ?? uid}-lista`;

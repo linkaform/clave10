@@ -1,10 +1,12 @@
 "use client";
-// F0-13 · Historial de versiones del documento. Diseño: plataforma.dc.html, dcPVers
-// (~3817, ~7922) y "Subir Nueva Versión" dcPNewVer / dcVerOnPick (~7923).
+// F0-13 · Historial de versiones del documento ("Periodos" si es de un periodo). Diseño:
+// plataforma.dc.html, dcPVers (~3817, ~7922) y "Subir Nueva Versión" dcPNewVer / dcVerOnPick
+// (~7923). Al subir: anillo con % y luego AnalizandoIA (Inicio.dc.html, nomLoad ~4985).
 import { useRef } from "react";
-import { ExternalLink, History, Loader2, Upload } from "lucide-react";
+import { CalendarDays, ExternalLink, History, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BotonIcono, ChipEstado } from "@/components/contratistas/ui";
+import { AnalizandoIA, BotonIcono, ChipEstado } from "@/components/contratistas/ui";
+import { AnilloProgreso } from "@/components/contratistas/uploader/Progreso";
 import { ESTATUS_DOCUMENTO_TONO } from "@/mappers/contratistas.mapper";
 import { abrirVisor } from "@/lib/contratistas/visor";
 import type { DocumentoBase } from "@/types/contratistas";
@@ -15,17 +17,23 @@ export interface VersionesDocumentoProps {
   versiones: DocumentoBase["versiones"];
   /** Sin esto no aparece "Subir Nueva Versión" (solo el dueño sube versiones). */
   onSubirVersion?: (file: File) => void;
-  subiendo?: boolean;
+  /** % de la subida, "ia" mientras la IA la lee; null si no está subiendo. */
+  subiendo?: number | "ia" | null;
+  /** "Periodos" en documentos periódicos. */
+  titulo?: string;
+  /** Periodo del documento ("26-01-01 – 26-01-31"). */
+  periodo?: string;
 }
 
-export function VersionesDocumento({ versiones, onSubirVersion, subiendo }: VersionesDocumentoProps) {
+export function VersionesDocumento({ versiones, onSubirVersion, subiendo = null, titulo = "Versiones", periodo }: VersionesDocumentoProps) {
+  const ocupado = subiendo !== null;
   const input = useRef<HTMLInputElement>(null);
   const orden = [...versiones].sort((a, b) => b.numero - a.numero);
   const actual = orden[0]?.numero;
 
   return (
     <TarjetaDocumento>
-      <EncabezadoTarjeta icono={<History />} titulo="Versiones">
+      <EncabezadoTarjeta icono={periodo ? <CalendarDays /> : <History />} titulo={titulo}>
         <Contador>
           {versiones.length} {versiones.length === 1 ? "registro" : "registros"}
         </Contador>
@@ -35,10 +43,10 @@ export function VersionesDocumento({ versiones, onSubirVersion, subiendo }: Vers
             <button
               type="button"
               onClick={() => input.current?.click()}
-              disabled={subiendo}
+              disabled={ocupado}
               className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-c10-acc hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {subiendo ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+              {typeof subiendo === "number" ? <AnilloProgreso pct={subiendo} tamano={16} grosor={2.5} /> : <Upload className="size-4" aria-hidden />}
               Subir Nueva Versión
             </button>
             <input
@@ -55,6 +63,8 @@ export function VersionesDocumento({ versiones, onSubirVersion, subiendo }: Vers
           </>
         )}
       </EncabezadoTarjeta>
+      {periodo && <span className="-mt-2 text-xs tabular-nums text-c10-secondary">Periodo {periodo}</span>}
+      {subiendo === "ia" && <AnalizandoIA pasos={["Identificando documento", "Leyendo la vigencia"]} />}
 
       {orden.length === 0 ? (
         <span className="text-sm text-c10-faint">Sin versiones</span>

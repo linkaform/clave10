@@ -14,7 +14,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Entrada, Interruptor, Selector, type Opcion } from "../ui";
+import { Interruptor, Selector, SelectorFecha, type Opcion } from "../ui";
 import type { Vista } from "../ui/tabla/Listado";
 import { PERIODOS, type FiltroFecha as ValorFecha, type Periodo } from "./fecha";
 
@@ -180,18 +180,16 @@ const OPCIONES_FECHA: Opcion<Periodo>[] = PERIODOS.map((p) => ({ valor: p, etiqu
 /** Fecha: Todos, Hoy, Ayer… y Personalizado, que muestra Desde y Hasta. */
 export function FiltroFecha({ titulo = "Fecha", valor, onCambio }: { titulo?: string; valor: ValorFecha; onCambio: (v: ValorFecha) => void }) {
   const fechaCampo = (lado: "desde" | "hasta", texto: string) => (
-    <label className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <span className="text-xs text-c10-meta">{texto}</span>
-      <Entrada
-        type="date"
-        aria-label={`Fecha ${lado}`}
-        value={valor[lado] ?? ""}
+      <SelectorFecha
+        etiqueta={`Fecha ${lado}`}
+        valor={valor[lado] ?? ""}
         max={lado === "desde" ? valor.hasta || undefined : undefined}
         min={lado === "hasta" ? valor.desde || undefined : undefined}
-        onChange={(e) => onCambio({ ...valor, [lado]: e.target.value })}
-        className="px-2.5"
+        onCambio={(v) => onCambio({ ...valor, [lado]: v })}
       />
-    </label>
+    </div>
   );
   return (
     <GrupoFiltro titulo={titulo}>

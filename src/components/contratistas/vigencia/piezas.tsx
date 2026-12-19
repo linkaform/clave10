@@ -4,7 +4,7 @@
 // Diseño: plataforma.dc.html, estilos de rqGFs / rqVMods (~2390) y ssnR (~2181).
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Casilla, Entrada, Etiqueta, Interruptor, Selector } from "../ui";
+import { Casilla, Entrada, Etiqueta, Interruptor, Selector, SelectorHora } from "../ui";
 import { UNIDADES, type Unidad } from "./textos";
 
 /** Panel gris con ícono, título, ayuda e interruptor opcional; el contenido aparece al encenderlo. */
@@ -260,16 +260,7 @@ export function FrecuenciaHoras({
   );
 }
 
-/** Campo de hora de 140px. */
+/** Campo de hora de 140px ("HH:MM", 24 h). */
 export function Hora({ valor, onCambio, etiqueta, invalido }: { valor: string; onCambio: (v: string) => void; etiqueta?: string; invalido?: boolean }) {
-  return (
-    <Entrada
-      type="time"
-      value={valor}
-      onChange={(e) => onCambio(e.target.value)}
-      aria-label={etiqueta}
-      invalido={invalido}
-      className="w-[140px] tabular-nums"
-    />
-  );
+  return <SelectorHora valor={valor} onCambio={onCambio} etiqueta={etiqueta} invalido={invalido} className="w-[140px]" />;
 }

@@ -1,12 +1,12 @@
 "use client";
-// CF-03 · Configuraciones → Sesiones: tabla y calendario, editor (Programar / Editar)
+// CF-03 · Configuraciones → Sesiones: tabla, calendario y gráficas, editor (Programar / Editar)
 // y panel de detalle. Ficha: lkf-claude, contratistas_cf03_sesiones.md.
 // Diseño: plataforma.dc.html, ecIsSes (~1881–1971), ssnDetOpen (~2111), ssnEdOpen (~2160)
 // y ssnVals (~7336–7639). Participantes, asistencia y cancelar con motivo son de CF-04.
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarDays, Eye, Pencil, RotateCw, Table2, Trash2 } from "lucide-react";
+import { CalendarDays, ChartColumn, Eye, Pencil, RotateCw, Table2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Boton, BotonFlotante, BotonIcono, Buscador, ChipKpi, EstadoVacio, ModalConfirmar, Paginacion, Tabla, avisar, tipoVacio, useTabla,
@@ -20,10 +20,11 @@ import { isoLocal } from "@/components/contratistas/vigencia";
 import { CalendarioSesiones } from "./CalendarioSesiones";
 import { DetalleSesion } from "./DetalleSesion";
 import { EditorSesion } from "./EditorSesion";
+import { GraficasSesiones } from "./GraficasSesiones";
 import { ChipEstatusSesion, ChipModalidad, ChipTipoSesion, Ocupacion } from "./piezas";
 import { ESTATUS_SESION, MODALIDADES, TIPOS_SESION, horario, rangoFechas, sesionEditor, sesionNueva, CLAVE_SESIONES, type AbrirEditor, type SesionEd } from "./sesiones";
 
-type Vista = "tabla" | "calendario";
+type Vista = "tabla" | "calendario" | "graficas";
 
 export function SesionesConfig({ pestanas }: { pestanas: ReactNode }) {
   const qc = useQueryClient();
@@ -157,6 +158,8 @@ export function SesionesConfig({ pestanas }: { pestanas: ReactNode }) {
             />
             <Paginacion tabla={tabla} />
           </div>
+        ) : vista === "graficas" ? (
+          <GraficasSesiones sesiones={base} cargando={sesionesQ.isLoading} />
         ) : (
           <CalendarioSesiones
             sesiones={datos} cargando={sesionesQ.isLoading}
@@ -195,6 +198,7 @@ function SelectorVistaSesiones({ vista, onCambio }: { vista: Vista; onCambio: (v
   const opciones: { k: Vista; titulo: string; Icono: typeof Table2 }[] = [
     { k: "tabla", titulo: "Tabla", Icono: Table2 },
     { k: "calendario", titulo: "Calendario", Icono: CalendarDays },
+    { k: "graficas", titulo: "Gráficas", Icono: ChartColumn },
   ];
   return (
     <div role="tablist" aria-label="Vista" className="flex overflow-hidden rounded-lg bg-c10-surface ring-1 ring-c10-line">

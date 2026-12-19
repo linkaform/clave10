@@ -3,23 +3,24 @@
 // (vista general, el año resumido con el peor estado) y vista por requerimiento
 // (periodos), con popover de celda, revisar documento (F0-13), aprobación por cliente
 // (MX-02) y notificar incumplimientos (MX-03). Solo existe del lado contratista.
-// Ficha: lkf-claude, contratistas_mx01_cumplimiento_contratistas.md. Diseño:
-// plataforma.dc.html, ccTab (~2844–2911) y ccVals (~5823). Datos: ME-15 (list_cumplimiento),
+// Es la 4ª pestaña de Contratistas. Ficha: lkf-claude, contratistas_mx01_cumplimiento_contratistas.md.
+// Diseño: Inicio.dc.html, ccTab (~3091): barra fija con Este año ‹ año ›, chips de estatus y, por
+// requerimiento, su selector y la campana de notificar a todos. Datos: ME-15 (list_cumplimiento),
 // MX-05-B (requerimientos de empresa y contratistas) y MX-03-B.
 import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import { useCallback, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bell, Eye, FileText, RotateCw } from "lucide-react";
+import { ArrowLeft, Bell, Eye, FileText, ListChecks, RotateCw } from "lucide-react";
 import { Boton, BotonIcono, Buscador, EstadoVacio, Selector, tipoVacio } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroChips, FiltrosCabecera, enLista, normal, useFiltros } from "@/components/contratistas/filtros";
 import {
-  Matriz, esIncumplimiento, type ContenidoPopover, type MatrizCelda, type MatrizColumna, type MatrizFila,
+  Matriz, SelectorPeriodo, esIncumplimiento, type ContenidoPopover, type MatrizCelda, type MatrizColumna, type MatrizFila,
 } from "@/components/contratistas/matriz";
 import { AprobacionDeDocumento, PanelDocumento } from "@/components/contratistas/documento";
 import { fmtFecha } from "@/components/contratistas/documento/formato";
 import { ejercicios } from "@/components/contratistas/empresa/cumplimiento";
-import { BASE } from "@/lib/contratistas/contexto";
+import { BASE, hrefPestana } from "@/lib/contratistas/contexto";
 import { getAsignacionRequerimientos, getDocumento, listCumplimiento } from "@/services/contratistas";
 import type { ColumnaAsignacion, CumplimientoFila, FilaAsignacion } from "@/types/contratistas";
 import { useNotificarIncumplimientos } from "./NotificarIncumplimientos";
@@ -28,8 +29,12 @@ import { celdaGeneral, enCurso, estadoCelda, etiquetaPeriodoFila, hoyISO } from 
 
 const CON_DOCUMENTO = new Set(["ok", "rev", "rech"]);
 
+/** Celda resaltada tras un cambio (c10-cell-hi); `vez` repite la animación. */
+export type Resalte = { filaId: string; columnaId: string; vez: number } | null;
+
 export function CumplimientoContratistas() {
   const router = useRouter();
+  const pathname = usePathname();
   const qc = useQueryClient();
   const hoy = hoyISO();
   const anioHoy = Number(hoy.slice(0, 4));
@@ -39,6 +44,7 @@ export function CumplimientoContratistas() {
   const [q, setQ] = useState(qUrl);
   const [reqSel, setReqSel] = useState<string | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
+  const [resalte, setResalte] = useState<Resalte>(null);
 
   const baseQ = useQuery({ queryKey: ["contratistas", "asignacion", { search: "" }], queryFn: () => getAsignacionRequerimientos({ limit: 200 }) });
   const cumQ = useQuery({
@@ -72,10 +78,20 @@ export function CumplimientoContratistas() {
 
   const req = reqs.find((r) => r.id === reqSel) ?? null;
   const verDetalle = useCallback((relacionId: string) => router.push(`${BASE}/contratistas/${relacionId}`), [router]);
-  const refrescarDoc = () => {
+  const refrescarDoc = (documentoId: string) => {
+    // Resalta la celda del documento que cambió (vista general: requerimiento; por requerimiento: periodo).
+    const x = (cumQ.data ?? []).find((c) => c.documento === documentoId);
+    if (x) setResalte((r) => ({ filaId: x.relacion, columnaId: reqSel ? x.periodo.clave : x.requerimiento.id, vez: (r?.vez ?? 0) + 1 }));
     qc.invalidateQueries({ queryKey: ["contratistas", "cumplimiento"] });
     qc.invalidateQueries({ queryKey: ["contratistas", "documentos"] });
   };
+  const recargar = () => Promise.all([baseQ.refetch(), cumQ.refetch()]);
+  const periodo = (
+    <SelectorPeriodo
+      anio={anio} anioActual={anioHoy} onAnio={setAnio}
+      anios={ejercicios(anioHoy).filter((a) => a <= anioHoy)}
+    />
+  );
 
   const filas = useMemo<MatrizFila[]>(
     () =>
@@ -114,43 +130,37 @@ export function CumplimientoContratistas() {
     <div className="flex min-h-[240px] items-center justify-center border-t border-c10-line">
       <EstadoVacio
         tipo={tipoVacio({ error, filtrando: !!q.trim() || f.activos })}
-        accion={error ? <Boton variante="contorno" tam="sm" icono={<RotateCw />} onClick={() => { baseQ.refetch(); cumQ.refetch(); }}>Reintentar</Boton> : undefined}
+        accion={error ? <Boton variante="contorno" tam="sm" icono={<RotateCw />} onClick={recargar}>Reintentar</Boton> : undefined}
       />
     </div>
   );
 
   return (
     <div className="flex flex-col gap-4">
-      <CabeceraLista
-        titulo="Cumplimiento de contratistas"
-        kpi={visibles.length}
-        antes={req && <BotonIcono titulo="Volver a la vista general" icono={<ArrowLeft />} onClick={() => setReqSel(null)} />}
-      >
-          <Selector
-            compacto etiqueta="Ejercicio" valor={String(anio)} onCambio={(x) => setAnio(Number(x))}
-            opciones={ejercicios(anioHoy).filter((a) => a <= anioHoy).map((a) => ({ valor: String(a), etiqueta: a === anioHoy ? "Este año" : `Ejercicio ${a}` }))}
-          />
-          <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
-          <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" className="w-[240px]" />
+      <CabeceraLista titulo="Cumplimiento de contratistas" kpi={visibles.length} cargando={baseQ.isLoading} onRecargar={recargar}>
+        <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contratista" className="w-[240px]" />
+        {/* El diseño ya no tiene el selector Lista / Cumplimiento / Asignación: Asignación se abre desde aquí. */}
+        <Boton variante="contorno" icono={<ListChecks />} onClick={() => router.push(hrefPestana(pathname, "asignacion"), { scroll: false })}>
+          Asignar Requerimientos
+        </Boton>
       </CabeceraLista>
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
-        {cargando ? (
-          <div className="flex min-h-[240px] items-center justify-center rounded-xl bg-c10-surface text-sm text-c10-meta ring-1 ring-c10-line">Cargando…</div>
-        ) : !reqs.length && !error ? (
+        {!cargando && !reqs.length && !error ? (
           <div className="rounded-xl bg-c10-surface ring-1 ring-c10-line">
             <EstadoVacio tipo="sin-registros" titulo="Sin requerimientos de empresa" texto="No hay requerimientos activos de ámbito Empresa. Se dan de alta en Configuración." />
           </div>
         ) : req ? (
           <VistaRequerimiento
-            key={`${req.id}-${anio}`} req={req} reqs={reqs} onReq={setReqSel} filas={error ? [] : filas} indice={indice} hoy={hoy} anio={anio}
-            vacio={vacio} onVer={setDocId} onDetalle={verDetalle}
+            key={req.id} req={req} reqs={reqs} onReq={setReqSel} filas={error ? [] : filas} indice={indice} hoy={hoy} anio={anio}
+            vacio={vacio} onVer={setDocId} onDetalle={verDetalle} periodo={periodo} cargando={cargando} resalte={resalte}
             onNotificar={(ids) => ntf.abrir(ids, { id: req.id, nombre: req.nombre })}
           />
         ) : (
           <VistaGeneral
-            key={anio} reqs={reqs.filter((r) => enLista(v.requerimiento, r.id))} filas={error ? [] : filas} indice={indice} hoy={hoy} anio={anio}
-            vacio={vacio} onReq={setReqSel} onVer={setDocId} onDetalle={verDetalle}
+            reqs={reqs.filter((r) => enLista(v.requerimiento, r.id))} filas={error ? [] : filas} indice={indice} hoy={hoy} anio={anio}
+            vacio={vacio} onReq={setReqSel} onVer={setDocId} onDetalle={verDetalle} periodo={periodo} cargando={cargando} resalte={resalte}
             onNotificar={(ids, r) => ntf.abrir(ids, r)}
           />
         )}
@@ -160,7 +170,7 @@ export function CumplimientoContratistas() {
         abierto={!!docId} documento={docQ.data ?? null} cargando={docQ.isLoading} variante="cumplimiento" soloLectura={false}
         puedeSubirVersion={false}
         onCerrar={() => setDocId(null)}
-        onCambio={(d) => { qc.setQueryData(["contratistas", "documento", d.id], d); refrescarDoc(); }}
+        onCambio={(d) => { qc.setQueryData(["contratistas", "documento", d.id], d); refrescarDoc(d.id); }}
       />
       {ntf.modal}
     </div>
@@ -180,12 +190,16 @@ interface VistaProps {
   vacio: React.ReactNode;
   onVer: (documentoId: string) => void;
   onDetalle: (relacionId: string) => void;
+  /** Este año ‹ año › de la barra fija. */
+  periodo: React.ReactNode;
+  cargando: boolean;
+  resalte: Resalte;
 }
 
 /* ---------- Vista general: contratista × requerimiento ---------- */
 
 function VistaGeneral({
-  reqs, filas, indice, hoy, anio, vacio, onReq, onVer, onDetalle, onNotificar,
+  reqs, filas, indice, hoy, anio, vacio, onReq, onVer, onDetalle, onNotificar, periodo, cargando, resalte,
 }: VistaProps & {
   reqs: ColumnaAsignacion[];
   onReq: (id: string) => void;
@@ -232,6 +246,7 @@ function VistaGeneral({
   return (
     <Matriz
       filas={filas} columnas={columnas} celda={celda} popover={popover} vacio={vacio}
+      fija barra={periodo} cargando={cargando} resaltada={resalte}
       etiquetaFila="Contratista" etiquetaPie="Cumplimiento por obligación" unidadPie="contratistas"
       nombreCsv={`cumplimiento_contratistas_${anio}`}
       onNotificar={(ids) => onNotificar(ids)}
@@ -243,11 +258,11 @@ function VistaGeneral({
 /* ---------- Vista por requerimiento: contratista × periodo ---------- */
 
 function VistaRequerimiento({
-  req, reqs, onReq, filas, indice, hoy, anio, vacio, onVer, onDetalle, onNotificar,
+  req, reqs, onReq, filas, indice, hoy, anio, vacio, onVer, onDetalle, onNotificar, periodo, cargando, resalte,
 }: VistaProps & {
   req: ColumnaAsignacion;
   reqs: ColumnaAsignacion[];
-  onReq: (id: string) => void;
+  onReq: (id: string | null) => void;
   onNotificar: (ids: string[]) => void;
 }) {
   // Columnas = periodos que tiene el requerimiento en el ejercicio (de cualquier contratista).
@@ -267,8 +282,6 @@ function VistaRequerimiento({
   }, [filaDe, hoy]);
 
   const incumplidos = filas.filter((f) => (indice.get(`${f.id}|${req.id}`) ?? []).some((x) => esIncumplimiento(estadoCelda(x, hoy)))).map((f) => f.id);
-  const conReq = filas.filter((f) => indice.has(`${f.id}|${req.id}`));
-  const alCorriente = conReq.length - incumplidos.length;
 
   const popover = useCallback((f: MatrizFila, c: MatrizColumna, m: MatrizCelda, cerrar: () => void): ContenidoPopover | null => {
     const x = filaDe(f.id, c.id);
@@ -292,29 +305,30 @@ function VistaRequerimiento({
     };
   }, [filaDe, req, onVer, onDetalle, onNotificar]);
 
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-c10-surface px-4 py-3 ring-1 ring-c10-line">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <Selector
-            valor={req.id} onCambio={onReq} className="w-[300px] max-w-full"
-            opciones={reqs.map((r) => ({ valor: r.id, etiqueta: `${r.nombre}${r.periodicidad ? ` · ${r.periodicidad}` : ""}` }))}
-          />
-          <span className="text-sm tabular-nums text-c10-meta">
-            <b className="font-semibold text-c10-title">{alCorriente}</b> de {conReq.length} contratistas al corriente
-          </span>
-        </div>
-        <Boton variante="contorno" icono={<Bell />} disabled={!incumplidos.length} onClick={() => onNotificar(incumplidos)}>
-          Notificar Incumplidos ({incumplidos.length})
-        </Boton>
-      </div>
-      <Matriz
-        filas={filas} columnas={columnas} celda={celda} popover={popover} vacio={vacio}
-        etiquetaFila="Contratista" etiquetaPie="Cumplimiento por periodo" unidadPie="contratistas"
-        nombreCsv={`cumplimiento_${req.nombre.toLowerCase().replace(/\s+/g, "_")}_${anio}`}
-        onNotificar={onNotificar}
-        onFilaClick={(f) => onDetalle(f.id)}
+  // Barra del diseño: volver, periodo, requerimiento y campana "Notificar incumplidos (N)".
+  const barra = (
+    <>
+      <BotonIcono titulo="Todos los requerimientos" icono={<ArrowLeft />} onClick={() => onReq(null)} />
+      {periodo}
+      <Selector
+        valor={req.id} onCambio={onReq} className="w-[300px] max-w-full"
+        opciones={reqs.map((r) => ({ valor: r.id, etiqueta: `${r.nombre}${r.periodicidad ? ` · ${r.periodicidad}` : ""}` }))}
       />
-    </div>
+      <BotonIcono
+        titulo={incumplidos.length ? `Notificar incumplidos (${incumplidos.length})` : "Ningún contratista tiene incumplimientos"}
+        icono={<Bell />} disabled={!incumplidos.length} onClick={() => onNotificar(incumplidos)}
+      />
+    </>
+  );
+
+  return (
+    <Matriz
+      filas={filas} columnas={columnas} celda={celda} popover={popover} vacio={vacio}
+      fija barra={barra} cargando={cargando} resaltada={resalte}
+      etiquetaFila="Contratista" etiquetaPie="Cumplimiento por periodo" unidadPie="contratistas"
+      nombreCsv={`cumplimiento_${req.nombre.toLowerCase().replace(/\s+/g, "_")}_${anio}`}
+      onNotificar={onNotificar}
+      onFilaClick={(f) => onDetalle(f.id)}
+    />
   );
 }

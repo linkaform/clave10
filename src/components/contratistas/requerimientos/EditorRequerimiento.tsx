@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  AreaTexto, Boton, BotonIcono, Campo, Casilla, Consejo, Entrada, Etiqueta, Interruptor, Modal, Selector, avisar,
+  AnalizandoIA, AreaTexto, Boton, BotonIcono, Campo, Casilla, Consejo, Entrada, Etiqueta, Interruptor, Modal, Selector, avisar,
 } from "@/components/contratistas/ui";
+import { AnilloProgreso } from "@/components/contratistas/uploader/Progreso";
 import { Pasos, TarjetaOpcion } from "@/components/contratistas/ligar";
 import { Fila, Numero, PanelVigencia, Segmentado, VigenciaRequerimiento } from "@/components/contratistas/vigencia";
 import { saveRequerimiento } from "@/services/contratistas";
@@ -79,7 +80,7 @@ export function EditorRequerimiento({
 
   return (
     <Modal
-      abierto onCerrar={onCerrar} ancho={720} titulo={requerimiento ? "Editar requerimiento" : "Nuevo requerimiento"}
+      abierto onCerrar={onCerrar} ancho={720} alto={860} titulo={requerimiento ? "Editar requerimiento" : "Nuevo requerimiento"}
       onGuardar={siguiente} guardando={guardando}
       cabecera={
         <div className="flex items-center justify-between gap-3">
@@ -131,7 +132,7 @@ function DatosGenerales({ e, set, setE, err }: PasoProps & { setE: React.Dispatc
       <DocumentoEjemplo e={e} setE={setE} />
 
       {algunaIA && (
-        <div className="flex items-start gap-2 rounded-lg bg-violet-50 px-3 py-2.5 text-[13px] leading-[1.45] text-violet-800 ring-1 ring-violet-200">
+        <div className="flex items-start gap-2 rounded-lg bg-c10-acc-subtle px-3 py-2.5 text-[13px] leading-[1.45] text-c10-acc-h ring-1 ring-c10-acc-border">
           <Sparkles className="mt-px size-4 shrink-0" aria-hidden />
           <span>Completamos los campos marcados con <b>IA</b> a partir del documento. Revísalos antes de continuar.</span>
         </div>
@@ -175,8 +176,8 @@ function DatosGenerales({ e, set, setE, err }: PasoProps & { setE: React.Dispatc
 }
 
 const MarcaIA = () => (
-  <span className="inline-flex h-[20px] items-center gap-1 rounded-full bg-violet-100 px-2 text-[11px] font-semibold text-violet-700" title="Completado con IA">
-    <Sparkles className="size-3" aria-hidden />
+  <span className="inline-flex h-[18px] items-center gap-[3px] rounded-full bg-c10-acc-l pl-1 pr-[7px] text-[10px] font-bold tracking-[.02em] text-c10-acc-h" title="Completado con IA a partir del documento de ejemplo">
+    <Sparkles className="size-[11px]" aria-hidden />
     IA
   </span>
 );
@@ -236,6 +237,7 @@ function Plataforma({ e, set }: PasoProps) {
 type FaseIA = { fase: "subiendo"; pct: number } | { fase: "leyendo"; paso: number } | { fase: "listo"; n: number } | { fase: "falla"; msg: string };
 
 const PASOS_IA = ["Identificando documento", "Extrayendo datos"];
+// Mientras sube: fila de 48px con anillo de 24px (rqEEjLoad); mientras lee: AnalizandoIA (rqEEjRead).
 
 function tamano(bytes?: number) {
   if (!bytes) return "";
@@ -329,37 +331,25 @@ function DocumentoEjemplo({ e, setE }: { e: RequerimientoEd; setE: React.Dispatc
   return (
     <div className="flex flex-col gap-2">
       <Etiqueta>Documento de ejemplo</Etiqueta>
-      {doc || ocupado ? (
+      {ia?.fase === "leyendo" ? (
+        <AnalizandoIA pasos={PASOS_IA} actual={ia.paso} />
+      ) : doc || ocupado ? (
         <div className="flex items-center gap-3 rounded-xl bg-c10-surface px-3.5 py-3 ring-1 ring-c10-line">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-c10-acc-l text-c10-acc [&_svg]:size-5" aria-hidden>
-            {ocupado ? <Loader2 className="animate-spin" /> : ia?.fase === "falla" ? <AlertTriangle /> : <FileText />}
+            {ia?.fase === "subiendo" ? <FileUp /> : ia?.fase === "falla" ? <AlertTriangle /> : <FileText />}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="truncate text-sm font-medium text-c10-title" title={doc?.name}>{doc?.name ?? "Subiendo archivo…"}</span>
-            {ia?.fase === "subiendo" && (
-              <span className="h-1 w-full overflow-hidden rounded-full bg-c10-sunken">
-                <span className="block h-full rounded-full bg-c10-acc transition-[width]" style={{ width: `${ia.pct}%` }} />
-              </span>
-            )}
-            {ia?.fase === "leyendo" && (
-              <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                {PASOS_IA.map((t, i) => (
-                  <span key={t} className={cn("inline-flex items-center gap-1", i < ia.paso ? "text-green-700" : i === ia.paso ? "text-c10-acc" : "text-c10-faint")}>
-                    {i < ia.paso ? <Check className="size-3" /> : i === ia.paso ? <Loader2 className="size-3 animate-spin" /> : <span className="size-3" />}
-                    {t}
-                  </span>
-                ))}
-              </span>
-            )}
             {ia?.fase === "listo" && (
               <span className="inline-flex items-center gap-1 text-xs text-c10-meta">
-                {ia.n ? <><Sparkles className="size-3 text-violet-600" aria-hidden />{ia.n} {ia.n === 1 ? "campo completado" : "campos completados"} con IA</> : "Documento de referencia"}
+                {ia.n ? <><Sparkles className="size-3 text-c10-acc" aria-hidden />{ia.n} {ia.n === 1 ? "campo completado" : "campos completados"} con IA</> : "Documento de referencia"}
                 {doc?.size ? ` · ${tamano(doc.size)}` : ""}
               </span>
             )}
             {ia?.fase === "falla" && <span className="text-xs text-red-600">{ia.msg}</span>}
             {!ia && <span className="text-xs text-c10-meta">Documento de referencia{doc?.size ? ` · ${tamano(doc.size)}` : ""}</span>}
           </span>
+          {ia?.fase === "subiendo" && <AnilloProgreso pct={ia.pct} tamano={24} grosor={3} />}
           {doc && !ocupado && /^https?:|^blob:/.test(doc.file_url) && (
             <BotonIcono titulo="Abrir documento" icono={<ExternalLink />} sinFondo onClick={() => window.open(doc.file_url, "_blank", "noopener")} />
           )}
@@ -380,7 +370,7 @@ function DocumentoEjemplo({ e, setE }: { e: RequerimientoEd; setE: React.Dispatc
           <span className="flex size-10 items-center justify-center rounded-full bg-c10-acc-l text-c10-acc [&_svg]:size-5" aria-hidden><FileUp /></span>
           <span className="text-sm font-semibold text-c10-title">Arrastra un documento o <span className="text-c10-acc">selecciónalo</span></span>
           <span className="inline-flex items-center gap-1 text-xs text-c10-meta">
-            <Sparkles className="size-3 text-violet-600" aria-hidden />
+            <Sparkles className="size-3 text-c10-acc" aria-hidden />
             La IA lo analiza y completa nombre, tipo y descripción · PDF o JPG, máx. {MAX_MB} MB
           </span>
         </button>

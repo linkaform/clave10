@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, FolderCheck, ListChecks, Table2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProveedorCabecera } from "@/components/contratistas/CabeceraLista";
 import { ContratoEmpleados } from "@/components/contratistas/contratos/ContratoEmpleados";
 import { ContratoGenerales } from "@/components/contratistas/contratos/ContratoGenerales";
@@ -22,11 +22,11 @@ import {
 } from "@/components/contratistas/empleados";
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
+import { RelacionCumplimiento } from "@/components/contratistas/relaciones/RelacionCumplimiento";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
-import { RelacionSubcontratistas } from "@/components/contratistas/relaciones/RelacionSubcontratistas";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
-import { BASE, CUMPLIMIENTO, CUMPLIMIENTO_EMPLEADOS, CUMPLIMIENTO_SESIONES, hrefPestana, nombreCorto } from "@/lib/contratistas/contexto";
+import { BASE, CUMPLIMIENTO, CUMPLIMIENTO_EMPLEADOS, CUMPLIMIENTO_SESIONES, hrefPestana, nombreCorto, type Pestana as PestanaBarra } from "@/lib/contratistas/contexto";
 import type { Tono } from "@/mappers/contratistas.mapper";
 
 const TONO_PILL: Record<Tono, string> = {
@@ -36,6 +36,18 @@ const TONO_PILL: Record<Tono, string> = {
   info: "bg-blue-100 text-blue-700",
   neutral: "bg-slate-100 text-slate-600",
 };
+
+/** Pestaña Subcontratistas: el diseño (Inicio.dc.html) no la tiene; decisión de Paco: se quita. */
+const SIN_PESTANA = new Set(["subcontratistas"]);
+
+/** Cumplimiento como última pestaña (diseño: empTabs agrega ["ctrCm", "Cumplimiento"] y en el detalle ["cumplimiento", "Cumplimiento"]). */
+const PESTANA_CUMPLIMIENTO: PestanaBarra = { key: "cumplimiento", label: "Cumplimiento", tarea: "MX-01" };
+
+/** Título de pantalla: 28px en ancho, 24px abajo (greetSize del diseño). */
+const TITULO = "truncate text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[28px]";
+/** Regresar: círculo de 32px gris (ctrDBack / ctoBack del diseño). */
+const REGRESAR =
+  "flex size-8 shrink-0 items-center justify-center rounded-full bg-c10-sunken text-c10-secondary transition-colors duration-150 hover:bg-c10-acc-l hover:text-c10-acc";
 
 function Pill({ texto, tono }: { texto: string; tono: Tono }) {
   return (
@@ -56,14 +68,23 @@ function Pill({ texto, tono }: { texto: string; tono: Tono }) {
 export function ContratistasShell({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const ctx = useContratistasContexto();
-  const { modo, etiquetas, pestanas, pestana, acento, contraparte, contrato, relacion } = ctx;
+  const { modo, lado, etiquetas, pestanas, pestana, acento, contraparte, contrato, relacion } = ctx;
 
   const desdeContrato = modo === "contrato" ? ctx.desde : undefined;
-  // Cumplimiento de Mi empresa (Empresa y Empleados) usa la misma cabecera de una fila que las
-  // listas: KPI junto al título, buscador a la izquierda de las tabs y vista a la derecha.
-  const cumplimientoPropio =
-    modo === "propio" && [CUMPLIMIENTO, CUMPLIMIENTO_EMPLEADOS, CUMPLIMIENTO_SESIONES].includes(pestana.activa.key);
-  const conHuecos = modo === "lista" || cumplimientoPropio;
+  // Del lado contratista, Cumplimiento es la última pestaña de la lista y del detalle (antes
+  // eran íconos). Asignación de requerimientos se abre desde Cumplimiento y la resalta.
+  const conCumplimiento = (modo === "lista" || modo === "detalle") && lado === "ctr";
+  const pestanasBarra = useMemo(
+    () => [...pestanas.filter((p) => !SIN_PESTANA.has(p.key)), ...(conCumplimiento ? [PESTANA_CUMPLIMIENTO] : [])],
+    [pestanas, conCumplimiento],
+  );
+  const activa = pestana.activa.key;
+  const resaltada =
+    conCumplimiento && (activa === "cumplimiento" || activa === "asignacion")
+      ? "cumplimiento"
+      : SIN_PESTANA.has(activa) ? pestanasBarra[0]?.key : pestana.resaltada;
+  // Todas las pantallas usan la cabecera de una fila del diseño: KPI y Actualizar junto al
+  // título, filtros y buscador a la izquierda de las tabs y vista a la derecha (CabeceraLista).
   // Huecos de la cabecera de una sola fila (CabeceraLista).
   const [huecoAntes, setHuecoAntes] = useState<HTMLElement | null>(null);
   const [huecoKpi, setHuecoKpi] = useState<HTMLElement | null>(null);
@@ -73,6 +94,16 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
     () => ({ antes: huecoAntes, kpi: huecoKpi, acciones: huecoAcciones, vista: huecoVista }),
     [huecoAntes, huecoKpi, huecoAcciones, huecoVista],
   );
+  // Alto de la cabecera fija en --c10-shell-h: las barras fijas del contenido (matriz de
+  // cumplimiento) se pegan justo debajo.
+  const [fija, setFija] = useState<HTMLDivElement | null>(null);
+  const [altoFija, setAltoFija] = useState(96);
+  useEffect(() => {
+    if (!fija) return;
+    const ro = new ResizeObserver(() => setAltoFija(Math.round(fija.getBoundingClientRect().height)));
+    ro.observe(fija);
+    return () => ro.disconnect();
+  }, [fija]);
 
   const migaBase =
     modo === "propio"
@@ -84,11 +115,12 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
   return (
     <div
       data-c10-acc={acento}
+      style={{ "--c10-shell-h": `${altoFija}px` } as CSSProperties}
       className="min-h-[calc(100vh-var(--c10-header-h,65px))] bg-c10-canvas font-[Arial,Helvetica,sans-serif]"
     >
       {/* UI spec §2: todo el ancho disponible, sin max-width; gutter de página 24px. */}
       <main className="flex w-full flex-col gap-6 px-4 pb-20 pt-6 min-[1080px]:px-6">
-        <div className="sticky top-[var(--c10-header-h,65px)] z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-3 bg-c10-canvas px-4 py-2 min-[1080px]:mx-0 min-[1080px]:px-0">
+        <div ref={setFija} className="sticky top-[var(--c10-header-h,65px)] z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-3 bg-c10-canvas px-4 py-2 min-[1080px]:mx-0 min-[1080px]:px-0">
           <div className="flex min-w-0 flex-col gap-1.5">
             <nav aria-label="Migas" className="flex min-w-0 items-center gap-1.5 text-[13px] text-c10-meta">
               <Link href={migaBase.href} className="hover:text-c10-acc">
@@ -111,16 +143,17 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                   href={migaBase.href}
                   title={`Regresar a ${etiquetas.kPl}`}
                   aria-label={`Regresar a ${etiquetas.kPl}`}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-c10-surface text-c10-secondary ring-1 ring-c10-line hover:text-c10-acc"
+                  className={REGRESAR}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Link>
-                <h1 className="truncate text-2xl font-semibold tracking-[-0.025em] text-c10-title">
+                <h1 className={TITULO} title={contraparte?.razon_social}>
                   {contraparte ? nombreCorto(contraparte.razon_social) : ctx.isLoading ? "Cargando…" : "—"}
                 </h1>
                 {relacion && (
                   <Pill texto={relacion.estatus} tono={relacion.estatus === "Activo" ? "success" : "neutral"} />
                 )}
+                <span ref={setHuecoKpi} className="flex items-center gap-1 empty:hidden" />
               </div>
             )}
 
@@ -130,11 +163,11 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                   href={ctx.desde}
                   title="Regresar"
                   aria-label="Regresar"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-c10-surface text-c10-secondary ring-1 ring-c10-line hover:text-c10-acc"
+                  className={REGRESAR}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Link>
-                <h1 className="truncate text-2xl font-semibold tracking-[-0.025em] text-c10-title" title={contrato?.objeto}>
+                <h1 className={TITULO} title={contrato?.objeto}>
                   {contrato ? contrato.objeto : ctx.isLoading ? "Cargando…" : "—"}
                 </h1>
                 {contrato && (
@@ -146,13 +179,17 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                     className={`ml-1 size-2.5 shrink-0 rounded-full ${PUNTO_ESTATUS[contrato.estatus].punto} ${PUNTO_ESTATUS[contrato.estatus].anillo}`}
                   />
                 )}
+                <span ref={setHuecoKpi} className="flex items-center gap-1 empty:hidden" />
               </div>
             )}
 
             {modo === "propio" && (
               <div className="flex min-w-0 items-center gap-2.5">
-                <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">Mi empresa</h1>
-                {cumplimientoPropio && <span ref={setHuecoKpi} className="flex items-center gap-1" />}
+                {/* El título es la razón social (empNomCom del diseño); "Mi empresa" mientras carga. */}
+                <h1 className={TITULO} title={ctx.empresa?.razon_social}>
+                  {ctx.empresa?.razon_social ? nombreCorto(ctx.empresa.razon_social) : "Mi empresa"}
+                </h1>
+                <span ref={setHuecoKpi} className="flex items-center gap-1 empty:hidden" />
               </div>
             )}
 
@@ -161,23 +198,21 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
             {modo === "lista" && (
               <div className="flex min-w-0 items-center gap-2.5">
                 <span ref={setHuecoAntes} className="contents" />
-                <h1 className="truncate text-2xl font-semibold leading-tight tracking-[-0.025em] text-c10-title min-[1080px]:text-[32px]">
-                  {pestana.activa.label}
-                </h1>
-                <span ref={setHuecoKpi} className="flex items-center gap-1" />
+                <h1 className={TITULO}>{pestana.activa.label}</h1>
+                <span ref={setHuecoKpi} className="flex items-center gap-1 empty:hidden" />
               </div>
             )}
           </div>
 
           <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
-            {conHuecos && <div ref={setHuecoAcciones} className="flex flex-wrap items-center gap-2 empty:hidden" />}
+            <div ref={setHuecoAcciones} className="flex flex-wrap items-center gap-2 empty:hidden" />
             <div
               role="tablist"
               aria-label="Secciones"
               className="flex max-w-full overflow-x-auto rounded-lg bg-c10-surface ring-1 ring-c10-line"
             >
-              {pestanas.map((p, i) => {
-                const on = p.key === pestana.resaltada;
+              {pestanasBarra.map((p, i) => {
+                const on = p.key === resaltada;
                 return (
                   <Link
                     key={p.key}
@@ -194,25 +229,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                 );
               })}
             </div>
-            {ctx.verCumplimiento && (
-              // R-05: solo en el detalle de un contratista. En Mi empresa Cumplimiento es pestaña.
-              <Link
-                href={hrefPestana(pathname, "cumplimiento")}
-                scroll={false}
-                title="Ver cumplimiento"
-                aria-label="Ver cumplimiento"
-                aria-current={pestana.activa.key === "cumplimiento" ? "page" : undefined}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-c10-line transition-colors [&_svg]:size-4 ${
-                  pestana.activa.key === "cumplimiento"
-                    ? "bg-c10-acc text-white"
-                    : "bg-c10-surface text-c10-secondary hover:bg-c10-sunken hover:text-c10-acc"
-                }`}
-              >
-                <FolderCheck aria-hidden />
-              </Link>
-            )}
-            {conHuecos && <div ref={setHuecoVista} className="flex items-center empty:hidden" />}
-            {modo === "lista" && !etiquetas.cli && <ModosContratistas />}
+            <div ref={setHuecoVista} className="flex items-center empty:hidden" />
           </div>
         </div>
 
@@ -221,7 +238,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
             No se pudo cargar: {ctx.error.message}
           </div>
         ) : (
-          <ProveedorCabecera value={conHuecos ? huecos : null}>{children ?? <Pestana />}</ProveedorCabecera>
+          <ProveedorCabecera value={huecos}>{children ?? <Pestana />}</ProveedorCabecera>
         )}
       </main>
     </div>
@@ -260,9 +277,11 @@ function Pestana() {
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
   // R-05: detalle de un cliente/contratista, en solo lectura.
   if (modo === "detalle") {
-    if (key === "generales") return <RelacionGenerales />;
+    // Subcontratistas ya no es pestaña (el diseño no la tiene): una liga vieja cae en Generales.
+    if (key === "generales" || key === "subcontratistas") return <RelacionGenerales />;
     if (key === "documentos") return <RelacionDocumentos />;
-    if (key === "subcontratistas") return <RelacionSubcontratistas />;
+    // Cumplimiento del contratista: la matriz de MX-01 acotada a esta relación.
+    if (key === "cumplimiento" && lado === "ctr") return <RelacionCumplimiento />;
     // R-06: la misma lista acotada a los empleados de este contratista.
     if (key === "empleados" && lado === "ctr") return <EmpleadosRelacion />;
   }
@@ -298,38 +317,5 @@ function PestanaPendiente() {
         {!soloLectura && !editable && " Aquí no se edita."}
       </p>
     </section>
-  );
-}
-
-/**
- * Botones de modo de la lista de Contratistas (ccTb / ccTg / crq del diseño): tabla,
- * cumplimiento (MX-01) y asignación de requerimientos (MX-05). Fuera de Contratistas
- * y sus dos matrices se ven deshabilitados con "Disponible en Contratistas".
- */
-function ModosContratistas() {
-  const pathname = usePathname();
-  const { pestana } = useContratistasContexto();
-  const key = pestana.activa.key;
-  const dis = !["contratistas", "cumplimiento", "asignacion"].includes(key);
-  const modos = [
-    { key: "contratistas", titulo: "Ver listado de contratistas", icono: <Table2 aria-hidden />, on: key === "contratistas" || key === "contratos", siempre: true },
-    { key: "cumplimiento", titulo: "Ver cumplimiento de contratistas", icono: <FolderCheck aria-hidden />, on: key === "cumplimiento" },
-    { key: "asignacion", titulo: "Asignación de requerimientos", icono: <ListChecks aria-hidden />, on: key === "asignacion" },
-  ];
-  return (
-    <div className="flex shrink-0 overflow-hidden rounded-lg bg-c10-surface ring-1 ring-c10-line">
-      {modos.map((m, i) => {
-        const off = dis && !m.siempre;
-        const clase = `flex h-10 w-10 items-center justify-center transition-colors [&_svg]:size-4 ${i ? "border-l border-c10-line" : ""} ${
-          m.on ? "bg-c10-acc text-white" : "text-c10-secondary"
-        } ${off ? "cursor-not-allowed opacity-40" : m.on ? "" : "hover:bg-c10-sunken hover:text-c10-acc"}`;
-        const titulo = off ? "Disponible en Contratistas" : m.titulo;
-        return off || m.on ? (
-          <span key={m.key} role="button" aria-disabled={off} aria-pressed={m.on} title={titulo} aria-label={titulo} className={clase}>{m.icono}</span>
-        ) : (
-          <Link key={m.key} href={hrefPestana(pathname, m.key)} scroll={false} title={titulo} aria-label={titulo} className={clase}>{m.icono}</Link>
-        );
-      })}
-    </div>
   );
 }

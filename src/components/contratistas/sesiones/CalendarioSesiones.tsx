@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ME } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Expand, Link2, MapPin, Pencil, Repeat, Trash2, UserRound, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BotonIcono } from "@/components/contratistas/ui";
+import { BotonIcono, SelectorFecha } from "@/components/contratistas/ui";
 import { MESES, fechaLocal, isoLocal, textoRecurrenciaSesion } from "@/components/contratistas/vigencia";
 import type { Sesion, TipoSesion } from "@/types/contratistas";
 import { AsistenciaCalendario } from "./AsistenciaCalendario";
@@ -67,8 +67,9 @@ export function CalendarioSesiones({
   sesiones: Sesion[];
   cargando?: boolean;
   onVer: (s: Sesion) => void;
-  onEditar: AbrirEditor;
-  onEliminar: (s: Sesion) => void;
+  /** Sin onEditar ni onEliminar el calendario es de consulta (detalle del empleado › Sesiones): sin programar ni Asistencia. */
+  onEditar?: AbrirEditor;
+  onEliminar?: (s: Sesion) => void;
 }) {
   const hoy = isoLocal(new Date());
   const [modo, setModo] = useState<Modo>("semana");
@@ -109,7 +110,7 @@ export function CalendarioSesiones({
     setPop({ ev, x });
   };
 
-  const nueva = (fecha: string, inicio?: string, fin?: string) => onEditar(undefined, sesionNueva(fecha, inicio, fin));
+  const nueva = onEditar ? (fecha: string, inicio?: string, fin?: string) => onEditar(undefined, sesionNueva(fecha, inicio, fin)) : undefined;
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl bg-c10-surface shadow-[0_0_0_1px_var(--c10-line)]">
@@ -120,16 +121,11 @@ export function CalendarioSesiones({
           </button>
           <BotonIcono titulo="Periodo anterior" icono={<ChevronLeft />} onClick={() => setRef(mover(modo, ref, -1))} />
           <BotonIcono titulo="Periodo siguiente" icono={<ChevronRight />} onClick={() => setRef(mover(modo, ref, 1))} />
-          <label className="relative ml-1 flex cursor-pointer items-center gap-1.5 text-base font-semibold text-c10-title" title="Elegir fecha">
-            {etiquetaPeriodo(modo, dias, ref)}
-            <CalendarDays className="size-4 text-c10-meta" aria-hidden />
-            <input
-              type="date" value={ref} onChange={(e) => e.target.value && setRef(e.target.value)}
-              aria-label="Elegir fecha" className="absolute inset-0 cursor-pointer opacity-0"
-            />
-          </label>
+          <span className="ml-1 text-base font-semibold text-c10-title">{etiquetaPeriodo(modo, dias, ref)}</span>
+          <SelectorFecha valor={ref} onCambio={(v) => v && setRef(v)} etiqueta="Elegir fecha" className="w-[150px]" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+        {onEditar && (
         <div role="tablist" aria-label="Qué ver" className="flex overflow-hidden rounded-lg ring-1 ring-c10-line">
           {(["sesiones", "asistencia"] as const).map((k, i) => (
             <button
@@ -143,6 +139,7 @@ export function CalendarioSesiones({
             </button>
           ))}
         </div>
+        )}
         <div role="tablist" aria-label="Modo del calendario" className="flex overflow-hidden rounded-lg ring-1 ring-c10-line">
           {MODOS.map((m, i) => (
             <button
@@ -204,8 +201,8 @@ export function CalendarioSesiones({
       {pop && (
         <Popover
           ev={pop.ev} x={pop.x} onCerrar={() => setPop(null)}
-          onEditar={() => { setPop(null); onEditar(pop.ev.s); }}
-          onEliminar={() => { setPop(null); onEliminar(pop.ev.s); }}
+          onEditar={onEditar && (() => { setPop(null); onEditar(pop.ev.s); })}
+          onEliminar={onEliminar && (() => { setPop(null); onEliminar(pop.ev.s); })}
           onVer={() => { setPop(null); onVer(pop.ev.s); }}
         />
       )}
@@ -219,7 +216,7 @@ function Mes({
   dias, ref_, hoy, delDia, onAbrir, onDia, onNueva,
 }: {
   dias: string[]; ref_: string; hoy: string; delDia: (d: string) => Evento[];
-  onAbrir: (ev: Evento, e: ME) => void; onDia: (d: string) => void; onNueva: (fecha: string) => void;
+  onAbrir: (ev: Evento, e: ME) => void; onDia: (d: string) => void; onNueva?: (fecha: string) => void;
 }) {
   const mes = fechaLocal(ref_)!.getMonth();
   return (
@@ -234,8 +231,8 @@ function Mes({
           return (
             <div
               key={d}
-              onDoubleClick={() => onNueva(d)}
-              title="Doble clic para programar una sesión"
+              onDoubleClick={onNueva && (() => onNueva(d))}
+              title={onNueva ? "Doble clic para programar una sesión" : undefined}
               className={cn("flex min-h-[112px] flex-col gap-1 border-b border-c10-line p-1.5", i % 7 && "border-l", fuera && "bg-c10-panel")}
             >
               <button
@@ -281,7 +278,7 @@ function Horas({
   dias, hoy, delDia, onAbrir, onDia, onNueva,
 }: {
   dias: string[]; hoy: string; delDia: (d: string) => Evento[];
-  onAbrir: (ev: Evento, e: ME) => void; onDia: (d: string) => void; onNueva: (fecha: string, inicio?: string, fin?: string) => void;
+  onAbrir: (ev: Evento, e: ME) => void; onDia: (d: string) => void; onNueva?: (fecha: string, inicio?: string, fin?: string) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<{ dia: string; a: number; b: number } | null>(null);
@@ -296,7 +293,7 @@ function Horas({
     return Math.max(0, Math.min(24 * 60, Math.floor(y / (ALTO_HORA / 2)) * 30));
   };
   const bajar = (dia: string) => (e: ME<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    if (!onNueva || e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
     const el = e.currentTarget;
     const a = aMin(e, el);
     let actual = { dia, a, b: Math.min(a + 30, 24 * 60) };
@@ -311,7 +308,7 @@ function Horas({
       window.removeEventListener("mousemove", mov);
       window.removeEventListener("mouseup", subir);
       setSel(null);
-      onNueva(dia, hhmm(actual.a), hhmm(Math.min(actual.b, 23 * 60 + 59)));
+      onNueva?.(dia, hhmm(actual.a), hhmm(Math.min(actual.b, 23 * 60 + 59)));
     };
     window.addEventListener("mousemove", mov);
     window.addEventListener("mouseup", subir);
@@ -366,8 +363,8 @@ function Horas({
               const carriles = carrilesDe(evs);
               return (
                 <div
-                  key={d} onMouseDown={bajar(d)} title="Arrastra para programar una sesión"
-                  className="relative cursor-crosshair border-l border-c10-line select-none"
+                  key={d} onMouseDown={bajar(d)} title={onNueva ? "Arrastra para programar una sesión" : undefined}
+                  className={cn("relative border-l border-c10-line select-none", onNueva && "cursor-crosshair")}
                   style={{ backgroundImage: `repeating-linear-gradient(to bottom, var(--c10-line) 0 1px, transparent 1px ${ALTO_HORA}px)` }}
                 >
                   {evs.map((ev, j) => {
@@ -441,7 +438,7 @@ function carrilesDe(evs: Evento[]) {
 
 function Popover({
   ev, x, onCerrar, onEditar, onEliminar, onVer,
-}: { ev: Evento; x: number; onCerrar: () => void; onEditar: () => void; onEliminar: () => void; onVer: () => void }) {
+}: { ev: Evento; x: number; onCerrar: () => void; onEditar?: () => void; onEliminar?: () => void; onVer: () => void }) {
   const s = ev.s;
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
@@ -457,8 +454,8 @@ function Popover({
       <div className="pointer-events-none fixed inset-y-0 z-[401] flex w-[420px] max-w-[calc(100vw-32px)] items-center py-4" style={{ left: x }}>
         <div role="dialog" aria-label={s.nombre} className="pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-2xl bg-c10-surface shadow-[0_1px_3px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.16)] duration-200 animate-in fade-in slide-in-from-bottom-2">
           <div className="flex items-center justify-end gap-1 px-3 pt-3">
-            <BotonIcono titulo="Editar" icono={<Pencil />} disabled={s.estatus === "Cancelada"} onClick={onEditar} />
-            {s.estatus === "Programada" && <BotonIcono titulo="Eliminar" icono={<Trash2 />} peligro onClick={onEliminar} />}
+            {onEditar && <BotonIcono titulo="Editar" icono={<Pencil />} disabled={s.estatus === "Cancelada"} onClick={onEditar} />}
+            {onEliminar && s.estatus === "Programada" && <BotonIcono titulo="Eliminar" icono={<Trash2 />} peligro onClick={onEliminar} />}
             <BotonIcono titulo="Abrir detalle completo" icono={<Expand />} onClick={onVer} />
             <span className="mx-1 h-5 w-px bg-c10-line" />
             <BotonIcono titulo="Cerrar" icono={<X />} onClick={onCerrar} />

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { AlertTriangle, Check, FileText, FileUp, Info, Loader2, RotateCw, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { avisar } from "@/components/contratistas/ui";
+import { AnalizandoIA, avisar } from "@/components/contratistas/ui";
 import { subirArchivo } from "@/services/contratistas/analisis";
 import { analizarDocumentosEmpleado } from "@/services/contratistas";
 import type { Archivo } from "@/types/contratistas";
@@ -279,11 +279,7 @@ function FilaDocumento({
           {nombre}
           <Quitar titulo="Quitar archivo" />
         </div>
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-c10-acc-h [&_svg]:size-3.5"><Loader2 className="animate-spin" />Analizando con IA</span>
-        <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-c10-meta">
-          <span>Identificando documento</span>
-          <span>Extrayendo datos</span>
-        </span>
+        <AnalizandoIA pasos={["Identificando documento", "Extrayendo datos"]} />
       </div>
     );
 

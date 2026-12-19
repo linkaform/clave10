@@ -1,7 +1,8 @@
 "use client";
-// F0-13 · Panel lateral del documento: Generales (archivo, datos, compartido con y
-// comentarios) y Versiones, con "Revisar Documento" cuando le toca al cliente activo.
-// Diseño: plataforma.dc.html, dcPOpen (~3779–3825) y su lógica (~7898–7932).
+// F0-13 · Panel lateral del documento: Generales (archivo, datos y comentarios), Versiones
+// (Periodos si el documento es de un periodo) y Compartido con, con "Revisar Documento"
+// cuando le toca al cliente activo. Diseño: plataforma.dc.html, dcPOpen (~3779–3825);
+// pestañas de Inicio.dc.html, dcPTabs (~9757): sin contadores.
 // Va sobre PanelDetalle (F0-07); lo montan ME-06, ME-07, ME-11 y MX-01.
 //
 //   <PanelDocumento abierto={!!sel} documento={sel} onCerrar={() => setSel(null)}
@@ -22,10 +23,6 @@ import { VersionesDocumento } from "./VersionesDocumento";
 import { extension, fmtFecha, fmtFechaHora, fmtPeso, iniciales, propietario, puedeRevisar, versionActual } from "./formato";
 import { Contador, EncabezadoTarjeta, TarjetaDocumento } from "./piezas";
 
-const TABS = [
-  { k: "generales", etiqueta: "Generales" },
-  { k: "versiones", etiqueta: "Versiones" },
-];
 
 const DECISION_TONO: Record<DecisionAprobacion, Tono> = { Aprobado: "success", Rechazado: "danger", Pendiente: "info" };
 
@@ -54,7 +51,8 @@ export function PanelDocumento({
 }: PanelDocumentoProps) {
   const [tab, setTab] = useState("generales");
   const [revisando, setRevisando] = useState(false);
-  const [subiendo, setSubiendo] = useState(false);
+  /** Subida de una versión: % mientras sube, "ia" mientras la IA la lee. */
+  const [subiendo, setSubiendo] = useState<number | "ia" | null>(null);
 
   // Otro documento: vuelve a Generales
   useEffect(() => setTab("generales"), [documento?.id]);
@@ -75,11 +73,12 @@ export function PanelDocumento({
   };
 
   const subirVersion = async (file: File) => {
-    if (!doc || subiendo) return;
-    setSubiendo(true);
+    if (!doc || subiendo !== null) return;
+    setSubiendo(0);
     try {
       const signal = new AbortController().signal;
-      const archivo = await subirArchivo(file, () => {}, signal);
+      const archivo = await subirArchivo(file, setSubiendo, signal);
+      setSubiendo("ia");
       // La versión nueva trae su propia vigencia: el back no hereda la de la anterior.
       const analisis = await analizarDocumento(
         archivo,
@@ -114,7 +113,7 @@ export function PanelDocumento({
     } catch (e) {
       avisar(`No se pudo subir la versión: ${(e as Error).message}`, "error");
     } finally {
-      setSubiendo(false);
+      setSubiendo(null);
     }
   };
 
@@ -149,7 +148,11 @@ export function PanelDocumento({
             </>
           )
         }
-        tabs={TABS.map((t) => (t.k === "versiones" && doc ? { ...t, cuenta: doc.versiones.length } : t))}
+        tabs={[
+          { k: "generales", etiqueta: "Generales" },
+          { k: "versiones", etiqueta: doc?.periodo ? "Periodos" : "Versiones" },
+          { k: "compartido", etiqueta: "Compartido con" },
+        ]}
         tab={tab}
         onTab={setTab}
         accionPrincipal={revisable ? botonRevisar : undefined}
@@ -198,50 +201,55 @@ export function PanelDocumento({
               </Datos>
             </TarjetaPanel>
 
-            <TarjetaDocumento>
-              <EncabezadoTarjeta icono={<Share2 />} titulo="Compartido con">
-                <Contador>{doc.compartido_con.length}</Contador>
-                {doc.resumen_aprobacion.total > 0 && (
-                  // MX-02: "N de M aprobaron" con el color del resumen.
-                  <span className={`ml-auto whitespace-nowrap text-xs font-semibold tabular-nums ${tonoResumenAprobacion(doc.resumen_aprobacion)}`}>
-                    {textoResumenAprobacion(doc.resumen_aprobacion)}
-                  </span>
-                )}
-              </EncabezadoTarjeta>
-              {doc.compartido_con.length === 0 ? (
-                <span className="text-sm text-c10-faint">No se ha compartido</span>
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                  {doc.compartido_con.map((c) => {
-                    const apr = doc.aprobaciones.find((a) => a.cliente.id === c.id);
-                    const decision = apr?.decision ?? "Pendiente";
-                    return (
-                      <li key={c.id} className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-c10-sunken text-c10-label">
-                          <Building2 className="size-4" aria-hidden />
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm font-medium text-c10-title">{c.nombre}</span>
-                          {apr?.revisor && (
-                            <span className="truncate text-xs text-c10-secondary">
-                              {apr.revisor}
-                              {apr.fecha && ` · ${fmtFechaHora(apr.fecha)}`}
-                            </span>
-                          )}
-                        </span>
-                        <ChipEstado texto={decision} tono={DECISION_TONO[decision]} className="shrink-0" />
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </TarjetaDocumento>
-
             <ComentariosDocumento comentarios={doc.comentarios} />
           </>
         )}
         {doc && tab === "versiones" && (
-          <VersionesDocumento versiones={doc.versiones} onSubirVersion={subeVersion ? subirVersion : undefined} subiendo={subiendo} />
+          <VersionesDocumento
+            versiones={doc.versiones} onSubirVersion={subeVersion ? subirVersion : undefined} subiendo={subiendo}
+            titulo={doc.periodo ? "Periodos" : undefined}
+            periodo={doc.periodo ? `${fmtFecha(doc.periodo.inicio)} – ${fmtFecha(doc.periodo.fin)}` : undefined}
+          />
+        )}
+        {doc && tab === "compartido" && (
+          <TarjetaDocumento>
+            <EncabezadoTarjeta icono={<Share2 />} titulo="Compartido con">
+              <Contador>{doc.compartido_con.length}</Contador>
+              {doc.resumen_aprobacion.total > 0 && (
+                // MX-02: "N de M aprobaron" con el color del resumen.
+                <span className={`ml-auto whitespace-nowrap text-xs font-semibold tabular-nums ${tonoResumenAprobacion(doc.resumen_aprobacion)}`}>
+                  {textoResumenAprobacion(doc.resumen_aprobacion)}
+                </span>
+              )}
+            </EncabezadoTarjeta>
+            {doc.compartido_con.length === 0 ? (
+              <span className="text-sm text-c10-faint">No se ha compartido</span>
+            ) : (
+              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                {doc.compartido_con.map((c) => {
+                  const apr = doc.aprobaciones.find((a) => a.cliente.id === c.id);
+                  const decision = apr?.decision ?? "Pendiente";
+                  return (
+                    <li key={c.id} className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-c10-sunken text-c10-label">
+                        <Building2 className="size-4" aria-hidden />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-medium text-c10-title">{c.nombre}</span>
+                        {apr?.revisor && (
+                          <span className="truncate text-xs text-c10-secondary">
+                            {apr.revisor}
+                            {apr.fecha && ` · ${fmtFechaHora(apr.fecha)}`}
+                          </span>
+                        )}
+                      </span>
+                      <ChipEstado texto={decision} tono={DECISION_TONO[decision]} className="shrink-0" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </TarjetaDocumento>
         )}
       </PanelDetalle>
 
