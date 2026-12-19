@@ -1441,7 +1441,7 @@ const handlers: Record<string, Handler> = {
           (p.fin_desde ? c.fin >= p.fin_desde : true) &&
           (p.fin_hasta ? c.fin <= p.fin_hasta : true) &&
           (coincide(c.objeto, p.search) || coincide(c.folio, p.search) || coincide(c.contratista.razon_social, p.search)),
-      ),
+      ).map((c) => ({ ...c, relacion_estatus: db.relaciones.find((r) => r.id === c.relacion)?.estatus ?? "Activo" })),
       p,
     );
   },
@@ -1580,7 +1580,8 @@ const handlers: Record<string, Handler> = {
   list_sesiones: (p) => {
     const todas = db.sesiones.map(sesionOut).filter(
       (s) => (p.desde ? (s.recurrencia?.repetir_hasta ?? s.fecha_fin) >= p.desde : true) &&
-        (p.hasta ? s.fecha_inicio <= p.hasta : true) && coincide(s.nombre, p.search),
+        (p.hasta ? s.fecha_inicio <= p.hasta : true) && coincide(s.nombre, p.search) &&
+        (p.empleado_id ? s.participantes.some((x) => x.empleado.id === p.empleado_id) : true),
     );
     const conteo = { tipo: {} as Record<string, number>, modalidad: {} as Record<string, number>, estatus: {} as Record<string, number> };
     todas.forEach((s) => (["tipo", "modalidad", "estatus"] as const).forEach((k) => (conteo[k][s[k]] = (conteo[k][s[k]] ?? 0) + 1)));

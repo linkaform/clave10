@@ -29,7 +29,10 @@ export interface Contacto {
 export type EstatusRepse = "Vigente" | "Por vencer" | "Vencido" | "Sin REPSE";
 
 export interface Repse {
+  /** Aviso de registro. */
   folio: string;
+  /** Folio de ingreso de la solicitud ante la STPS; vacío si no se capturó. */
+  folio_ingreso?: string;
   inicio: string;
   fin: string;
   aviso?: Archivo;

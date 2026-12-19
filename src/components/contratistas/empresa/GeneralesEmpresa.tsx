@@ -88,6 +88,7 @@ function RegistroRepse({ repse, propia }: { repse?: Repse; propia?: boolean }) {
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 min-[500px]:grid-cols-2">
+            <CampoDato nombre="Folio de ingreso"><ConCopiar valor={repse.folio_ingreso} etiqueta="folio de ingreso" /></CampoDato>
             <CampoDato nombre="Aviso de registro"><ConCopiar valor={repse.folio} etiqueta="aviso de registro" /></CampoDato>
             <CampoDato nombre="Vigencia del registro"><span className="tabular-nums">{v.rango}</span></CampoDato>
           </div>

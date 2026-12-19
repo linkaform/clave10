@@ -32,6 +32,8 @@ export interface ActividadRepse {
 
 export interface DatosRepse {
   folio: string;
+  /** Opcional: folio de ingreso de la solicitud ante la STPS. */
+  folio_ingreso: string;
   /** yyyy-mm-dd */
   inicio: string;
   fin: string;
@@ -80,6 +82,7 @@ export async function leerRepse(_archivo: File, persona: Persona | null): Promis
   const fisica = persona === "fisica";
   return {
     folio: "AGN-2841/2024",
+    folio_ingreso: "67430",
     inicio: "2024-12-28",
     fin: "2027-12-28",
     razon: "Grupo Insa Servicios Industriales, S.A. de C.V.",

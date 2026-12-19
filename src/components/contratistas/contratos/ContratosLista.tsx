@@ -28,6 +28,10 @@ import {
 
 const COLOR_FIN: Partial<Record<Contrato["estatus"], string>> = { Vencido: "text-red-600", "Por vencer": "text-amber-700" };
 
+const ACTIVIDAD = ["Activo", "Inactivo"] as const;
+/** Estatus de la relación con la contraparte; el back lo manda en list_contratos (sin dato = Activo). */
+const actividad = (c: Contrato) => c.relacion_estatus ?? "Activo";
+
 export function ContratosLista() {
   const { modo, lado, relacionId, empresa, etiquetas, editable } = useContratistasContexto();
   // Bote de basura del diseño: el back no borra contratos (spec: borrar = Cancelado), así que
@@ -46,7 +50,7 @@ export function ContratosLista() {
   // R-04: el chip "N contratos" de la lista de relaciones llega con ?q=<RFC>.
   const params = useSearchParams();
   const [q, setQ] = useState(() => params.get("q") ?? "");
-  const f = useFiltros({ estatus: [] as string[], fecha: FECHA_TODOS });
+  const f = useFiltros({ estatus: [] as string[], actividad: [] as string[], fecha: FECHA_TODOS });
   const v = f.valores;
 
   const base = useMemo(
@@ -56,15 +60,28 @@ export function ContratosLista() {
   const datos = useMemo(
     () =>
       base.filter(
-        (c) => enBusqueda(q, c, contraparte(c, miEmpresa)) && enLista(v.estatus, c.estatus) && enVigencia(c, v.fecha),
+        (c) =>
+          enBusqueda(q, c, contraparte(c, miEmpresa)) &&
+          enLista(v.estatus, c.estatus) &&
+          (!!relacionId || enLista(v.actividad, actividad(c))) &&
+          enVigencia(c, v.fecha),
       ),
-    [base, q, v, miEmpresa],
+    [base, q, v, miEmpresa, relacionId],
   );
 
   const cuantos = (e: string) => base.filter((c) => c.estatus === e).length;
   const controles = (
     <>
       <FiltroChips titulo="Estatus" opciones={ESTATUS.map((e) => ({ valor: e, cuenta: cuantos(e) }))} valor={v.estatus} onCambio={(x) => f.poner("estatus", x)} />
+      {/* Dentro de una relación todos sus contratos tienen la misma actividad: el filtro no aporta. */}
+      {!relacionId && (
+        <FiltroChips
+          titulo={`Actividad del ${etiquetas.kSgL}`}
+          opciones={ACTIVIDAD.map((a) => ({ valor: a, cuenta: base.filter((c) => actividad(c) === a).length }))}
+          valor={v.actividad}
+          onCambio={(x) => f.poner("actividad", x)}
+        />
+      )}
       <FiltroFecha titulo="Fecha" valor={v.fecha} onCambio={(x) => f.poner("fecha", x)} />
     </>
   );

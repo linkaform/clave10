@@ -200,6 +200,8 @@ export interface Contrato {
   folio: string;
   numero_contrato?: string;
   relacion: Id;
+  /** Estatus de la relación cliente-contratista (filtro "Actividad"). Solo en list_contratos. */
+  relacion_estatus?: "Activo" | "Inactivo";
   cliente: EmpresaRef;
   contratista: EmpresaRef;
   objeto: string;

@@ -59,9 +59,14 @@ function FormRepse({ d, moral, onCambio }: { d: DatosRepse; moral: boolean; onCa
 
   return (
     <div className="flex flex-col gap-5">
-      <Campo etiqueta="Número de registro REPSE" obligatorio error={e.folio}>
-        <Entrada {...campo("folio")} placeholder="Ej. AGN-2841/2024" />
-      </Campo>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Campo etiqueta="Número de registro REPSE" obligatorio error={e.folio}>
+          <Entrada {...campo("folio")} placeholder="Ej. AGN-2841/2024" />
+        </Campo>
+        <Campo etiqueta="Folio de ingreso">
+          <Entrada {...campo("folio_ingreso")} placeholder="Ej. 67430" />
+        </Campo>
+      </div>
 
       <div className="flex flex-col gap-2">
         <Etiqueta>Vigencia del registro</Etiqueta>

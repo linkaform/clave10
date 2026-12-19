@@ -77,6 +77,8 @@ export interface SesionesFiltros extends ListParams {
   /** Rango para el calendario (YYYY-MM-DD). */
   desde?: string;
   hasta?: string;
+  /** Solo las sesiones donde ese empleado está inscrito. */
+  empleado_id?: Id;
 }
 
 /** Orden: en curso, programadas, resto. `conteo` = contadores de los chips de filtros. */
