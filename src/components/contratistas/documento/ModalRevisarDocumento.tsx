@@ -16,7 +16,7 @@ import { Dato, Datos } from "@/components/contratistas/panel";
 import { abrirVisor } from "@/lib/contratistas/visor";
 import { commentDocumento, reviewDocumento } from "@/services/contratistas/documentos";
 import type { Documento } from "@/types/contratistas";
-import { propietario, versionActual } from "./formato";
+import { notaIA, propietario, versionActual } from "./formato";
 
 /** Mismo límite que el back (MAX_COMENTARIO en contratistas_documentos.py). */
 const MAX_COMENTARIO = 2000;
@@ -152,6 +152,7 @@ export function ModalRevisarDocumento({
                   <Dato nombre="Mapeo">{documento.requerimiento?.nombre ?? "Sin mapeo"}</Dato>
                 </>
               )}
+              {notaIA(documento) && <Dato nombre="Revisión con IA" completo>{notaIA(documento)}</Dato>}
             </Datos>
           </div>
 

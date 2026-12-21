@@ -70,9 +70,21 @@ export const versionActual = (doc: DocumentoBase) =>
 /** Quién tiene el documento: el empleado o equipo si lo hay, si no la empresa. */
 export const propietario = (doc: DocumentoBase) => doc.dueno.empleado?.nombre ?? doc.dueno.equipo?.nombre ?? doc.dueno.empresa.nombre;
 
+/** La IA del cliente dejó su decisión o su nota (revisor "IA (N %)"). */
+export const decididoPorIA = (doc: Documento | null | undefined) => /^IA \(/.test(doc?.mi_aprobacion?.revisor ?? "");
+
+/** "IA (85 %): No cumple: Trae la edad." o null si la IA no ha dejado nada. */
+export const notaIA = (doc: Documento | null | undefined) => {
+  const a = doc?.mi_aprobacion;
+  if (!a || !decididoPorIA(doc)) return null;
+  return a.motivo ? `${a.revisor}: ${a.motivo}` : `${a.revisor}: ${a.decision}`;
+};
+
 /**
- * Solo un cliente con quien se compartió puede revisar, y solo mientras está Por revisar
- * y él no ha decidido (el back responde 403 a cualquier otro).
+ * Solo un cliente con quien se compartió puede revisar (el back responde 403 a cualquier
+ * otro): mientras está Por revisar y él no ha decidido, o cuando lo decidió su IA y una
+ * persona quiere cambiarlo.
  */
 export const puedeRevisar = (doc: Documento | null | undefined) =>
-  !!doc && doc.estatus === "Por revisar" && doc.mi_decision === "Pendiente";
+  !!doc && doc.mi_decision !== undefined &&
+  ((doc.estatus === "Por revisar" && doc.mi_decision === "Pendiente") || decididoPorIA(doc));

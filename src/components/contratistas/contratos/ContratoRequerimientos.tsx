@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronDown, Eye, FileSearch, FileText, MessageSquare, RotateCw, Trash2, Upload, Wrench } from "lucide-react";
+import { ChevronDown, Eye, FileSearch, FileText, MessageSquare, RotateCw, Sparkles, Trash2, Upload, Wrench } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Boton, BotonIcono, Buscador, CLASE_CHIP, ChipEstado, ChipKpi, EstadoVacio, ModalConfirmar, Paginacion, Tabla, avisar, tipoVacio,
@@ -17,7 +17,7 @@ import {
 import { ConFiltros, FiltroChips, FiltroLista, FiltrosCabecera, coincide, enLista, useFiltros } from "@/components/contratistas/filtros";
 import { Avatar, ChipTipoRequerimiento } from "@/components/contratistas/ligar";
 import { ModalRevisarDocumento, VersionesDocumento } from "@/components/contratistas/documento";
-import { fmtFecha } from "@/components/contratistas/documento/formato";
+import { fmtFecha, notaIA } from "@/components/contratistas/documento/formato";
 import { UploaderIA, type UploaderIAHandle } from "@/components/contratistas/uploader/UploaderIA";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { abrirVisor } from "@/lib/contratistas/visor";
@@ -382,6 +382,7 @@ function PestanasSeccion({ seccion, filas, onCambio }: { seccion: Seccion; filas
 
 function CeldaDocumento({ r }: { r: FilaRequerimiento }) {
   const d = r.documento;
+  const ia = notaIA(d);
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       <span className="truncate font-semibold text-c10-title" title={r.requerimiento.nombre}>
@@ -396,6 +397,12 @@ function CeldaDocumento({ r }: { r: FilaRequerimiento }) {
         </span>
       ) : (
         <span className="text-xs text-c10-faint">Sin archivo</span>
+      )}
+      {ia && (
+        <span className="flex min-w-0 items-center gap-1 text-xs text-c10-meta">
+          <Sparkles className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate" title={ia}>{ia}</span>
+        </span>
       )}
     </span>
   );
