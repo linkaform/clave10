@@ -547,7 +547,6 @@ const AccesosContent = () => {
 						<AccionesEmpleado
 							data={searchPass.empleado_caseta}
 							onEntrada={() => movimientoEmpleado.mutate({ tipo: "entrada" })}
-							onAutorizar={(motivo) => movimientoEmpleado.mutate({ tipo: "entrada", motivo })}
 							onSalida={() => movimientoEmpleado.mutate({ tipo: "salida" })}
 							loading={movimientoEmpleado.isPending}
 						/>
@@ -688,7 +687,11 @@ const AccesosContent = () => {
 			</div>
 
 			{ esEmpleado && searchPass?.empleado_caseta ? (
-				<ContratistaAcceso data={searchPass.empleado_caseta} />
+				<ContratistaAcceso
+					data={searchPass.empleado_caseta}
+					onAutorizar={(motivo) => movimientoEmpleado.mutate({ tipo: "entrada", motivo })}
+					loading={movimientoEmpleado.isPending}
+				/>
 			) : searchPass ? (
 			<>
 				<div className="grid grid-cols-1 md:grid-cols-3">
