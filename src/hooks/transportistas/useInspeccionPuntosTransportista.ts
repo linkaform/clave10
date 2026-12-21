@@ -198,6 +198,9 @@ interface InspeccionPuntos {
   // los presentes en la visita actual (el costo extra es nulo cuando ambos
   // caen al mismo form_id catch-all, vía el Map de fetch deduplicado).
   contenedorPorSubtipo: Record<"caja_seca" | "refrigerado", ContenedorFormResuelta>;
+  // La ubicación tiene su propia forma de refrigerado (no el catch-all): solo
+  // entonces el remolque "Caja refrigerada" cuenta como refrigerado (2612-1905).
+  refrigeradoConfigurado: boolean;
 }
 
 // Puntos de inspección (radio) con sus campos de comentario/evidencia propios,
@@ -564,6 +567,7 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
           caja_seca: resolverContenedor(contenedorFormIdPorSubtipo.caja_seca),
           refrigerado: resolverContenedor(contenedorFormIdPorSubtipo.refrigerado),
         },
+        refrigeradoConfigurado: !!formas.contenedor_por_subtipo?.["refrigerado"],
       };
     },
     staleTime: 1000 * 60 * 30,
