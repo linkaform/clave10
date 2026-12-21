@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Caseta: empleado de contratista leído con su QR (2612-1869). Usa el mismo
- * acomodo de 3 columnas que el pase de visitante, con lo propio del
+ * Caseta: empleado de contratista leído con su QR (2612-1869). Acomodo:
+ * credencial a la izquierda y 4 tarjetas en 2x2 a la derecha, con lo propio del
  * contratista: estatus y motivos, documentos, contratos con su vigencia,
  * últimos accesos y equipos autorizados del contrato.
  *
- * Los botones (ingreso, autorizar con motivo, salida) van en la barra de
- * arriba, como con los visitantes: `AccionesEmpleado`. El back vuelve a
- * validar al registrar la entrada.
+ * Ingreso y salida van en la barra de arriba, como con los visitantes
+ * (`AccionesEmpleado`); "Autorizar con motivo" va dentro del recuadro de
+ * acceso denegado. El back vuelve a validar al registrar la entrada.
  *
  * 2612-1864: si solo faltan documentos, el guardia puede autorizar la entrada
  * con un motivo, bajo su responsabilidad; queda como comentario en la bitácora.
@@ -54,12 +54,12 @@ const COLOR_ESTATUS: Record<string, string> = {
 
 function Widget({ titulo, icono, children }: { titulo: string; icono: ReactNode; children: ReactNode }) {
 	return (
-		<div className="flex flex-col w-full bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+		<div className="flex flex-col w-full h-full bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
 			<div className="flex items-center gap-2 px-4 py-3 bg-gray-50/80 border-b border-gray-100">
 				<div className="p-1.5 bg-white rounded-md shadow-sm border border-gray-100">{icono}</div>
 				<h2 className="text-sm font-semibold text-gray-700 tracking-tight">{titulo}</h2>
 			</div>
-			<div className="px-4 py-3 text-sm">{children}</div>
+			<div className="flex-1 px-4 py-3 text-sm">{children}</div>
 		</div>
 	);
 }
@@ -68,18 +68,55 @@ function Vacio({ texto }: { texto: string }) {
 	return <p className="text-gray-400 text-sm">{texto}</p>;
 }
 
-export function ContratistaAcceso({ data }: { data: Empleado }) {
-	const { empleado, permitido, motivos, tipo_movimiento } = data;
+/**
+ * Alto que queda de la ventana desde donde empieza el bloque, para que la
+ * credencial y las tarjetas lleguen hasta abajo sin dejar hueco. Solo desde
+ * 1024 px; en pantallas angostas todo va en una columna y crece con su contenido.
+ */
+function useAltoRestante<T extends HTMLElement>() {
+	const ref = React.useRef<T>(null);
+	const [alto, setAlto] = React.useState<number | undefined>(undefined);
+	React.useLayoutEffect(() => {
+		const medir = () => {
+			const el = ref.current;
+			if (!el || window.innerWidth < 1024) {
+				setAlto(undefined);
+				return;
+			}
+			const top = el.getBoundingClientRect().top + window.scrollY;
+			setAlto(Math.max(0, window.innerHeight - top));
+		};
+		medir();
+		window.addEventListener("resize", medir);
+		return () => window.removeEventListener("resize", medir);
+	}, []);
+	return [ref, alto] as const;
+}
+
+interface ContratistaAccesoProps {
+	data: Empleado;
+	/** El guardia autoriza la entrada con un motivo (solo si faltan documentos). */
+	onAutorizar: (motivo: string) => void;
+	loading: boolean;
+}
+
+export function ContratistaAcceso({ data, onAutorizar, loading }: ContratistaAccesoProps) {
+	const { empleado, permitido, autorizable, motivos, tipo_movimiento } = data;
 	const esSalida = tipo_movimiento === "Salida";
+	const [bloqueRef, alto] = useAltoRestante<HTMLDivElement>();
 	const equipos = (data.contratos ?? []).flatMap((c) =>
 		(c.equipos ?? []).map((e) => ({ ...e, contrato: c.folio })),
 	);
 
 	return (
-		<div className="grid grid-cols-1 md:grid-cols-3">
+		<div
+			ref={bloqueRef}
+			style={alto ? { minHeight: alto } : undefined}
+			className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-4 p-4"
+		>
 			{/* Credencial */}
-			<div className="flex flex-col p-4">
-				<div className="w-full bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+			<div className="flex flex-col">
+				<div className="w-full h-full bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
 					<div className="flex justify-between items-center px-5 py-3 bg-slate-50 border-b">
 						{data.es_contratista ? (
 							<Badge className="bg-violet-100 text-violet-800 border-none hover:bg-violet-100">Contratista</Badge>
@@ -127,14 +164,20 @@ export function ContratistaAcceso({ data }: { data: Empleado }) {
 										<li key={`${i}-${m}`}>{m}</li>
 									))}
 								</ul>
+								{autorizable ? (
+									<div className="mt-3 pt-3 border-t border-white/30 flex flex-col gap-2">
+										<span className="text-xs text-red-100">Solo faltan documentos</span>
+										<AutorizarConMotivo data={data} onAutorizar={onAutorizar} loading={loading} />
+									</div>
+								) : null}
 							</div>
 						)}
 					</div>
 				</div>
 			</div>
 
-			{/* Documentos y contratos */}
-			<div className="flex flex-col pl-0 p-4 gap-3">
+			{/* Documentos, contratos, últimos accesos y equipos: 2x2 del alto de la credencial */}
+			<div className="grid grid-cols-1 md:grid-cols-2 md:grid-rows-2 gap-4">
 				<Widget titulo="Documentos" icono={<FileCheck2 className="w-4 h-4 text-gray-600" />}>
 					{data.documentos?.length ? (
 						<ul className="divide-y divide-gray-100">
@@ -166,10 +209,6 @@ export function ContratistaAcceso({ data }: { data: Empleado }) {
 						<Vacio texto="Sin contrato vigente" />
 					)}
 				</Widget>
-			</div>
-
-			{/* Últimos accesos y equipos */}
-			<div className="flex flex-col pl-0 p-4 gap-3">
 				<Widget titulo="Últimos Accesos" icono={<Clock className="w-4 h-4 text-gray-600" />}>
 					{data.ultimos_accesos?.length ? (
 						<ul className="divide-y divide-gray-100">
@@ -212,15 +251,41 @@ export function ContratistaAcceso({ data }: { data: Empleado }) {
 interface AccionesProps {
 	data: Empleado;
 	onEntrada: () => void;
-	/** El guardia autoriza la entrada con un motivo (solo si faltan documentos). */
-	onAutorizar: (motivo: string) => void;
 	onSalida: () => void;
 	loading: boolean;
 }
 
-/** Botones del empleado de contratista en la barra de la caseta. */
-export function AccionesEmpleado({ data, onEntrada, onAutorizar, onSalida, loading }: AccionesProps) {
-	const { empleado, permitido, autorizable, motivos, tipo_movimiento } = data;
+/**
+ * Botones del empleado de contratista en la barra de la caseta. "Autorizar con
+ * motivo" vive en el recuadro de acceso denegado (`AutorizarConMotivo`).
+ */
+export function AccionesEmpleado({ data, onEntrada, onSalida, loading }: AccionesProps) {
+	if (data.tipo_movimiento === "Salida") {
+		return (
+			<Button className="bg-red-500 hover:bg-red-600 text-white" onClick={onSalida} disabled={loading}>
+				{loading ? <Loader2 className="animate-spin" /> : <DoorOpen />}
+				Registrar Salida
+			</Button>
+		);
+	}
+
+	return (
+		<Button className="bg-green-600 hover:bg-green-700" onClick={onEntrada} disabled={loading || !data.permitido}>
+			{loading ? <Loader2 className="animate-spin" /> : <LogIn />}
+			Registrar Ingreso
+		</Button>
+	);
+}
+
+interface AutorizarProps {
+	data: Empleado;
+	onAutorizar: (motivo: string) => void;
+	loading: boolean;
+}
+
+/** 2612-1864: botón y diálogo para autorizar la entrada con motivo. */
+function AutorizarConMotivo({ data, onAutorizar, loading }: AutorizarProps) {
+	const { empleado, motivos } = data;
 	const pendientes = data.motivos_documentos ?? motivos;
 	const [abierto, setAbierto] = React.useState(false);
 	const [motivo, setMotivo] = React.useState("");
@@ -241,32 +306,17 @@ export function AccionesEmpleado({ data, onEntrada, onAutorizar, onSalida, loadi
 		onAutorizar(texto);
 	};
 
-	if (tipo_movimiento === "Salida") {
-		return (
-			<Button className="bg-red-500 hover:bg-red-600 text-white" onClick={onSalida} disabled={loading}>
-				{loading ? <Loader2 className="animate-spin" /> : <DoorOpen />}
-				Registrar Salida
-			</Button>
-		);
-	}
-
 	return (
 		<>
-			<Button className="bg-green-600 hover:bg-green-700" onClick={onEntrada} disabled={loading || !permitido}>
-				{loading ? <Loader2 className="animate-spin" /> : <LogIn />}
-				Registrar Ingreso
+			<Button
+				variant="outline"
+				className="w-full border-amber-300 bg-white text-amber-800 hover:bg-amber-50"
+				onClick={abrir}
+				disabled={loading}
+			>
+				{loading ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
+				Autorizar con motivo
 			</Button>
-			{!permitido && autorizable ? (
-				<Button
-					variant="outline"
-					className="border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-100"
-					onClick={abrir}
-					disabled={loading}
-				>
-					<ShieldCheck />
-					Autorizar con motivo
-				</Button>
-			) : null}
 			<Dialog open={abierto} onOpenChange={setAbierto}>
 				<DialogContent className="max-w-md">
 					<DialogHeader>
