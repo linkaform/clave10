@@ -1,29 +1,29 @@
 "use client";
 // ME-11 · Detalle del contrato, pestaña Requerimientos: tabla con sub-pestañas verticales
 // (Empresa / Empleados / Equipos) e insignia de pendientes; acciones por fila con su motivo
-// cuando no aplican (Visualizar, Subir, Revisar, Eliminar) y versiones anteriores. A la
+// cuando no aplican (Visualizar, Subir, Revisar, Eliminar). Visualizar abre el panel lateral
+// del documento (F0-13) con su archivo, comentarios y versiones (junta 12-18, punto 6); el
+// último comentario se sigue viendo en su columna. A la
 // derecha, el panel de mapeo de ME-13. Ficha: lkf-claude, contratistas_me11_contrato_pestanas.md.
 // Diseño: plataforma.dc.html, ctoRqTab (~2994), tab === "ctoReq" (~5613) y rqRvOpen (~3839).
 // Datos: motor de requerimientos (list_cumplimiento, ME-15), documentos (F0-13) y mapeo (ME-13).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronDown, Eye, FileSearch, FileText, MessageSquare, RotateCw, Sparkles, Trash2, Upload, Wrench } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Eye, FileSearch, FileText, MessageSquare, RotateCw, Sparkles, Trash2, Upload, Wrench } from "lucide-react";
 import {
   Boton, BotonIcono, Buscador, CLASE_CHIP, ChipEstado, ChipKpi, EstadoVacio, ModalConfirmar, Paginacion, Tabla, avisar, tipoVacio,
   useTabla,
 } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroChips, FiltroLista, FiltrosCabecera, coincide, enLista, useFiltros } from "@/components/contratistas/filtros";
 import { Avatar, ChipTipoRequerimiento } from "@/components/contratistas/ligar";
-import { ModalRevisarDocumento, VersionesDocumento } from "@/components/contratistas/documento";
+import { ModalRevisarDocumento, PanelDocumento } from "@/components/contratistas/documento";
 import { fmtFecha, notaIA } from "@/components/contratistas/documento/formato";
 import { UploaderIA, type UploaderIAHandle } from "@/components/contratistas/uploader/UploaderIA";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
-import { abrirVisor } from "@/lib/contratistas/visor";
 import { cn } from "@/lib/utils";
 import {
-  commentDocumento, deleteDocumento, getMapeoContrato, listCumplimiento, listDocumentos, listRequerimientos, uploadDocumento,
+  commentDocumento, deleteDocumento, getDocumento, getMapeoContrato, listCumplimiento, listDocumentos, listRequerimientos, uploadDocumento,
 } from "@/services/contratistas";
 import type { Contrato, Documento, Id } from "@/types/contratistas";
 import type { ResultadoUploader } from "@/types/contratistas/uploader";
@@ -101,6 +101,8 @@ function Requerimientos({ c }: { c: Contrato }) {
   const [q, setQ] = useState("");
   const [mapeoAbierto, setMapeoAbierto] = useState(false);
   const [revisar, setRevisar] = useState<Documento | null>(null);
+  /** Documento abierto en el panel lateral. */
+  const [abierto, setAbierto] = useState<Documento | null>(null);
   const [eliminar, setEliminar] = useState<FilaRequerimiento | null>(null);
   const [eliminando, setEliminando] = useState(false);
   const [subir, setSubir] = useState<FilaRequerimiento | null>(null);
@@ -167,6 +169,18 @@ function Requerimientos({ c }: { c: Contrato }) {
     </>
   );
 
+  /* ---------- Panel del documento ---------- */
+
+  /** Abre el panel con lo que trae la fila y luego con el documento completo. */
+  const abrir = (d: Documento) => {
+    setAbierto(d);
+    getDocumento(d.id).then((doc) => setAbierto((a) => (a?.id === doc.id ? doc : a))).catch(() => {});
+  };
+  const alCambiar = (doc: Documento) => {
+    setAbierto((a) => (a?.id === doc.id ? doc : a));
+    refrescar();
+  };
+
   /* ---------- Columnas ---------- */
 
   const columnas = useMemo<ColumnDef<FilaRequerimiento, unknown>[]>(() => {
@@ -207,7 +221,7 @@ function Requerimientos({ c }: { c: Contrato }) {
         id: "estatus", header: "Estatus", accessorFn: (r) => ESTATUS.indexOf(r.estatus),
         cell: ({ row: { original: r } }) => <ChipEstado texto={r.estatus} tono={TONO_ESTATUS[r.estatus]} />,
       },
-      { id: "comentarios", header: "Comentarios", enableSorting: false, meta: { minimo: 220 }, cell: ({ row }) => <CeldaComentarios d={row.original.documento} /> },
+      { id: "comentarios", header: "Comentarios", enableSorting: false, meta: { minimo: 220 }, cell: ({ row }) => <CeldaComentarios d={row.original.documento} onAbrir={abrir} /> },
     ];
   }, [seccion, conSujeto]);
   const tabla = useTabla({ datos, columnas, getId: (r) => r.id, porPagina: 25 });
@@ -250,11 +264,10 @@ function Requerimientos({ c }: { c: Contrato }) {
     const etiquetaSubir = r.estatus === "Vencido" ? "Subir nueva versión" : "Subir";
     return (
       <>
-        <BotonIcono titulo={titulo(ver, "Visualizar")} icono={<Eye />} enTabla disabled={!ver.ok} onClick={() => r.documento && abrirVisor(r.documento.archivo.file_url)} />
+        <BotonIcono titulo={titulo(ver, "Visualizar")} icono={<Eye />} enTabla disabled={!ver.ok} onClick={() => r.documento && abrir(r.documento)} />
         <BotonIcono titulo={titulo(sub, etiquetaSubir)} icono={<Upload />} enTabla disabled={!sub.ok} onClick={() => pedirArchivo(r)} />
         <BotonIcono titulo={titulo(rev, "Revisar")} icono={<FileSearch />} enTabla disabled={!rev.ok} onClick={() => setRevisar(r.documento)} />
         <BotonIcono titulo={titulo(eli, "Eliminar")} icono={<Trash2 />} enTabla peligro disabled={!eli.ok} onClick={() => setEliminar(r)} />
-        <Versiones d={r.documento} />
       </>
     );
   };
@@ -326,6 +339,8 @@ function Requerimientos({ c }: { c: Contrato }) {
         propietarioId={subir?.sujeto.id}
         onSubmit={guardarSubida}
       />
+      {/* Las versiones nuevas se suben desde la fila, para que queden ligadas al requerimiento. */}
+      <PanelDocumento abierto={!!abierto} onCerrar={() => setAbierto(null)} documento={abierto} enTabla puedeSubirVersion={false} onCambio={alCambiar} />
       <ModalRevisarDocumento abierto={!!revisar} onCerrar={() => setRevisar(null)} documento={revisar} onRevisado={() => refrescar()} />
       <ModalConfirmar
         abierto={!!eliminar}
@@ -427,7 +442,8 @@ function CeldaVigencia({ r }: { r: FilaRequerimiento }) {
   return <span className={cn("whitespace-nowrap tabular-nums", r.estatus === "Vencido" && "font-medium text-red-600")}>{fmtFecha(d.vigencia_fin)}</span>;
 }
 
-function CeldaComentarios({ d }: { d: Documento | null }) {
+/** El chip con el número de comentarios abre el panel del documento. */
+function CeldaComentarios({ d, onAbrir }: { d: Documento | null; onAbrir: (d: Documento) => void }) {
   const lista = d?.comentarios ?? [];
   const ultimo = lista[lista.length - 1];
   if (!ultimo) return <span className="text-c10-faint">---</span>;
@@ -437,28 +453,15 @@ function CeldaComentarios({ d }: { d: Documento | null }) {
         <span className="line-clamp-2 text-[13px] text-c10-text" title={ultimo.texto}>{ultimo.texto}</span>
         <span className="truncate text-xs text-c10-meta">{ultimo.autor}</span>
       </span>
-      <span className={cn(CLASE_CHIP, "bg-c10-sunken text-c10-label [&_svg]:size-3")} title={`${lista.length} comentarios`}>
+      <button
+        type="button"
+        onClick={() => d && onAbrir(d)}
+        className={cn(CLASE_CHIP, "cursor-pointer bg-c10-sunken text-c10-label transition-colors hover:bg-c10-acc-l hover:text-c10-acc [&_svg]:size-3")}
+        title={`Ver ${lista.length} comentarios`}
+      >
         <MessageSquare aria-hidden />
         {lista.length}
-      </span>
+      </button>
     </span>
-  );
-}
-
-/** Chevron: versiones anteriores del documento en un popover. */
-function Versiones({ d }: { d: Documento | null }) {
-  const [abierto, setAbierto] = useState(false);
-  if (!d || d.versiones.length < 2) {
-    return <BotonIcono titulo={d ? "Sin versiones anteriores" : "Todavía no hay archivo"} icono={<ChevronDown />} enTabla disabled />;
-  }
-  return (
-    <Popover open={abierto} onOpenChange={setAbierto}>
-      <PopoverTrigger asChild>
-        <BotonIcono titulo="Ver versiones anteriores" icono={<ChevronDown className={cn("transition-transform", abierto && "rotate-180")} />} enTabla />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[380px] max-w-[calc(100vw-32px)] rounded-xl border-c10-line bg-c10-surface p-0">
-        <VersionesDocumento versiones={d.versiones} />
-      </PopoverContent>
-    </Popover>
   );
 }
