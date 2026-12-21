@@ -341,6 +341,8 @@ export interface Documento extends DocumentoBase {
   resumen_aprobacion: ResumenAprobacion;
   /** Decisión de la empresa activa si es uno de los clientes; ausente si es el dueño. */
   mi_decision?: DecisionAprobacion;
+  /** Aprobación de la empresa activa con revisor y motivo ("IA (N %)" si la decidió la IA). */
+  mi_aprobacion?: { decision: DecisionAprobacion; revisor?: string; fecha?: string; motivo?: string };
 }
 
 export interface ResumenAprobacion {

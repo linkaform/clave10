@@ -3,6 +3,7 @@
 // documento (archivo, versiones, comentarios), el mapeo del contrato (ME-13) y los
 // perfiles / equipos del contrato. Aquí no se recalcula el estado: se traduce.
 import type { Tono } from "@/components/contratistas/ui";
+import { decididoPorIA } from "@/components/contratistas/documento/formato";
 import type {
   Contrato, CumplimientoFila, Documento, DocumentoInput, EmpleadoContratista, EstadoCumplimiento, FilaMapeo, Id, Ref,
   Requerimiento,
@@ -175,8 +176,12 @@ export const puedeSubir = (f: FilaRequerimiento, somosContratista: boolean): Per
   return si;
 };
 
-/** Revisar: solo Por revisar y solo el cliente que aún no decide (puedeRevisar de F0-13). */
+/**
+ * Revisar: solo Por revisar y solo el cliente que aún no decide, o lo que decidió su IA
+ * (una persona puede cambiarlo). Mismo criterio que puedeRevisar de F0-13.
+ */
 export const puedeRevisarFila = (f: FilaRequerimiento): Permiso => {
+  if (f.documento?.mi_decision !== undefined && decididoPorIA(f.documento)) return si;
   if (f.estatus !== "Por revisar") return no("Solo se revisan documentos Por revisar");
   if (!f.documento || f.documento.mi_decision !== "Pendiente") return no("Solo el cliente revisa documentos Por revisar");
   return si;

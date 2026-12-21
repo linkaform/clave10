@@ -242,6 +242,9 @@ export function PanelDocumento({
                             {apr.fecha && ` · ${fmtFechaHora(apr.fecha)}`}
                           </span>
                         )}
+                        {apr?.motivo && (
+                          <span className="truncate text-xs text-c10-meta" title={apr.motivo}>{apr.motivo}</span>
+                        )}
                       </span>
                       <ChipEstado texto={decision} tono={DECISION_TONO[decision]} className="shrink-0" />
                     </li>

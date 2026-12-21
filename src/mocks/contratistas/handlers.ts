@@ -269,7 +269,8 @@ const estatusDocumento = (d: DocumentoBase): EstatusDocumento => {
 /** Como el back: agrega resumen "N de M" y la decisión de la empresa activa. */
 const docOut = (d: DocumentoBase): Documento => {
   const decs = d.aprobaciones.map((a) => a.decision);
-  const mia = d.aprobaciones.find((a) => a.cliente.id === EMPRESA_ACTIVA)?.decision;
+  const aprobacion = d.aprobaciones.find((a) => a.cliente.id === EMPRESA_ACTIVA);
+  const mia = aprobacion?.decision;
   return {
     ...d,
     resumen_aprobacion: {
@@ -278,7 +279,7 @@ const docOut = (d: DocumentoBase): Documento => {
       pendientes: decs.filter((x) => x === "Pendiente").length,
       total: decs.length,
     },
-    ...(mia ? { mi_decision: mia } : {}),
+    ...(aprobacion ? { mi_decision: mia, mi_aprobacion: { decision: aprobacion.decision, revisor: aprobacion.revisor, fecha: aprobacion.fecha, motivo: aprobacion.motivo } } : {}),
   };
 };
 
