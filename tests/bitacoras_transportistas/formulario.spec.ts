@@ -212,7 +212,8 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await page.getByRole("button", { name: "Siguiente" }).click();
 
     await expect(page.getByText("Página 2 de 3")).toBeVisible({ timeout: 10_000 });
-    // Hoy el texto está fijo en "1 - {records_on_page}": en la página 2 dice "1 - 25 de 60 registros".
+    // Antes el texto estaba fijo en "1 - {records_on_page}" y en la página 2 decía "1 - 25 de 60 registros".
+    // Corregido en ba5688bd.
     await expect(page.getByText(/de 60 registros/)).toHaveText(/26 - 50 de 60 registros/);
   });
 
