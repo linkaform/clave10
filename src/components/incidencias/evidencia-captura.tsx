@@ -21,6 +21,13 @@ interface EvidenciaCapturaProps {
    * también como evidencia.
    */
   onTranscripcion?: (texto: string) => void;
+  /**
+   * Solo la pestaña Foto, ya abierta: sin Video, Documento ni nota de voz. Para donde el
+   * destino solo guarda fotos (las fotos de cierre de una tarea); `documento` no se usa.
+   */
+  soloFotos?: boolean;
+  /** Avisa si hay un archivo (foto, video, audio) subiéndose, para bloquear el guardado. */
+  onUploadingChange?: (subiendo: boolean) => void;
 }
 
 const MAX_VIDEO_MB = 50;
@@ -73,10 +80,20 @@ const duracionVideo = (archivo: File) =>
 
 // Barra de evidencia de los modales de incidencias: Foto, Video, Documento y
 // nota de voz (micrófono).
-export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDocumento, onTranscripcion }: EvidenciaCapturaProps) => {
-  const [panel, setPanel] = useState<"foto" | "video" | "documento" | null>(null);
+export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDocumento, onTranscripcion, soloFotos = false, onUploadingChange }: EvidenciaCapturaProps) => {
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [panel, setPanel] = useState<"foto" | "video" | "documento" | null>(soloFotos ? "foto" : null);
   const { uploadImageMutation } = useUploadImage();
   const [subiendo, setSubiendo] = useState<"video" | "audio" | null>(null);
+  // Si se cierra el panel de foto, LoadImage se desmonta y ya no avisa del fin de la subida.
+  useEffect(() => { if (panel !== "foto") setSubiendoFoto(false); }, [panel]);
+  const hayCarga = subiendoFoto || !!subiendo;
+  useEffect(() => {
+    onUploadingChange?.(hayCarga);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hayCarga]);
+  // Si el componente se desmonta a media subida, no dejar el guardado bloqueado.
+  useEffect(() => () => onUploadingChange?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [analizando, setAnalizando] = useState(false);
   // El onstop del grabador se arma al empezar a grabar: con la ref usa siempre
   // el callback más reciente del modal.
@@ -327,64 +344,68 @@ export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDo
           <Camera className="h-4 w-4" />
           Foto{evidencia?.length > 0 && ` (${evidencia.length})`}
         </button>
-        <button type="button" onClick={() => setPanel(panel === "video" ? null : "video")} className={chip(panel === "video")}>
-          {subiendo === "video" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}
-          Video{videos.length > 0 && ` (${videos.length})`}
-        </button>
-        <input
-          ref={videoInputRef}
-          type="file"
-          accept="video/mp4,video/quicktime,.mp4,.mov,.m4v"
-          className="hidden"
-          onChange={elegirVideo}
-        />
-        <button
-          type="button"
-          onClick={() => setPanel(panel === "documento" ? null : "documento")}
-          className={chip(panel === "documento")}>
-          <FileText className="h-4 w-4" />
-          Documento{documentos.length > 0 && ` (${documentos.length})`}
-        </button>
-        <span className="flex-1 px-2 text-sm text-gray-400">
-          {grabando ? (
-            <span className="flex items-center gap-2 font-medium text-red-600">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
-              Grabando {mmss(segundos)} / {mmss(MAX_AUDIO_SEG)}
+        {!soloFotos && (
+          <>
+            <button type="button" onClick={() => setPanel(panel === "video" ? null : "video")} className={chip(panel === "video")}>
+              {subiendo === "video" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}
+              Video{videos.length > 0 && ` (${videos.length})`}
+            </button>
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/mp4,video/quicktime,.mp4,.mov,.m4v"
+              className="hidden"
+              onChange={elegirVideo}
+            />
+            <button
+              type="button"
+              onClick={() => setPanel(panel === "documento" ? null : "documento")}
+              className={chip(panel === "documento")}>
+              <FileText className="h-4 w-4" />
+              Documento{documentos.length > 0 && ` (${documentos.length})`}
+            </button>
+            <span className="flex-1 px-2 text-sm text-gray-400">
+              {grabando ? (
+                <span className="flex items-center gap-2 font-medium text-red-600">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
+                  Grabando {mmss(segundos)} / {mmss(MAX_AUDIO_SEG)}
+                </span>
+              ) : subiendo === "audio" ? (
+                "Subiendo nota de voz..."
+              ) : analizando ? (
+                <span className="flex items-center gap-2 font-medium text-blue-600">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Analizando audio...
+                </span>
+              ) : (
+                "Foto, video, audio o documento"
+              )}
             </span>
-          ) : subiendo === "audio" ? (
-            "Subiendo nota de voz..."
-          ) : analizando ? (
-            <span className="flex items-center gap-2 font-medium text-blue-600">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Analizando audio...
-            </span>
-          ) : (
-            "Foto, video, audio o documento"
-          )}
-        </span>
-        <button
-          type="button"
-          onClick={grabando ? detenerGrabacion : iniciarGrabacion}
-          disabled={!!subiendo || analizando || (!puedeGrabarAudio && !grabando)}
-          title={
-            !puedeGrabarAudio
-              ? "Tu navegador no puede grabar notas de voz compatibles. Usa Chrome o Safari."
-              : grabando
-                ? "Detener grabación"
-                : "Grabar nota de voz"
-          }
-          aria-label={grabando ? "Detener grabación" : "Grabar nota de voz"}
-          className={`flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-            grabando ? "bg-red-600 hover:bg-red-700" : "bg-blue-500 hover:bg-blue-600"
-          }`}>
-          {subiendo === "audio" || analizando ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : grabando ? (
-            <Square className="h-4 w-4 fill-current" />
-          ) : (
-            <Mic className="h-4 w-4" />
-          )}
-        </button>
+            <button
+              type="button"
+              onClick={grabando ? detenerGrabacion : iniciarGrabacion}
+              disabled={!!subiendo || analizando || (!puedeGrabarAudio && !grabando)}
+              title={
+                !puedeGrabarAudio
+                  ? "Tu navegador no puede grabar notas de voz compatibles. Usa Chrome o Safari."
+                  : grabando
+                    ? "Detener grabación"
+                    : "Grabar nota de voz"
+              }
+              aria-label={grabando ? "Detener grabación" : "Grabar nota de voz"}
+              className={`flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                grabando ? "bg-red-600 hover:bg-red-700" : "bg-blue-500 hover:bg-blue-600"
+              }`}>
+              {subiendo === "audio" || analizando ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : grabando ? (
+                <Square className="h-4 w-4 fill-current" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </button>
+          </>
+        )}
       </div>
 
       {/* Notas de voz (siempre visibles) */}
@@ -404,15 +425,9 @@ export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDo
 
       {panel && (
         <div className="relative mt-3 rounded-xl border border-gray-100 p-4">
-          <button
-            type="button"
-            onClick={() => setPanel(null)}
-            className="absolute right-3 top-3 text-gray-400 hover:text-gray-600"
-            aria-label="Cerrar">
-            <X className="h-4 w-4" />
-          </button>
           {panel === "foto" ? (
             <LoadImage
+              onLoadingChange={setSubiendoFoto}
               id={`${id}-foto`}
               titulo="Foto"
               setImg={setEvidencia}

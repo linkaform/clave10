@@ -429,6 +429,29 @@ export function inferSubtipoContenedor(tipo: string): "caja_seca" | "refrigerado
   return /reefer|rf|\dhr\b|refriger|frigor/i.test(tipo) ? "refrigerado" : "caja_seca";
 }
 
+// Remolque "Caja refrigerada" (2612-1905). Solo cuenta si la ubicación tiene
+// configurada una forma de refrigerado (`refrigeradoConfigurado`); sin ella
+// todo sigue como antes: solo el contenedor Reefer decide.
+const esCajaRefrigerada = (u: UnidadItem, refrigeradoConfigurado: boolean): boolean =>
+  refrigeradoConfigurado && inferSubtipoContenedor(u.remolque.tipo) === "refrigerado";
+
+// Unidades con pestaña de inspección de contenedor: remolque + contenedor, y
+// la caja refrigerada sola. Se guarda igual (tipo "contenedor" + unidad).
+export const llevaInspeccionContenedor = (u: UnidadItem, refrigeradoConfigurado: boolean): boolean =>
+  u.config === "remolque_contenedor"
+  || (u.config === "solo_remolque" && esCajaRefrigerada(u, refrigeradoConfigurado));
+
+// Subtipo de la forma de contenedor de la unidad: refrigerado si lo es el
+// contenedor (Reefer) o el remolque (Caja refrigerada), lleve o no contenedor.
+export const subtipoInspeccionUnidad = (u: UnidadItem, refrigeradoConfigurado: boolean): "caja_seca" | "refrigerado" =>
+  inferSubtipoContenedor(u.contenedor.tipo) === "refrigerado" || esCajaRefrigerada(u, refrigeradoConfigurado)
+    ? "refrigerado" : "caja_seca";
+
+// Nombre de lo que se inspecciona en la pestaña (solo existe con contenedor o
+// con caja refrigerada sola).
+export const nombreInspeccionUnidad = (u: UnidadItem): string =>
+  u.config === "remolque_contenedor" ? "Contenedor" : "Caja refrigerada";
+
 // ─── Agregar Unidad Modal ─────────────────────────────────────────────────────
 
 // `UnidadEditorCard` es el formulario "puro" (sin overlay ni posicionamiento

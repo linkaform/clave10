@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -30,12 +30,17 @@ export interface SectionFormValues {
   seccionIcon: string;
   seccionIconColor: string;
   seccionDescription: string;
+  /** Módulo destino; solo se usa al editar una sección existente. */
+  moduleKey?: string;
 }
 
 interface EditSectionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialValues?: SectionFormValues | null;
+  /** Módulos del catálogo, para mover la sección de uno a otro. */
+  modules?: { menuKey: string; menu: string }[];
+  currentModuleKey?: string;
   isSaving: boolean;
   onSubmit: (values: SectionFormValues) => void;
 }
@@ -62,9 +67,12 @@ export const EditSectionDialog: React.FC<EditSectionDialogProps> = ({
   open,
   onOpenChange,
   initialValues,
+  modules = [],
+  currentModuleKey,
   isSaving,
   onSubmit,
 }) => {
+  const [moduleKey, setModuleKey] = useState(currentModuleKey ?? "");
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: emptyValues,
@@ -73,6 +81,7 @@ export const EditSectionDialog: React.FC<EditSectionDialogProps> = ({
   useEffect(() => {
     if (open) {
       form.reset(initialValues || emptyValues);
+      setModuleKey(currentModuleKey ?? "");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialValues]);
@@ -85,6 +94,7 @@ export const EditSectionDialog: React.FC<EditSectionDialogProps> = ({
       seccionIcon: values.seccionIcon || "",
       seccionIconColor: values.seccionIconColor || "",
       seccionDescription: values.seccionDescription || "",
+      moduleKey: moduleKey || currentModuleKey,
     });
   };
 
@@ -179,6 +189,21 @@ export const EditSectionDialog: React.FC<EditSectionDialogProps> = ({
                 </FormItem>
               )}
             />
+            {initialValues && modules.length > 1 && (
+              <div className="space-y-2">
+                <FormLabel>Módulo</FormLabel>
+                <select
+                  value={moduleKey}
+                  onChange={(e) => setModuleKey(e.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  {modules.map((m) => (
+                    <option key={m.menuKey} value={m.menuKey}>
+                      {m.menu}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex gap-2 mt-2">
               <DialogClose asChild>
                 <Button type="button" className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700">

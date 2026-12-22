@@ -19,7 +19,7 @@ import {
   SelectValue,
   SelectPortal,
 } from "@/components/ui/select";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronLeft } from "lucide-react";
 import DateTime from "@/components/dateTime";
 import { useAreasLocationStore } from "@/store/useGetAreaLocationByUser";
 import { useEffect } from "react";
@@ -30,7 +30,8 @@ export function FiltersPanel({
   filtersConfig = [],
   stats,
   filtroUbicacion = false,
-  hideFecha = false
+  hideFecha = false,
+  onCollapse,
 }: FiltersPanelProps) {
   const { handleDynamicChange, clearFilters, hasActiveFilters } =
     useFiltersPanel(filters, onFiltersChange);
@@ -47,6 +48,15 @@ export function FiltersPanel({
     <div className="flex flex-col gap-4 w-full relative">
       <div className="flex lg:flex items-center justify-between pb-2 border-b border-border/50">
         <div className="flex items-center gap-2">
+          {onCollapse && (
+            <button
+              type="button"
+              onClick={onCollapse}
+              aria-label="Ocultar filtros"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
           <h2 className="text-xl font-bold text-foreground">Filtros</h2>
           {hasActiveFilters && (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#2A7EFF] text-[10px] font-bold text-white">

@@ -86,6 +86,17 @@ export const getUserMenuItems = (user_id: number) =>
     user_id,
   });
 
+/**
+ * Keys de menú del usuario en sesión (menus.py, compartido con todos). `getUserMenuItems` es del
+ * editor de menús y solo se comparte a quien tiene la key admin_menus, así que un usuario normal
+ * no lo puede llamar.
+ */
+export const getMyMenuKeys = () =>
+  apiPost<ApiResponse>(API_ENDPOINTS.runScript, {
+    script_name: "menus.py",
+    option: "get_my_menu_keys",
+  });
+
 export interface UserMenuItems {
   user_id: number;
   item_keys: string[];
