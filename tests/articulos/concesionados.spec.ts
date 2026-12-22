@@ -278,6 +278,43 @@ test.describe("articulos · concesionados", () => {
     ]);
   });
 
+  // TF-434
+  test("forzar devolución de un equipo prestado manda la devolución total de esa concesión", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
+    const modal = page.getByRole("dialog", { name: "Nueva Concesión" });
+    // Radio QA está en CON-QA-9 hasta que se fuerza su devolución.
+    back.simular("articulos_consecionados.py:revisar_disponibilidad_art_concesionado", () => ({
+      success: true,
+      response: {
+        data: back.llamadas(DEVOLVER).length
+          ? []
+          : [{ _id: "0000000000000000000000c9", folio: "CON-QA-9", persona_nombre_otro: "Visitante QA Anterior", fecha_concesion: "2026-12-01 09:00:00" }],
+      },
+    }));
+    await modal.getByRole("button", { name: /Agregar equipo/ }).click({ timeout: 45_000 });
+    await selector(page, "Selecciona una categoría").click();
+    await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
+    await page.getByRole("dialog", { name: "Nuevo Equipo" }).locator("div[class*='-control']").nth(1).click();
+    await page.getByRole("option", { name: "Radio QA", exact: true }).click();
+
+    const prestado = page.getByRole("dialog", { name: "Equipo ya prestado" });
+    await expect(prestado.getByText("CON-QA-9")).toBeVisible({ timeout: 10_000 });
+    await prestado.getByRole("button", { name: "Forzar devolución" }).click();
+
+    await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DEVOLVER)[0]).toMatchObject({
+      record_id: "0000000000000000000000c9",
+      status: "total",
+      state: "complete",
+      entregado_por: "otro",
+      quien_entrega: "Visitante QA Anterior",
+      forzar_dev: true,
+    });
+    // Ya disponible, el aviso se cierra solo.
+    await expect(prestado).toBeHidden({ timeout: 10_000 });
+  });
+
   // TF-202
   test("si la lista de concesiones no carga avisa el error", { tag: "@bug-1838" }, async ({ page, back }) => {
     // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
