@@ -105,4 +105,15 @@ test.describe("pase-entrada · opciones", () => {
     const body = await crearPase(page, back);
     expect(body.access_pass.auto_activacion).toBe("sí");
   });
+
+  // TF-398
+  test("apagar Activar pase por defecto manda el pase sin auto activación", async ({ page, back }) => {
+    await abrirAlta(page, back, true);
+    const activar = page.getByText("Activar pase por defecto", { exact: true }).locator("xpath=following::button[@role='switch'][1]");
+    await expect(activar).toBeChecked();
+    await activar.click();
+
+    const body = await crearPase(page, back);
+    expect(body.access_pass.auto_activacion).toBe("no");
+  });
 });
