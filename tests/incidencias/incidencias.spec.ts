@@ -269,7 +269,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-401
-  test("si sanic falla al editar no avisa que se editó", async ({ page, back }) => {
+  test("si sanic falla al editar no avisa que se editó", { tag: "@bug-1757" }, async ({ page, back }) => {
     back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
     await abrirIncidencias(page, back);
 
@@ -283,7 +283,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-402
-  test("editar un seguimiento conserva quién lo registró", async ({ page, back }) => {
+  test("editar un seguimiento conserva quién lo registró", { tag: "@bug-1930" }, async ({ page, back }) => {
     back.simular(EDITAR_INCIDENCIA, EDITADA);
     // Un solo seguimiento: así el orden por fecha no cambia cuál se edita (bug 2612-1758).
     await abrirIncidencias(page, back, undefined, {
@@ -331,7 +331,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-404
-  test("si sanic falla en nuevo seguimiento no avisa que se creó", async ({ page, back }) => {
+  test("si sanic falla en nuevo seguimiento no avisa que se creó", { tag: "@bug-1757" }, async ({ page, back }) => {
     back.simular(SEGUIMIENTO, ERROR_SANIC);
     await abrirIncidencias(page, back);
 
