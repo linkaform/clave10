@@ -163,7 +163,7 @@ interface TakeModalProps {
         const extension = tipoMime.split('/')[1];
         const nuevoNombre = `${quitarAcentosYMinusculasYEspacios(id)}.${extension}`;
         const nuevoArchivo = new File([base64], nuevoNombre, { type: base64.type });
-        uploadImageMutation.mutate({img:nuevoArchivo})
+        uploadImageMutation.mutate({img:nuevoArchivo}, { onError: () => setHideWebcam(false) })
 
 
         if(hideWebcam===false && evidencia.length<1 ){

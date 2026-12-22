@@ -790,6 +790,8 @@ function InspeccionEntradaModalContent({
           if (res?.file) addImg(key, { file_url: res.file, file_name: res.file_name });
         }),
       );
+    } catch {
+      toast.error("Error al subir la evidencia");
     } finally {
       setUploadingSection(null);
     }
