@@ -94,6 +94,21 @@ const CAMPOS_BUSCADOR = {
   },
 };
 
+/** Panel de filtros como lo arma Sanic (get_filters_transportistas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus", label: "Estatus", type: "multiple", options: [{ label: "Arribo", value: "arribo" }, { label: "Carga descarga", value: "carga_descarga" }] },
+  { defaultDisplayOpen: false, key: "tipo_de_vehiculo", label: "Tipo de vehículo", type: "multiselect", options: [{ label: "Torton", value: "Torton" }] },
+  { defaultDisplayOpen: false, key: "proveedor_cliente", label: "Empresa / Transportista", type: "multiselect", options: [{ label: "Proveedor QA", value: "Proveedor QA" }] },
+  { defaultDisplayOpen: false, key: "anden_asignado", label: "Andén asignado", type: "multiselect", options: [{ label: "Andén QA", value: "Andén QA" }] },
+];
+const conPanel = { filters_sdk__transportistas: (data: any[]) => data.push(...FILTROS_PANEL) };
+
+/** Abre el panel de filtros (en el kanban es un cajón lateral). */
+async function abrirFiltros(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
+}
+
 /** Sugerencia del buscador cuyo texto es exactamente `texto`. */
 const sugerencia = (page: Page, texto: RegExp) =>
   page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
@@ -293,5 +308,17 @@ test.describe("bitacoras_transportistas · formulario", () => {
 
     await expect(sugerencia(page, /^Buscar QA-777 en\s*Placas$/)).toContainText("2 registros", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar QA-777 en\s*Conductor$/)).toContainText("Sin resultados");
+  });
+
+  // TF-342
+  test("el filtro Estatus Carga descarga del panel pide solo esa etapa", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // La etiqueta viene del valor sin guion bajo (carga_descarga).
+    await panel.getByRole("button", { name: "Carga descarga", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["carga_descarga"], exact: true });
   });
 });
