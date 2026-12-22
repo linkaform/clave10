@@ -84,6 +84,8 @@ test.describe("accesos/transportista · formulario", () => {
       visita.materiales.push({ ...visita.materiales[0], lugar: "vehiculo", no_referencia: null, producto: "Producto en vehículo QA" });
     });
 
+    // Antes el total del sello contaba la unidad "solo vehículo" (1 de 2) y el botón no aparecía.
+    // Corregido en 95f9b485.
     await expect(page.getByRole("button", { name: "Pasar a etapa · Carga / Descarga" })).toBeVisible();
   });
 
@@ -143,6 +145,7 @@ test.describe("accesos/transportista · formulario", () => {
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
     await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(GUARDAR);
@@ -156,9 +159,11 @@ test.describe("accesos/transportista · formulario", () => {
     back.simular(GUARDAR, OK);
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
-    // El primer clic quita el documento de la lista antes de que responda el
-    // back; el segundo cae en el botón del documento que sube a su lugar.
-    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).dblclick();
+    // Antes el primer clic quitaba el documento de la lista antes de que respondiera
+    // el back y el segundo caía en el botón del documento que subía a su lugar.
+    // El doble clic se corrigió en c407e8fb y la confirmación en 5e739667 (2612-1709).
+    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).dblclick();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(2_000);
@@ -273,6 +278,8 @@ test.describe("accesos/transportista · formulario", () => {
       buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
     });
 
+    // Antes la subida fallaba sin aviso y el espacio de la foto quedaba vacío.
+    // Corregido en cf23c918.
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
   });
 
@@ -287,7 +294,34 @@ test.describe("accesos/transportista · formulario", () => {
 
     const descarga = page.locator("div").filter({ has: page.getByText("Fecha y Hora de Descarga", { exact: true }) }).last();
     await expect(descarga).toBeVisible();
-    // Hoy el campo está fijo en null: dice "Sin información" aunque el back manda la fecha.
+    // Antes el campo estaba fijo en null y decía "Sin información" aunque el back mandara la fecha.
+  // Corregido en 21b69163.
     await expect(descarga).toContainText(/0?9:30/);
+  });
+
+  // TF-255
+  test("enviar aviso por correo manda el registro y los correos", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByPlaceholder("correo1@ejemplo.com, correo2@ejemplo.com").fill("almacen@qa.test, calidad@qa.test");
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AVISO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(AVISO)[0]).toMatchObject({ record_id: ID, email_to: ["almacen@qa.test", "calidad@qa.test"] });
+    await expect(page.getByText("Aviso enviado")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-256
+  test("enviar aviso sin correo pide escribir uno y no manda nada", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    await expect(page.getByText("Escribe al menos un correo")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(AVISO)).toHaveLength(0);
   });
 });

@@ -3,9 +3,10 @@
 import * as React from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Content as PopoverContent } from "@radix-ui/react-popover";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { getUsuariosAsignables } from "@/lib/incidencias";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +53,11 @@ export function SelectorAsignado({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+      {/* Sin portal: fuera del modal, su trampa de foco no deja escribir en el buscador (2612-1907). */}
+      <PopoverContent
+        className="z-50 w-[--radix-popover-trigger-width] rounded-md border bg-popover shadow-md outline-none"
+        align="start"
+        sideOffset={4}>
         <Command>
           <CommandInput placeholder="Buscar usuario..." />
           <CommandList>
