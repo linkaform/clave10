@@ -149,4 +149,77 @@ test.describe("accesos · formulario", () => {
     // Hoy el modal toma response.data o una lista vacía, sin aviso.
     await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
   });
+
+  // TF-241
+  test("sin turno abierto pide iniciar turno y liga a turnos", async ({ page, back }) => {
+    back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"], {
+      script_turnos__load_shift: (data) => (data.guard.status_turn = "Turno Cerrado"),
+    });
+    await abrir(page, "accesos");
+
+    await expect(page.getByText("Inicia turno para comenzar...")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByPlaceholder("Escanear Pase")).toHaveCount(0);
+    await expect(page.getByRole("link").filter({ has: page.getByRole("button", { name: "Turnos", exact: true }) })).toHaveAttribute("href", "/dashboard/turnos");
+  });
+
+  // TF-242
+  test("borrar quita el pase cargado", async ({ page, back }) => {
+    await escanearPase(page, back, "Entrada");
+
+    // El botón Borrar solo tiene el ícono; las gomas de las tablas tienen título "Limpiar selección".
+    await page.locator("button:has(svg.lucide-eraser):not([title])").click();
+
+    await expect(page.getByText(VISITANTE)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Registrar Ingreso" })).toHaveCount(0);
+    await expect(page.getByPlaceholder("Escanear Pase")).toHaveValue("");
+  });
+
+  // TF-243
+  test("el comentario añadido viaja con el ingreso", async ({ page, back }) => {
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, "Entrada");
+
+    await page.getByRole("button", { name: "Añadir", exact: true }).click();
+    const modal = page.getByRole("dialog", { name: "Comentario al pase" });
+    await modal.getByPlaceholder("Texto").fill("Trae paquete QA para recepción");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(page.getByText("Trae paquete QA para recepción")).toBeVisible();
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByText("Entrada Exitosa")).toBeVisible();
+
+    const [body] = back.llamadas(INGRESO);
+    expect(body.comentario_pase).toEqual(expect.arrayContaining([expect.objectContaining({ comentario_pase: "Trae paquete QA para recepción" })]));
+  });
+
+  // TF-244
+  test("un equipo desmarcado no viaja con el ingreso", async ({ page, back }) => {
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, "Entrada");
+
+    const equipo = page.getByRole("row").filter({ hasText: "SERIE-QA-1" }).getByRole("checkbox");
+    await expect(equipo).toBeChecked();
+    await equipo.click();
+    await expect(equipo).not.toBeChecked();
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByText("Entrada Exitosa")).toBeVisible();
+
+    const [body] = back.llamadas(INGRESO);
+    expect(body.equipo).toEqual([]);
+    // El vehículo sigue marcado y sí viaja.
+    expect(body.vehiculo).toEqual([expect.objectContaining({ placas: "QA-123" })]);
+  });
+
+  // TF-245
+  test("la tarjeta visitas en el día abre la bitácora con las entradas de hoy", async ({ page, back }) => {
+    back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"]);
+    back.simularDesde("bitacoras", ["script_turnos__list_bitacora2", "filters__in_and_out"]);
+    await abrir(page, "accesos");
+
+    await page.getByText("Visitas En El Día").click({ timeout: 45_000 });
+
+    await expect(page).toHaveURL(/\/dashboard\/bitacoras/, { timeout: 30_000 });
+    await expect
+      .poll(() => back.llamadas("script_turnos.py:list_bitacora2").some((b) => b.filterDate === "today"), { timeout: 45_000 })
+      .toBe(true);
+  });
 });
