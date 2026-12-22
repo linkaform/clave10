@@ -173,4 +173,17 @@ test.describe("pases · editar", () => {
     // Recepción QA es el área de Planta QA en catalogos_pase_area.
     expect(body.access_pass.grupo_areas_acceso).toContainEqual({ nombre_area: "Recepción QA", commentario_area: "" });
   });
+
+  // TF-394
+  test("encender Vehículo en la edición manda el pase con acceso con vehículo", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    // El pase guardado no permite vehículo (habilitar_vehiculo "no").
+    await editarPase(page, back);
+    const vehiculo = page.getByText("Permitir acceso con vehículo", { exact: true }).locator("xpath=following::button[@role='switch'][1]");
+    await expect(vehiculo).not.toBeChecked();
+    await vehiculo.click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.habilitar_vehiculo).toBe("sí");
+  });
 });
