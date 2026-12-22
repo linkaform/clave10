@@ -18,6 +18,17 @@ const SEGUIMIENTO = "fallas.py:update_failure_seguimiento";
 const EDITAR = "fallas.py:update_failure";
 const ELIMINAR = "fallas.py:delete_failure";
 const AREAS = "pase_de_acceso.py:catalogos_pase_area";
+const LISTA = "fallas.py:get_failures";
+/** Campos del buscador como los arma el back (fallas_search_fields). */
+const CAMPOS_BUSCADOR = [
+  { key: "folio", label: "Folio", type: "text" },
+  { key: "tipo_falla", label: "Falla", type: "text" },
+  { key: "estatus_falla", label: "Estatus", type: "enum", options: [{ value: "abierto", label: "Abierto" }, { value: "resuelto", label: "Resuelto" }] },
+  { key: "reportado_por", label: "Reportado por", type: "text" },
+  { key: "area", label: "Área", type: "text" },
+  { key: "falla_comentarios", label: "Comentarios", type: "text" },
+];
+const conBuscador = { fallas__get_search_fields: (data: any[]) => data.push(...CAMPOS_BUSCADOR) };
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000e2" } } } };
 
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
@@ -42,6 +53,10 @@ async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla
   );
   await abrir(page, ruta);
 }
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Pasa a la vista de tabla y abre "Información de la Falla" de FAL-QA-1. */
 async function verFalla(page: Page) {
@@ -272,5 +287,18 @@ test.describe("fallas", () => {
     for (const dato of ["FAL-QA-1", "Eléctrica QA", "Lámpara fundida en la caseta QA", "Guardia QA", UBICACION]) {
       await expect(detalle.getByText(dato, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
     }
+  });
+
+  // TF-318
+  test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
+    await abrirFallas(page, back, undefined, conBuscador);
+    await page.getByPlaceholder("Buscar por folio, falla, lugar...").fill("FAL-QA", { timeout: 45_000 });
+    // La primera sugerencia es Folio; Enter aplica la activa.
+    await expect(sugerencia(page, /^Buscar FAL-QA en\s*Folio$/)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "folio", values: ["FAL-QA"], exact: false });
   });
 });
