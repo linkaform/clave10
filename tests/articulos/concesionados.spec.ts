@@ -40,6 +40,12 @@ const CAMPOS_BUSCADOR = {
     ],
   },
 };
+/** Panel de filtros como lo arma filters.py (get_filters_concesionados). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "status_concesion", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Parcial", value: "parcial" }, { label: "Devuelto", value: "devuelto" }] },
+  { defaultDisplayOpen: false, key: "categoria_equipo_concesion", label: "Categoría", type: "multiselect", options: [{ label: "Comunicación QA", value: "Comunicación QA" }] },
+];
+const conPanel = { filters__concesionados: (data: any[]) => data.push(...FILTROS_PANEL) };
 const FOTO = { name: "identificacion.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, catálogos y subidas; fija la caseta; abre la ruta. */
@@ -359,5 +365,15 @@ test.describe("articulos · concesionados", () => {
     await expect
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "status_concesion", values: ["parcial"], exact: true });
+  });
+
+  // TF-358
+  test("el filtro Estatus Devuelto del panel pide solo las devueltas", async ({ page, back }) => {
+    await abrirConcesionados(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Devuelto", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "status_concesion", values: ["devuelto"], exact: true });
   });
 });
