@@ -372,6 +372,28 @@ test.describe("ubicaciones", () => {
     });
   });
 
+  // TF-428
+  test("mientras sube el documento de condiciones no se puede guardar", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    // La subida tarda: el documento sigue subiendo mientras se revisa el botón.
+    await page.route("**/cloud_upload/**", async (route) => {
+      await new Promise((r) => setTimeout(r, 8_000));
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/condiciones-qa.pdf", file_name: "condiciones-qa.pdf" }) });
+    });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("checkbox", { name: "Documento", exact: true }).click();
+    await panel.locator('input[type="file"]:not([accept^="image"])').first()
+      .setInputFiles({ name: "condiciones-qa.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") });
+
+    // Hoy solo el logo avisa que está subiendo: con el documento a medias Guardar sigue activo.
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled({ timeout: 2_000 });
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
