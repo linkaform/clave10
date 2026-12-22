@@ -258,6 +258,18 @@ test.describe("incidencias", () => {
     await expect(page.getByText("Se detuvo la línea QA mientras se revisaba la caseta")).toHaveCount(0);
   });
 
+  // TF-419
+  test("si el historial no carga avisa el error", async ({ page, back }) => {
+    const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
+    back.simular(HISTORIAL, { success: false, error: "Error QA" });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await expect.poll(() => back.llamadas(HISTORIAL).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Hoy getHistorialIncidencia regresa [] sin revisar success: el historial sale vacío sin aviso.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-277
   test("abiertas, cerradas y todos piden las incidencias con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
