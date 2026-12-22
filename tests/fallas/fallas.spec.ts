@@ -28,6 +28,14 @@ const CAMPOS_BUSCADOR = [
   { key: "area", label: "Área", type: "text" },
   { key: "falla_comentarios", label: "Comentarios", type: "text" },
 ];
+/** Panel de filtros como lo arma filters.py (get_filters_fallas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_falla", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Resuelto", value: "resuelto" }] },
+  { defaultDisplayOpen: false, key: "reportado_por", label: "Reportado por", type: "multiselect", options: [{ label: "Guardia QA", value: "Guardia QA" }] },
+  { defaultDisplayOpen: true, key: "tipo_falla", label: "Falla", type: "multiselect", options: [{ label: "Eléctrica QA", value: "Eléctrica QA" }] },
+  { defaultDisplayOpen: false, key: "area", label: "Lugar de la falla", type: "multiselect", options: [{ label: CASETA, value: CASETA }] },
+];
+const conPanel = { filters__fallas: (data: any[]) => data.push(...FILTROS_PANEL) };
 const conBuscador = { fallas__get_search_fields: (data: any[]) => data.push(...CAMPOS_BUSCADOR) };
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000e2" } } } };
 
@@ -314,5 +322,15 @@ test.describe("fallas", () => {
 
     await expect(sugerencia(page, /^Buscar FAL-QA en\s*Folio$/)).toContainText("3 registros", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar FAL-QA en\s*Falla$/)).toContainText("Sin resultados");
+  });
+
+  // TF-320
+  test("el filtro Estatus Resuelto del panel pide solo las resueltas", async ({ page, back }) => {
+    await abrirFallas(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Resuelto", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus_falla", values: ["resuelto"], exact: true });
   });
 });
