@@ -40,6 +40,21 @@ const CAMPOS_BUSCADOR = {
   },
 };
 
+/** Panel de filtros como lo arma Sanic (get_filters_ubicaciones). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estado", label: "Estado", type: "multiselect", options: [{ label: "Nuevo León", value: "Nuevo León" }] },
+  { defaultDisplayOpen: false, key: "ciudad", label: "Ciudad", type: "multiselect", options: [{ label: "Monterrey", value: "Monterrey" }] },
+  { defaultDisplayOpen: false, key: "area", label: "Área", type: "multiselect", options: [{ label: "Recepción QA", value: "Recepción QA" }] },
+  { defaultDisplayOpen: false, key: "areas", label: "¿Contiene áreas?", type: "multiple", options: [{ label: "Con áreas", value: "con" }, { label: "Sin áreas", value: "sin" }] },
+];
+const conPanel = { filters_sdk__ubicaciones: (data: any[]) => data.push(...FILTROS_PANEL) };
+
+/** Abre el panel de filtros (en la vista de tabla es un cajón lateral). */
+async function abrirFiltros(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
+}
+
 /** Sugerencia del buscador cuyo texto es exactamente `texto`. */
 const sugerencia = (page: Page, texto: RegExp) =>
   page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
@@ -411,5 +426,18 @@ test.describe("ubicaciones", () => {
 
     await expect(sugerencia(page, /^Buscar Planta en\s*Nombre$/)).toContainText("1 registro", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Planta en\s*Dirección$/)).toContainText("Sin resultados");
+  });
+
+  // TF-338
+  test("el filtro ¿Contiene áreas? Sin áreas del panel pide solo las ubicaciones sin áreas", async ({ page, back }) => {
+    await abrirUbicaciones(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // ¿Contiene áreas? arranca cerrado.
+    await panel.getByRole("button", { name: "¿Contiene áreas?" }).click();
+    await panel.getByRole("button", { name: "Sin áreas", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "areas", values: ["sin"], exact: true });
   });
 });
