@@ -311,4 +311,24 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Rutina"]);
   });
+
+  test("editar conserva el tipo de daño y el daño que ya tenía", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => {
+        data.records[0].tipo_dano_incidencia = ["personal", "material"];
+        data.records[0].dano_incidencia = "Daño QA";
+      },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update).toMatchObject({
+      tipo_dano_incidencia: ["personal", "material"],
+      dano_incidencia: "Daño QA",
+    });
+  });
 });
