@@ -1,5 +1,5 @@
 "use client";
-// ME-12 · Sección 5 del alta: Recursos asignados (Perfiles / Equipo). Cada fila
+// ME-12 · Sección 5 del alta: Recursos asignados (Perfiles / Activos). Cada fila
 // elige un recurso de Configuración (CF-02) y su cantidad; sus requerimientos se
 // pueden quitar o reponer (requerimientos_excluidos). Diseño: nuevo-contrato.dc.html
 // 335–391, nTabsRec / nFilasRec / CAMPOS_REC (~4006).
@@ -51,7 +51,7 @@ export function RecursosContrato(p: RecursosContratoProps) {
   // Diseño (cnResTabs): solo el nombre, sin ícono ni contador.
   const pestanas = [
     { key: "perfiles" as const, label: "Perfiles" },
-    { key: "equipos" as const, label: "Equipos" },
+    { key: "equipos" as const, label: "Activos" },
   ];
 
   return (
@@ -76,7 +76,7 @@ export function RecursosContrato(p: RecursosContratoProps) {
       <div className="flex flex-col gap-2">
         {!filas.length && (
           <span className="text-[13px] text-c10-faint">
-            {esPerfil ? "Sin perfiles. Los recursos son opcionales." : "Sin equipo. Los recursos son opcionales."}
+            {esPerfil ? "Sin perfiles. Los recursos son opcionales." : "Sin activos. Los recursos son opcionales."}
           </span>
         )}
         {esPerfil
@@ -101,8 +101,10 @@ export function RecursosContrato(p: RecursosContratoProps) {
               );
             })
           : p.equipos.map((f) => {
+              // Un activo va en un solo renglón: sus requerimientos son los mismos y para más se sube la cantidad.
+              const usados = new Set(p.equipos.filter((o) => o.key !== f.key).map((o) => o.equipo));
               const opciones = p.catEquipos
-                .filter((r) => (r.clase ?? "Equipo") === f.clase)
+                .filter((r) => (r.clase ?? "Equipo") === f.clase && (r.id === f.equipo || !usados.has(r.id)))
                 .map((r) => ({ id: r.id, nombre: r.nombre, extra: nReqs(r.requerimientos.length) }));
               return (
                 <Fila
@@ -117,7 +119,7 @@ export function RecursosContrato(p: RecursosContratoProps) {
                   </div>
                   <div className="min-w-0 flex-[1_1_260px]">
                     <ComboBuscar
-                      etiqueta="Equipo" opciones={opciones} valor={f.equipo} deshabilitado={!f.clase}
+                      etiqueta="Activo" opciones={opciones} valor={f.equipo} deshabilitado={!f.clase}
                       placeholder={!f.clase ? "Elige primero el tipo" : f.clase === "Vehículo" ? "Buscar un vehículo" : "Buscar un equipo"}
                       invalido={p.intento && !!f.clase && !f.equipo} onCambio={(equipo) => setEquipo(f.key, { equipo, excluidos: [] })}
                     />
@@ -133,7 +135,7 @@ export function RecursosContrato(p: RecursosContratoProps) {
           type="button" onClick={agregar}
           className="flex h-9 items-center gap-1.5 self-start rounded-lg border border-dashed border-c10-line bg-c10-surface px-3.5 text-[13px] font-semibold text-c10-acc transition-colors hover:border-c10-acc hover:bg-c10-acc-l [&_svg]:size-4"
         >
-          <Plus />{esPerfil ? "Añadir perfil" : "Añadir equipo"}
+          <Plus />{esPerfil ? "Añadir perfil" : "Añadir activo"}
         </button>
       </div>
 

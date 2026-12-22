@@ -96,7 +96,7 @@ export const tarjetasRecursos = (c: Contrato): TarjetaRecurso[] => {
   ];
   for (const { clase, titulo } of CLASES) {
     const items = c.equipos.filter((e) => (e.clase || "Equipo") === clase).map((e) => ({ nombre: e.equipo.nombre, cantidad: e.cantidad }));
-    if (items.length) out.push({ clave: clase, titulo, subtitulo: "Equipos", total: suma(items), items });
+    if (items.length) out.push({ clave: clase, titulo, subtitulo: "Activos", total: suma(items), items });
   }
   return out;
 };
@@ -155,7 +155,7 @@ export const TITULO_EVENTO: Record<EventoContratoTipo, string> = {
   Creación: "Se creó el contrato",
   Ubicaciones: "Se modificaron las ubicaciones",
   Perfiles: "Se modificaron los perfiles",
-  Equipos: "Se modificaron los equipos",
+  Equipos: "Se modificaron los activos",
   Servicios: "Se modificaron los servicios",
   Empleados: "Se modificaron los empleados",
   Monto: "Se modificó el monto",

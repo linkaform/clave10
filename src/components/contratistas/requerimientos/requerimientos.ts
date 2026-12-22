@@ -84,7 +84,7 @@ export const SUJETO_LIMITANTE: Record<Ambito, string> = {
 export const SUJETOS_AMBITO: Record<Ambito, { pestana: string; singular: string; plural: string }> = {
   Empresa: { pestana: "Contratistas", singular: "contratista", plural: "contratistas" },
   Persona: { pestana: "Personas", singular: "persona", plural: "personas" },
-  Equipo: { pestana: "Equipos", singular: "equipo", plural: "equipos" },
+  Equipo: { pestana: "Activos", singular: "activo", plural: "activos" },
 };
 
 /* ---------- Estado del asistente ---------- */

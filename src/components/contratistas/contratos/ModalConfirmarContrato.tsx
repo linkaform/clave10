@@ -77,7 +77,7 @@ export function ModalConfirmarContrato({ ed, cat, relacion, guardando, onCerrar,
             <TablaRecursos titulo="Perfiles" filas={perfiles.map(({ key, r, f }) => ({ key, nombre: r?.nombre ?? "", cant: f.cantidad, reqs: reqsActivos(r, f.excluidos) }))} />
           )}
           {!!equipos.length && (
-            <TablaRecursos titulo="Equipo" filas={equipos.map(({ key, r, f }) => ({ key, nombre: `${r?.nombre ?? ""} (${f.clase})`, cant: f.cantidad, reqs: reqsActivos(r, f.excluidos) }))} />
+            <TablaRecursos titulo="Activos" filas={equipos.map(({ key, r, f }) => ({ key, nombre: `${r?.nombre ?? ""} (${f.clase})`, cant: f.cantidad, reqs: reqsActivos(r, f.excluidos) }))} />
           )}
         </Bloque>
 

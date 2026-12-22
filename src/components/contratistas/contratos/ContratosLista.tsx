@@ -142,7 +142,7 @@ export function ContratosLista() {
         cell: ({ row: { original: c } }) => (
           <span className="flex flex-wrap gap-1.5">
             <ChipTipo icono={<UsersRound />}>{plural(numEmpleados(c), "empleado", "empleados")}</ChipTipo>
-            <ChipTipo icono={<Wrench />}>{plural(numEquipos(c), "equipo", "equipos")}</ChipTipo>
+            <ChipTipo icono={<Wrench />}>{plural(numEquipos(c), "activo", "activos")}</ChipTipo>
           </span>
         ),
       },

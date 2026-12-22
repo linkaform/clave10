@@ -14,7 +14,7 @@ export type Seccion = "Empresa" | "Persona" | "Equipo";
 export const SECCIONES: { k: Seccion; etiqueta: string }[] = [
   { k: "Empresa", etiqueta: "Empresa" },
   { k: "Persona", etiqueta: "Empleados" },
-  { k: "Equipo", etiqueta: "Equipos" },
+  { k: "Equipo", etiqueta: "Activos" },
 ];
 
 export type EstatusRequerimiento = "Aceptado" | "Por revisar" | "Por subir" | "Rechazado" | "Vencido";
@@ -44,7 +44,7 @@ export const SIN_MAPEAR = "Sin mapear";
  * Estado del motor → estatus de la tabla. "En plazo" todavía no vence pero no hay
  * archivo: se muestra Por subir. Lo futuro y lo que no aplica no entra.
  */
-const ESTATUS_DE: Partial<Record<EstadoCumplimiento, EstatusRequerimiento>> = {
+export const ESTATUS_DE: Partial<Record<EstadoCumplimiento, EstatusRequerimiento>> = {
   Cumplido: "Aceptado",
   "En ceros": "Aceptado",
   "Por revisar": "Por revisar",

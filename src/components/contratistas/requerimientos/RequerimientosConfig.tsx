@@ -126,7 +126,7 @@ export function RequerimientosConfig({ pestanas }: { pestanas: ReactNode }) {
     return [
       { icono: <Briefcase />, etiqueta: "Servicios", n: n("Servicio") },
       { icono: <IdCard />, etiqueta: "Perfiles", n: n("Perfil") },
-      { icono: <Truck />, etiqueta: "Equipos", n: n("Equipo") },
+      { icono: <Truck />, etiqueta: "Tipos de activos", n: n("Equipo") },
       { icono: <FileSignature />, etiqueta: "Contratos", n: a.contratos.length },
       { icono: <Users />, etiqueta: s.pestana, n: sujetos },
     ].filter((u) => u.n > 0);

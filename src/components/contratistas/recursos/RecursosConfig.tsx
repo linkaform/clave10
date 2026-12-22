@@ -175,7 +175,7 @@ export function RecursosConfig({ tipo, pestanas }: { tipo: TipoRecurso; pestanas
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
         <div className="flex flex-col gap-4">
           <Tabla
-            tabla={tabla} fijarPrincipal claveAncho={`config-${c.plural.toLowerCase()}`} cargando={recQ.isLoading} vacio={vacio}
+            tabla={tabla} fijarPrincipal claveAncho={`config-${c.tipo === "Equipo" ? "equipos" : c.plural.toLowerCase()}`} cargando={recQ.isLoading} vacio={vacio}
             nombreFila={(r) => r.nombre} filaActiva={detalle} resaltadas={resaltados}
             acciones={(r) => (
               <>

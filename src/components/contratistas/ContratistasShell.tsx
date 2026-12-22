@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProveedorCabecera } from "@/components/contratistas/CabeceraLista";
+import { ContratoActivos } from "@/components/contratistas/contratos/ContratoActivos";
 import { ContratoEmpleados } from "@/components/contratistas/contratos/ContratoEmpleados";
 import { ContratoGenerales } from "@/components/contratistas/contratos/ContratoGenerales";
 import { ContratoIncidencias } from "@/components/contratistas/contratos/ContratoIncidencias";
@@ -23,6 +24,7 @@ import {
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionCumplimiento } from "@/components/contratistas/relaciones/RelacionCumplimiento";
+import { RelacionRequerimientos } from "@/components/contratistas/relaciones/RelacionRequerimientos";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
@@ -282,12 +284,15 @@ function Pestana() {
     if (key === "documentos") return <RelacionDocumentos />;
     // Cumplimiento del contratista: la matriz de MX-01 acotada a esta relación.
     if (key === "cumplimiento" && lado === "ctr") return <RelacionCumplimiento />;
+    // Requerimientos generales: los asignados a la relación, uno por renglón.
+    if (key === "requerimientos" && lado === "ctr") return <RelacionRequerimientos />;
     // R-06: la misma lista acotada a los empleados de este contratista.
     if (key === "empleados" && lado === "ctr") return <EmpleadosRelacion />;
   }
   if (modo === "contrato") {
     if (key === "generales") return <ContratoGenerales />;
     if (key === "empleados") return <ContratoEmpleados />;
+    if (key === "activos") return <ContratoActivos />;
     if (key === "documentos") return <ContratoDocumentos />;
     if (key === "requerimientos") return <ContratoRequerimientos />;
     if (key === "incidencias") return <ContratoIncidencias />;

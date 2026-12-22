@@ -196,13 +196,13 @@ function Aplicacion({ r }: { r: Requerimiento }) {
         })}
       </div>
       {sub === "exigencia" && (
-        <Exigencia a={a} cargando={q.isLoading} vacio={vacio("Nadie lo exige todavía", "Lígalo a servicios, perfiles o equipos desde sus pestañas en Configuraciones.")} />
+        <Exigencia a={a} cargando={q.isLoading} vacio={vacio("Nadie lo exige todavía", "Lígalo a servicios, perfiles o tipos de activos desde sus pestañas en Configuraciones.")} />
       )}
       {sub === "sujetos" && (
         <Sujetos a={a} cargando={q.isLoading} nombre={s} vacio={vacio(`Sin ${s.plural} con este requerimiento`, "Aparecen cuando un contrato o una relación lo exige.")} />
       )}
       {sub === "contratos" && (
-        <Contratos a={a} cargando={q.isLoading} vacio={vacio("No se solicita en ningún contrato", "Se solicita en los contratos que incluyen un servicio, perfil o equipo que lo exige.")} />
+        <Contratos a={a} cargando={q.isLoading} vacio={vacio("No se solicita en ningún contrato", "Se solicita en los contratos que incluyen un servicio, perfil o activo que lo exige.")} />
       )}
     </div>
   );

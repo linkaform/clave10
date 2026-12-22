@@ -1,5 +1,5 @@
 "use client";
-// Mi empresa → Configuraciones: Requerimientos, Servicios, Perfiles, Equipos y Sesiones.
+// Mi empresa → Configuraciones: Requerimientos, Servicios, Perfiles, Tipos de activos y Sesiones.
 // Diseño: plataforma.dc.html, isEcfg (~1824) y ET (~7170). La pestaña sale de `?tab=`.
 // Cada pestaña es de su tarea (CF-01, CF-02, CF-03); mientras no exista se dice cuál es.
 // Requerimientos acepta ?tipo=Documento|Examen|Inspección (sub-ítems del menú).
@@ -18,7 +18,7 @@ export const PESTANAS_CONFIG = [
   { key: "requerimientos", label: "Requerimientos", tarea: "CF-01" },
   { key: "servicios", label: "Servicios", tarea: "CF-02" },
   { key: "perfiles", label: "Perfiles", tarea: "CF-02" },
-  { key: "equipos", label: "Equipos", tarea: "CF-02" },
+  { key: "equipos", label: "Tipos de activos", tarea: "CF-02" },
   { key: "sesiones", label: "Sesiones", tarea: "CF-03" },
   { key: "ia", label: "IA", tarea: "2612-1867" },
 ] as const;

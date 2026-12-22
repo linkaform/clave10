@@ -57,6 +57,7 @@ const EMP: Pestana[] = [
 const CTO: Pestana[] = [
   { key: "generales", label: "Generales", tarea: "ME-10" },
   { key: "empleados", label: "Empleados", tarea: "ME-11" },
+  { key: "activos", label: "Activos", tarea: "ME-11" },
   { key: "documentos", label: "Documentos", tarea: "ME-11" },
   { key: "requerimientos", label: "Requerimientos", tarea: "ME-11" },
   { key: "incidencias", label: "Incidencias & Fallas", tarea: "ME-11" },
@@ -110,6 +111,9 @@ const ocultas = (modo: Modo, lado: Lado | null): Oculta[] => {
 /** Pestañas del detalle que construye R-05 (las demás conservan la tarea de Mi empresa). */
 const TAREA_DETALLE: Record<string, string> = { generales: "R-05", documentos: "R-05" };
 
+/** Junta 12-18: requerimientos generales del contratista (los asignados a la relación, sin contrato). */
+const REQUERIMIENTOS: Pestana = { key: "requerimientos", label: "Requerimientos", tarea: "R-05" };
+
 /** R-08: solo un contratista puede tener subcontratistas debajo. */
 const SUBCONTRATISTAS: Pestana = { key: "subcontratistas", label: "Subcontratistas", tarea: "R-08" };
 
@@ -121,7 +125,7 @@ export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   // cumplimiento"), en solo lectura (R-05). Empleados y Activos siguen a cargo de su
   // tarea de Mi empresa; Contratos es ME-09.
   const detalle = EMP.filter((p) => p.key !== "ubicaciones" && p.key !== CUMPLIMIENTO).map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
-  return lado === "ctr" ? [...detalle, SUBCONTRATISTAS] : detalle;
+  return lado === "ctr" ? [...detalle, REQUERIMIENTOS, SUBCONTRATISTAS] : detalle;
 };
 
 export const etiquetasEspejo = (lado: Lado | null, modo: Modo): Etiquetas => {
@@ -214,8 +218,8 @@ export const nombreCorto = (razon: string): string =>
     .trim();
 
 /** Ruta de una pestaña conservando el resto de la URL. */
-export const hrefPestana = (pathname: string, key: string, desde?: string) => {
-  const q = new URLSearchParams({ tab: key });
+export const hrefPestana = (pathname: string, key: string, desde?: string, extra: Record<string, string> = {}) => {
+  const q = new URLSearchParams({ tab: key, ...extra });
   if (desde) q.set("desde", desde);
   return `${pathname}?${q.toString()}`;
 };
