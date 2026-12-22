@@ -347,4 +347,17 @@ test.describe("articulos · concesionados", () => {
     await expect(sugerencia(page, /^Buscar Radio en\s*Nombre del equipo$/)).toContainText("2 registros", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Radio en\s*Empleado$/)).toContainText("Sin resultados");
   });
+
+  // TF-357
+  test("elegir Parcial en el buscador filtra por estado exacto", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirConcesionados(page, back);
+    // El estado es un enum: con "parc" sale su opción Parcial.
+    await page.getByPlaceholder("Buscar por folio, equipo, empleado...").fill("parc", { timeout: 45_000 });
+    await sugerencia(page, /^Parcial$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "status_concesion", values: ["parcial"], exact: true });
+  });
 });
