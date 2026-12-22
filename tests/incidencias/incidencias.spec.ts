@@ -282,6 +282,30 @@ test.describe("incidencias", () => {
     expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
   });
 
+  // TF-402
+  test("editar un seguimiento conserva quién lo registró", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, EDITADA);
+    // Un solo seguimiento: así el orden por fecha no cambia cuál se edita (bug 2612-1758).
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].seguimientos_incidencia.splice(1); },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("tab", { name: /Seguimiento/ }).click();
+    await modal.getByRole("row").filter({ hasText: "Revisión QA de la tarde" }).getByTitle("Editar").click();
+    const seguimiento = page.getByRole("dialog", { name: "Editar seguimiento" });
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Revisión QA de la tarde corregida");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const [editado] = back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.seguimientos_incidencia;
+    expect(editado.accion_correctiva_incidencia).toBe("Revisión QA de la tarde corregida");
+    // Hoy el seguimiento editado se arma sin registrado_por y el back pone al usuario actual.
+    expect(editado.registrado_por).toBe("Guardia QA");
+  });
+
   // 2612-1908
   test("crear incidencia manda los tags elegidos de la lista de la cuenta", async ({ page, back }) => {
     back.simular(TAGS, { success: true, response: { data: ["Rutina", "Comisión QA"] } });
