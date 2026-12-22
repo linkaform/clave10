@@ -198,6 +198,31 @@ test.describe("articulos · concesionados", () => {
     expect(Number(cuerpo.equipos[0].cantidad_devuelta)).toBe(2);
   });
 
+  // TF-430
+  test("solicitante empleado manda el empleado elegido sin empresa", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&action=nuevo_articulo_concesionado`);
+    const modal = page.getByRole("dialog", { name: "Nueva Concesión" });
+    await modal.getByRole("button", { name: "Empleado", exact: true }).click({ timeout: 45_000 });
+    // Empleado QA sale de catalogo_area_empleado_apoyo.
+    await selector(page, "Selecciona una opción...").click();
+    await page.getByRole("option", { name: "Empleado QA", exact: true }).click();
+    const equipo = await agregarEquipo(page, modal, "1");
+    await expect(equipo).toBeHidden();
+    // La firma se sube 800 ms después de escribirla: se espera la subida antes de seguir.
+    const firma = page.waitForResponse("**/cloud_upload/**");
+    await modal.getByPlaceholder("Escribe tu firma...").fill("Guardia QA");
+    await firma;
+    await expect(modal.getByText("Subiendo firma...")).toHaveCount(0, { timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_article } = back.llamadas(CREAR)[0];
+    expect(data_article.persona_nombre_concesion).toBe("Empleado QA");
+    // A los empleados el back les pone la empresa de la cuenta: el front no la manda.
+    expect(data_article).not.toHaveProperty("empresa_concesion");
+  });
+
   // TF-202
   test("si la lista de concesiones no carga avisa el error", { tag: "@bug-1838" }, async ({ page, back }) => {
     // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
