@@ -169,6 +169,36 @@ test.describe("incidencias", () => {
     ]);
   });
 
+  // TF-409
+  test("afectación patrimonial manda el tipo, el estatus, el monto y la duración", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("tab", { name: /Afectación patrimonial/ }).click();
+    await modal.getByRole("tabpanel").getByRole("button", { name: "Agregar" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Daño a infraestructura", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se rompió la pluma de la caseta QA");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Perdido", exact: true }).click();
+    await afectacion.getByPlaceholder("0.00").fill("1500");
+    // La unidad de la duración viene en Horas.
+    await afectacion.getByPlaceholder("0", { exact: true }).fill("4");
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(afectacion).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.afectacion_patrimonial_incidencia).toMatchObject([
+      {
+        tipo_afectacion: "Daño a infraestructura",
+        descripcion_afectacion: "Se rompió la pluma de la caseta QA",
+        estatus_afectacion: "Perdido",
+        monto_estimado: "1500",
+        duracion_estimada: "4 Horas",
+      },
+    ]);
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
