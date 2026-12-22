@@ -186,8 +186,8 @@ function KanbanCard({ record, now }: { record: BitacoraTransportistaRecord; now:
       queryClient.invalidateQueries({ queryKey: ["bitacoraTransportistaRecords"] });
       toast.success("Registro descartado");
       setShowDescartarConfirm(false);
-    } catch {
-      toast.error("Error al descartar el registro");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Error al descartar el registro");
     } finally {
       setDescartando(false);
     }
