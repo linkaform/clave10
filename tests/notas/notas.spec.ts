@@ -50,6 +50,20 @@ async function llenarNueva(page: Page) {
   return modal;
 }
 
+/** Simula la subida a cloud_upload (fuera de scripts/run) y el OCR de las fotos; cuenta las subidas. */
+async function simularSubidas(page: Page, back: Back) {
+  back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+  const subidas = { total: 0 };
+  await page.route("**/cloud_upload/**", (route) => {
+    subidas.total += 1;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/nota-qa.jpg", file_name: "nota-qa.jpg" }) });
+  });
+  return subidas;
+}
+
+const FOTO = { name: "nota.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
+const DOC = { name: "nota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") };
+
 test.describe("notas", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -191,5 +205,100 @@ test.describe("notas", () => {
 
     await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({ folio: "900-10", data_update: { note_status: "cerrado" } });
+  });
+
+  // TF-214
+  test("la paginación muestra el rango real de la página", { tag: "@bug-1889" }, async ({ page, back }) => {
+    // 12 notas en páginas de 10: la segunda página trae las 2 guardadas.
+    await abrirNotas(page, back, RUTA, (data) => {
+      data.total_records = 12;
+      data.total_pages = 2;
+    });
+
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(10);
+
+    // Hoy el texto está fijo en "1-{cantidad}" con el tamaño de página: en la página 2 sigue diciendo "1-10 de 12 registros".
+    await expect(page.getByText(/de 12 registros/)).toHaveText(/11\s*-\s*12 de 12 registros/);
+  });
+
+  // TF-215
+  test("una nota nueva sin comentario no manda un comentario vacío", { tag: "@bug-1890" }, async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await abrirNotas(page, back);
+
+    await page.getByRole("button", { name: "Nueva Nota" }).click();
+    const modal = page.getByRole("dialog", { name: "Nueva nota" });
+    await modal.getByRole("textbox").first().fill("Ronda QA sin comentario");
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy manda note_comments [""] y el back agrega una fila de comentario vacía (igual que Editar, 2612-1730).
+    expect(back.llamadas(CREAR)[0].data_notes.note_comments ?? []).not.toContain("");
+  });
+
+  // TF-265
+  test("entrar con action nueva_nota abre el alta", async ({ page, back }) => {
+    // Sin abrirNotas: el modal se abre encima de la tabla y la deja oculta.
+    back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"]);
+    await abrir(page, `${RUTA}?action=nueva_nota`);
+
+    await expect(page.getByRole("dialog", { name: "Nueva nota" })).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-266
+  test("nueva nota con foto manda la foto", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    const subidas = await simularSubidas(page, back);
+    await abrirNotas(page, back);
+    const modal = await llenarNueva(page);
+
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(JSON.stringify(back.llamadas(CREAR)[0].data_notes.note_pic)).toContain("nota-qa.jpg");
+  });
+
+  // TF-267
+  test("nueva nota con archivo manda el archivo", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    const subidas = await simularSubidas(page, back);
+    await abrirNotas(page, back);
+    const modal = await llenarNueva(page);
+
+    // El último campo de archivo es "Subir un archivo"; los de antes son de la foto.
+    await modal.locator('input[type="file"]').last().setInputFiles(DOC);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await modal.getByRole("button", { name: "Agregar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(JSON.stringify(back.llamadas(CREAR)[0].data_notes.note_file)).toContain("nota-qa.jpg");
+  });
+
+  // TF-268
+  test("el detalle de una nota muestra su contenido", async ({ page, back }) => {
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-eye").click();
+    const detalle = page.getByRole("dialog", { name: "Ronda sin novedad QA" });
+    await expect(detalle.getByText("Todo en orden")).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("Creado", { exact: true }).locator("xpath=following::p[1]")).toHaveText("2026-12-01 10:00:00");
+    await expect(detalle.getByText("Reporta", { exact: true }).locator("xpath=following::p[1]")).toHaveText("Guardia QA");
+  });
+
+  // TF-269
+  test("cancelar en cerrar nota no manda nada", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    await abrirNotas(page, back);
+
+    await fila(page, "900-10").locator("svg.lucide-check").click();
+    const modal = page.getByRole("dialog", { name: "Cerrar Nota" });
+    await modal.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(modal).toBeHidden({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
   });
 });

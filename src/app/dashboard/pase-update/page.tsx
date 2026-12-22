@@ -41,6 +41,7 @@ import { useLogoPaseStore } from "@/store/useLogoPaseStore";
 // import { API_ENDPOINTS } from "@/config/api";
 import { getGoogleWalletPassUrl, getImgPassUrl } from "@/lib/endpoints";
 import MiembrosPase, { Miembro } from "@/components/miembros-del-pase";
+import PaseDetalleSoloLectura, { estatusSoloLectura } from "@/components/pase-detalle-solo-lectura";
 import type { CountryCode } from "libphonenumber-js";
 import PhoneInput from "react-phone-number-input";
 import "react-phone-number-input/style.css";
@@ -1835,6 +1836,14 @@ const pasePadreBadge = (dataCatalogos?.pass_selected?.url_padre || dataCatalogos
                 )}
               </div>
             </>
+          ) : dataCatalogos?.pass_selected &&
+            estatusSoloLectura(dataCatalogos.pass_selected.estatus) ? (
+            <PaseDetalleSoloLectura
+              pase={dataCatalogos.pass_selected}
+              miembros={miembrosAcompanantes}
+              pasePadreBadge={pasePadreBadge}
+              defaultCountry={defaultCountry}
+            />
           ) : null}
         </>
       )}

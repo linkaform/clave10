@@ -19,7 +19,7 @@ const CREADO = { success: true, response: { data: { status_code: 201, json: { id
 const FOTO = { name: "identificacion.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, catálogos y subidas; fija la caseta; abre la ruta. */
-async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=articulos_concesionados`) {
+async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=articulos_concesionados`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "articulos_consecionados__get_articles",
     "articulos_perdidos__get_articles",
@@ -28,7 +28,7 @@ async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=ar
     "filters__concesionados",
     "pase_de_acceso__catalogos_pase_location",
     "pase_de_acceso__catalogos_pase_area",
-  ]);
+  ], cambios);
   back.simular("paqueteria.py:get_paquetes", { success: true, response: { data: { records: [], total_records: 0 } } });
   back.simular("fallas.py:catalogo_area_empleado_apoyo", { success: true, response: { data: ["Empleado QA"] } });
   // Sin tipo regresa las categorías; con tipo, los equipos de esa categoría.
@@ -262,5 +262,34 @@ test.describe("articulos · concesionados", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy descargarPdfPase se traga el error de la descarga y el hook avisa "PDF descargado.".
     expect(await page.getByText("PDF descargado.").count()).toBe(0);
+  });
+
+  // TF-287
+  test("pendientes, parciales, devueltos y todos piden las concesiones con su estatus", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const LISTA = "articulos_consecionados.py:get_articles";
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&status=abierto`);
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "abierto"), { timeout: 45_000 }).toBe(true);
+
+    for (const estatus of ["parcial", "devuelto"]) {
+      await abrir(page, `${RUTA}?tab=articulos_concesionados&status=${estatus}`);
+      await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === estatus), { timeout: 45_000 }).toBe(true);
+    }
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, `${RUTA}?tab=articulos_concesionados`);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).status).toBe("");
+  });
+
+  // TF-288
+  test("siguiente página pide las concesiones que siguen", async ({ page, back }) => {
+    const LISTA = "articulos_consecionados.py:get_articles";
+    await abrirConcesionados(page, back, undefined, {
+      articulos_consecionados__get_articles: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
   });
 });

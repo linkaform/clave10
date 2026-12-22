@@ -296,4 +296,85 @@ test.describe("pase-entrada-transportista · formulario", () => {
 
     expect(back.llamadas(CREAR)).toHaveLength(0);
   });
+
+  // TF-212
+  test("con horario habilitado y sin slot no deja enviar el pase", { tag: "@bug-1887" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    await llenarSegundaPersona(page);
+    await page.getByText("Habilitar horario").locator("..").getByRole("switch").click();
+    await expect(page.getByText("Selecciona un slot")).toBeVisible();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Se da un momento para que abra la confirmación si la validación la deja pasar.
+    await page.waitForTimeout(2_000);
+    // Hoy el slot (marcado obligatorio) no se valida: abre la confirmación sin horario.
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+  });
+
+  // TF-213
+  test("la lista de empleados pide los de la ubicación", { tag: "@bug-1888" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+
+    const empleados = "transportistas_sdk.py:get_users_data";
+    await expect.poll(() => back.llamadas(empleados).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // transportistas_sdk.py filtra por "locations"; hoy el front manda "location" y la lista trae a todos.
+    expect(back.llamadas(empleados).at(-1).locations).toEqual(expect.arrayContaining([UBICACION]));
+  });
+
+  // TF-260
+  test("la empresa transportista y el teléfono del proveedor viajan en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    // El primer Teléfono es el de quien recibe; el segundo, el del proveedor.
+    await page.getByPlaceholder("Teléfono").nth(1).fill("8112345678");
+    await page.getByPlaceholder("Nombre de la empresa transportista").fill("Transportes QA");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { payload } = back.llamadas(CREAR)[0];
+    expect(payload.empresa_transportista).toBe("Transportes QA");
+    expect(String(payload.recibe_el_pase.telefono)).toContain("8112345678");
+  });
+
+  // TF-261
+  test("el proveedor y la orden de compra del material viajan en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("Extraído del documento...").fill("Proveedor Material QA");
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.material).toMatchObject({ proveedor_cliente: "Proveedor Material QA", orden_compra: "OC-QA-0001" });
+  });
+
+  // TF-262
+  test("el andén de entrega elegido viaja en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByRole("combobox").filter({ hasText: "Seleccionar andén..." }).click();
+    await page.getByRole("option", { name: "Andén QA 2", exact: true }).click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.lugar_entrega_recepcion).toMatchObject({ ubicacion: UBICACION, anden: "Andén QA 2" });
+  });
+
+  // TF-263
+  test("copiar url copia la liga del pase creado", async ({ page, back, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+    await expect(page.getByText("Folio 999-1")).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole("button", { name: "Copiar URL" }).click();
+
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()), { timeout: 5_000 })
+      .toContain("/transportistas/preview/transportista/0000000000000000000000e1");
+  });
 });
