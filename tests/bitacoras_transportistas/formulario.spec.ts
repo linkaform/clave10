@@ -289,4 +289,15 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect.poll(() => back.llamadas("transportistas_sdk.py:get_pass_transportista").at(-1)?.record_id, { timeout: 10_000 }).toBe(PASE);
     await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
   });
+
+  // TF-363
+  test("buscar un pase que no existe avisa y no avanza", async ({ page, back }) => {
+    back.simular("transportistas_sdk.py:get_pass_transportista", { success: true, response: { data: {} } });
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill("PT-QA-999");
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect(page.getByText("No se encontró ningún pase con ese folio/id.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+  });
 });
