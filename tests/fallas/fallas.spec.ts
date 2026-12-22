@@ -333,4 +333,16 @@ test.describe("fallas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "estatus_falla", values: ["resuelto"], exact: true });
   });
+
+  // TF-321
+  test("el filtro Falla del panel pide solo ese tipo de falla", async ({ page, back }) => {
+    await abrirFallas(page, back, undefined, conPanel);
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await page.locator("aside div[class*='-control']").filter({ hasText: "Buscar falla..." }).click({ timeout: 45_000 });
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "tipo_falla", values: ["Eléctrica QA"], exact: true });
+  });
 });
