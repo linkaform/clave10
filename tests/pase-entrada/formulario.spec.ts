@@ -221,4 +221,18 @@ test.describe("pase-entrada · formulario", () => {
     const pase = await crearPase(page, back);
     expect(pase).toMatchObject({ config_limitar_acceso: 0, accesos_ilimitados: true });
   });
+
+  // TF-388
+  test("todas las áreas manda todas las áreas de la ubicación elegida", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await llenarConRango(page);
+    // "Todas las áreas" viene encendido: el switch junto a su etiqueta.
+    await expect(page.getByText("Todas las áreas:", { exact: true }).locator("xpath=following::button[@role='switch'][1]")).toBeChecked();
+
+    const pase = await crearPase(page, back);
+    expect(pase.todas_las_areas).toBe(true);
+    // Las áreas de Planta Monterrey (la ubicación por omisión) en el catálogo guardado.
+    expect(pase.areas).toContainEqual({ nombre_area: "Caseta Principal", commentario_area: "" });
+    expect(pase.areas.length).toBeGreaterThan(1);
+  });
 });
