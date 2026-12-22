@@ -261,4 +261,70 @@ test.describe("bitacoras · formulario", () => {
     // Hoy avisa "Vehículo agregado correctamente." antes de la respuesta y, con el error, useUpdateBitacora truena al leer status_code.
     await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-246
+  test("entradas, salidas y accesos de hoy piden la bitácora con su filtro", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    const LISTA = "script_turnos.py:list_bitacora2";
+    // El estatus del menú viaja en dynamic_filters como [{ key: "status", value: [...] }].
+    const conEstatus = (estatus: string) =>
+      back.llamadas(LISTA).some((b) => b.dynamic_filters?.some?.((f: any) => f.key === "status" && f.value?.includes(estatus)));
+
+    await abrir(page, "bitacoras?status=entrada");
+    await expect.poll(() => conEstatus("entrada"), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, "bitacoras?status=salida");
+    await expect.poll(() => conEstatus("salida"), { timeout: 45_000 }).toBe(true);
+
+    await abrir(page, "bitacoras?date=today");
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.filterDate === "today"), { timeout: 45_000 }).toBe(true);
+  });
+
+  // TF-247
+  test("imprimir pase pide el pdf del pase y lo descarga", async ({ page, back }) => {
+    const PDF = "https://f001.backblazeb2.com/file/qa/pase-qa.pdf";
+    back.simular("pase_de_acceso_use_api.py:get_pdf", { success: true, response: { data: { status_code: 200, json: { download_url: PDF } } } });
+    await page.route(PDF, (route) =>
+      route.fulfill({ contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" }, body: "%PDF-1.4 QA" }),
+    );
+
+    const descarga = page.waitForEvent("download");
+    await tarjeta(page, UNO).getByTitle("Imprimir pase").click();
+
+    await expect.poll(() => back.llamadas("pase_de_acceso_use_api.py:get_pdf").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("pase_de_acceso_use_api.py:get_pdf")[0]).toMatchObject({ qr_code: "0000000000000000000000a1" });
+    expect((await descarga).suggestedFilename()).toBe("pase-qa.pdf");
+  });
+
+  // TF-248
+  test("si el pdf del pase no se genera avisa el error del back", async ({ page, back }) => {
+    back.simular("pase_de_acceso_use_api.py:get_pdf", { success: true, response: { data: { status_code: 400, json: { error: "Plantilla QA no encontrada" } } } });
+
+    await tarjeta(page, UNO).getByTitle("Imprimir pase").click();
+
+    await expect(page.getByText("Error del servidor: Plantilla QA no encontrada")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-249
+  test("el detalle de la visita muestra sus datos", async ({ page }) => {
+    await page.getByText(UNO, { exact: true }).click();
+
+    const detalle = page.getByRole("dialog").filter({ hasText: "Fecha de Entrada" });
+    // Cada dato es una etiqueta seguida de su valor.
+    const valor = (etiqueta: string) => detalle.getByText(etiqueta, { exact: true }).locator("xpath=following::p[1]");
+    await expect(valor("Fecha de Entrada")).toHaveText("2026-11-26 09:15:00", { timeout: 10_000 });
+    await expect(valor("Visita a")).toHaveText("Empleado QA");
+    await expect(valor("Perfil de Visita")).toHaveText("Visita General");
+    await expect(valor("Empresa")).toHaveText("Proveedor QA");
+    await expect(valor("Ubicación")).toHaveText("Planta Monterrey");
+  });
+
+  // TF-250
+  test("la vista de tabla muestra las mismas visitas", async ({ page }) => {
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    await expect(page.getByRole("row").filter({ hasText: UNO })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("row").filter({ hasText: DOS })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: UNO })).toContainText("101-1");
+  });
 });
