@@ -284,4 +284,21 @@ test.describe("incidencias", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "folio", values: ["INC-QA"], exact: false });
   });
+
+  // TF-306
+  test("las sugerencias del buscador muestran cuántas incidencias darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("incidencias_sdk.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "folio" ? 7 : 0)) },
+    }));
+    await abrirIncidencias(page, back);
+    await page.getByPlaceholder("Buscar por folio, incidente, lugar...").fill("INC-QA", { timeout: 45_000 });
+
+    const sugerencia = (campo: string) =>
+      page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: new RegExp(`^Buscar INC-QA en\\s*${campo}$`) }) });
+    await expect(sugerencia("Folio")).toContainText("7 registros", { timeout: 10_000 });
+    await expect(sugerencia("Incidente")).toContainText("Sin resultados");
+  });
 });
