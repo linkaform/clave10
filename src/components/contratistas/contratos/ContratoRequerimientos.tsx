@@ -1,6 +1,6 @@
 "use client";
 // ME-11 · Detalle del contrato, pestaña Requerimientos: tabla con sub-pestañas verticales
-// (Empresa / Empleados / Equipos) e insignia de pendientes; acciones por fila con su motivo
+// (Empresa / Empleados / Activos) e insignia de pendientes; acciones por fila con su motivo
 // cuando no aplican (Visualizar, Subir, Revisar, Eliminar). Visualizar abre el panel lateral
 // del documento (F0-13) con su archivo, comentarios y versiones (junta 12-18, punto 6); el
 // último comentario se sigue viendo en su columna. A la
@@ -8,6 +8,7 @@
 // Diseño: plataforma.dc.html, ctoRqTab (~2994), tab === "ctoReq" (~5613) y rqRvOpen (~3839).
 // Datos: motor de requerimientos (list_cumplimiento, ME-15), documentos (F0-13) y mapeo (ME-13).
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, FileSearch, FileText, MessageSquare, RotateCw, Sparkles, Trash2, Upload, Wrench } from "lucide-react";
@@ -97,7 +98,9 @@ function Requerimientos({ c }: { c: Contrato }) {
     setSubidas(Object.fromEntries(vivas.map((id) => [id, subidas[id]])));
   }, [filasMotor, subidas, ahora]);
 
-  const [seccion, setSeccion] = useState<Seccion>("Empresa");
+  // ?seccion= abre una sub-pestaña (desde Activos del contrato).
+  const inicial = useSearchParams().get("seccion");
+  const [seccion, setSeccion] = useState<Seccion>(SECCIONES.find((s) => s.k === inicial)?.k ?? "Empresa");
   const [q, setQ] = useState("");
   const [mapeoAbierto, setMapeoAbierto] = useState(false);
   const [revisar, setRevisar] = useState<Documento | null>(null);
@@ -184,7 +187,7 @@ function Requerimientos({ c }: { c: Contrato }) {
   /* ---------- Columnas ---------- */
 
   const columnas = useMemo<ColumnDef<FilaRequerimiento, unknown>[]>(() => {
-    const sujeto = seccion === "Persona" ? "Empleado" : "Equipo";
+    const sujeto = seccion === "Persona" ? "Empleado" : "Activo";
     const grupo = seccion === "Persona" ? "Perfil" : "Categoría";
     return [
       {

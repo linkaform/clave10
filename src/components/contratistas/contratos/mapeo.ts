@@ -2,11 +2,11 @@
 // calcula el back (sugerir_mapeo); aquí solo se arma lo que se manda y se muestra.
 import type { FilaMapeo, FilaMapeoInput, NivelMapeo, RequerimientoCatalogo, SugerenciaMapeo } from "@/types/contratistas";
 
-/** El modelo dice Persona; el diseño dice Empleado. */
+/** El modelo dice Persona y Equipo; en pantalla son Empleado y Activo. */
 export const NIVELES: { k: NivelMapeo; etiqueta: string; clase: string }[] = [
   { k: "Empresa", etiqueta: "Empresa", clase: "bg-green-100 text-green-700" },
   { k: "Persona", etiqueta: "Empleado", clase: "bg-c10-blue-light text-blue-700" },
-  { k: "Equipo", etiqueta: "Equipo", clase: "bg-orange-100 text-orange-800" },
+  { k: "Equipo", etiqueta: "Activo", clase: "bg-orange-100 text-orange-800" },
 ];
 export const nivel = (k: NivelMapeo | null | undefined) => NIVELES.find((n) => n.k === k) ?? NIVELES[1];
 

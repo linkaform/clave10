@@ -29,10 +29,12 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
 
-/** Acción "+ …": su etiqueta, o [etiqueta, ruta propia], o { etiqueta, deshabilitado } si aún no existe. */
-type Accion = string | [string, string] | { etiqueta: string; deshabilitado: true };
+/** Acción "+ …": su etiqueta, o [etiqueta, ruta propia], o { etiqueta, deshabilitado } si aún no existe, o { etiqueta, clave } si cambió el texto y la key no. */
+type Accion = string | [string, string] | { etiqueta: string; deshabilitado: true } | { etiqueta: string; clave: string };
 
 interface OpcionesSeccion {
+  /** Base de la key cuando el texto cambió y la key no debe cambiar. */
+  clave?: string;
   /** Estatus u opciones, en orden. */
   opciones?: string[];
   acciones?: Accion[];
@@ -50,11 +52,11 @@ function seccion(
   column: number,
   order: number,
   href: string | undefined,
-  { opciones = [], acciones = [], extra = [], deshabilitado, soloEncabezado }: OpcionesSeccion = {},
+  { clave = label, opciones = [], acciones = [], extra = [], deshabilitado, soloEncabezado }: OpcionesSeccion = {},
 ): MenuSection {
-  const key = `${modulo}_${slug(label)}`;
-  const item = (etiqueta: string, ruta: string | undefined, esDeshabilitado?: boolean): Omit<MenuItem, "order"> => ({
-    key: `${key}_${slug(etiqueta)}`,
+  const key = `${modulo}_${slug(clave)}`;
+  const item = (etiqueta: string, ruta: string | undefined, esDeshabilitado?: boolean, claveItem = etiqueta): Omit<MenuItem, "order"> => ({
+    key: `${key}_${slug(claveItem)}`,
     label: etiqueta,
     type: "link",
     href: esDeshabilitado || deshabilitado ? undefined : ruta,
@@ -66,7 +68,9 @@ function seccion(
         ? item(`+ ${a}`, href)
         : Array.isArray(a)
           ? item(`+ ${a[0]}`, a[1])
-          : item(`+ ${a.etiqueta}`, undefined, true),
+          : "clave" in a
+            ? item(`+ ${a.etiqueta}`, href, false, a.clave)
+            : item(`+ ${a.etiqueta}`, undefined, true),
     ),
     ...opciones.map((o) => item(o, href)),
     ...extra.map((e) => item(e.etiqueta, href, e.deshabilitado)),
@@ -117,7 +121,7 @@ const MI_EMPRESA: MenuModule = {
     }),
     seccion(M_EMP, "Servicios", 6, 3, `${CFG}?tab=servicios`, { acciones: ["Nuevo Servicio"] }),
     seccion(M_EMP, "Perfiles", 6, 4, `${CFG}?tab=perfiles`, { acciones: ["Nuevo Perfil"] }),
-    seccion(M_EMP, "Equipos", 6, 5, `${CFG}?tab=equipos`, { acciones: ["Nuevo Equipo"] }),
+    seccion(M_EMP, "Tipos de activos", 6, 5, `${CFG}?tab=equipos`, { clave: "Equipos", acciones: [{ etiqueta: "Nuevo Tipo de Activo", clave: "Nuevo Equipo" }] }),
     seccion(M_EMP, "Sesiones", 6, 6, `${CFG}?tab=sesiones`, {
       acciones: ["Nueva Sesión"],
       opciones: ["Cursos", "Capacitaciones", "Pláticas", "Inducciones", "Webinar"],
@@ -136,7 +140,7 @@ const CLIENTES: MenuModule = {
       acciones: [{ etiqueta: "Invitar Cliente", deshabilitado: true }],
       opciones: ACTIVOS_INACTIVOS,
     }),
-    seccion(M_CLI, "Equipos", 1, 2, undefined, { opciones: ["Equipos", "Vehículos"], deshabilitado: true }),
+    seccion(M_CLI, "Activos", 1, 2, undefined, { clave: "Equipos", opciones: ["Equipos", "Vehículos"], deshabilitado: true }),
     seccion(M_CLI, "Contratos", 2, 1, `${CLI}?tab=contratos`, {
       acciones: [{ etiqueta: "Nuevo Contrato", deshabilitado: true }],
       opciones: ESTATUS_CONTRATO,
@@ -158,7 +162,7 @@ const CONTRATISTAS: MenuModule = {
     seccion(M_CTR, "Cumplimiento de contratista", 1, 2, `${CTR}?tab=cumplimiento`, {
       opciones: ["Por revisar", "Aceptados", "Rechazados", "Vencidos", "Por subir", "No entregados", "No aplica"],
     }),
-    seccion(M_CTR, "Equipos", 1, 3, undefined, { opciones: ["Equipos", "Vehículos"], deshabilitado: true }),
+    seccion(M_CTR, "Activos", 1, 3, undefined, { clave: "Equipos", opciones: ["Equipos", "Vehículos"], deshabilitado: true }),
     seccion(M_CTR, "Contratos", 2, 1, `${CTR}?tab=contratos`, { acciones: [["Nuevo Contrato", NUEVO_CONTRATO]], opciones: ESTATUS_CONTRATO }),
     seccion(M_CTR, "Ubicaciones", 3, 1, undefined, { opciones: ACTIVOS_INACTIVOS, deshabilitado: true }),
     seccion(M_CTR, "Empleados", 4, 1, `${CTR}?tab=empleados`, { opciones: ACTIVOS_INACTIVOS }),

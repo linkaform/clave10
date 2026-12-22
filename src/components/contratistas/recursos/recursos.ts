@@ -37,7 +37,7 @@ export const CATEGORIAS_EQUIPO: Record<string, string[]> = {
 /** Lo que cambia entre pestañas (svLblName, svHasTp, svHasCat, rfabL, placeholders…). */
 export interface ConfigRecurso {
   tipo: TipoRecurso;
-  /** Sustantivo en minúsculas: "servicio", "perfil", "equipo". */
+  /** Sustantivo en minúsculas: "servicio", "perfil", "tipo de activo". */
   sustantivo: string;
   plural: string;
   etiqueta: string;
@@ -66,10 +66,10 @@ export const CONFIG_RECURSO: Record<TipoRecurso, ConfigRecurso> = {
     todoLigado: "Todos los requerimientos de persona ya están ligados a este perfil",
   },
   Equipo: {
-    tipo: "Equipo", sustantivo: "equipo", plural: "Equipos", etiqueta: "Equipo", etiquetaDesc: "Descripción",
+    tipo: "Equipo", sustantivo: "tipo de activo", plural: "Tipos de activos", etiqueta: "Tipo de Activo", etiquetaDesc: "Descripción",
     conTipo: true, conCategoria: true, ambito: "Equipo",
-    phNombre: "Ej. Retroexcavadora", phDesc: "Uso, capacidad o características del equipo",
-    todoLigado: "Todos los requerimientos de equipo ya están ligados a este equipo",
+    phNombre: "Ej. Retroexcavadora", phDesc: "Uso, capacidad o características del activo",
+    todoLigado: "Todos los requerimientos de equipo ya están ligados a este tipo de activo",
   },
 };
 

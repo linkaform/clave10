@@ -83,7 +83,7 @@ export const equipoIncompleto = (f: FilaEquipo) => !f.clase || !f.equipo || !can
 
 export const ERROR_RECURSOS = {
   perfiles: "Selecciona el perfil y captura la cantidad en todas las filas.",
-  equipos: "Selecciona el tipo, el equipo y captura la cantidad en todas las filas.",
+  equipos: "Selecciona el tipo, el activo y captura la cantidad en todas las filas.",
 };
 
 /* ---------- Requerimientos de un recurso ---------- */

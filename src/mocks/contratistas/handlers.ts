@@ -184,8 +184,8 @@ const filasDeContrato = (c: Contrato, anio: number): CumplimientoFila[] => {
     }
   };
 
-  // Ámbito Empresa: de los servicios y de los asignados a la relación.
-  const reqsEmpresa = new Set<string>(rel.requerimientos_asignados.map((r) => r.id));
+  // Ámbito Empresa: de los servicios (los asignados a la relación van sin contrato, en filasDeRelacion).
+  const reqsEmpresa = new Set<string>();
   c.servicios.forEach((s) => recurso(s.id)?.requerimientos.forEach((r) => reqsEmpresa.add(r.id)));
   // ME-13: los homologados del mapeo se exigen como los de los servicios.
   const mapeados = (db.mapeos[c.id] ?? []).map((f) => f.requerimiento_id).filter((x): x is string => Boolean(x));
@@ -218,8 +218,30 @@ const filasDeContrato = (c: Contrato, anio: number): CumplimientoFila[] => {
   return filas;
 };
 
-const todasLasFilas = (anio = new Date().getFullYear()) =>
-  db.contratos.filter((c) => c.estatus !== "Cancelado").flatMap((c) => filasDeContrato(c, anio));
+/** Los requerimientos asignados a la relación, sin contrato (como _cum_filas_relacion del back). */
+const filasDeRelacion = (rel: Relacion, anio: number): CumplimientoFila[] => {
+  if (rel.estatus === "Inactivo") return [];
+  const empresa = { id: rel.contratista.id, nombre: rel.contratista.razon_social };
+  return rel.requerimientos_asignados.flatMap(({ id: reqId }) => {
+    const r = db.requerimientos.find((x) => x.id === reqId);
+    if (r?.ambito !== "Empresa" || r.estatus === "Inactivo") return [];
+    return periodosDelAnio(r, anio, [rel.fecha_alta ?? "", `${anio}-01-01`].sort()[1], `${anio}-12-31`).map((periodo) => {
+      const base = {
+        relacion: rel.id, contrato: null, requerimiento: { id: r.id, nombre: r.nombre },
+        limitante: r.limitante, sujeto: { tipo: "Empresa" as const, empresa }, periodo,
+      };
+      const id = `cum-${rel.id}-emp-${r.id}-${periodo.clave}`;
+      const manual = db.manual[id];
+      const calc = estadoDe(base, rel.cliente.id);
+      return { ...base, id, documento: calc.documento, estado: manual?.estado ?? calc.estado, motivo_manual: manual?.motivo };
+    });
+  });
+};
+
+const todasLasFilas = (anio = new Date().getFullYear()) => [
+  ...db.contratos.filter((c) => c.estatus !== "Cancelado").flatMap((c) => filasDeContrato(c, anio)),
+  ...db.relaciones.flatMap((r) => filasDeRelacion(r, anio)),
+];
 
 const estatusContrato = (c: Contrato, filas: CumplimientoFila[]): EstatusContrato => {
   if (c.estatus === "Cancelado" || c.estatus === "Pausado" || c.estatus === "Pendiente") return c.estatus;

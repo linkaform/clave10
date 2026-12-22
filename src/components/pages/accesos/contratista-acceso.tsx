@@ -176,7 +176,7 @@ export function ContratistaAcceso({ data, onAutorizar, loading }: ContratistaAcc
 				</div>
 			</div>
 
-			{/* Documentos, contratos, últimos accesos y equipos: 2x2 del alto de la credencial */}
+			{/* Documentos, contratos, últimos accesos y activos: 2x2 del alto de la credencial */}
 			<div className="grid grid-cols-1 md:grid-cols-2 md:grid-rows-2 gap-4">
 				<Widget titulo="Documentos" icono={<FileCheck2 className="w-4 h-4 text-gray-600" />}>
 					{data.documentos?.length ? (
@@ -226,7 +226,7 @@ export function ContratistaAcceso({ data, onAutorizar, loading }: ContratistaAcc
 						<Vacio texto="Sin accesos registrados" />
 					)}
 				</Widget>
-				<Widget titulo="Equipos del contrato" icono={<Wrench className="w-4 h-4 text-gray-600" />}>
+				<Widget titulo="Activos del contrato" icono={<Wrench className="w-4 h-4 text-gray-600" />}>
 					{equipos.length ? (
 						<ul className="divide-y divide-gray-100">
 							{equipos.map((e, i) => (
@@ -240,7 +240,7 @@ export function ContratistaAcceso({ data, onAutorizar, loading }: ContratistaAcc
 							))}
 						</ul>
 					) : (
-						<Vacio texto="El contrato no autoriza equipos" />
+						<Vacio texto="El contrato no autoriza activos" />
 					)}
 				</Widget>
 			</div>
