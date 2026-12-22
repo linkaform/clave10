@@ -247,4 +247,23 @@ test.describe("pases · formulario", () => {
       "https://app.clave10.com/dashboard/pase-update?id=0000000000000000000000a1&user=1&docs=",
     );
   });
+
+  // TF-383
+  test("descargar pase como imagen pide la imagen del pase y la descarga", async ({ page, back }) => {
+    const PNG = "https://f001.backblazeb2.com/file/qa/pase-entrada-qa.png";
+    back.simular("pase_de_acceso_use_api.py:get_pass_img", { success: true, response: { data: PNG } });
+    await page.route(PNG, (route) =>
+      route.fulfill({ contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: "PNG QA" }),
+    );
+    // Sin imagen guardada (pdf_to_img vacío): la pide al back.
+    await verPase(page, back);
+
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Descargar Pase" }).click();
+    await page.getByText("Descargar como imagen").click();
+
+    await expect.poll(() => back.llamadas("pase_de_acceso_use_api.py:get_pass_img").length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas("pase_de_acceso_use_api.py:get_pass_img")[0]).toMatchObject({ qr_code: ID });
+    expect((await descarga).suggestedFilename()).toBe("pase.png");
+  });
 });
