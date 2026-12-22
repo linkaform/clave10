@@ -268,6 +268,20 @@ test.describe("incidencias", () => {
     await expect(page.getByText("Incidencia editada correctamente.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-401
+  test("si sanic falla al editar no avisa que se editó", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Editar INC-QA-1" }).getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code: con { error } dice que se editó y cierra.
+    expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
+  });
+
   // 2612-1908
   test("crear incidencia manda los tags elegidos de la lista de la cuenta", async ({ page, back }) => {
     back.simular(TAGS, { success: true, response: { data: ["Rutina", "Comisión QA"] } });
