@@ -750,7 +750,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
         contenedor: { ...u.contenedor, materiales: u.contenedor.materiales.length ? u.contenedor.materiales : [emptyMaterial()] },
       })));
 
-      setNumDePase(id);
+      setNumDePase(result.response.data._id);
       setPaseInfo({ folio: d.folio ?? null });
       setModo("fotos");
     } catch (err) {
