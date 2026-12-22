@@ -361,4 +361,19 @@ test.describe("bitacoras · formulario", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "nombre_visitante", values: ["Uno"], exact: false });
   });
+
+  // TF-345
+  test("las sugerencias del buscador muestran cuántas visitas darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("script_turnos.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "nombre_visitante" ? 1 : 0)) },
+    }));
+    await abrir(page, "bitacoras");
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("Uno", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Uno en\s*Visitante$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Uno en\s*Empresa$/)).toContainText("Sin resultados");
+  });
 });
