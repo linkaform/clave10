@@ -235,4 +235,15 @@ test.describe("pase-entrada · formulario", () => {
     expect(pase.areas).toContainEqual({ nombre_area: "Caseta Principal", commentario_area: "" });
     expect(pase.areas.length).toBeGreaterThan(1);
   });
+
+  // TF-389
+  test("apagar Vehículo manda el pase sin acceso con vehículo", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await llenarConRango(page);
+    // Vehículo viene encendido: el switch de su tarjeta.
+    await page.getByText("Permitir acceso con vehículo", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+
+    const pase = await crearPase(page, back);
+    expect(pase.habilitar_vehiculo).toBe("no");
+  });
 });
