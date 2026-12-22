@@ -440,4 +440,17 @@ test.describe("ubicaciones", () => {
       .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "areas", values: ["sin"], exact: true });
   });
+
+  // TF-339
+  test("el filtro Estado del panel pide solo las ubicaciones de ese estado", async ({ page, back }) => {
+    await abrirUbicaciones(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar estado..." }).click();
+    await page.getByRole("option", { name: "Nuevo León", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estado", values: ["Nuevo León"], exact: true });
+  });
 });
