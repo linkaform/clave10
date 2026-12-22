@@ -237,6 +237,37 @@ test.describe("incidencias", () => {
     ]);
   });
 
+  // TF-414
+  test("historial muestra los cambios que manda el back", async ({ page, back }) => {
+    const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
+    back.simular(HISTORIAL, {
+      success: true,
+      response: {
+        data: [
+          {
+            fecha: "2026-12-02 11:00:00",
+            usuario: "Supervisor QA",
+            tipo_evento: "datos",
+            accion: "cambio",
+            descripcion: "Cambió la gravedad",
+            valor_anterior: "Leve",
+            valor_nuevo: "Moderada",
+          },
+        ],
+      },
+    });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await expect.poll(() => back.llamadas(HISTORIAL).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Se pide con el _id de INC-QA-1.
+    expect(back.llamadas(HISTORIAL)[0].record_id).toBe("0000000000000000000000d1");
+    const evento = page.getByRole("listitem").filter({ hasText: "Cambió la gravedad" });
+    await expect(evento).toContainText("Supervisor QA");
+    await expect(evento).toContainText("Leve");
+    await expect(evento).toContainText("Moderada");
+  });
+
   // TF-142
   test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
