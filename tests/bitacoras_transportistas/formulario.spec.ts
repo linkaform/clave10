@@ -265,7 +265,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
   });
 
   // TF-361
-  test("si la IA falla sin código de error avisa y se queda en las fotos", async ({ page, back }) => {
+  test("si la IA falla sin código de error avisa y se queda en las fotos", { tag: "@bug-1928" }, async ({ page, back }) => {
     await subidaDeFotos(page, true);
     // ocr_docs_sdk.py escribe la respuesta de Sanic tal cual: un error sin
     // status_code llega como éxito con { error }.
