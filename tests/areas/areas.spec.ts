@@ -259,4 +259,38 @@ test.describe("areas", () => {
     await expect(modal.getByText("Ingresa un número de páginas mayor a 0.")).toBeVisible();
     await expect(modal.getByRole("button", { name: "Imprimir plantilla" })).toBeDisabled();
   });
+
+  // TF-293
+  test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
+    await prepararAreas(page, back);
+    await abrir(page, `${RUTA}?action=nueva_area`);
+
+    await expect(page.getByRole("dialog", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-294
+  test("siguiente página pide las áreas que siguen", async ({ page, back }) => {
+    await prepararAreas(page, back);
+    back.simularDesde(RUTA, ["rondines_sdk__get_catalog_areas_formatted"], {
+      rondines_sdk__get_catalog_areas_formatted: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+    await abrir(page, RUTA);
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-295
+  test("imprimir qr del detalle pide el pdf del área", async ({ page, back }) => {
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: { download_url: PDF_QA } } } });
+    await page.route(PDF_QA, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4\n%QA\n" }));
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Imprimir QR" }).click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
+    // El QR físico del área es su record_id.
+    expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "rec-area-qa-1" });
+  });
 });

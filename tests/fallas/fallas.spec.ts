@@ -15,10 +15,13 @@ const UBICACION = "Planta QA";
 const CASETA = "Caseta QA";
 const CREAR = "fallas.py:new_failure";
 const SEGUIMIENTO = "fallas.py:update_failure_seguimiento";
+const EDITAR = "fallas.py:update_failure";
+const ELIMINAR = "fallas.py:delete_failure";
+const AREAS = "pase_de_acceso.py:catalogos_pase_area";
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000e2" } } } };
 
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
-async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla`) {
+async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "fallas__get_failures",
     "fallas__get_search_fields",
@@ -29,7 +32,7 @@ async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla
     "incidencias_sdk__get_incidences",
     "pase_de_acceso__catalogos_pase_area",
     "pase_de_acceso__catalogos_pase_location",
-  ]);
+  ], cambios);
   await page.addInitScript(
     ({ area, location }) => {
       localStorage.setItem("booth-storage", JSON.stringify({ state: { area, location, extra_locations: [] }, version: 0 }));
@@ -38,6 +41,12 @@ async function abrirFallas(page: Page, back: Back, ruta = `incidencias?tab=falla
     { area: CASETA, location: UBICACION },
   );
   await abrir(page, ruta);
+}
+
+/** Pasa a la vista de tabla y abre "Información de la Falla" de FAL-QA-1. */
+async function verFalla(page: Page) {
+  await page.locator("button:has(svg.lucide-sheet)").click();
+  await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Información de la Falla").click();
 }
 
 /** Abre Crear falla con la ubicación de la caseta y llena Reporta y Descripción. */
@@ -136,6 +145,83 @@ test.describe("fallas", () => {
 
     // Hoy el clic deja ?tab=fallas y la página solo reconoce "falla": abre Incidencias.
     await expect(page.getByRole("button", { name: "Nueva Falla" })).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-222
+  test("en nueva falla elegir otra ubicación pide las áreas de esa ubicación", { tag: "@bug-1896" }, async ({ page, back }) => {
+    await abrirFallas(page, back, "incidencias?tab=falla&action=nueva_falla", {
+      pase_de_acceso__catalogos_pase_location: (data) => {
+        data.ubicaciones_user.push("Planta Norte QA");
+      },
+    });
+    const modal = page.getByRole("dialog", { name: "Crear falla" });
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Ubicación", { exact: true }) }).click();
+    const otra = page.getByRole("option").filter({ hasNotText: UBICACION }).first();
+    await expect(otra).toBeVisible({ timeout: 10_000 });
+    const nombre = (await otra.textContent())!.trim();
+    await otra.click();
+
+    // Hoy elegir la ubicación no cambia la que usa el catálogo de áreas: solo se piden las de la caseta.
+    await expect.poll(() => back.llamadas(AREAS).map((b) => b.location), { timeout: 10_000 }).toContain(nombre);
+  });
+
+  // TF-223
+  test("si el catálogo de fallas no carga el editor no se queda cargando", { tag: "@bug-1897" }, async ({ page, back }) => {
+    await abrirFallas(page, back);
+    await verFalla(page);
+    // Red caída al pedir el catálogo al abrir el editor.
+    await page.route("**/scripts/run/", (route) =>
+      route.request().postDataJSON()?.option === "catalogo_fallas" ? route.abort("connectionfailed") : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+
+    await expect(page.getByText("Error al cargar catálogo de fallas, intenta de nuevo.")).toBeVisible({ timeout: 10_000 });
+    // Hoy el catch regresa [], truena al leer [].response.data y el spinner nunca se quita.
+    await expect(page.getByRole("dialog", { name: "Editar Falla" }).getByRole("tab", { name: "Datos" })).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-224
+  test("si el back rechaza eliminar la falla no dice que se eliminó", { tag: "@bug-1894" }, async ({ page, back }) => {
+    // check_status_code del back regresa el código como texto cuando LinkaForm no borra.
+    back.simular(ELIMINAR, { success: true, response: { data: { status_code: "400" } } });
+    await abrirFallas(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Eliminar Falla").click();
+    await page.getByRole("dialog", { name: "Eliminar Falla" }).getByRole("button", { name: "Eliminar falla seleccionada" }).click();
+
+    await expect.poll(() => back.llamadas(ELIMINAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ELIMINAR)[0]).toMatchObject({ folio: ["FAL-QA-1"] });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook compara status_code === 400 (número): con "400" lo da por eliminada.
+    expect(await page.getByText("Falla eliminada correctamente.").count()).toBe(0);
+  });
+
+  // TF-225
+  test("borrar un seguimiento en editar falla manda la lista que queda", { tag: "@bug-1898" }, async ({ page, back }) => {
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // Dos seguimientos con las llaves que regresa format_seguimiento_fallas.
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => {
+        data.records[0].falla_grupo_seguimiento_formated = [
+          { falla_fecha_seguimiento: "2026-12-02 10:00:00", falla_tiempo_transcurrido: "1 h", falla_accion_realizada: "Se revisó la lámpara QA", falla_personas_involucradas: "", falla_documento_solucion: [], falla_evidencia_solucion: [] },
+          { falla_fecha_seguimiento: "2026-12-03 10:00:00", falla_tiempo_transcurrido: "1 día", falla_accion_realizada: "Se cambió el balastro QA", falla_personas_involucradas: "", falla_documento_solucion: [], falla_evidencia_solucion: [] },
+        ];
+      },
+    });
+    await verFalla(page);
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Editar Falla" });
+    await editor.getByRole("tab", { name: "Seguimiento" }).click({ timeout: 30_000 });
+    await editor.getByRole("row").filter({ hasText: "Se revisó la lámpara QA" }).getByTitle("Borrar").click();
+    await expect(editor.getByText("Se revisó la lámpara QA")).toHaveCount(0);
+    await editor.getByRole("button", { name: "Editar falla", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy falla_grupo_seguimiento está comentado en el payload: el borrado nunca llega al back.
+    const seguimientos = back.llamadas(EDITAR)[0].data_failure_update.falla_grupo_seguimiento;
+    expect(seguimientos).toHaveLength(1);
+    expect(JSON.stringify(seguimientos)).toContain("Se cambió el balastro QA");
   });
 
   // TF-281
