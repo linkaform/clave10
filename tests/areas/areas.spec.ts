@@ -373,4 +373,19 @@ test.describe("areas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "disponibilidad", values: ["ocupada"], exact: true });
   });
+
+  // TF-334
+  test("el filtro Tipo de área del panel pide solo ese tipo", async ({ page, back }) => {
+    await abrirAreas(page, back, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Tipo de área" });
+    // Tipo de área arranca cerrado.
+    await panel.getByRole("button", { name: "Tipo de área" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar tipo de área..." }).click();
+    await page.getByRole("option", { name: "Bodega", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "tipo", values: ["Bodega"], exact: true });
+  });
 });
