@@ -223,6 +223,20 @@ test.describe("articulos · concesionados", () => {
     expect(data_article).not.toHaveProperty("empresa_concesion");
   });
 
+  // TF-431
+  test("solicitante otro manda la empresa sin espacios", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+    await modal.getByPlaceholder("Empresa de la persona").fill("  Empresa QA  ");
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_article).toMatchObject({
+      persona_nombre_otro: "Visitante QA",
+      empresa_concesion: "Empresa QA",
+    });
+  });
+
   // TF-202
   test("si la lista de concesiones no carga avisa el error", { tag: "@bug-1838" }, async ({ page, back }) => {
     // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
