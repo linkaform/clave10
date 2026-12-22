@@ -404,4 +404,16 @@ test.describe("bitacoras · formulario", () => {
 
     await expect.poll(() => pidioFiltro(back, "perfil_visita", "Visita General"), { timeout: 10_000 }).toBe(true);
   });
+
+  // TF-348
+  test("el filtro Visita a del panel pide solo las visitas a ese empleado", async ({ page, back }) => {
+    const panel = page.locator("aside").filter({ hasText: "Visita a" });
+    // Visita a arranca cerrado.
+    await panel.getByRole("button", { name: "Visita a" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar visita a..." }).click();
+    await page.getByRole("option", { name: "Empleado QA", exact: true }).click();
+
+    await expect.poll(() => pidioFiltro(back, "visita_a", "Empleado QA"), { timeout: 10_000 }).toBe(true);
+  });
 });
