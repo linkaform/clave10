@@ -30,6 +30,11 @@ const CAMPOS_BUSCADOR = {
     ],
   },
 };
+/** Panel de filtros como lo arma filters.py (get_filters_notas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Cerrado", value: "cerrado" }] },
+  { defaultDisplayOpen: false, key: "creador_por", label: "Creado por", type: "multiselect", options: [{ label: "Guardia QA", value: "Guardia QA" }] },
+];
 
 /**
  * Abre la lista con las notas guardadas. `ruta` permite entrar con ?status= y
@@ -48,6 +53,12 @@ async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: an
 /** Sugerencia del buscador cuyo texto es exactamente `texto`. */
 const sugerencia = (page: Page, texto: RegExp) =>
   page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
+/** Abre el panel de filtros (en la vista de tabla es un cajón lateral). */
+async function abrirPanel(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
+}
 
 /** Fila de la nota con ese folio. */
 const fila = (page: Page, folio: string) => page.getByRole("row").filter({ hasText: folio });
@@ -359,6 +370,17 @@ test.describe("notas", () => {
     // El estatus es un enum: con "cerr" sale su opción Cerrado debajo de "Buscar cerr en Estatus".
     await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("cerr");
     await sugerencia(page, /^Cerrado$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["cerrado"], exact: true });
+  });
+
+  // TF-316
+  test("el filtro Estatus Cerrado del panel pide solo las cerradas", async ({ page, back }) => {
+    await abrirNotas(page, back, RUTA, undefined, FILTROS_PANEL);
+    const panel = await abrirPanel(page);
+    await panel.getByRole("button", { name: "Cerrado", exact: true }).click();
 
     await expect
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
