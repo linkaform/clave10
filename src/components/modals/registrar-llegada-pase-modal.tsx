@@ -865,8 +865,8 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
       onClose();
       if (bitacoraId && onLlegadaConfirmada) onLlegadaConfirmada(bitacoraId);
       else if (bitacoraId) router.push(`/dashboard/accesos/transportista/${bitacoraId}`);
-    } catch {
-      toast.error("No se pudo registrar la llegada.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "No se pudo registrar la llegada.");
     } finally {
       setConfirmando(false);
     }
