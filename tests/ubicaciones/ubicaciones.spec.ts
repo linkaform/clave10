@@ -397,4 +397,19 @@ test.describe("ubicaciones", () => {
       .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "location", values: ["Planta"], exact: false });
   });
+
+  // TF-337
+  test("las sugerencias del buscador muestran cuántas ubicaciones darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("location_sdk.py:get_search_counts_ubicaciones", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "location" ? 1 : 0)) },
+    }));
+    await abrirUbicaciones(page, back);
+    await page.getByPlaceholder("Buscar por nombre, dirección, ciudad...").fill("Planta");
+
+    await expect(sugerencia(page, /^Buscar Planta en\s*Nombre$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Planta en\s*Dirección$/)).toContainText("Sin resultados");
+  });
 });
