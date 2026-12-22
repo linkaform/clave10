@@ -222,4 +222,16 @@ test.describe("pases · formulario", () => {
       .poll(() => back.llamadas(MIS_PASES).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "nombre", values: ["Visitante"], exact: false });
   });
+
+  // TF-381
+  test("el filtro Estatus Cancelado del panel pide solo los pases cancelados", async ({ page, back }) => {
+    await abrirPases(page, back);
+    // En la vista de tabla el panel es un cajón lateral.
+    await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+    await page.locator("aside.translate-x-0").getByRole("button", { name: "Cancelado", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(MIS_PASES).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "status", values: ["cancelado"], exact: true });
+  });
 });
