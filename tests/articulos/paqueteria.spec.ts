@@ -31,10 +31,23 @@ const entregado = (data: any) => {
     firma_entrega_paqueteria: [{ file_url: "https://f001.backblazeb2.com/file/qa/firma-qa.png", file_name: "firma-qa.png" }],
   });
 };
+/** Campos del buscador como los arma el back (paqueteria_search_fields). */
+const CAMPOS_BUSCADOR = [
+  { key: "folio", label: "Folio", type: "text" },
+  { key: "quien_recibe_paqueteria", label: "Destinatario", type: "text" },
+  { key: "proveedor", label: "Proveedor", type: "text" },
+  { key: "estatus_paqueteria", label: "Estatus", type: "enum", options: [{ value: "guardado", label: "Guardado" }, { value: "entregado", label: "Entregado" }] },
+  { key: "locker", label: "Locker", type: "text" },
+  { key: "area_paqueteria", label: "Área", type: "text" },
+  { key: "descripcion_paqueteria", label: "Descripción", type: "text" },
+];
 const FOTO = { name: "paquete.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
-/** Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña Paquetería. */
-async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`, cambios: Record<string, (data: any) => void> = {}) {
+/**
+ * Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña
+ * Paquetería. `campos` son los del buscador (vacío: sin sugerencias).
+ */
+async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`, cambios: Record<string, (data: any) => void> = {}, campos: any[] = []) {
   back.simularDesde(RUTA, [
     "paqueteria__get_paquetes",
     "paqueteria__catalogo_destinatarios",
@@ -47,7 +60,7 @@ async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paque
     "incidencias_sdk__catalogo_area_empleado",
   ], cambios);
   back.simular("paqueteria.py:get_catalogo_paquetes", { success: true, response: { data: [] } });
-  back.simular("paqueteria.py:get_search_fields", { success: true, response: { data: [] } });
+  back.simular("paqueteria.py:get_search_fields", { success: true, response: { data: campos } });
   for (const ocr of ["ocr_truck", "ocr_paquete"]) back.simular(`ocr_docs.py:${ocr}`, { success: true, response: { data: {} } });
   await page.route("**/cloud_upload/**", (route) =>
     route.fulfill({
@@ -61,6 +74,10 @@ async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paque
   });
   await abrir(page, ruta);
 }
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Alta hasta el paso 2: foto del paquete, destinatario "Empleado QA" y Siguiente. */
 async function llenarAlta(page: Page, back: Back) {
@@ -359,5 +376,16 @@ test.describe("articulos · paqueteria", () => {
     await modal.getByRole("button", { name: "Entregar artículo" }).click();
     await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(ACTUALIZAR)[0].data_paquete_actualizar.fecha_entregado_paqueteria).toMatch(/^2026-12-08 /);
+  });
+
+  // TF-323
+  test("elegir Destinatario en el buscador filtra por quien recibe", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, {}, CAMPOS_BUSCADOR);
+    await page.getByPlaceholder("Buscar por folio, destinatario, proveedor...").fill("Empleado", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Empleado en\s*Destinatario$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "quien_recibe_paqueteria", values: ["Empleado"], exact: false });
   });
 });
