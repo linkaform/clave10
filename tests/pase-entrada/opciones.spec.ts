@@ -72,4 +72,25 @@ test.describe("pase-entrada · opciones", () => {
     const body = await crearPase(page, back);
     expect(body.access_pass.perfil_pase).toBe("Consultor");
   });
+
+  // TF-396
+  test("acompañantes manda el número y los datos de cada acompañante", async ({ page, back }) => {
+    await abrirAlta(page, back);
+    await page.locator("input[name='acompanantes']").fill("2");
+    // El número abre una fila por acompañante en la pestaña Acompañantes.
+    await page.getByRole("tab", { name: "Acompañantes" }).click();
+    const nombres = page.getByPlaceholder("Nombre", { exact: true });
+    const correos = page.getByPlaceholder("Email", { exact: true });
+    await nombres.nth(0).fill("Acompañante Uno");
+    await correos.nth(0).fill("uno@ejemplo.com");
+    await nombres.nth(1).fill("Acompañante Dos");
+    await correos.nth(1).fill("dos@ejemplo.com");
+
+    const body = await crearPase(page, back);
+    expect(body.access_pass.acompanantes).toBe(2);
+    expect(body.access_pass.acompanantes_grupo).toMatchObject([
+      { nombre: "Acompañante Uno", email: "uno@ejemplo.com" },
+      { nombre: "Acompañante Dos", email: "dos@ejemplo.com" },
+    ]);
+  });
 });
