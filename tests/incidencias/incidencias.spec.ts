@@ -218,6 +218,26 @@ test.describe("incidencias", () => {
     expect(back.llamadas(CREAR)[0].data_incidence.documento_incidencia).toMatchObject([{ file_url: URL_ARCHIVO, file_name: NOMBRE }]);
   });
 
+  // TF-417
+  test("si sanic falla al guardar una afectación desde el detalle no avisa que se guardó", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy usa el mismo guardado que Editar: con { error } dice que se editó.
+    expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
+  });
+
   // TF-277
   test("abiertas, cerradas y todos piden las incidencias con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
