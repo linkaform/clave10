@@ -14,6 +14,28 @@ const GAFETE = "script_turnos.py:assing_gafete";
 const AGREGAR = "script_turnos.py:update_bitacora_entrada";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
+const LISTA = "script_turnos.py:list_bitacora2";
+const CAMPOS = "script_turnos.py:get_search_fields";
+/** Campos del buscador como los arma el back (bitacora_search_fields, pestaña Personal). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "nombre_visitante", label: "Visitante", type: "text" },
+      { key: "contratista", label: "Empresa", type: "text" },
+      { key: "status", label: "Estatus", type: "enum", options: [{ value: "entrada", label: "Entrada" }, { value: "salida", label: "Salida" }] },
+      { key: "perfil_visita", label: "Perfil", type: "text" },
+      { key: "visita_a", label: "Visita a", type: "text" },
+      { key: "caseta", label: "Caseta", type: "text" },
+    ],
+  },
+};
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto` (h-9: las tarjetas también son cursor-pointer). */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer.h-9").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
 const UNO = "Visitante QA Uno";
 const DOS = "Visitante QA Dos";
 
@@ -326,5 +348,17 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.getByRole("row").filter({ hasText: UNO })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("row").filter({ hasText: DOS })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: UNO })).toContainText("101-1");
+  });
+
+  // TF-344
+  test("elegir Visitante en el buscador filtra por el nombre del visitante", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrir(page, "bitacoras");
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("Uno", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Uno en\s*Visitante$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_visitante", values: ["Uno"], exact: false });
   });
 });
