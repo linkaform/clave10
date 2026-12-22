@@ -279,4 +279,14 @@ test.describe("bitacoras_transportistas · formulario", () => {
     // Hoy pasa al formulario vacío sin avisar.
     await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeHidden();
   });
+
+  // TF-362
+  test("buscar pase por folio pide ese pase y pasa a las fotos", async ({ page, back }) => {
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect.poll(() => back.llamadas("transportistas_sdk.py:get_pass_transportista").at(-1)?.record_id, { timeout: 10_000 }).toBe(PASE);
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
+  });
 });
