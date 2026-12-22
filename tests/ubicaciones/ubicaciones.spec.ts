@@ -306,6 +306,25 @@ test.describe("ubicaciones", () => {
     await expect(page.getByText(/La tolerancia de entrada previa debe ser un entero positivo/)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-420
+  test("descartar cambios en configuración regresa al contacto original sin guardar", async ({ page, back }) => {
+    back.simular(EDITAR, OK);
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(CONTACTOS, { success: true, response: { data: [contacto("Contacto QA"), contacto("Contacto QA Dos")] } }),
+    );
+
+    await panel.getByRole("button", { name: "Configuración", exact: true }).click();
+    await panel.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA Dos/ }).click();
+    await panel.getByRole("button", { name: "Descartar cambios" }).click();
+
+    await expect(panel.getByRole("combobox")).not.toContainText("Contacto QA Dos");
+    await expect(panel.getByRole("combobox")).toContainText("Contacto QA");
+    // Sin cambios, Guardar se apaga y no se manda nada.
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    expect(back.llamadas(EDITAR)).toHaveLength(0);
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
