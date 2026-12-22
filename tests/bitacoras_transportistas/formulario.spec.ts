@@ -321,4 +321,19 @@ test.describe("bitacoras_transportistas · formulario", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "estatus", values: ["carga_descarga"], exact: true });
   });
+
+  // TF-343
+  test("el filtro Empresa / Transportista del panel pide solo las unidades de esa empresa", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // Empresa / Transportista arranca cerrado.
+    await panel.getByRole("button", { name: "Empresa / Transportista" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar empresa / transportista..." }).click();
+    await page.getByRole("option", { name: "Proveedor QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "proveedor_cliente", values: ["Proveedor QA"], exact: true });
+  });
 });
