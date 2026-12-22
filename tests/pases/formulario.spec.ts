@@ -15,6 +15,33 @@ const ACTUALIZAR = "pase_de_acceso_use_api.py:update_pass";
 const ID = "0000000000000000000000a1";
 const OK = { success: true, response: { data: { status_code: 200, msg: "OK" } } };
 
+const MIS_PASES = "pase_de_acceso.py:get_my_pases";
+/** Campos del buscador como los arma el back (pases_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "nombre", label: "Visitante", type: "text" },
+      { key: "empresa", label: "Empresa", type: "text" },
+      { key: "email", label: "Email", type: "text" },
+      { key: "perfil_visita", label: "Perfil", type: "text" },
+      { key: "visita_a", label: "Visita a", type: "text" },
+    ],
+  },
+};
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer.h-9").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
+/** Abre la lista de pases (vista de tabla) con el pase guardado. */
+async function abrirPases(page: Page, back: Back) {
+  back.simularDesde(RUTA, [LISTA, "filters__pases"]);
+  await abrir(page, "pases");
+  await expect(page.getByRole("row").filter({ hasText: "Visitante QA Pase" })).toBeVisible({ timeout: 45_000 });
+}
+
 /** Abre el modal del pase; `cambios` modifica el pase guardado antes de responder. */
 async function verPase(page: Page, back: Back, cambios?: (pase: any) => void) {
   back.simularDesde(RUTA, [LISTA, "filters__pases"], cambios ? { [LISTA]: (data) => cambios(data.records[0]) } : {});
@@ -182,5 +209,17 @@ test.describe("pases · formulario", () => {
     const [body] = back.llamadas(ACTUALIZAR);
     expect(body.folio).toBe(ID);
     expect(body.access_pass).toEqual({ email_pase: "visitante@qa.test" });
+  });
+
+  // TF-380
+  test("elegir Visitante en el buscador filtra los pases por el nombre", async ({ page, back }) => {
+    back.simular("pase_de_acceso.py:get_search_fields", CAMPOS_BUSCADOR);
+    await abrirPases(page, back);
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("Visitante");
+    await sugerencia(page, /^Buscar Visitante en\s*Visitante$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(MIS_PASES).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre", values: ["Visitante"], exact: false });
   });
 });
