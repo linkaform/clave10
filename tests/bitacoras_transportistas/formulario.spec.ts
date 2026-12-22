@@ -245,4 +245,16 @@ test.describe("bitacoras_transportistas · formulario", () => {
     expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { estatus: "descartado" } });
     await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-375
+  test("si descartar falla muestra el mensaje del back", async ({ page, back }) => {
+    const mensaje = "El registro ya fue terminado y no se puede descartar.";
+    await falloDelBack(page, "save_bitac_transportista_record", mensaje);
+    await abrirConUnidad(page, back);
+
+    await page.getByRole("link").filter({ hasText: UNIDAD.placas }).getByTitle("Descartar registro").click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Descartar", exact: true }).click();
+
+    await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
+  });
 });

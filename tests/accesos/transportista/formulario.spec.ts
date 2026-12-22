@@ -218,7 +218,7 @@ test.describe("accesos/transportista · formulario", () => {
     await capturarDocumentoDeCarga(page);
     await page.getByRole("button", { name: /Guardar documentos \(1\)/ }).click();
 
-    await expect(page.getByText("Error al guardar los documentos")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("No se pudo guardar la bitácora.")).toBeVisible({ timeout: 10_000 });
     // La foto sigue pendiente: se puede volver a guardar.
     await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled();
   });
