@@ -16,6 +16,30 @@ const RUTA = "articulos";
 const CREAR = "articulos_consecionados.py:new_article";
 const DEVOLVER = "articulos_consecionados.py:update_article";
 const CREADO = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000da" } } } };
+const LISTA = "articulos_consecionados.py:get_articles";
+const CAMPOS = "articulos_consecionados.py:get_search_fields";
+/** Campos del buscador como los arma el back (concesionados_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "nombre_equipo", label: "Nombre del equipo", type: "text" },
+      { key: "categoria_equipo_concesion", label: "Categoría", type: "text" },
+      {
+        key: "status_concesion", label: "Estado", type: "enum",
+        options: [
+          { value: "abierto", label: "Abierto" },
+          { value: "parcial", label: "Parcial" },
+          { value: "devuelto", label: "Devuelto" },
+        ],
+      },
+      { key: "persona_nombre_concesion", label: "Empleado", type: "text" },
+      { key: "created_by", label: "Creado por", type: "text" },
+      { key: "area_paqueteria", label: "Área", type: "text" },
+    ],
+  },
+};
 const FOTO = { name: "identificacion.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, catálogos y subidas; fija la caseta; abre la ruta. */
@@ -49,6 +73,10 @@ async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=ar
   });
   await abrir(page, ruta);
 }
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer.h-9").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Control de un react-select dentro de `scope` por el texto que muestra. */
 const selector = (page: Page, texto: string) =>
@@ -291,5 +319,17 @@ test.describe("articulos · concesionados", () => {
     await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-355
+  test("elegir Nombre del equipo en el buscador filtra por el equipo", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirConcesionados(page, back);
+    await page.getByPlaceholder("Buscar por folio, equipo, empleado...").fill("Radio", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Radio en\s*Nombre del equipo$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_equipo", values: ["Radio"], exact: false });
   });
 });
