@@ -25,6 +25,15 @@ const errorDelBack = (mensaje: string) => ({
   error: { exception: { msg: [mensaje] } },
 });
 
+const LISTA_PASES = "script_turnos.py:lista_pases";
+
+/** Abre Nuevo Acceso con turno abierto y sin pase cargado. */
+async function abrirNuevoAcceso(page: Page, back: Back) {
+  back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"]);
+  await abrir(page, "accesos");
+  await expect(page.getByPlaceholder("Escanear Pase")).toBeVisible({ timeout: 45_000 });
+}
+
 /** Abre Nuevo Acceso con turno abierto y escanea el pase; `movimiento` = lo que toca hacer. */
 async function escanearPase(page: Page, back: Back, movimiento: "Entrada" | "Salida") {
   back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats", PASE], {
@@ -90,8 +99,8 @@ test.describe("accesos · formulario", () => {
     expect(body).toMatchObject({ qr_code: QR, location: "Planta Monterrey", area: "Caseta Principal" });
   });
 
-  // TF-023
-  test("muestra el mensaje del back si no se puede registrar la salida", { tag: "@bug-1656" }, async ({ page, back }) => {
+  // TF-023 · bug 2611-1656 corregido
+  test("muestra el mensaje del back si no se puede registrar la salida", async ({ page, back }) => {
     const mensaje = "Se necesita liberar el gafete antes de registrar la salida.";
     back.simular(SALIDA, errorDelBack(mensaje));
     await escanearPase(page, back, "Salida");
@@ -115,5 +124,102 @@ test.describe("accesos · formulario", () => {
     await expect.poll(() => back.llamadas(ETIQUETA).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(ETIQUETA);
     expect(body.qr_code).toBe(QR);
+  });
+
+  // TF-207
+  test("si la lista de pases activos no carga avisa el error", { tag: "@bug-1883" }, async ({ page, back }) => {
+    back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
+    await abrirNuevoAcceso(page, back);
+
+    // El ≡ junto a "Escanear Pase" (el encabezado tiene otro botón con el mismo ícono).
+    await page.getByRole("main").locator("button:has(svg.lucide-menu)").click();
+    const modal = page.getByRole("dialog", { name: "Pases Activos" });
+    // Hoy usePasses convierte la falla en lista vacía: "No hay resultados disponibles".
+    await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
+  });
+
+  // TF-208
+  test("si la lista de pases en proceso no carga avisa el error", { tag: "@bug-1884" }, async ({ page, back }) => {
+    back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
+    await abrirNuevoAcceso(page, back);
+
+    await page.getByRole("button", { name: "Pases en Proceso" }).click();
+    const modal = page.getByRole("dialog", { name: "Pases en Proceso" });
+    await expect.poll(() => back.llamadas(LISTA_PASES).some((b) => b.inActive === "true"), { timeout: 10_000 }).toBe(true);
+    // Hoy el modal toma response.data o una lista vacía, sin aviso.
+    await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
+  });
+
+  // TF-241
+  test("sin turno abierto pide iniciar turno y liga a turnos", async ({ page, back }) => {
+    back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"], {
+      script_turnos__load_shift: (data) => (data.guard.status_turn = "Turno Cerrado"),
+    });
+    await abrir(page, "accesos");
+
+    await expect(page.getByText("Inicia turno para comenzar...")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByPlaceholder("Escanear Pase")).toHaveCount(0);
+    await expect(page.getByRole("link").filter({ has: page.getByRole("button", { name: "Turnos", exact: true }) })).toHaveAttribute("href", "/dashboard/turnos");
+  });
+
+  // TF-242
+  test("borrar quita el pase cargado", async ({ page, back }) => {
+    await escanearPase(page, back, "Entrada");
+
+    // El botón Borrar solo tiene el ícono; las gomas de las tablas tienen título "Limpiar selección".
+    await page.locator("button:has(svg.lucide-eraser):not([title])").click();
+
+    await expect(page.getByText(VISITANTE)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Registrar Ingreso" })).toHaveCount(0);
+    await expect(page.getByPlaceholder("Escanear Pase")).toHaveValue("");
+  });
+
+  // TF-243
+  test("el comentario añadido viaja con el ingreso", async ({ page, back }) => {
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, "Entrada");
+
+    await page.getByRole("button", { name: "Añadir", exact: true }).click();
+    const modal = page.getByRole("dialog", { name: "Comentario al pase" });
+    await modal.getByPlaceholder("Texto").fill("Trae paquete QA para recepción");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(page.getByText("Trae paquete QA para recepción")).toBeVisible();
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByText("Entrada Exitosa")).toBeVisible();
+
+    const [body] = back.llamadas(INGRESO);
+    expect(body.comentario_pase).toEqual(expect.arrayContaining([expect.objectContaining({ comentario_pase: "Trae paquete QA para recepción" })]));
+  });
+
+  // TF-244
+  test("un equipo desmarcado no viaja con el ingreso", async ({ page, back }) => {
+    back.simular(INGRESO, { success: true, response: { data: { status_code: 201, accesos: [] } } });
+    await escanearPase(page, back, "Entrada");
+
+    const equipo = page.getByRole("row").filter({ hasText: "SERIE-QA-1" }).getByRole("checkbox");
+    await expect(equipo).toBeChecked();
+    await equipo.click();
+    await expect(equipo).not.toBeChecked();
+    await page.getByRole("button", { name: "Registrar Ingreso" }).click();
+    await expect(page.getByText("Entrada Exitosa")).toBeVisible();
+
+    const [body] = back.llamadas(INGRESO);
+    expect(body.equipo).toEqual([]);
+    // El vehículo sigue marcado y sí viaja.
+    expect(body.vehiculo).toEqual([expect.objectContaining({ placas: "QA-123" })]);
+  });
+
+  // TF-245
+  test("la tarjeta visitas en el día abre la bitácora con las entradas de hoy", async ({ page, back }) => {
+    back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"]);
+    back.simularDesde("bitacoras", ["script_turnos__list_bitacora2", "filters__in_and_out"]);
+    await abrir(page, "accesos");
+
+    await page.getByText("Visitas En El Día").click({ timeout: 45_000 });
+
+    await expect(page).toHaveURL(/\/dashboard\/bitacoras/, { timeout: 30_000 });
+    await expect
+      .poll(() => back.llamadas("script_turnos.py:list_bitacora2").some((b) => b.filterDate === "today"), { timeout: 45_000 })
+      .toBe(true);
   });
 });
