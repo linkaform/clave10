@@ -1667,7 +1667,9 @@ function InspeccionSelloModalContent({
           .map((s) => ({ slot: s.key, ...(d.evidencias[s.key] as EvidenciaImg) })),
         comentario: d.comentario,
       };
-    });
+    })
+    // Las unidades con sello ya guardado no se reenvían: se duplicaría su inspección.
+    .filter(({ unidad }) => !isDone(unidad));
 
   const handleGuardar = async () => {
     setSaving(true);
