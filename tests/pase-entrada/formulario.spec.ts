@@ -198,4 +198,16 @@ test.describe("pase-entrada · formulario", () => {
     expect(pase.config_dia_de_acceso).toBe("limitar_días_de_acceso");
     expect([...pase.config_dias_acceso].sort()).toEqual(["lunes", "miércoles"]);
   });
+
+  // TF-386
+  test("limitar accesos manda el número máximo de accesos", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await llenarConRango(page);
+    // "Limitar accesos" ya viene activo: el número se calcula por la vigencia y se ajusta a mano.
+    await page.getByPlaceholder("Ejemplo: 5").fill("3");
+
+    const pase = await crearPase(page, back);
+    expect(pase.config_limitar_acceso).toBe(3);
+    expect(pase.accesos_ilimitados).toBeUndefined();
+  });
 });
