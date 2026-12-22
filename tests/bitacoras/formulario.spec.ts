@@ -394,4 +394,14 @@ test.describe("bitacoras · formulario", () => {
     await expect.poll(() => pidioFiltro(back, "status", "entrada"), { timeout: 10_000 }).toBe(true);
     expect((back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "status")).toBe(false);
   });
+
+  // TF-347
+  test("el filtro Perfil del panel pide solo las visitas de ese perfil", async ({ page, back }) => {
+    const panel = page.locator("aside").filter({ hasText: "Perfil" });
+    // Perfil arranca cerrado.
+    await panel.getByRole("button", { name: "Perfil" }).click();
+    await panel.getByRole("button", { name: "Visita General", exact: true }).click();
+
+    await expect.poll(() => pidioFiltro(back, "perfil_visita", "Visita General"), { timeout: 10_000 }).toBe(true);
+  });
 });
