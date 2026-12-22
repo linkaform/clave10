@@ -3245,8 +3245,8 @@ export default function DetalleTransportistaPage() {
       if (listos.length === stagedDocs.length) setCapturandoDocs(false);
       refetch();
       toast.success(listos.length > 1 ? "Documentos guardados" : "Documento guardado");
-    } catch {
-      toast.error("Error al guardar los documentos");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Error al guardar los documentos");
     } finally {
       setSavingStagedDocs(false);
     }
