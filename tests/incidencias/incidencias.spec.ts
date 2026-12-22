@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -51,6 +52,14 @@ async function llenarAlta(page: Page, back: Back, tipo: string, cambios: Record<
   await page.getByRole("option", { name: CASETA, exact: true }).click();
   await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Persona rondando la caseta QA");
   return modal;
+}
+
+/** Abre Descargar Excel y confirma; regresa la descarga. */
+async function descargarExcel(page: Page) {
+  await page.getByRole("button", { name: "Descargar Excel" }).click({ timeout: 45_000 });
+  const descarga = page.waitForEvent("download");
+  await page.getByRole("dialog", { name: "Descargar Excel" }).getByRole("button", { name: "Descargar", exact: true }).click();
+  return descarga;
 }
 
 /** Abre el detalle de INC-QA-1: el botón Ver solo está en la vista de tabla. */
@@ -240,5 +249,24 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-309
+  test("descargar Excel baja las incidencias con sus columnas", async ({ page, back }, testInfo) => {
+    await abrirIncidencias(page, back);
+    const descarga = await descargarExcel(page);
+
+    expect(descarga.suggestedFilename()).toMatch(/^Incidencias \d{4}-\d{2}-\d{2}\.xlsx$/);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 500, skip: 0 });
+    const archivo = testInfo.outputPath("incidencias.xlsx");
+    await descarga.saveAs(archivo);
+    const filas = XLSX.utils.sheet_to_json<any>(XLSX.readFile(archivo).Sheets["Incidencias"]);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({
+      "Folio": "INC-QA-1",
+      "Incidencia": "Persona sospechosa",
+      "Prioridad": "Moderada",
+      "Lugar del incidente": CASETA,
+    });
   });
 });
