@@ -346,6 +346,32 @@ test.describe("ubicaciones", () => {
     });
   });
 
+  // TF-427
+  test("subir el logo de la ubicación lo manda en las opciones avanzadas", async ({ page, back }) => {
+    const LOGO = "https://f001.backblazeb2.com/file/qa/logo-qa.png";
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: LOGO, file_name: "logo-qa.png" }) }),
+    );
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    // El logo es el único cargador de imágenes de la pestaña.
+    await panel.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "logo-qa.png", mimeType: "image/png", buffer: Buffer.from("logo de prueba") });
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0].config).toMatchObject({
+      logo_por_ubicacion: [{ file_url: LOGO }],
+    });
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
