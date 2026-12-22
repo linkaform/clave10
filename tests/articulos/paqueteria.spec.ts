@@ -388,4 +388,18 @@ test.describe("articulos · paqueteria", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "quien_recibe_paqueteria", values: ["Empleado"], exact: false });
   });
+
+  // TF-324
+  test("las sugerencias del buscador muestran cuántos paquetes darían", async ({ page, back }) => {
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("paqueteria.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "quien_recibe_paqueteria" ? 2 : 0)) },
+    }));
+    await abrirPaqueteria(page, back, undefined, {}, CAMPOS_BUSCADOR);
+    await page.getByPlaceholder("Buscar por folio, destinatario, proveedor...").fill("Empleado", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Empleado en\s*Destinatario$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Empleado en\s*Proveedor$/)).toContainText("Sin resultados");
+  });
 });
