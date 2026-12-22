@@ -18,13 +18,20 @@ export function SelectorTags({
   onChange: (tags: string[]) => void;
   className?: string;
 }) {
-  const { data: configurados = [] } = useQuery({
+  const { data: configurados = [], isError } = useQuery({
     queryKey: ["tagsIncidencias"],
     queryFn: getTagsIncidencias,
     enabled,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
+  if (isError && configurados.length === 0) {
+    return (
+      <p className={cn("text-sm text-gray-500", className)}>
+        No se pudieron cargar los tags. Cierra y vuelve a abrir para reintentar.
+      </p>
+    );
+  }
   if (configurados.length === 0) return null;
 
   // Los guardados que ya no están en la lista se muestran para poder quitarlos.

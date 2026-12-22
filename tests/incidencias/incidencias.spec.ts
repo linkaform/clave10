@@ -293,4 +293,22 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Tag viejo"]);
   });
+
+  // 2612-1908
+  test("si falla la carga de los tags se avisa y se conservan los guardados", async ({ page, back }) => {
+    back.simular(TAGS, { success: false, error: "Error QA" });
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].tags = ["Rutina"]; },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    // React Query reintenta 3 veces antes de dar el error.
+    await expect(modal.getByText("No se pudieron cargar los tags.")).toBeVisible({ timeout: 20_000 });
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Rutina"]);
+  });
 });
