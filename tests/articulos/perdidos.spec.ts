@@ -414,4 +414,19 @@ test.describe("articulos · perdidos", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "articulo", values: ["Celular"], exact: false });
   });
+
+  // TF-328
+  test("las sugerencias del buscador muestran cuántos artículos darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("articulos_perdidos.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "articulo" ? 4 : 0)) },
+    }));
+    await abrirPerdidos(page, back);
+    await page.getByPlaceholder("Buscar por folio, artículo, categoría...").fill("Celular");
+
+    await expect(sugerencia(page, /^Buscar Celular en\s*Artículo$/)).toContainText("4 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Celular en\s*Categoría$/)).toContainText("Sin resultados");
+  });
 });
