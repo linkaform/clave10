@@ -112,4 +112,33 @@ test.describe("script-logs · formulario", () => {
     const hastaAlActualizar = new Date(back.llamadas(LISTA).at(-1).date2).getTime();
     expect(hastaAlActualizar).toBeGreaterThanOrEqual(hastaAlElegir + 30_000);
   });
+
+  // TF-296
+  test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
+    await abrirScriptLogs(page, back, {
+      success: true,
+      response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } },
+    });
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    const { limit } = back.llamadas(LISTA).at(-1);
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(limit);
+  });
+
+  // TF-298
+  test("el filtro estado con error pide los terminados con error", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    // Estado viene desplegado en el panel; si no, se abre con su encabezado.
+    const conError = page.getByRole("button", { name: "Con error", exact: true });
+    if (!(await conError.isVisible())) await page.getByRole("button", { name: "Estado" }).click();
+    await conError.click();
+
+    // "Con error" es un estado derivado: terminado (done) y run_success false.
+    await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ status: "done", run_success: false });
+  });
 });

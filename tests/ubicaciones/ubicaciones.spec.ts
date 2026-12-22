@@ -316,4 +316,48 @@ test.describe("ubicaciones", () => {
     // Hoy solo dice "No se encontraron ubicaciones. Selecciona una ubicación en el menú superior.".
     await expect(page.getByText(/No se pudieron consultar las ubicaciones/)).toBeVisible({ timeout: 45_000 });
   });
+
+  // TF-289
+  test("entrar con action nueva_ubicacion abre el alta", async ({ page, back }) => {
+    simularLecturas(back);
+    await abrir(page, `${RUTA}?action=nueva_ubicacion`);
+
+    await expect(page.getByRole("dialog", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-290
+  test("siguiente página pide las ubicaciones que siguen", async ({ page, back }) => {
+    simularLecturas(back);
+    back.simularDesde(RUTA, ["location_sdk__get_catalog_ubicaciones_formatted"], {
+      location_sdk__get_catalog_ubicaciones_formatted: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+    await abrir(page, RUTA);
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(CATALOGO).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(CATALOGO).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-291
+  test("editar ubicación abre el panel en configuración", async ({ page, back }) => {
+    await abrirUbicaciones(page, back);
+
+    await page.getByTitle("Editar ubicación").first().click();
+    const panel = page.getByRole("dialog", { name: "Detalle de la ubicación" });
+    await expect(panel.getByRole("heading", { name: "Planta QA" })).toBeVisible({ timeout: 10_000 });
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  });
+
+  // TF-292
+  test("cancelar el alta cierra el modal y quita action", async ({ page, back }) => {
+    simularLecturas(back);
+    await abrir(page, `${RUTA}?action=nueva_ubicacion`);
+    const modal = page.getByRole("dialog", { name: "Nueva ubicación" });
+
+    await modal.getByRole("button", { name: "Cancelar" }).click({ timeout: 45_000 });
+
+    await expect(modal).toBeHidden({ timeout: 10_000 });
+    await expect(page).not.toHaveURL(/action=nueva_ubicacion/);
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
 });

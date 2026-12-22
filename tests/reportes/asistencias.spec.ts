@@ -41,10 +41,10 @@ const TURNO = {
 };
 
 /** Fija la fecha, vacía las ubicaciones del encabezado y simula las lecturas; abre la pantalla. */
-async function abrirReporte(page: Page, back: Back, empleados = [empleado(1, "Ana QA", "Ventas QA")]) {
+async function abrirReporte(page: Page, back: Back, empleados = [empleado(1, "Ana QA", "Ventas QA")], ahora = `${HOY}T10:00:00`) {
   back.simular(REPORTE, (body: any) => ({ success: true, response: { data: body.group_by === "locations" ? [TURNO] : empleados } }));
   back.simular(PLANTILLA, { success: true, response: { data: [] } });
-  await page.clock.setFixedTime(new Date(`${HOY}T10:00:00`));
+  await page.clock.setFixedTime(new Date(ahora));
   await page.addInitScript(() => {
     localStorage.setItem("booth-storage", JSON.stringify({ state: { area: "", location: "", extra_locations: [] }, version: 0 }));
     localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [] }, version: 0 }));
@@ -202,5 +202,98 @@ test.describe("reportes/asistencias", () => {
 
     // Hoy el error se toma como detalle vacío: "Inicio sin foto" / "Cierre sin foto".
     await expect(page.getByText("Inicio sin foto")).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  // TF-217
+  test("si la galería no carga avisa el error", { tag: "@bug-1891" }, async ({ page, back }) => {
+    await fallarCon(page, "get_attendance_data");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de galería" }).click();
+    // Hoy getAttendanceData no revisa success: el 400 se vuelve null y la galería sale vacía sin aviso.
+    await expect(page.getByText("No se pudo consultar las asistencias QA.").first()).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-218
+  test("si el detalle del día de un empleado no carga avisa en lugar de decir sin foto", { tag: "@bug-1825" }, async ({ page, back }) => {
+    await fallarCon(page, "get_attendance_day_detail");
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    // El día de la lista no trae detalle: el drawer lo pide al abrirlo.
+    const detalle = page.waitForResponse((r) => r.request().postDataJSON()?.option === "get_attendance_day_detail");
+    await page.getByRole("row").filter({ hasText: "Ana QA" }).first().click({ timeout: 45_000 });
+    await detalle;
+    // Que el drawer termine de pintarse con la respuesta antes de revisar (si no, pasaría en falso).
+    await page.waitForTimeout(2_000);
+
+    // Hoy el error se toma como detalle vacío: "Entrada sin foto" (misma causa que el drawer del turno, TF-189).
+    await expect(page.getByText("Entrada sin foto")).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  // TF-219
+  test("un turno en curso hoy no baja el porcentaje de horas de la semana", { tag: "@bug-1892" }, async ({ page, back }) => {
+    // Así manda get_report los días: el cerrado trae closed; el de hoy sigue abierto (sin cierre ni closed).
+    const ana = empleado(1, "Ana QA", "Ventas QA");
+    ana.asistencia_mes = [
+      { fecha: HOY, dia: 7, status: "presente", fecha_inicio: `${HOY} 08:00:00`, fecha_cierre: `${HOY} 16:00:00`, closed: true, ubicacion: "Planta QA" } as any,
+      { fecha: "2026-12-08", dia: 8, status: "retardo", fecha_inicio: "2026-12-08 08:20:00", ubicacion: "Planta QA" } as any,
+    ];
+    // Martes 8 a las 12:00: el lunes ya se trabajó completo y el martes va en curso.
+    await abrirReporte(page, back, [ana], "2026-12-08T12:00:00");
+
+    await page.getByRole("tablist", { name: "Periodo" }).getByRole("tab", { name: "Semana" }).click();
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+
+    // Hoy employeeMetrics no suma las horas del día en curso pero sí sus esperadas: la fila dice 10.7 h y 50%.
+    await expect(page.getByRole("row").filter({ hasText: "Ana QA" }).first()).toContainText("100%", { timeout: 45_000 });
+  });
+
+  // TF-274
+  test("agrupar por ubicaciones pide el reporte por ubicaciones", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    await expect(page.getByText("Ana QA").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+
+    await expect.poll(() => back.llamadas(REPORTE).some((b) => b.group_by === "locations"), { timeout: 10_000 }).toBe(true);
+    await expect(page.getByText("Caseta QA").first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-275
+  test("quincena y mes piden el reporte con su rango de fechas", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    await expect(page.getByText("Ana QA").first()).toBeVisible({ timeout: 45_000 });
+    const periodo = page.getByRole("tablist", { name: "Periodo" });
+    const pidio = (desde: string, hasta: string) =>
+      back.llamadas(REPORTE).some((b) => String(b.date_from).startsWith(desde) && String(b.date_to).startsWith(hasta));
+
+    // La fecha del navegador es el lunes 2026-12-07.
+    await periodo.getByRole("tab", { name: "Quincena" }).click();
+    await expect.poll(() => pidio("2026-12-01", "2026-12-15"), { timeout: 10_000 }).toBe(true);
+
+    await periodo.getByRole("tab", { name: "Mes" }).click();
+    await expect.poll(() => pidio("2026-12-01", "2026-12-31"), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-276
+  test("el buscador deja solo al empleado buscado en la tabla", async ({ page, back }) => {
+    await abrirReporte(page, back, [
+      empleado(1, "Ana QA", "Ventas QA"),
+      empleado(2, "Beto QA", "Operación QA"),
+    ]);
+
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Ana QA" })).toBeVisible({ timeout: 45_000 });
+    const buscador = page.getByPlaceholder("Buscar empleado, departamento, jornada...");
+    await buscador.fill("Beto QA");
+    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja pierde el placeholder.
+    await expect(async () => {
+      if (await buscador.count()) await buscador.press("Enter");
+      await expect(buscador).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Beto QA" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Ana QA" })).toHaveCount(0);
   });
 });
