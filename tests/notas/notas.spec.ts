@@ -351,4 +351,17 @@ test.describe("notas", () => {
     await expect(sugerencia(page, /^Buscar Ronda en\s*Nota$/)).toContainText("1 registro", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
   });
+
+  // TF-315
+  test("elegir Cerrado en el buscador filtra por estatus exacto", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirNotas(page, back);
+    // El estatus es un enum: con "cerr" sale su opción Cerrado debajo de "Buscar cerr en Estatus".
+    await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("cerr");
+    await sugerencia(page, /^Cerrado$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["cerrado"], exact: true });
+  });
 });
