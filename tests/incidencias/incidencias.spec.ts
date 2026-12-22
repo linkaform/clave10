@@ -37,6 +37,15 @@ const CAMPOS_BUSCADOR = {
   },
 };
 
+/** Panel de filtros como lo arma filters.py (get_filters_incidencias), con opciones de prueba. */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_incidencia", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Cerrado", value: "cerrado" }] },
+  { defaultDisplayOpen: true, key: "prioridad_incidencia", label: "Gravedad", type: "multiple", options: [{ label: "Leve", value: "leve" }, { label: "Moderada", value: "moderada" }, { label: "Crítica", value: "critica" }] },
+  { defaultDisplayOpen: true, key: "tipo_incidencia", label: "Incidente", type: "multiselect", options: [{ label: "Persona sospechosa", value: "Persona sospechosa" }, { label: "Robo", value: "Robo" }] },
+  { defaultDisplayOpen: false, key: "area", label: "Lugar del incidente", type: "multiselect", options: [{ label: CASETA, value: CASETA }] },
+];
+const conPanel = { filters__incidencias: (data: any[]) => data.push(...FILTROS_PANEL) };
+
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
 async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=incidencia`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
@@ -300,5 +309,15 @@ test.describe("incidencias", () => {
       page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: new RegExp(`^Buscar INC-QA en\\s*${campo}$`) }) });
     await expect(sugerencia("Folio")).toContainText("7 registros", { timeout: 10_000 });
     await expect(sugerencia("Incidente")).toContainText("Sin resultados");
+  });
+
+  // TF-307
+  test("el filtro Gravedad Crítica pide solo las críticas", async ({ page, back }) => {
+    await abrirIncidencias(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Crítica", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "prioridad_incidencia", values: ["critica"], exact: true });
   });
 });
