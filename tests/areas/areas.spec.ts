@@ -336,4 +336,19 @@ test.describe("areas", () => {
       .toContainEqual({ key: "area", values: ["Bodega"], exact: false });
     expect(back.llamadas(LISTA).at(-1)?.facets).toContainEqual({ key: "estado", values: ["activa"], exact: true });
   });
+
+  // TF-332
+  test("las sugerencias del buscador muestran cuántas áreas darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("rondines_sdk.py:get_search_counts_areas", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "area" ? 1 : 0)) },
+    }));
+    await abrirAreas(page, back);
+    await buscador(page).fill("Bodega");
+
+    await expect(sugerencia(page, /^Buscar Bodega en\s*Nombre del área$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Bodega en\s*Folio$/)).toContainText("Sin resultados");
+  });
 });
