@@ -306,6 +306,26 @@ test.describe("ubicaciones", () => {
     await expect(page.getByText(/La tolerancia de entrada previa debe ser un entero positivo/)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-425
+  test("condiciones de servicio con descripción mandan la opción y el texto", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("checkbox", { name: "Descripción", exact: true }).click();
+    await panel.locator("#avanzadas-desc-condiciones").fill("El visitante debe usar casco en planta QA.");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0].config).toEqual({
+      opcion_condiciones_servicio: ["descripción"],
+      desc_condiciones_servicio: "El visitante debe usar casco en planta QA.",
+    });
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
