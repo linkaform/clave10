@@ -304,4 +304,19 @@ test.describe("incidencias", () => {
     expect(XLSX.utils.sheet_to_json(XLSX.readFile(archivo).Sheets["Incidencias"])).toHaveLength(501);
   });
 
+  // TF-312
+  test("si falla la descarga del Excel avisa y no baja nada", async ({ page, back }) => {
+    let lista: any;
+    await abrirIncidencias(page, back, undefined, { incidencias_sdk__get_incidences: (data) => (lista = data) });
+    // Así llega un error de Sanic por incidencias_sdk.py.
+    back.simular(LISTA, (body: any) => (body.limit === 500 ? ERROR_SANIC : { success: true, response: { data: lista } }));
+    let descargas = 0;
+    page.on("download", () => descargas++);
+    await page.getByRole("button", { name: "Descargar Excel" }).click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Descargar Excel" }).getByRole("button", { name: "Descargar", exact: true }).click();
+
+    await expect(page.getByText("No se pudieron obtener las incidencias.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("dialog", { name: "Descargar Excel" })).toBeVisible();
+    expect(descargas).toBe(0);
+  });
 });
