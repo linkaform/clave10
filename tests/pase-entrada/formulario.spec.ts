@@ -210,4 +210,15 @@ test.describe("pase-entrada · formulario", () => {
     expect(pase.config_limitar_acceso).toBe(3);
     expect(pase.accesos_ilimitados).toBeUndefined();
   });
+
+  // TF-387
+  test("accesos ilimitados manda 0 con la bandera de ilimitados", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await llenarConRango(page);
+    await page.getByRole("button", { name: "Accesos ilimitados", exact: true }).click();
+    await expect(page.getByText("El visitante podrá entrar las veces que necesite")).toBeVisible();
+
+    const pase = await crearPase(page, back);
+    expect(pase).toMatchObject({ config_limitar_acceso: 0, accesos_ilimitados: true });
+  });
 });
