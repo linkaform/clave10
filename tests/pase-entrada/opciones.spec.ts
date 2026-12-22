@@ -93,4 +93,16 @@ test.describe("pase-entrada · opciones", () => {
       { nombre: "Acompañante Dos", email: "dos@ejemplo.com" },
     ]);
   });
+
+  // TF-397
+  test("Activar pase por defecto encendido manda la auto activación", async ({ page, back }) => {
+    await abrirAlta(page, back, true);
+    // Cuando la ubicación lo ofrece, viene encendido.
+    await expect(
+      page.getByText("Activar pase por defecto", { exact: true }).locator("xpath=following::button[@role='switch'][1]"),
+    ).toBeChecked();
+
+    const body = await crearPase(page, back);
+    expect(body.access_pass.auto_activacion).toBe("sí");
+  });
 });
