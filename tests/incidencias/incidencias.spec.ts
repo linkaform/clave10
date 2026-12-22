@@ -306,6 +306,30 @@ test.describe("incidencias", () => {
     expect(editado.registrado_por).toBe("Guardia QA");
   });
 
+  // TF-403
+  test("nuevo seguimiento manda el seguimiento, el folio y el estatus", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, EDITADA);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nuevo Seguimiento" }).click();
+    const seguimiento = page.getByRole("dialog", { name: "Nuevo seguimiento" });
+    await seguimiento.getByRole("button", { name: "Cerrado", exact: true }).click();
+    await seguimiento.getByPlaceholder("Nombre completo").fill("Supervisor QA");
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Se retiró a la persona de la caseta");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(SEGUIMIENTO)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.estatus).toBe("Cerrado");
+    expect(body.seguimientos_incidencia).toMatchObject({
+      accion_correctiva_incidencia: "Se retiró a la persona de la caseta",
+      incidencia_personas_involucradas: "Supervisor QA",
+    });
+    await expect(page.getByText("Seguimiento creado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // 2612-1908
   test("crear incidencia manda los tags elegidos de la lista de la cuenta", async ({ page, back }) => {
     back.simular(TAGS, { success: true, response: { data: ["Rutina", "Comisión QA"] } });
