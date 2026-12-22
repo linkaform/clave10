@@ -346,4 +346,12 @@ test.describe("turnos", () => {
     await modal.getByPlaceholder("Buscar por área o ubicación...").fill("Planta Sin QA");
     await expect(modal.getByText("No se encontraron resultados.")).toBeVisible();
   });
+
+  // TF-351
+  test("con el turno abierto no deja cambiar de caseta", async ({ page, back }) => {
+    await abrirTurnos(page, back, turnoAbierto);
+
+    await expect(page.getByRole("button", { name: "Cerrar Turno" })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole("button", { name: "Cambiar Caseta" })).toBeDisabled();
+  });
 });
