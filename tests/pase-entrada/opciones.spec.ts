@@ -116,4 +116,14 @@ test.describe("pase-entrada · opciones", () => {
     const body = await crearPase(page, back);
     expect(body.access_pass.auto_activacion).toBe("no");
   });
+
+  // TF-399
+  test("comentarios manda la descripción y la instrucción del pase", async ({ page, back }) => {
+    await abrirAlta(page, back);
+    await page.getByPlaceholder("Escribe un comentario").fill("Traer casco y chaleco");
+
+    const body = await crearPase(page, back);
+    expect(body.access_pass.descripcion).toBe("Traer casco y chaleco");
+    expect(body.access_pass.comentarios).toEqual([{ tipo_comentario: "pase", comentario_pase: "Traer casco y chaleco" }]);
+  });
 });
