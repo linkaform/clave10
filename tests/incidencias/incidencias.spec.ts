@@ -219,7 +219,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-417
-  test("si sanic falla al guardar una afectación desde el detalle no avisa que se guardó", async ({ page, back }) => {
+  test("si sanic falla al guardar una afectación desde el detalle no avisa que se guardó", { tag: "@bug-1757" }, async ({ page, back }) => {
     back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
     await abrirIncidencias(page, back);
 
@@ -259,7 +259,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-419
-  test("si el historial no carga avisa el error", async ({ page, back }) => {
+  test("si el historial no carga avisa el error", { tag: "@bug-1931" }, async ({ page, back }) => {
     const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
     back.simular(HISTORIAL, { success: false, error: "Error QA" });
     await abrirIncidencias(page, back);
