@@ -2958,12 +2958,32 @@ export default function DetalleTransportistaPage() {
     if (deletions) setUnidadesDeletions((p) => mergeDeletions(p, deletions));
   };
 
-  const payloadUnidades = (list: UnidadItem[], deletions: Deletions) => ({
-    ...serializeUnidades(list),
-    ...(deletions.delete_remolques.length    && { delete_remolques:    deletions.delete_remolques }),
-    ...(deletions.delete_contenedores.length && { delete_contenedores: deletions.delete_contenedores }),
-    ...(deletions.delete_materiales.length   && { delete_materiales:   deletions.delete_materiales }),
-  });
+  // El back reescribe completa cada fila de material: se reenvía lo ya
+  // inspeccionado, leído de `data` porque las unidades locales no lo guardan.
+  const conInspeccion = <T extends { index: number | null }>(material: T) => {
+    const guardado = material.index !== null ? data?.materiales?.[material.index] : undefined;
+    if (!guardado) return material;
+    return {
+      ...material,
+      cant_fisica:   guardado.cantidad_fisica ?? "",
+      cant_buena:    guardado.cantidad_buena ?? "",
+      cant_danada:   guardado.cantidad_danada ?? "",
+      cant_faltante: guardado.cantidad_faltante ?? "",
+      comentario:    guardado.comentario ?? "",
+      evidencia:     guardado.evidencia,
+    };
+  };
+
+  const payloadUnidades = (list: UnidadItem[], deletions: Deletions) => {
+    const unidadesSerializadas = serializeUnidades(list);
+    return {
+      ...unidadesSerializadas,
+      materiales: unidadesSerializadas.materiales.map(conInspeccion),
+      ...(deletions.delete_remolques.length    && { delete_remolques:    deletions.delete_remolques }),
+      ...(deletions.delete_contenedores.length && { delete_contenedores: deletions.delete_contenedores }),
+      ...(deletions.delete_materiales.length   && { delete_materiales:   deletions.delete_materiales }),
+    };
+  };
 
   // Guardado inmediato de unidades, solo para "Analizar con IA". Al terminar
   // se re-inicializan las unidades con los índices reales del servidor.
