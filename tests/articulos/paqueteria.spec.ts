@@ -342,4 +342,22 @@ test.describe("articulos · paqueteria", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25, status: "" });
   });
+
+  // TF-235
+  test("registrar al día siguiente una entrega de ayer deja poner la fecha real", { tag: "@bug-1902" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, CREADO);
+    // El guardia registra el 9 de diciembre un paquete que se entregó el 8.
+    await page.clock.setFixedTime(new Date("2026-12-09T10:00:00"));
+    const modal = await abrirEntrega(page, back);
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    const ayer = page.locator('button[name="day"]', { hasText: /^8$/ }).first();
+
+    // Hoy DateTime deshabilita los días pasados (disablePastDates por defecto) y solo deja poner la fecha de hoy.
+    await expect(ayer).toBeEnabled({ timeout: 10_000 });
+    await ayer.click();
+    await page.keyboard.press("Escape");
+    await modal.getByRole("button", { name: "Entregar artículo" }).click();
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ACTUALIZAR)[0].data_paquete_actualizar.fecha_entregado_paqueteria).toMatch(/^2026-12-08 /);
+  });
 });
