@@ -457,4 +457,16 @@ test.describe("rondines", () => {
     await expect(sugerencia(page, /^Buscar Ronda en\s*Recorrido$/)).toContainText("3 registros", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
   });
+
+  // TF-370
+  test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
+    simularCampos(back);
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+    await page.getByPlaceholder(BUSCADOR).fill("Ronda", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Ronda en\s*Recorrido$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(BITACORA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_recorrido", values: ["Ronda"], exact: false });
+  });
 });
