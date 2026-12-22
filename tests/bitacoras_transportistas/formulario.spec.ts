@@ -279,4 +279,19 @@ test.describe("bitacoras_transportistas · formulario", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "placas", values: ["QA-777"], exact: false });
   });
+
+  // TF-341
+  test("las sugerencias del buscador muestran cuántas unidades darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("transportistas_sdk.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "placas" ? 2 : 0)) },
+    }));
+    await abrirControlDePatio(page, back);
+    await page.getByPlaceholder("Buscar por folio, placas, conductor...").fill("QA-777");
+
+    await expect(sugerencia(page, /^Buscar QA-777 en\s*Placas$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar QA-777 en\s*Conductor$/)).toContainText("Sin resultados");
+  });
 });
