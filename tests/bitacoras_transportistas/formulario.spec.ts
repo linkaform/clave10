@@ -263,4 +263,20 @@ test.describe("bitacoras_transportistas · formulario", () => {
     ]);
     await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeVisible();
   });
+
+  // TF-361
+  test("si la IA falla sin código de error avisa y se queda en las fotos", async ({ page, back }) => {
+    await subidaDeFotos(page, true);
+    // ocr_docs_sdk.py escribe la respuesta de Sanic tal cual: un error sin
+    // status_code llega como éxito con { error }.
+    back.simular(OCR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+
+    await capturarLlegada(page);
+    await expect(page.getByText("Archivo cargado con éxito")).toBeVisible();
+    await page.getByRole("button", { name: "Analizar y continuar" }).click();
+
+    await expect(page.getByText(/Linkaform no respondio a tiempo|Error al analizar los documentos con IA/)).toBeVisible({ timeout: 10_000 });
+    // Hoy pasa al formulario vacío sin avisar.
+    await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeHidden();
+  });
 });
