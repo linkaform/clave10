@@ -301,4 +301,18 @@ test.describe("fallas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "folio", values: ["FAL-QA"], exact: false });
   });
+
+  // TF-319
+  test("las sugerencias del buscador muestran cuántas fallas darían", async ({ page, back }) => {
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("fallas.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "folio" ? 3 : 0)) },
+    }));
+    await abrirFallas(page, back, undefined, conBuscador);
+    await page.getByPlaceholder("Buscar por folio, falla, lugar...").fill("FAL-QA", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar FAL-QA en\s*Folio$/)).toContainText("3 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar FAL-QA en\s*Falla$/)).toContainText("Sin resultados");
+  });
 });
