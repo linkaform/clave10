@@ -145,6 +145,7 @@ test.describe("accesos/transportista · formulario", () => {
     await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
 
     await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(GUARDAR);
@@ -160,12 +161,27 @@ test.describe("accesos/transportista · formulario", () => {
 
     // Antes el primer clic quitaba el documento de la lista antes de que respondiera
     // el back y el segundo caía en el botón del documento que subía a su lugar.
-    // El doble clic se corrigió en c407e8fb; falta pedir confirmación (2612-1709).
-    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).dblclick();
+    // El doble clic se corrigió en c407e8fb y la confirmación en 5e739667 (2612-1709).
+    await page.getByRole("button", { name: "Eliminar factura-qa.pdf" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).dblclick();
 
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(2_000);
     expect(back.llamadas(GUARDAR)).toHaveLength(1);
+  });
+
+  // TF-264
+  test("eliminar un documento pide confirmación antes de borrarlo", { tag: "@bug-1709" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "Eliminar remision-qa.pdf" }).click();
+
+    // Un solo clic no debe borrar: primero pregunta.
+    await page.waitForTimeout(2_000);
+    // Hoy no pregunta: el clic manda delete_documentos de inmediato.
+    expect(back.llamadas(GUARDAR)).toHaveLength(0);
+    await expect(page.getByRole("alertdialog").or(page.getByRole("dialog"))).toBeVisible();
   });
 
   // TF-136
@@ -281,5 +297,31 @@ test.describe("accesos/transportista · formulario", () => {
     // Antes el campo estaba fijo en null y decía "Sin información" aunque el back mandara la fecha.
   // Corregido en 21b69163.
     await expect(descarga).toContainText(/0?9:30/);
+  });
+
+  // TF-255
+  test("enviar aviso por correo manda el registro y los correos", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByPlaceholder("correo1@ejemplo.com, correo2@ejemplo.com").fill("almacen@qa.test, calidad@qa.test");
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AVISO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(AVISO)[0]).toMatchObject({ record_id: ID, email_to: ["almacen@qa.test", "calidad@qa.test"] });
+    await expect(page.getByText("Aviso enviado")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-256
+  test("enviar aviso sin correo pide escribir uno y no manda nada", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    await expect(page.getByText("Escribe al menos un correo")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(AVISO)).toHaveLength(0);
   });
 });
