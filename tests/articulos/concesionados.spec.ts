@@ -334,4 +334,18 @@ test.describe("articulos · concesionados", () => {
     await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(DEVOLVER)[0]).toMatchObject({ status: "total", state: "damage" });
   });
+
+  // TF-354
+  test("devolver todo sin persona ni estado no manda nada y dice qué falta", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const devolucion = await abrirDevolucion(page, back);
+    await devolucion.getByRole("button", { name: "Devolver todo" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Devolución Total" });
+    await modal.getByRole("button", { name: "Otro", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver", exact: true }).click();
+
+    await expect(modal.getByText("Escribe el nombre de la persona que devuelve")).toBeVisible();
+    await expect(modal.getByText("Este campo es obligatorio")).toBeVisible();
+    expect(back.llamadas(DEVOLVER)).toHaveLength(0);
+  });
 });
