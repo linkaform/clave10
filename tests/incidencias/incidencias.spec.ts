@@ -109,6 +109,18 @@ test.describe("incidencias", () => {
     await expect(page.getByText("También se generó la falla.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-406
+  test("si no se generó la falla avisa que hay que crearla desde Fallas", async ({ page, back }) => {
+    // La incidencia se crea pero la respuesta no trae falla.ok.
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByText("Reportar como falla", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("La incidencia se creó, pero no se pudo generar la falla. Créala desde Fallas.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
