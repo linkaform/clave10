@@ -36,8 +36,29 @@ async function abrirPerdidos(page: Page, back: Back, ruta = "articulos?tab=perdi
 }
 
 const LISTA = "articulos_perdidos.py:get_articles";
+const CAMPOS = "articulos_perdidos.py:get_search_fields";
+/** Campos del buscador como los arma el back (perdidos_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "articulo_perdido", label: "Nombre", type: "text" },
+      { key: "articulo", label: "Artículo", type: "text" },
+      { key: "categoria", label: "Categoría", type: "text" },
+      { key: "estatus_p", label: "Estatus", type: "enum", options: [{ value: "pendiente", label: "Pendiente" }, { value: "entregado", label: "Entregado" }] },
+      { key: "color", label: "Color", type: "text" },
+      { key: "area_paqueteria", label: "Área", type: "text" },
+      { key: "descripcion", label: "Descripción", type: "text" },
+    ],
+  },
+};
 const FOTO = { name: "articulo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 const FOTO_URL = "https://f001.backblazeb2.com/file/qa/articulo-qa.jpg";
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Simula la subida de fotos (cloud_upload, fuera de scripts/run) y cuenta las subidas. */
 async function simularSubidas(page: Page) {
@@ -380,5 +401,17 @@ test.describe("articulos · perdidos", () => {
 
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(CREAR)[0].data_article.foto_perdido).toEqual([{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }]);
+  });
+
+  // TF-327
+  test("elegir Artículo en el buscador filtra por el artículo", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirPerdidos(page, back);
+    await page.getByPlaceholder("Buscar por folio, artículo, categoría...").fill("Celular");
+    await sugerencia(page, /^Buscar Celular en\s*Artículo$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "articulo", values: ["Celular"], exact: false });
   });
 });
