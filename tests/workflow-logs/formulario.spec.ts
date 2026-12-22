@@ -64,4 +64,41 @@ test.describe("workflow-logs · formulario", () => {
     // Hoy el cuerpo del panel queda en blanco, sin mensaje.
     await expect(panel.getByText(/Linkaform no respondio a tiempo/)).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-297
+  test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, { success: true, response: { data: { rule: [], event: [], workflow: [], form: [], user: [] } } });
+    await abrir(page, "workflow-logs");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    const { limit } = back.llamadas(LISTA).at(-1);
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(limit);
+  });
+
+  // TF-299
+  test("el filtro evento manda el evento elegido", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, {
+      success: true,
+      response: {
+        data: {
+          rule: [], workflow: [], form: [], user: [],
+          // Valores reales de record_status (datos reales 2026-12-17: created y edited).
+          event: [{ value: "created", label: "Creado" }, { value: "edited", label: "Editado" }],
+        },
+      },
+    });
+    await abrir(page, "workflow-logs");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const editado = page.getByRole("button", { name: "Editado", exact: true });
+    if (!(await editado.isVisible())) await page.getByRole("button", { name: "Evento" }).click();
+    await editado.click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.events, { timeout: 10_000 }).toEqual(["edited"]);
+  });
 });
