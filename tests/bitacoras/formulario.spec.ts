@@ -1,5 +1,6 @@
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
 
 /**
  * bitacoras · formulario: lo que manda cada acción de Entradas & Salidas al
@@ -31,6 +32,10 @@ const CAMPOS_BUSCADOR = {
     ],
   },
 };
+
+/** ¿La última lista pidió el filtro del panel `key` con `valor`? Viajan en dynamic_filters como [{ key, value }]. */
+const pidioFiltro = (back: Back, key: string, valor: string) =>
+  (back.llamadas(LISTA).at(-1)?.dynamic_filters ?? []).some((f: any) => f.key === key && f.value?.includes(valor));
 
 /** Sugerencia del buscador cuyo texto es exactamente `texto` (h-9: las tarjetas también son cursor-pointer). */
 const sugerencia = (page: Page, texto: RegExp) =>
@@ -375,5 +380,18 @@ test.describe("bitacoras · formulario", () => {
 
     await expect(sugerencia(page, /^Buscar Uno en\s*Visitante$/)).toContainText("1 registro", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Uno en\s*Empresa$/)).toContainText("Sin resultados");
+  });
+
+  // TF-346
+  test("elegir Entrada en el buscador la manda como filtro del panel", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrir(page, "bitacoras");
+    // El estatus es un enum: con "entr" sale su opción Entrada.
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("entr", { timeout: 45_000 });
+    await sugerencia(page, /^Entrada$/).click({ timeout: 10_000 });
+
+    // Los filtros exactos viven en el panel: viajan en dynamic_filters, no en facets.
+    await expect.poll(() => pidioFiltro(back, "status", "entrada"), { timeout: 10_000 }).toBe(true);
+    expect((back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "status")).toBe(false);
   });
 });
