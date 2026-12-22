@@ -386,4 +386,19 @@ test.describe("notas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "estatus", values: ["cerrado"], exact: true });
   });
+
+  // TF-317
+  test("el filtro Creado por del panel pide solo las notas de ese guardia", async ({ page, back }) => {
+    await abrirNotas(page, back, RUTA, undefined, FILTROS_PANEL);
+    const panel = await abrirPanel(page);
+    // Creado por arranca cerrado.
+    await panel.getByRole("button", { name: "Creado por" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar creado por..." }).click();
+    await page.getByRole("option", { name: "Guardia QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "creador_por", values: ["Guardia QA"], exact: true });
+  });
 });
