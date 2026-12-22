@@ -181,6 +181,34 @@ test.describe("incidencias", () => {
     ]);
   });
 
+  // TF-412
+  test("nueva afectación desde el detalle guarda la incidencia con la afectación", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    // Se guarda la incidencia completa con la afectación nueva.
+    expect(body.data_incidence_update.comentario_incidencia).toBe("Persona rondando la caseta QA");
+    expect(body.data_incidence_update.afectacion_patrimonial_incidencia).toMatchObject([
+      {
+        tipo_afectacion: "Paro de producción",
+        descripcion_afectacion: "Se detuvo la línea QA mientras se revisaba la caseta",
+        estatus_afectacion: "Recuperación total",
+      },
+    ]);
+  });
+
   // TF-142
   test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
