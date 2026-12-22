@@ -141,6 +141,34 @@ test.describe("incidencias", () => {
     ]);
   });
 
+  // TF-408
+  test("acciones tomadas manda la acción con la autoridad y el folio", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("heading", { name: "Acciones tomadas" }).locator("xpath=following::button[normalize-space()='Agregar'][1]").click();
+    const accion = page.getByRole("dialog", { name: "Acción tomada" });
+    await accion.getByPlaceholder("Ej. Se aseguró el área y se acordonó la puerta.").fill("Se acordonó la caseta QA");
+    await accion.getByRole("button", { name: "Sí", exact: true }).click();
+    await accion.getByPlaceholder("Nombre").fill("Guardia QA");
+    await accion.getByRole("combobox").click();
+    await page.getByRole("option", { name: "911 Emergencias", exact: true }).click();
+    await accion.getByPlaceholder("Folio que dio la autoridad").fill("FOLIO-QA-911");
+    await accion.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(accion).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.acciones_tomadas_incidencia).toEqual([
+      {
+        acciones_tomadas: "Se acordonó la caseta QA",
+        llamo_a_policia: "sí",
+        autoridad: "911 Emergencias",
+        numero_folio_referencia: "FOLIO-QA-911",
+        responsable: "Guardia QA",
+      },
+    ]);
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
