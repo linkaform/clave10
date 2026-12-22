@@ -16,6 +16,8 @@ const UBICACION = "Planta QA";
 const CASETA = "Caseta QA";
 const CREAR = "incidencias_sdk.py:nueva_incidencia";
 const LISTA = "incidencias_sdk.py:get_incidences";
+const EDITAR_INCIDENCIA = "incidencias_sdk.py:update_incidence";
+const TAGS = "incidencias_sdk.py:get_tags_incidencias";
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
 /** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
@@ -240,5 +242,55 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // 2612-1908
+  test("crear incidencia manda los tags elegidos de la lista de la cuenta", async ({ page, back }) => {
+    back.simular(TAGS, { success: true, response: { data: ["Rutina", "Comisión QA"] } });
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Rutina", exact: true }).click();
+    await modal.getByRole("button", { name: "Comisión QA", exact: true }).click();
+    // Un segundo clic lo quita.
+    await modal.getByRole("button", { name: "Rutina", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.tags).toEqual(["Comisión QA"]);
+  });
+
+  // 2612-1908
+  test("al editar se puede quitar un tag que ya no está en la lista", async ({ page, back }) => {
+    back.simular(TAGS, { success: true, response: { data: ["Rutina"] } });
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].tags = ["Rutina", "Tag viejo"]; },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("button", { name: "Tag viejo", exact: true }).click();
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Rutina"]);
+  });
+
+  // 2612-1908: también cubre un script sin la opción (responde { error }).
+  test("sin lista de tags no se muestra la sección y se conservan los guardados", async ({ page, back }) => {
+    back.simular(TAGS, { success: true, response: { error: "Option 'get_tags_incidencias' not supported" } });
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].tags = ["Tag viejo"]; },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await expect.poll(() => back.llamadas(TAGS).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect(modal.getByText("Tags", { exact: true })).toHaveCount(0);
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Tag viejo"]);
   });
 });
