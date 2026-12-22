@@ -365,6 +365,33 @@ test.describe("ubicaciones", () => {
     });
   });
 
+  // TF-423
+  test("áreas de la ubicación no muestra las inactivas y el buscador filtra", async ({ page, back }) => {
+    const panel = await abrirPanel(page, back, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "rondines_sdk__get_catalog_areas_formatted.json");
+      const copia = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      copia.response.data.records.push({
+        record_id: "rec-area-qa-3",
+        folio: "910-3",
+        rondin_area: "Almacén QA viejo",
+        ubicacion: "Planta QA",
+        tipo_de_area: ["bodega"],
+        area_state: ["inactiva"],
+        area_status: ["disponible"],
+      });
+      back.simular("rondines_sdk.py:get_catalog_areas_formatted", copia);
+    });
+
+    await panel.getByRole("button", { name: "Áreas", exact: true }).click();
+    await expect(panel.getByText("Recepción QA")).toBeVisible();
+    await expect(panel.getByText("Bodega QA")).toBeVisible();
+    await expect(panel.getByText("Almacén QA viejo")).toHaveCount(0);
+
+    await panel.getByPlaceholder("Buscar área...").fill("recep");
+    await expect(panel.getByText("Recepción QA")).toBeVisible();
+    await expect(panel.getByText("Bodega QA")).toHaveCount(0);
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
