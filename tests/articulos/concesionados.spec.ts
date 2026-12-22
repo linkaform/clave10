@@ -376,4 +376,19 @@ test.describe("articulos · concesionados", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "status_concesion", values: ["devuelto"], exact: true });
   });
+
+  // TF-359
+  test("el filtro Categoría del panel pide solo las concesiones de esa categoría", async ({ page, back }) => {
+    await abrirConcesionados(page, back, undefined, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Categoría" });
+    // Categoría arranca cerrado.
+    await panel.getByRole("button", { name: "Categoría" }).click({ timeout: 45_000 });
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar categoría..." }).click();
+    await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "categoria_equipo_concesion", values: ["Comunicación QA"], exact: true });
+  });
 });
