@@ -243,4 +243,24 @@ test.describe("bitacoras_transportistas · formulario", () => {
     expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { estatus: "descartado" } });
     await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-360
+  test("analizar y continuar manda cada foto con su url y el tipo de documento", async ({ page, back }) => {
+    await subidaDeFotos(page, true);
+    back.simular(OCR, { success: true, response: { status_code: 200, data: { vehiculo: { placa: "QA-456" } } } });
+
+    await capturarLlegada(page);
+    await expect(page.getByText("Archivo cargado con éxito")).toBeVisible();
+    await page.getByRole("button", { name: "Analizar y continuar" }).click();
+
+    await expect.poll(() => back.llamadas(OCR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(OCR)[0].image_source).toEqual([
+      {
+        file_url: "https://f001.backblazeb2.com/file/qa/licencia-qa.jpg",
+        file_name: "licencia-qa.jpg",
+        tipo_hint: "Documento del conductor: licencia de conducir o identificación",
+      },
+    ]);
+    await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeVisible();
+  });
 });
