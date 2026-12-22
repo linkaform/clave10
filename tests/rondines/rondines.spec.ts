@@ -483,4 +483,17 @@ test.describe("rondines", () => {
       .poll(() => back.llamadas(CHECKS).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "incidencias", values: ["Si"], exact: true });
   });
+
+  // TF-372
+  test("elegir Incidente en el buscador de incidencias de rondines filtra por el tipo", async ({ page, back }) => {
+    simularCampos(back);
+    back.simular(INCIDENCIAS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+    await page.getByPlaceholder(BUSCADOR).fill("Robo", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Robo en\s*Incidente$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(INCIDENCIAS).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "tipo_incidencia", values: ["Robo"], exact: false });
+  });
 });
