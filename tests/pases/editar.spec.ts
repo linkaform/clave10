@@ -33,6 +33,14 @@ async function editarPase(page: Page, back: Back, cambios?: (pase: any) => void)
   await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
 }
 
+/** Pase de rango de fechas a futuro (los días y el límite solo se editan con rango). */
+const conRango = (pase: any) =>
+  Object.assign(pase, {
+    tipo_fechas_pase: "rango_de_fechas",
+    fecha_desde_visita: "2027-01-05 00:00:00",
+    fecha_desde_hasta: "2027-01-31 23:59:00",
+  });
+
 /** Guardar cambios → Editar pase, y regresa el body de update_full_pass. */
 async function guardar(page: Page, back: Back) {
   await page.getByRole("button", { name: "Guardar cambios" }).click();
@@ -112,5 +120,17 @@ test.describe("pases · editar", () => {
 
     // Hoy el aviso dice "Cannot read properties of undefined (reading 'status_code')".
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-390
+  test("limitar días en la edición manda solo los días elegidos", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, conRango);
+    await page.getByRole("button", { name: "Limitar días", exact: true }).click();
+    await page.getByRole("button", { name: "Martes", exact: true }).click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.config_dia_de_acceso).toBe("limitar_días_de_acceso");
+    expect(body.access_pass.config_dias_acceso).toEqual(["martes"]);
   });
 });
