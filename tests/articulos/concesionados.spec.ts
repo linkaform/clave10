@@ -332,4 +332,19 @@ test.describe("articulos · concesionados", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "nombre_equipo", values: ["Radio"], exact: false });
   });
+
+  // TF-356
+  test("las sugerencias del buscador muestran cuántas concesiones darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("articulos_consecionados.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "nombre_equipo" ? 2 : 0)) },
+    }));
+    await abrirConcesionados(page, back);
+    await page.getByPlaceholder("Buscar por folio, equipo, empleado...").fill("Radio", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Radio en\s*Nombre del equipo$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Radio en\s*Empleado$/)).toContainText("Sin resultados");
+  });
 });
