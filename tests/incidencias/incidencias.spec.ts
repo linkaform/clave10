@@ -121,6 +121,26 @@ test.describe("incidencias", () => {
     await expect(page.getByText("La incidencia se creó, pero no se pudo generar la falla. Créala desde Fallas.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-407
+  test("personas involucradas manda los datos de la persona agregada", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("heading", { name: "Personas involucradas" }).locator("xpath=following::button[normalize-space()='Agregar'][1]").click();
+    const persona = page.getByRole("dialog", { name: "Persona involucrada" });
+    await persona.getByPlaceholder("Nombre y apellidos").fill("Testigo QA");
+    await persona.getByRole("button", { name: "Visitante", exact: true }).click();
+    await persona.getByRole("button", { name: "Testigo", exact: true }).click();
+    await persona.getByRole("button", { name: "Hombre", exact: true }).click();
+    await persona.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(persona).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.personas_involucradas_incidencia).toMatchObject([
+      { nombre_completo: "Testigo QA", tipo_persona: "Visitante", rol: "Testigo", sexo: "Masculino" },
+    ]);
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
