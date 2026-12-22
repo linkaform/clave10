@@ -392,6 +392,31 @@ test.describe("ubicaciones", () => {
     await expect(panel.getByText("Bodega QA")).toHaveCount(0);
   });
 
+  // TF-424
+  test("empleados de la ubicación muestra a quien tiene acceso y el buscador filtra", async ({ page, back }) => {
+    const EMPLEADOS = "location_sdk.py:get_empleados_by_ubicacion";
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(EMPLEADOS, {
+        success: true,
+        response: {
+          data: [
+            { nombre: "Guardia QA", puesto: "Guardia", departamento: "Seguridad" },
+            { nombre: "Supervisor QA", puesto: "Supervisor", departamento: "Operaciones" },
+          ],
+        },
+      }),
+    );
+
+    await panel.getByRole("button", { name: "Empleados", exact: true }).click();
+    await expect(panel.getByText("Guardia QA")).toBeVisible({ timeout: 10_000 });
+    await expect(panel.getByText("Supervisor QA")).toBeVisible();
+    expect(back.llamadas(EMPLEADOS)[0].ubicacion).toBe("Planta QA");
+
+    await panel.getByPlaceholder("Buscar empleado...").fill("super");
+    await expect(panel.getByText("Supervisor QA")).toBeVisible();
+    await expect(panel.getByText("Guardia QA")).toHaveCount(0);
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
