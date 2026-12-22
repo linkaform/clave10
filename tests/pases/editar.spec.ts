@@ -159,4 +159,18 @@ test.describe("pases · editar", () => {
     const body = await guardar(page, back);
     expect(body.access_pass.config_limitar_acceso).toBe(4);
   });
+
+  // TF-393
+  test("encender Todas las áreas en la edición manda todas las áreas de la ubicación", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+    const todas = page.getByText("Todas las áreas:", { exact: true }).locator("xpath=following::button[@role='switch'][1]");
+    // El pase guardado no tiene "Todas las áreas".
+    await expect(todas).not.toBeChecked();
+    await todas.click();
+
+    const body = await guardar(page, back);
+    // Recepción QA es el área de Planta QA en catalogos_pase_area.
+    expect(body.access_pass.grupo_areas_acceso).toContainEqual({ nombre_area: "Recepción QA", commentario_area: "" });
+  });
 });
