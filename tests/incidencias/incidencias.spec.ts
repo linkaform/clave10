@@ -330,6 +330,24 @@ test.describe("incidencias", () => {
     await expect(page.getByText("Seguimiento creado correctamente.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-404
+  test("si sanic falla en nuevo seguimiento no avisa que se creó", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nuevo Seguimiento" }).click();
+    const seguimiento = page.getByRole("dialog", { name: "Nuevo seguimiento" });
+    await seguimiento.getByPlaceholder("Nombre completo").fill("Supervisor QA");
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Se retiró a la persona de la caseta");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code 400: con { error } dice que se creó.
+    expect(await page.getByText("Seguimiento creado correctamente.").count()).toBe(0);
+  });
+
   // 2612-1908
   test("crear incidencia manda los tags elegidos de la lista de la cuenta", async ({ page, back }) => {
     back.simular(TAGS, { success: true, response: { data: ["Rutina", "Comisión QA"] } });
