@@ -520,6 +520,17 @@ export const IncidenciaDetalle = ({
                   <Dato label="Fecha y hora">{fechaCorta(d.fecha_hora_incidencia)}</Dato>
                   <Dato label="Reporta">{d.reporta_incidencia}</Dato>
                   <Dato label="Asignado a">{d.asignado_a}</Dato>
+                  {d.tags?.length > 0 && (
+                    <Dato label="Tags">
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {d.tags.map((tag: string) => (
+                          <span key={tag} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </Dato>
+                  )}
                   {/* Lo calcula el back al cerrar (desde la creación del registro). */}
                   <Dato label="Tiempo al cierre">{d.tiempo_transcurrido_cierre}</Dato>
                   {(d.origen_incidencia || d.url_registro_padre) && (
