@@ -377,4 +377,15 @@ test.describe("accesos/transportista · formulario", () => {
       puntos: [expect.objectContaining({ field_id: "punto-qa-1", resultado: "no", evidencia_field_id: "evidencia-qa-1" })],
     });
   });
+
+  // TF-366
+  test("con evidencia obligatoria sin foto no guarda la inspección y dice qué falta", async ({ page, back }) => {
+    back.simular(INSPECCION, OK);
+    const modal = await abrirInspeccionEntrada(page, back, true);
+    await modal.getByRole("button", { name: "No", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect(page.getByText(/"Parachoques QA": falta subir evidencia/)).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(INSPECCION)).toHaveLength(0);
+  });
 });
