@@ -135,7 +135,7 @@ test.describe("pases · editar", () => {
   });
 
   // TF-391
-  test("volver a Cualquier día en la edición quita los días que tenía", async ({ page, back }) => {
+  test("volver a Cualquier día en la edición quita los días que tenía", { tag: "@bug-1929" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
     await editarPase(page, back, (pase) => {
       conRango(pase);
