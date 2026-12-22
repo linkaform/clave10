@@ -234,4 +234,17 @@ test.describe("pases · formulario", () => {
       .poll(() => back.llamadas(MIS_PASES).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "status", values: ["cancelado"], exact: true });
   });
+
+  // TF-382
+  test("copiar link copia el link del pase", async ({ page, back, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await verPase(page, back);
+
+    await page.getByRole("button", { name: "Copiar link" }).click();
+
+    await expect(page.getByText("Link copiado al portapapeles")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "https://app.clave10.com/dashboard/pase-update?id=0000000000000000000000a1&user=1&docs=",
+    );
+  });
 });
