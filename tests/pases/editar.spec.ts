@@ -133,4 +133,19 @@ test.describe("pases · editar", () => {
     expect(body.access_pass.config_dia_de_acceso).toBe("limitar_días_de_acceso");
     expect(body.access_pass.config_dias_acceso).toEqual(["martes"]);
   });
+
+  // TF-391
+  test("volver a Cualquier día en la edición quita los días que tenía", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, (pase) => {
+      conRango(pase);
+      Object.assign(pase, { config_dia_de_acceso: "limitar_días_de_acceso", limitado_a_dias: ["lunes", "miércoles"] });
+    });
+    await page.getByRole("button", { name: "Cualquier día", exact: true }).click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.config_dia_de_acceso).toBe("cualquier_día");
+    // Hoy los días anteriores se siguen mandando.
+    expect(body.access_pass.config_dias_acceso).toEqual([]);
+  });
 });
