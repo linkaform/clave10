@@ -15,16 +15,39 @@ const ACTUALIZAR = "notes.py:update_note";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
 const LISTA = "notes.py:get_notes";
+const CAMPOS = "notes.py:get_search_fields";
+/** Campos del buscador como los arma el back (notas_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "note", label: "Nota", type: "text" },
+      { key: "estatus", label: "Estatus", type: "enum", options: [{ value: "abierto", label: "Abierto" }, { value: "cerrado", label: "Cerrado" }] },
+      { key: "creador_por", label: "Creado por", type: "text" },
+      { key: "note_guard", label: "Guardia", type: "text" },
+      { key: "note_booth", label: "Caseta", type: "text" },
+    ],
+  },
+};
 
 /**
  * Abre la lista con las notas guardadas. `ruta` permite entrar con ?status= y
- * `lista` cambia la copia de get_notes (p. ej. para tener dos páginas).
+ * `lista` cambia la copia de get_notes (p. ej. para tener dos páginas) y
+ * `filtros` llena el panel de filtros.
  */
-async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: any) => void) {
-  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"], { notes__get_notes: lista ?? (() => {}) });
+async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: any) => void, filtros: any[] = []) {
+  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"], {
+    notes__get_notes: lista ?? (() => {}),
+    filters__notas: (data) => data.push(...filtros),
+  });
   await abrir(page, ruta);
   await expect(page.getByRole("row").filter({ hasText: "900-10" })).toBeVisible({ timeout: 45_000 });
 }
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Fila de la nota con ese folio. */
 const fila = (page: Page, folio: string) => page.getByRole("row").filter({ hasText: folio });
@@ -300,5 +323,17 @@ test.describe("notas", () => {
     await expect(modal).toBeHidden({ timeout: 10_000 });
     await page.waitForTimeout(1_000);
     expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
+
+  // TF-313
+  test("elegir Nota en el buscador filtra por el texto de la nota", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirNotas(page, back);
+    await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("Ronda");
+    await sugerencia(page, /^Buscar Ronda en\s*Nota$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "note", values: ["Ronda"], exact: false });
   });
 });
