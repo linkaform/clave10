@@ -23,10 +23,29 @@ const LISTA = "rondines_sdk.py:get_catalog_areas_formatted";
 const DISPONIBILIDAD = "rondines_sdk.py:update_area_disponibilidad";
 const CREAR_IMPRESION = "update_area_sdk.py:create_impresion_qr";
 const PDF = "rondines_sdk.py:get_area_pdf";
+const CAMPOS = "rondines_sdk.py:get_search_fields_areas";
+/** Campos del buscador como los arma Sanic (areas_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "area", label: "Nombre del área", type: "text" },
+      { key: "ubicacion", label: "Ubicación", type: "text" },
+      { key: "tipo", label: "Tipo de área", type: "enum", options: [{ value: "Bodega", label: "Bodega" }] },
+      { key: "estado", label: "Estatus", type: "enum", options: [{ value: "activa", label: "Activa" }, { value: "inactiva", label: "Inactiva" }] },
+      { key: "disponibilidad", label: "Disponibilidad", type: "enum", options: [{ value: "disponible", label: "Disponible" }, { value: "ocupada", label: "Ocupada" }] },
+      { key: "tipo_identificador", label: "Tag/QR", type: "enum", options: [{ value: "tag", label: "Tag" }, { value: "qr", label: "QR" }] },
+    ],
+  },
+};
 const PDF_QA = "https://f001.backblazeb2.com/file/qa/plantilla-qa.pdf";
 
-/** Simula las lecturas de la sección y deja "Planta QA" como ubicación del header. */
-async function prepararAreas(page: Page, back: Back) {
+/**
+ * Simula las lecturas de la sección y deja "Planta QA" como ubicación del
+ * header. `cambios` modifica las respuestas guardadas (p. ej. el panel de filtros).
+ */
+async function prepararAreas(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "rondines_sdk__get_catalog_areas_formatted",
     "rondines_sdk__get_area_by_id",
@@ -36,15 +55,26 @@ async function prepararAreas(page: Page, back: Back) {
     "filters_sdk__areas",
     "fallas_sdk__get_fallas",
     "pase_de_acceso__catalogos_pase_location",
-  ]);
+  ], cambios);
   await page.addInitScript((ubicacion) => {
     localStorage.setItem("selected-locations-storage", JSON.stringify({ state: { selectedLocations: [ubicacion] }, version: 0 }));
   }, UBICACION);
 }
 
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
+/**
+ * Campo del buscador. Áreas arranca con el filtro Estatus: Activa y con
+ * filtros el campo ya no muestra el placeholder: se ubica junto al filtro.
+ */
+const buscador = (page: Page) =>
+  page.locator("button[title='Quitar filtro']").first().locator("xpath=../following-sibling::input");
+
 /** Abre el listado. */
-async function abrirAreas(page: Page, back: Back) {
-  await prepararAreas(page, back);
+async function abrirAreas(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
+  await prepararAreas(page, back, cambios);
   await abrir(page, RUTA);
   await expect(page.getByRole("button", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
 }
@@ -292,5 +322,18 @@ test.describe("areas", () => {
     await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
     // El QR físico del área es su record_id.
     expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "rec-area-qa-1" });
+  });
+
+  // TF-331
+  test("elegir Nombre del área en el buscador filtra por el nombre y conserva Activa", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirAreas(page, back);
+    await buscador(page).fill("Bodega");
+    await sugerencia(page, /^Buscar Bodega en\s*Nombre del área$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "area", values: ["Bodega"], exact: false });
+    expect(back.llamadas(LISTA).at(-1)?.facets).toContainEqual({ key: "estado", values: ["activa"], exact: true });
   });
 });
