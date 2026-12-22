@@ -56,6 +56,13 @@ const CAMPOS_BUSCADOR = {
 const FOTO = { name: "articulo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 const FOTO_URL = "https://f001.backblazeb2.com/file/qa/articulo-qa.jpg";
 
+/** Panel de filtros como lo arma filters.py (get_filters_perdidos). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_p", label: "Estatus", type: "multiple", options: [{ label: "Pendiente", value: "pendiente" }, { label: "Entregado", value: "entregado" }] },
+  { defaultDisplayOpen: false, key: "categoria", label: "Categoría", type: "multiselect", options: [{ label: "Electrónicos QA", value: "Electrónicos QA" }] },
+];
+const conPanel = { filters__perdidos: (data: any[]) => data.push(...FILTROS_PANEL) };
+
 /** Sugerencia del buscador cuyo texto es exactamente `texto`. */
 const sugerencia = (page: Page, texto: RegExp) =>
   page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
@@ -428,5 +435,15 @@ test.describe("articulos · perdidos", () => {
 
     await expect(sugerencia(page, /^Buscar Celular en\s*Artículo$/)).toContainText("4 registros", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Celular en\s*Categoría$/)).toContainText("Sin resultados");
+  });
+
+  // TF-329
+  test("el filtro Estatus Entregado del panel pide solo los entregados", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Entregado", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus_p", values: ["entregado"], exact: true });
   });
 });
