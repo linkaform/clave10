@@ -406,4 +406,24 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(tarjeta).toContainText(/1\s*de 1 secciones/);
     await expect(tarjeta.getByRole("button", { name: "Ver inspección" })).toBeVisible();
   });
+
+  // TF-373
+  test("en la etapa de salida guardar la inspección de salida manda el tractor como salida_tractor", async ({ page, back }) => {
+    back.simular(INSPECCION, OK);
+    await abrirVisita(page, back, (visita) => {
+      visita.estatus = "inspeccion_salida";
+    }, [formaTractor()]);
+    const tarjeta = page.locator("div.rounded-xl").filter({ has: page.getByText("Inspección de salida", { exact: true }) }).last();
+    await tarjeta.getByRole("button", { name: "Realizar inspección" }).click();
+    const modal = page.locator("div.fixed.inset-0").filter({ hasText: "Inspección De Salida" });
+    await modal.getByRole("button", { name: "Sí", exact: true }).click({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INSPECCION)[0].inspecciones[0]).toMatchObject({
+      tipo: "salida_tractor",
+      form_id: "forma-tractor-qa",
+      puntos: [expect.objectContaining({ field_id: "punto-qa-1", resultado: "si" })],
+    });
+  });
 });
