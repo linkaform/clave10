@@ -18,6 +18,8 @@ const CREAR = "incidencias_sdk.py:nueva_incidencia";
 const LISTA = "incidencias_sdk.py:get_incidences";
 const EDITAR_INCIDENCIA = "incidencias_sdk.py:update_incidence";
 const TAGS = "incidencias_sdk.py:get_tags_incidencias";
+const SEGUIMIENTO = "incidencias_sdk.py:update_incidence_seguimiento";
+const EDITADA = { success: true, response: { data: { status_code: 202, json: {} } } };
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
 /** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
@@ -242,6 +244,28 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-400
+  test("guardar cambios al editar manda la incidencia editada con su folio", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, EDITADA);
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Persona rondando la caseta QA, ya se retiró");
+    await modal.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update).toMatchObject({
+      comentario_incidencia: "Persona rondando la caseta QA, ya se retiró",
+      incidencia: "Persona sospechosa",
+      area_incidencia: CASETA,
+      estatus: "Abierto",
+    });
+    await expect(page.getByText("Incidencia editada correctamente.")).toBeVisible({ timeout: 10_000 });
   });
 
   // 2612-1908
