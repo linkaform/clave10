@@ -300,4 +300,17 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(page.getByText("No se encontró ningún pase con ese folio/id.")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
   });
+
+  // TF-364
+  test("buscar un pase ya completado avisa que ya se registró", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_pass_transportista: (data) => Object.assign(data, { estado_transportista: "completado" }),
+    });
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect(page.getByText("Este pase ya fue registrado anteriormente en la bitácora.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+  });
 });
