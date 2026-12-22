@@ -248,4 +248,52 @@ test.describe("reportes/asistencias", () => {
     // Hoy employeeMetrics no suma las horas del día en curso pero sí sus esperadas: la fila dice 10.7 h y 50%.
     await expect(page.getByRole("row").filter({ hasText: "Ana QA" }).first()).toContainText("100%", { timeout: 45_000 });
   });
+
+  // TF-274
+  test("agrupar por ubicaciones pide el reporte por ubicaciones", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    await expect(page.getByText("Ana QA").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+
+    await expect.poll(() => back.llamadas(REPORTE).some((b) => b.group_by === "locations"), { timeout: 10_000 }).toBe(true);
+    await expect(page.getByText("Caseta QA").first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-275
+  test("quincena y mes piden el reporte con su rango de fechas", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    await expect(page.getByText("Ana QA").first()).toBeVisible({ timeout: 45_000 });
+    const periodo = page.getByRole("tablist", { name: "Periodo" });
+    const pidio = (desde: string, hasta: string) =>
+      back.llamadas(REPORTE).some((b) => String(b.date_from).startsWith(desde) && String(b.date_to).startsWith(hasta));
+
+    // La fecha del navegador es el lunes 2026-12-07.
+    await periodo.getByRole("tab", { name: "Quincena" }).click();
+    await expect.poll(() => pidio("2026-12-01", "2026-12-15"), { timeout: 10_000 }).toBe(true);
+
+    await periodo.getByRole("tab", { name: "Mes" }).click();
+    await expect.poll(() => pidio("2026-12-01", "2026-12-31"), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-276
+  test("el buscador deja solo al empleado buscado en la tabla", async ({ page, back }) => {
+    await abrirReporte(page, back, [
+      empleado(1, "Ana QA", "Ventas QA"),
+      empleado(2, "Beto QA", "Operación QA"),
+    ]);
+
+    await page.getByRole("tab", { name: "Vista de tabla" }).click();
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Ana QA" })).toBeVisible({ timeout: 45_000 });
+    const buscador = page.getByPlaceholder("Buscar empleado, departamento, jornada...");
+    await buscador.fill("Beto QA");
+    // El menú del buscador se arma un momento después de escribir: al aplicar, la caja pierde el placeholder.
+    await expect(async () => {
+      if (await buscador.count()) await buscador.press("Enter");
+      await expect(buscador).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Beto QA" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("checkbox", { name: "Seleccionar a Ana QA" })).toHaveCount(0);
+  });
 });
