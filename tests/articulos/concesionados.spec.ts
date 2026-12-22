@@ -237,6 +237,17 @@ test.describe("articulos · concesionados", () => {
     });
   });
 
+  // TF-432
+  test("las observaciones de la concesión se mandan en el alta", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+    await modal.getByPlaceholder("Escribe un comentario...").fill("Se entrega con cargador QA");
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_article.observacion_concesion).toBe("Se entrega con cargador QA");
+  });
+
   // TF-202
   test("si la lista de concesiones no carga avisa el error", { tag: "@bug-1838" }, async ({ page, back }) => {
     // Así contesta el runner cuando get_articles lanza una excepción (HTTP 400).
