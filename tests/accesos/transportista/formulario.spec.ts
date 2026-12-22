@@ -426,4 +426,27 @@ test.describe("accesos/transportista · formulario", () => {
       puntos: [expect.objectContaining({ field_id: "punto-qa-1", resultado: "si" })],
     });
   });
+
+  // TF-374
+  test("la tarjeta de inspección de salida solo sale en la etapa de salida y dice si ya se completó", async ({ page, back }) => {
+    const tarjeta = page.locator("div.rounded-xl").filter({ has: page.getByText("Inspección de salida", { exact: true }) }).last();
+    // En inspección de entrada (la visita guardada) todavía no aparece.
+    await abrirVisita(page, back);
+    await expect(page.getByText("Inspección de salida", { exact: true })).toHaveCount(0);
+
+    // En la etapa de salida, sin inspección: pendiente.
+    await abrirVisita(page, back, (visita) => {
+      visita.estatus = "inspeccion_salida";
+    });
+    await expect(tarjeta).toContainText("Pendiente");
+    await expect(tarjeta).toContainText(/0\s*de 1 secciones/);
+
+    // Con salida_tractor hecho: completada.
+    await abrirVisita(page, back, (visita) => {
+      visita.estatus = "inspeccion_salida";
+      visita.inspecciones.push({ tipo: "salida_tractor" });
+    });
+    await expect(tarjeta).toContainText("Completada");
+    await expect(tarjeta).toContainText(/1\s*de 1 secciones/);
+  });
 });
