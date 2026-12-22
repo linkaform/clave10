@@ -331,4 +331,19 @@ test.describe("turnos", () => {
       .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("booth-storage") ?? "{}").state), { timeout: 10_000 })
       .toMatchObject({ area: "Caseta Norte QA", location: "Planta Norte QA", extra_locations: ["Planta Sur QA"] });
   });
+
+  // TF-350
+  test("el buscador de cambiar caseta filtra por área o ubicación", async ({ page, back }) => {
+    await abrirConCasetas(page, back);
+    await page.getByRole("button", { name: "Cambiar Caseta" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Cambiar caseta" });
+    await expect(modal.getByText(CASETA, { exact: true })).toBeVisible({ timeout: 10_000 });
+
+    await modal.getByPlaceholder("Buscar por área o ubicación...").fill("norte");
+    await expect(modal.getByText("Caseta Norte QA", { exact: true })).toBeVisible();
+    await expect(modal.getByText(CASETA, { exact: true })).toHaveCount(0);
+
+    await modal.getByPlaceholder("Buscar por área o ubicación...").fill("Planta Sin QA");
+    await expect(modal.getByText("No se encontraron resultados.")).toBeVisible();
+  });
 });
