@@ -284,4 +284,24 @@ test.describe("incidencias", () => {
     await expect(aviso).toBeHidden();
     expect(back.llamadas(LISTA).some((b) => b.limit === 500)).toBe(false);
   });
+
+  // TF-311
+  test("con más de 500 incidencias el Excel pide la siguiente página", async ({ page, back }, testInfo) => {
+    let lista: any;
+    await abrirIncidencias(page, back, undefined, { incidencias_sdk__get_incidences: (data) => (lista = data) });
+    // El Excel pide de 500 en 500: 500 en la primera página y 1 en la segunda.
+    back.simular(LISTA, (body: any) => {
+      if (body.limit !== 500) return { success: true, response: { data: lista } };
+      const records = Array(body.skip === 0 ? 500 : 1).fill(lista.records[0]);
+      return { success: true, response: { data: { ...lista, records, total_records: 501 } } };
+    });
+    const descarga = await descargarExcel(page);
+
+    const paginas = back.llamadas(LISTA).filter((b) => b.limit === 500).map((b) => b.skip);
+    expect(paginas).toEqual([0, 500]);
+    const archivo = testInfo.outputPath("incidencias.xlsx");
+    await descarga.saveAs(archivo);
+    expect(XLSX.utils.sheet_to_json(XLSX.readFile(archivo).Sheets["Incidencias"])).toHaveLength(501);
+  });
+
 });
