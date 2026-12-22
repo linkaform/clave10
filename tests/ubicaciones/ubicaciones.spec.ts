@@ -22,6 +22,28 @@ const EDITAR = "location_sdk.py:update_ubicacion";
 const CONTACTOS = "rondines_sdk.py:catalog_direcciones";
 const GUARDAR_AVANZADAS = "location_sdk.py:update_config_seguridad_ubicacion";
 
+const CAMPOS = "location_sdk.py:get_search_fields_ubicaciones";
+/** Campos del buscador como los arma Sanic (ubicaciones_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "location", label: "Nombre", type: "text" },
+      { key: "address", label: "Dirección", type: "text" },
+      { key: "estado", label: "Estado", type: "enum", options: [{ value: "Nuevo León", label: "Nuevo León" }] },
+      { key: "ciudad", label: "Ciudad", type: "enum", options: [{ value: "Monterrey", label: "Monterrey" }] },
+      { key: "pais", label: "País", type: "text" },
+      { key: "area", label: "Área", type: "enum", options: [{ value: "Recepción QA", label: "Recepción QA" }] },
+      { key: "areas", label: "¿Contiene áreas?", type: "enum", options: [{ value: "con", label: "Con áreas" }, { value: "sin", label: "Sin áreas" }] },
+    ],
+  },
+};
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
 /** Un contacto más del catálogo, con la misma forma que "Contacto QA". */
 const contacto = (nombre: string) => ({
   nombre_direccion: nombre,
@@ -54,8 +76,11 @@ const AVANZADAS = {
   logo_por_ubicacion: [],
 };
 
-/** Simula las lecturas de la sección: listado, detalle, contactos y áreas. */
-function simularLecturas(back: Back) {
+/**
+ * Simula las lecturas de la sección: listado, detalle, contactos y áreas.
+ * `cambios` modifica las respuestas guardadas (p. ej. el panel de filtros).
+ */
+function simularLecturas(back: Back, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "location_sdk__get_catalog_ubicaciones_formatted",
     "location_sdk__get_ubicacion_by_id",
@@ -64,12 +89,12 @@ function simularLecturas(back: Back) {
     "rondines_sdk__catalog_direcciones",
     "rondines_sdk__get_catalog_areas_formatted",
     "rondines_sdk__filters_areas",
-  ]);
+  ], cambios);
 }
 
 /** Abre el listado. */
-async function abrirUbicaciones(page: Page, back: Back) {
-  simularLecturas(back);
+async function abrirUbicaciones(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
+  simularLecturas(back, cambios);
   await abrir(page, RUTA);
   await expect(page.getByRole("button", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
 }
@@ -359,5 +384,17 @@ test.describe("ubicaciones", () => {
     await expect(modal).toBeHidden({ timeout: 10_000 });
     await expect(page).not.toHaveURL(/action=nueva_ubicacion/);
     expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
+
+  // TF-336
+  test("elegir Nombre en el buscador filtra por el nombre de la ubicación", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirUbicaciones(page, back);
+    await page.getByPlaceholder("Buscar por nombre, dirección, ciudad...").fill("Planta");
+    await sugerencia(page, /^Buscar Planta en\s*Nombre$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "location", values: ["Planta"], exact: false });
   });
 });
