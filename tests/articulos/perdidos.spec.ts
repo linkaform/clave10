@@ -446,4 +446,19 @@ test.describe("articulos · perdidos", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "estatus_p", values: ["entregado"], exact: true });
   });
+
+  // TF-330
+  test("el filtro Categoría del panel pide solo los artículos de esa categoría", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Categoría" });
+    // Categoría arranca cerrado.
+    await panel.getByRole("button", { name: "Categoría" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar categoría..." }).click();
+    await page.getByRole("option", { name: "Electrónicos QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "categoria", values: ["Electrónicos QA"], exact: true });
+  });
 });
