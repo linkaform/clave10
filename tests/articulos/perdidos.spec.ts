@@ -15,7 +15,7 @@ const ACTUALIZAR = "articulos_perdidos.py:update_article";
 const OK = { success: true, response: { data: { status_code: 201, json: {} } } };
 
 /** Abre la pestaña Perdidos con la lista y los catálogos guardados. */
-async function abrirPerdidos(page: Page, back: Back) {
+async function abrirPerdidos(page: Page, back: Back, ruta = "articulos?tab=perdidos", cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "articulos_perdidos__get_articles",
     "filters__perdidos",
@@ -25,14 +25,28 @@ async function abrirPerdidos(page: Page, back: Back) {
     "pase_de_acceso__catalogos_pase_area",
     "gafetes_lockers__get_lockers",
     "incidencias_sdk__catalogo_area_empleado",
-  ]);
+  ], cambios);
   // Sin tipo regresa categorías; con tipo, los artículos de esa categoría.
   back.simular("articulos_perdidos.py:catalogo_tipo_articulo", (body: any) => ({
     success: true,
     response: { data: body.tipo ? ["Celular QA"] : ["Electrónicos QA"] },
   }));
-  await abrir(page, "articulos?tab=perdidos");
+  await abrir(page, ruta);
   await expect(page.getByRole("button", { name: "Nuevo Artículo Perdido" })).toBeVisible({ timeout: 45_000 });
+}
+
+const LISTA = "articulos_perdidos.py:get_articles";
+const FOTO = { name: "articulo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
+const FOTO_URL = "https://f001.backblazeb2.com/file/qa/articulo-qa.jpg";
+
+/** Simula la subida de fotos (cloud_upload, fuera de scripts/run) y cuenta las subidas. */
+async function simularSubidas(page: Page) {
+  const subidas = { total: 0 };
+  await page.route("**/cloud_upload/**", (route) => {
+    subidas.total += 1;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: FOTO_URL, file_name: "articulo-qa.jpg" }) });
+  });
+  return subidas;
 }
 
 /** Áreas distintas por ubicación, como las regresa catalogos_pase_area. */
@@ -271,5 +285,100 @@ test.describe("articulos · perdidos", () => {
     const aviso = page.locator("[data-sonner-toast]").first();
     await expect(aviso).toBeVisible({ timeout: 45_000 });
     await expect(aviso).toContainText(/No se pudieron consultar los art.culos perdidos/);
+  });
+
+  // TF-236
+  test("pendientes, entregados y todos piden los artículos con su estatus", async ({ page, back }) => {
+    await abrirPerdidos(page, back, "articulos?tab=articulos_perdidos&status=pendiente");
+    await expect.poll(() => back.llamadas(LISTA).map((b) => b.status), { timeout: 10_000 }).toContain("pendiente");
+
+    await abrir(page, "articulos?tab=articulos_perdidos&status=entregado");
+    await expect.poll(() => back.llamadas(LISTA).map((b) => b.status), { timeout: 45_000 }).toContain("entregado");
+
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, "articulos?tab=articulos_perdidos");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).status).toBe("");
+  });
+
+  // TF-237
+  test("siguiente página pide los artículos perdidos que siguen", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-238
+  test("el detalle de un artículo entregado muestra la entrega", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => {
+        data.records[1].recibe_perdido = "Recibe QA";
+      },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-2" }).getByTitle("Ver Artículo", { exact: true }).click();
+    const detalle = page.getByRole("dialog").filter({ hasText: "Fecha hallazgo" });
+    // Cada dato es una etiqueta seguida de su valor.
+    const valor = (etiqueta: string) => detalle.getByText(etiqueta, { exact: true }).locator("xpath=following::p[1]");
+    await expect(valor("Artículo")).toHaveText("Llaves QA", { timeout: 10_000 });
+    await expect(valor("Locker")).toHaveText("Locker QA 1");
+    await expect(valor("Fecha hallazgo")).toHaveText("2026-11-27 09:00:00");
+    await expect(valor("Fecha entrega")).toHaveText("2026-11-28 12:00:00");
+    await expect(valor("Recibe")).toHaveText("Recibe QA");
+  });
+
+  // TF-239
+  test("devolver con foto e identificación manda quién recibe y sus fotos", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, OK);
+    back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+    const subidas = await simularSubidas(page);
+    await abrirPerdidos(page, back);
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Devolver Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Devolver Artículo Perdido" });
+    const archivos = modal.locator('input[type="file"]:not([capture])');
+    await archivos.nth(0).setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await archivos.nth(1).setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(2);
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    await modal.getByPlaceholder("Teléfono...").fill("8112345678");
+    await modal.getByRole("button", { name: "Devolver artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_article_update } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("100-1");
+    expect(data_article_update).toMatchObject({
+      estatus_perdido: "entregado",
+      recibe_perdido: "Recibe QA",
+      telefono_recibe_perdido: "8112345678",
+      foto_recibe_perdido: [{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }],
+      identificacion_recibe_perdido: [{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }],
+    });
+    await expect(page.getByText("Devolución registrada correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-240
+  test("crear con fotografía del artículo manda la foto", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+    const subidas = await simularSubidas(page);
+    await abrirPerdidos(page, back);
+
+    const modal = await llenarAlta(page);
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await expect.poll(() => subidas.total, { timeout: 10_000 }).toBe(1);
+    await modal.getByRole("button", { name: "Externo", exact: true }).click();
+    await modal.getByPlaceholder("Nombre de quien entrega").fill("Visitante QA");
+    await modal.getByRole("button", { name: "Crear Artículo" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_article.foto_perdido).toEqual([{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }]);
   });
 });
