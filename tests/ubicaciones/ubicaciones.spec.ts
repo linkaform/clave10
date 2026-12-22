@@ -343,6 +343,28 @@ test.describe("ubicaciones", () => {
     expect(back.llamadas(GUARDAR_AVANZADAS)).toHaveLength(0);
   });
 
+  // TF-422
+  test("tolerancia posterior y prefijo telefónico se mandan en las opciones avanzadas", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-tolerancia_de_entrada_posterior").fill("30");
+    await panel.locator("#avanzadas-prefijo_telefonico").fill("1");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0]).toEqual({
+      ubicacion: "Planta QA",
+      config: { tolerancia_de_entrada_posterior: 30, prefijo_telefonico: 1 },
+      option: "update_config_seguridad_ubicacion",
+      script_name: "location_sdk.py",
+    });
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
