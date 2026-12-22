@@ -239,4 +239,17 @@ test.describe("accesos · formulario", () => {
     await expect(page.getByRole("button", { name: "Escanear Pase", exact: true })).toBeVisible();
     expect(await preferencia()).toBeNull();
   });
+
+  // TF-377
+  test("elegir Cámara guarda la preferencia y abre el lector con la cámara", async ({ page, back }) => {
+    await abrirNuevoAcceso(page, back);
+
+    await page.getByRole("button", { name: "Escanear Pase", exact: true }).click();
+    await page.getByRole("dialog", { name: "Escanea Pase" }).getByRole("button", { name: "Utilizar Cámara" }).click();
+    await expect(page.getByRole("dialog", { name: "Escanea un pase con la camara" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("scan_preference"))).toBe("camera");
+    // Al cerrar el lector, el botón ya dice con qué se escanea.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Escanear con Cámara" })).toBeVisible();
+  });
 });
