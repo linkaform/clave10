@@ -1,4 +1,6 @@
 import { test, expect, abrir } from "../support/fixtures";
+import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
 
 /**
  * pase-entrada · formulario: validaciones y el body que manda el front al
@@ -7,6 +9,27 @@ import { test, expect, abrir } from "../support/fixtures";
  * fallar el test en vez de dejar pasar la escritura).
  */
 const CREAR = "pase_de_acceso.py:create_access_pass";
+const CREADO = { response: { data: { status_code: 201, json: { id: "000000000000000000000000" } } } };
+
+/** Llena nombre, correo y teléfono y elige un rango hasta el día 15 del mes siguiente. */
+async function llenarConRango(page: Page) {
+  await page.getByPlaceholder("Nombre Completo").fill("Visitante Prueba");
+  await page.getByPlaceholder("example@example.com").fill("visitante@ejemplo.com");
+  await page.getByPlaceholder("Teléfono").fill("8112345678");
+  await page.getByRole("button", { name: "Rango de fechas" }).click();
+  await page.getByRole("button", { name: "Selecciona vigencia hasta" }).click();
+  await page.getByRole("button", { name: /next month/i }).click();
+  await page.getByRole("grid").getByRole("gridcell", { name: "15", exact: true }).first().click();
+}
+
+/** Siguiente → Crear pase, y regresa el access_pass que se mandó. */
+async function crearPase(page: Page, back: Back) {
+  await page.getByRole("button", { name: "Siguiente →" }).click();
+  await expect(page.getByText("Confirma los detalles del pase")).toBeVisible();
+  await page.getByRole("button", { name: "Crear pase" }).click();
+  await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+  return back.llamadas(CREAR)[0].access_pass;
+}
 
 test.describe("pase-entrada · formulario", () => {
   test.beforeEach(async ({ page, back }) => {
@@ -161,5 +184,18 @@ test.describe("pase-entrada · formulario", () => {
     expect(body.access_pass.tipo_visita_pase).toBe("rango_de_fechas");
     expect(body.access_pass.fecha_desde_visita).toMatch(/^\d{4}-\d{2}-\d{2}/);
     expect(body.access_pass.fecha_desde_hasta).toMatch(/^\d{4}-\d{2}-15 23:59:00$/);
+  });
+
+  // TF-385
+  test("limitar días manda solo los días elegidos", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await llenarConRango(page);
+    await page.getByRole("button", { name: "Limitar días", exact: true }).click();
+    await page.getByRole("button", { name: "Lunes", exact: true }).click();
+    await page.getByRole("button", { name: "Miércoles", exact: true }).click();
+
+    const pase = await crearPase(page, back);
+    expect(pase.config_dia_de_acceso).toBe("limitar_días_de_acceso");
+    expect([...pase.config_dias_acceso].sort()).toEqual(["lunes", "miércoles"]);
   });
 });
