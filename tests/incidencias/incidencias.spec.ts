@@ -320,4 +320,16 @@ test.describe("incidencias", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "prioridad_incidencia", values: ["critica"], exact: true });
   });
+
+  // TF-308
+  test("el filtro Incidente pide solo ese tipo de incidente", async ({ page, back }) => {
+    await abrirIncidencias(page, back, undefined, conPanel);
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await page.locator("aside div[class*='-control']").filter({ hasText: "Buscar incidente..." }).click({ timeout: 45_000 });
+    await page.getByRole("option", { name: "Persona sospechosa", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "tipo_incidencia", values: ["Persona sospechosa"], exact: true });
+  });
 });
