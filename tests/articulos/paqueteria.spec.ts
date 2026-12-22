@@ -41,6 +41,12 @@ const CAMPOS_BUSCADOR = [
   { key: "area_paqueteria", label: "Área", type: "text" },
   { key: "descripcion_paqueteria", label: "Descripción", type: "text" },
 ];
+/** Panel de filtros como lo arma filters.py (get_filters_paqueteria). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_paqueteria", label: "Estatus", type: "multiple", options: [{ label: "Guardado", value: "guardado" }, { label: "Entregado", value: "entregado" }] },
+  { defaultDisplayOpen: false, key: "proveedor", label: "Proveedor", type: "multiselect", options: [{ label: "Paquetería QA", value: "Paquetería QA" }] },
+];
+const conPanel = { filters__paqueteria: (data: any[]) => data.push(...FILTROS_PANEL) };
 const FOTO = { name: "paquete.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /**
@@ -401,5 +407,15 @@ test.describe("articulos · paqueteria", () => {
 
     await expect(sugerencia(page, /^Buscar Empleado en\s*Destinatario$/)).toContainText("2 registros", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Empleado en\s*Proveedor$/)).toContainText("Sin resultados");
+  });
+
+  // TF-325
+  test("el filtro Estatus Entregado del panel pide solo los entregados", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Entregado", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus_paqueteria", values: ["entregado"], exact: true });
   });
 });
