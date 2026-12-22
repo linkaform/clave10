@@ -132,6 +132,27 @@ test.describe("incidencias", () => {
     await expect(modal.getByText("$300.00")).toBeVisible();
   });
 
+  // TF-410
+  test("usar otro manda el tipo escrito sin clasificar", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&action=nueva_incidencia`);
+    const modal = page.getByRole("dialog", { name: "Nueva incidencia" });
+    await modal.getByPlaceholder("Busca el tipo de incidencia").fill("Fuga de agua QA");
+    await modal.getByRole("button", { name: 'Usar "Otro": Fuga de agua QA' }).click();
+    await modal.getByRole("combobox").filter({ hasText: /Selecciona el .rea/ }).click();
+    await page.getByRole("option", { name: CASETA, exact: true }).click();
+    await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Se encontró agua en el piso de la caseta QA");
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Un tipo fuera del catálogo se guarda en "Sin clasificar" para que el supervisor lo clasifique.
+    expect(back.llamadas(CREAR)[0].data_incidence).toMatchObject({
+      incidencia: "Fuga de agua QA",
+      categoria: "Sin clasificar",
+      sub_categoria: "",
+    });
+  });
+
   // TF-142
   test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
