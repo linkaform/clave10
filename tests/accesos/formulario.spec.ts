@@ -25,6 +25,15 @@ const errorDelBack = (mensaje: string) => ({
   error: { exception: { msg: [mensaje] } },
 });
 
+const LISTA_PASES = "script_turnos.py:lista_pases";
+
+/** Abre Nuevo Acceso con turno abierto y sin pase cargado. */
+async function abrirNuevoAcceso(page: Page, back: Back) {
+  back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats"]);
+  await abrir(page, "accesos");
+  await expect(page.getByPlaceholder("Escanear Pase")).toBeVisible({ timeout: 45_000 });
+}
+
 /** Abre Nuevo Acceso con turno abierto y escanea el pase; `movimiento` = lo que toca hacer. */
 async function escanearPase(page: Page, back: Back, movimiento: "Entrada" | "Salida") {
   back.simularDesde("accesos", ["script_turnos__load_shift", "get_stats__get_stats", PASE], {
@@ -90,8 +99,8 @@ test.describe("accesos · formulario", () => {
     expect(body).toMatchObject({ qr_code: QR, location: "Planta Monterrey", area: "Caseta Principal" });
   });
 
-  // TF-023
-  test("muestra el mensaje del back si no se puede registrar la salida", { tag: "@bug-1656" }, async ({ page, back }) => {
+  // TF-023 · bug 2611-1656 corregido
+  test("muestra el mensaje del back si no se puede registrar la salida", async ({ page, back }) => {
     const mensaje = "Se necesita liberar el gafete antes de registrar la salida.";
     back.simular(SALIDA, errorDelBack(mensaje));
     await escanearPase(page, back, "Salida");
@@ -115,6 +124,30 @@ test.describe("accesos · formulario", () => {
     await expect.poll(() => back.llamadas(ETIQUETA).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(ETIQUETA);
     expect(body.qr_code).toBe(QR);
+  });
+
+  // TF-207
+  test("si la lista de pases activos no carga avisa el error", { tag: "@bug-1883" }, async ({ page, back }) => {
+    back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
+    await abrirNuevoAcceso(page, back);
+
+    // El ≡ junto a "Escanear Pase" (el encabezado tiene otro botón con el mismo ícono).
+    await page.getByRole("main").locator("button:has(svg.lucide-menu)").click();
+    const modal = page.getByRole("dialog", { name: "Pases Activos" });
+    // Hoy usePasses convierte la falla en lista vacía: "No hay resultados disponibles".
+    await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
+  });
+
+  // TF-208
+  test("si la lista de pases en proceso no carga avisa el error", { tag: "@bug-1884" }, async ({ page, back }) => {
+    back.simular(LISTA_PASES, errorDelBack("Error QA al listar los pases"));
+    await abrirNuevoAcceso(page, back);
+
+    await page.getByRole("button", { name: "Pases en Proceso" }).click();
+    const modal = page.getByRole("dialog", { name: "Pases en Proceso" });
+    await expect.poll(() => back.llamadas(LISTA_PASES).some((b) => b.inActive === "true"), { timeout: 10_000 }).toBe(true);
+    // Hoy el modal toma response.data o una lista vacía, sin aviso.
+    await expect(modal.getByText(/Error QA al listar los pases/)).toBeVisible({ timeout: 30_000 });
   });
 
   // TF-241

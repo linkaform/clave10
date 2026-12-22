@@ -66,8 +66,8 @@ test.describe("bitacoras · equipos", () => {
     }
   });
 
-  // TF-053
-  test("registrar salida desde Equipos manda el id del registro", { tag: "@bug-1483" }, async ({ page, back }) => {
+  // TF-053 · bug 2610-1483 corregido
+  test("registrar salida desde Equipos manda el id del registro", async ({ page, back }) => {
     const DO_OUT = "script_turnos.py:do_out";
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
 
@@ -93,5 +93,19 @@ test.describe("bitacoras · equipos", () => {
     await expect.poll(() => back.llamadas(PDF).length, { timeout: 5_000 }).toBe(1);
     const [body] = back.llamadas(PDF);
     expect(body.qr_code).toBe("0000000000000000000000a1");
+  });
+
+  // TF-252
+  test("dar salida a los seleccionados saca la visita de ese equipo", async ({ page, back }) => {
+    const DO_OUT = "script_turnos.py:do_out";
+    back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
+
+    await tarjeta(page, UNO).getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Dar salida" }).click();
+    await page.getByRole("button", { name: "Confirmar Salida" }).click();
+
+    await expect.poll(() => back.llamadas(DO_OUT).length, { timeout: 10_000 }).toBe(1);
+    // El id real del registro, no el armado por fila (<registro>-v-<n> / -e-<n>).
+    expect(back.llamadas(DO_OUT)[0].record_id).toBe("000000000000000000000001");
   });
 });

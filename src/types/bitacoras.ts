@@ -233,6 +233,8 @@ export interface FiltersPanelProps {
   };
   filtroUbicacion?:boolean
   hideFecha?: boolean
+  /** Si se pasa, muestra el botón "<" junto al título para colapsar el panel acoplado. */
+  onCollapse?: () => void
 }
 
 export interface Visitor {

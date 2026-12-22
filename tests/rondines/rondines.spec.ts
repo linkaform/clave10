@@ -347,4 +347,47 @@ test.describe("rondines", () => {
     // Hoy useFacetSection calcula las fechas, pero la página no las pasa y get_incidencias_rondines va sin date_from.
     await expect.poll(() => back.llamadas(INCIDENCIAS).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
   });
+
+  // TF-284
+  test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
+    test.setTimeout(150_000);
+    back.simular(CHECKS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    back.simular(INCIDENCIAS, { success: true, response: { data: { data: [], total_records: 0 } } });
+
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await abrir(page, `${RUTA}?tab=incidencias-rondines`);
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await abrir(page, `${RUTA}?tab=rondines`);
+    await expect.poll(() => back.llamadas(BITACORA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+  });
+
+  // TF-285
+  test("check de áreas con area en la url filtra por esa área", async ({ page, back }) => {
+    back.simular(CHECKS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas&area=Caseta%20QA`);
+
+    // El área de la URL viaja como filtro del buscador en get_all_checks.
+    await expect
+      .poll(() => back.llamadas(CHECKS).some((b) => JSON.stringify(b.facets ?? []).includes("Caseta QA")), { timeout: 45_000 })
+      .toBe(true);
+  });
+
+  // TF-286
+  test("ver un recorrido abre su detalle", async ({ page, back }) => {
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"]);
+    // Un recorrido en la lista (abrirRondines la deja vacía).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_recorridos") return route.fallback();
+      const records = [{ _id: ID, folio: "REC-QA-1", nombre_del_rondin: "Recorrido QA", estatus_rondin: "activo", ubicacion: UBICACION }];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data: { records, total_records: 1 } } }) });
+    });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Ver Rondin").click({ timeout: 45_000 });
+
+    await expect(page).toHaveURL(new RegExp(`/dashboard/ver-recorrido/${ID}`), { timeout: 30_000 });
+  });
 });

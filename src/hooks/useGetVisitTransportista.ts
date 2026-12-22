@@ -50,6 +50,7 @@ interface RawRecord {
   tipo_de_operacion: string | null;
   created_at: string | null;
   fecha_hora_ingreso: string | null;
+  fecha_hora_descarga?: string | null;
   ubicacion: string | null;
   area: string | null;
   empresa_transportista: string | null;
@@ -97,6 +98,7 @@ function mapRecord(raw: RawRecord): VisitaTransportista {
     tipo_operacion: raw.tipo_de_operacion,
     created_at: raw.created_at,
     fecha_hora_ingreso: raw.fecha_hora_ingreso,
+    fecha_hora_descarga: raw.fecha_hora_descarga ?? null,
     estatus: raw.estatus,
     ubicacion: raw.ubicacion,
     area: raw.area,
@@ -215,6 +217,7 @@ export interface VisitaTransportista {
   tipo_operacion: string | null;
   created_at: string | null;
   fecha_hora_ingreso: string | null;
+  fecha_hora_descarga?: string | null;
   estatus: string | null;
   ubicacion: string | null;
   area: string | null;
