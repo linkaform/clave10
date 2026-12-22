@@ -394,6 +394,17 @@ test.describe("ubicaciones", () => {
     await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled({ timeout: 2_000 });
   });
 
+  // TF-429
+  test("generales muestra la dirección y el contacto de la ubicación", async ({ page, back }) => {
+    const panel = await abrirPanel(page, back);
+
+    // El panel abre en Generales con los datos de get_ubicacion_by_id.
+    expect(back.llamadas("location_sdk.py:get_ubicacion_by_id")[0]).toMatchObject({ record_id: "rec-ubicacion-qa-1" });
+    await expect(panel.getByText("Av. Prueba 100, Centro")).toBeVisible();
+    await expect(panel.getByText("8110000000")).toBeVisible();
+    await expect(panel.getByText("planta.qa@example.com")).toBeVisible();
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
