@@ -119,4 +119,20 @@ test.describe("accesos · tarjeta", () => {
     await expect(page.getByText("Link copiado al portapapeles")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK);
   });
+
+  // TF-379
+  test("permisos, últimos accesos y accesos permitidos muestran lo que trae el pase", async ({ page, back }) => {
+    await escanearPase(page, back, (pase) => {
+      pase.certificaciones = [{ nombre_certificacion: "Curso de seguridad QA", tipo_vigencia: "vigente" }];
+      pase.ultimo_acceso = [{ visita_a: [{ nombre: "Empleado QA" }], fecha: "2026-12-20 10:00", duration: "1 h 5 min", comentarios: [] }];
+      pase.grupo_areas_acceso = [{ nombre_area: "Bodega QA", status: "autorizado", commentario_area: "Solo con casco QA" }];
+    });
+
+    const fila = (texto: string) => page.getByRole("row").filter({ hasText: texto });
+    await expect(fila("Curso de seguridad QA")).toContainText(/vigente/i);
+    await expect(fila("2026-12-20 10:00")).toContainText("Empleado QA");
+    await expect(fila("2026-12-20 10:00")).toContainText("1 h 5 min");
+    await expect(fila("Bodega QA")).toContainText(/autorizado/i);
+    await expect(fila("Bodega QA")).toContainText(/Solo con casco QA/i);
+  });
 });
