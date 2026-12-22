@@ -418,4 +418,19 @@ test.describe("articulos · paqueteria", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "estatus_paqueteria", values: ["entregado"], exact: true });
   });
+
+  // TF-326
+  test("el filtro Proveedor del panel pide solo los paquetes de ese proveedor", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Proveedor" });
+    // Proveedor arranca cerrado.
+    await panel.getByRole("button", { name: "Proveedor" }).click({ timeout: 45_000 });
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar proveedor..." }).click();
+    await page.getByRole("option", { name: "Paquetería QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "proveedor", values: ["Paquetería QA"], exact: true });
+  });
 });
