@@ -16,9 +16,26 @@ const UBICACION = "Planta QA";
 const CASETA = "Caseta QA";
 const CREAR = "incidencias_sdk.py:nueva_incidencia";
 const LISTA = "incidencias_sdk.py:get_incidences";
+const CAMPOS = "incidencias_sdk.py:get_search_fields";
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
 /** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
+/** Campos del buscador como los arma Sanic (incidencias_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "tipo_incidencia", label: "Incidente", type: "text" },
+      { key: "categoria", label: "Categoría", type: "text" },
+      { key: "estatus_incidencia", label: "Estatus", type: "enum", options: [{ value: "abierto", label: "Abierto" }, { value: "cerrado", label: "Cerrado" }] },
+      { key: "prioridad_incidencia", label: "Gravedad", type: "enum", options: [{ value: "leve", label: "Leve" }, { value: "moderada", label: "Moderada" }, { value: "critica", label: "Crítica" }] },
+      { key: "reportado_por", label: "Reportado por", type: "text" },
+      { key: "area", label: "Lugar del incidente", type: "text" },
+      { key: "comentario_incidencia", label: "Descripción", type: "text" },
+    ],
+  },
+};
 
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
 async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=incidencia`, cambios: Record<string, (data: any) => void> = {}) {
@@ -252,5 +269,19 @@ test.describe("incidencias", () => {
 
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-305
+  test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirIncidencias(page, back);
+    await page.getByPlaceholder("Buscar por folio, incidente, lugar...").fill("INC-QA", { timeout: 45_000 });
+    // La primera sugerencia es Folio; Enter aplica la activa.
+    await expect(page.locator("span").filter({ hasText: /^Buscar INC-QA en\s*Folio$/ })).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "folio", values: ["INC-QA"], exact: false });
   });
 });
