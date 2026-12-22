@@ -153,6 +153,34 @@ test.describe("incidencias", () => {
     });
   });
 
+  // TF-411
+  test("tareas en el alta manda la tarea con su tipo y responsable", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("tab", { name: /Tareas/ }).click();
+    await modal.getByRole("tabpanel").getByRole("button", { name: "Agregar" }).click();
+    const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
+    await tarea.getByRole("button", { name: "Correctiva", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Reemplazar la barra de pánico e instalar sensor de apertura.").fill("Instalar cámara en la caseta QA");
+    // Rol se escribe a mano: no depende del catálogo de empleados.
+    await tarea.getByRole("button", { name: "Rol", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Supervisor de turno").fill("Supervisor de turno QA");
+    await tarea.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(tarea).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.acciones_correctivas_incidencia).toMatchObject([
+      {
+        tipo: "Correctiva",
+        accion: "Instalar cámara en la caseta QA",
+        responsable_tipo: "Rol",
+        responsable: "Supervisor de turno QA",
+        estatus: "Abierta",
+      },
+    ]);
+  });
+
   // TF-142
   test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
