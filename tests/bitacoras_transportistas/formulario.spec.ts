@@ -107,7 +107,8 @@ test.describe("bitacoras_transportistas · formulario", () => {
 
     await expect.poll(() => back.llamadas(ALTA).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(ALTA);
-    // El back busca la visita programada por el id del pase; con el folio crea otra.
+    // El back busca la visita programada por el id del pase. Antes mandaba el folio buscado
+    // y el back creaba otra bitácora. Corregido en d8aab1e2.
     expect(body.payload.num_de_pase).toBe(PASE_ID);
   });
 
