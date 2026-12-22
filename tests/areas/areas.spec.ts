@@ -61,6 +61,15 @@ async function prepararAreas(page: Page, back: Back, cambios: Record<string, (da
   }, UBICACION);
 }
 
+/** Panel de filtros como lo arma Sanic (get_filters_areas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estado", label: "Estatus", type: "multiple", options: [{ label: "Activa", value: "activa" }, { label: "Inactiva", value: "inactiva" }] },
+  { defaultDisplayOpen: false, key: "tipo", label: "Tipo de área", type: "multiselect", options: [{ label: "Bodega", value: "Bodega" }] },
+  { defaultDisplayOpen: false, key: "disponibilidad", label: "Disponibilidad", type: "multiple", options: [{ label: "Disponible", value: "disponible" }, { label: "Ocupada", value: "ocupada" }] },
+  { defaultDisplayOpen: false, key: "tipo_identificador", label: "Tipo", type: "multiple", options: [{ label: "Tag", value: "tag" }, { label: "QR", value: "qr" }] },
+];
+const conPanel = { filters_sdk__areas: (data: any[]) => data.push(...FILTROS_PANEL) };
+
 /** Sugerencia del buscador cuyo texto es exactamente `texto`. */
 const sugerencia = (page: Page, texto: RegExp) =>
   page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
@@ -350,5 +359,18 @@ test.describe("areas", () => {
 
     await expect(sugerencia(page, /^Buscar Bodega en\s*Nombre del área$/)).toContainText("1 registro", { timeout: 10_000 });
     await expect(sugerencia(page, /^Buscar Bodega en\s*Folio$/)).toContainText("Sin resultados");
+  });
+
+  // TF-333
+  test("el filtro Disponibilidad Ocupada del panel pide solo las ocupadas", async ({ page, back }) => {
+    await abrirAreas(page, back, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Disponibilidad" });
+    // Disponibilidad arranca cerrado.
+    await panel.getByRole("button", { name: "Disponibilidad" }).click();
+    await panel.getByRole("button", { name: "Ocupada", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "disponibilidad", values: ["ocupada"], exact: true });
   });
 });
