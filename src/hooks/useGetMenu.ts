@@ -20,8 +20,10 @@ export const useGetMenu = () => {
   // exclude_inputs / requisitos siguen viniendo de "Configuracion Accesos":
   // son personalización de pases (CONF_MODULO_SEGURIDAD), no tienen relación
   // con qué menús ve el usuario.
+  const isAuth = useAuthStore((s) => s.isAuth);
   useQuery<any>({
     queryKey: ["getMenu"],
+    enabled: isAuth,
     queryFn: async () => {
       const data = await getMenu();
       if (!data.response?.data) {

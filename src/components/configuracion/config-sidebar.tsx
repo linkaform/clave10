@@ -37,7 +37,7 @@ export const CONFIG_TABS: ConfigTabDef[] = [
   { key: "favs", label: "Acciones favoritas", icon: Star, pending: true },
   { key: "noticias", label: "Noticias", icon: Newspaper, pending: true },
   { key: "menus", label: "Menús", icon: ListTree, requiredKey: "admin_menus" },
-  { key: "usuarios", label: "Usuarios", icon: Users, pending: true },
+  { key: "usuarios", label: "Usuarios", icon: Users, requiredKey: "admin_users" },
   { key: "sistema", label: "Sistema", icon: Settings },
 ];
 

@@ -56,7 +56,7 @@ const PaginationTransportistas: React.FC<PaginationTransportistasProps> = ({
           </Select>
         </label>
         <span className="text-gray-500">
-          1 - {records_on_page} de {total_records} registros
+          {records_on_page > 0 ? (actual_page - 1) * limit + 1 : 0} - {(actual_page - 1) * limit + records_on_page} de {total_records} registros
         </span>
       </div>
       <div className="flex items-center gap-5">

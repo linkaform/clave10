@@ -18,6 +18,9 @@ const ACTUALIZAR = "paqueteria.py:actualizar_paquete";
 const LISTA = "paqueteria.py:get_paquetes";
 const CREADO = { success: true, response: { data: { status_code: 201, json: {}, notificaciones: {} } } };
 const RECHAZADO = { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } };
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+const ERROR_RUNNER = { code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo consultar los paquetes QA."] } } };
+
 /** PAQ-QA-1 entregado a "Recibe QA", con foto de la identificación y firma. */
 const entregado = (data: any) => {
   Object.assign(data.records[0], {
@@ -137,7 +140,8 @@ test.describe("articulos · paqueteria", () => {
     back.simular(ACTUALIZAR, RECHAZADO);
     const modal = await abrirEntrega(page, back);
     await modal.getByRole("button", { name: /mm \/ dd/ }).click();
-    await page.getByRole("gridcell", { name: "7", exact: true }).first().click();
+    // El calendario deshabilita los días pasados: se elige el día de hoy.
+    await page.getByRole("gridcell", { name: String(new Date().getDate()), exact: true }).first().click();
     await page.keyboard.press("Escape");
     await modal.getByRole("button", { name: "Entregar artículo" }).click();
 
@@ -184,6 +188,72 @@ test.describe("articulos · paqueteria", () => {
     await page.getByTitle("Editar Paquete").first().click();
     // Hoy reset() usa los defaultValues de la primera apertura y muestra la descripción vieja.
     await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
+  });
+
+  // TF-226
+  test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_paquetes") return route.fallback();
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(ERROR_RUNNER) });
+    });
+    await abrirPaqueteria(page, back);
+
+    const aviso = page.locator("[data-sonner-toast]").filter({ hasText: "Error al obtener lista de paquetes" }).first();
+    await expect(aviso).toBeVisible({ timeout: 45_000 });
+    // Hoy arma el aviso con ${data.error}, que es un objeto: dice "Error: [object Object]".
+    await expect(aviso).toContainText("No se pudo consultar los paquetes QA.");
+  });
+
+  // TF-227
+  test("en la tabla la columna fecha de entrega muestra la fecha de entrega", { tag: "@bug-1901" }, async ({ page, back }) => {
+    // PAQ-QA-1 ya entregado.
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => {
+        Object.assign(data.records[0], { estatus_paqueteria: "entregado", fecha_entregado_paqueteria: "2026-12-08 17:30:00", entregado_a_paqueteria: "Recibe QA" });
+      },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await expect(page.getByRole("columnheader", { name: "Fecha de entrega", exact: true })).toBeVisible({ timeout: 10_000 });
+    // textContent y no innerText: los encabezados van en mayúsculas por CSS.
+    const encabezados = await page.getByRole("columnheader").allTextContents();
+    const columna = encabezados.findIndex((h) => h.trim() === "Fecha de entrega");
+    expect(columna).toBeGreaterThanOrEqual(0);
+    const fila = page.getByRole("row").filter({ hasText: "PAQ-QA-1" });
+    // Hoy la columna "Fecha de entrega" muestra fecha_recibido y "Fecha de devolucion" la de entrega.
+    await expect(fila.getByRole("cell").nth(columna)).toHaveText("2026-12-08 17:30:00");
+  });
+
+  // TF-228
+  test("si linkaform responde 500 al registrar el paquete no dice que se registró", { tag: "@bug-1900" }, async ({ page, back }) => {
+    // create_paquete regresa tal cual el status_code de LinkaForm.
+    back.simular(CREAR, { success: true, response: { data: { status_code: 500, json: { error: "Error interno QA" } } } });
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo toma como error 400 y 401: con 500 dice "Paquete registrado correctamente.".
+    expect(await page.getByText("Paquete registrado correctamente.").count()).toBe(0);
+  });
+
+  // TF-229
+  test("si linkaform rechaza la edición el modal de editar se queda abierto", { tag: "@bug-1787" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, RECHAZADO);
+    await abrirPaqueteria(page, back);
+
+    await page.getByTitle("Editar Paquete").first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar Paqueteria" });
+    await modal.getByPlaceholder("Escribe una descripción...").fill("Caja QA editada");
+    await modal.getByRole("button", { name: "Editar paquetería" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
+    await page.waitForTimeout(1_000);
+    // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde la edición.
+    expect(await modal.count()).toBe(1);
+    await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada");
   });
 
   // TF-230
