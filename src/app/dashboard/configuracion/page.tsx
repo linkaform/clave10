@@ -11,6 +11,7 @@ import {
 import { ConfigPendingSection } from "@/components/configuracion/config-pending-section";
 import { SistemaSection } from "@/components/configuracion/sistema-section";
 import { MiPerfilSection } from "@/components/configuracion/mi-perfil-section";
+import { UsersSection } from "@/components/Users/UsersSection";
 import { MenusAdminSection } from "@/components/menus-admin/menus-admin-section";
 
 function ConfiguracionContent() {
@@ -63,10 +64,12 @@ function ConfiguracionContent() {
           <ConfigSidebar tabs={tabs} active={active} onSelect={selectTab} />
 
           <div className="min-w-0 flex-1">
-            {checkingAccess && active === "menus" ? (
+            {checkingAccess && (active === "menus" || active === "usuarios") ? (
               <div className="h-64 animate-pulse rounded-[20px] bg-c10-surface" />
             ) : active === "menus" ? (
               <MenusAdminSection />
+            ) : active === "usuarios" ? (
+              <UsersSection embedded />
             ) : active === "perfil" ? (
               <MiPerfilSection />
             ) : active === "sistema" ? (

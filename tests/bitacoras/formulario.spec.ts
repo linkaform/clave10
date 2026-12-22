@@ -47,8 +47,8 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.getByText(DOS, { exact: true })).toBeVisible();
   });
 
-  // TF-014
-  test("da salida a todos los visitantes seleccionados", { tag: "@bug-1483" }, async ({ page, back }) => {
+  // TF-014 · bug 2610-1483 corregido
+  test("da salida a todos los visitantes seleccionados", async ({ page, back }) => {
     back.simular(DO_OUT, { success: true, response: { data: { status_code: 202, json: {} } } });
 
     await tarjeta(page, UNO).getByRole("checkbox").click();
@@ -61,13 +61,13 @@ test.describe("bitacoras · formulario", () => {
     expect(registros.sort()).toEqual(["000000000000000000000001", "000000000000000000000002"]);
   });
 
-  // TF-015
-  test("ofrece la salida masiva cuando hay personas dentro", { tag: "@bug-1483" }, async ({ page }) => {
+  // TF-015 · bug 2610-1483 corregido
+  test("ofrece la salida masiva cuando hay personas dentro", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Sacar" })).toBeVisible();
   });
 
-  // TF-016
-  test("manda la ubicación como texto en la salida masiva", { tag: ["@bug-1653", "@bug-1483"] }, async ({ page, back }) => {
+  // TF-016 · bug 2610-1483 corregido
+  test("manda la ubicación como texto en la salida masiva", { tag: "@bug-1653" }, async ({ page, back }) => {
     back.simular(SALIDA_MASIVA, {
       success: true,
       response: { data: { status_code: 202, json: { msg: "Salida registrada." } } },
@@ -84,8 +84,8 @@ test.describe("bitacoras · formulario", () => {
     expect(body.location).not.toBe("");
   });
 
-  // TF-017
-  test("dice cuántas personas van a salir en la salida masiva", { tag: ["@bug-1654", "@bug-1483"] }, async ({ page }) => {
+  // TF-017 · bug 2610-1483 corregido
+  test("dice cuántas personas van a salir en la salida masiva", { tag: "@bug-1654" }, async ({ page }) => {
     await page.getByRole("button", { name: "Sacar" }).click();
 
     // La respuesta guardada de get_stats trae personas_dentro: 2.
@@ -147,8 +147,8 @@ test.describe("bitacoras · formulario", () => {
     expect(body.vehiculo).toMatchObject({ tipo: "Autobús", marca: "AYATS", modelo: "Bravo", color: "Blanco", placas: "QA-123" });
   });
 
-  // TF-045
-  test("agregar equipo manda el equipo a la entrada", { tag: "@bug-1704" }, async ({ page, back }) => {
+  // TF-045 · bug 2612-1704 corregido
+  test("agregar equipo manda el equipo a la entrada", async ({ page, back }) => {
     back.simular(AGREGAR, OK);
     // Tipos de equipo de la cuenta; "catalago" (con typo) no pasa como lectura.
     back.simular("pase_de_acceso_use_api.py:catalago_tipo_equipo", { success: true, response: { data: ["Computo"] } });
@@ -223,5 +223,42 @@ test.describe("bitacoras · formulario", () => {
     await expect.poll(() => back.llamadas(GAFETE).length, { timeout: 5_000 }).toBe(1);
     await expect(page.getByText("Gafete actualizado correctamente.")).toBeVisible();
     await expect(page.getByRole("dialog")).toBeHidden({ timeout: 5_000 });
+  });
+
+  // TF-209
+  test("si la salida masiva falla avisa el error y no dice que salió", { tag: "@bug-1885" }, async ({ page, back }) => {
+    const mensaje = "Error QA al registrar la salida masiva";
+    // Así contesta el runner cuando el script lanza LKFException.
+    back.simular(SALIDA_MASIVA, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+
+    await page.getByRole("button", { name: "Sacar" }).click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(SALIDA_MASIVA).length, { timeout: 5_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy no revisa success: cierra el modal y muestra un aviso verde vacío.
+    expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
+    await expect(page.getByText(mensaje)).toBeVisible();
+  });
+
+  // TF-210
+  test("si agregar vehículo falla el aviso muestra el motivo del back", { tag: "@bug-1886" }, async ({ page, back }) => {
+    const mensaje = "Error QA al actualizar la entrada";
+    back.simular(AGREGAR, { success: false, response: {}, error: { exception: { msg: [mensaje] } } });
+    back.simular("pase_de_acceso_use_api.py:catalago_vehiculo", { success: true, response: { data: [] } });
+    back.simular("pase_de_acceso_use_api.py:catalago_estados", { success: true, response: { data: [] } });
+
+    await tarjeta(page, UNO).hover();
+    await tarjeta(page, UNO).getByTitle("Agregar vehículo").click();
+    await elegir(page, "* Tipo de vehículo", "Autobús");
+    await elegir(page, "Marca", "AYATS");
+    await elegir(page, "Modelo", "Bravo");
+    await elegir(page, "Color", "Blanco");
+    await page.getByRole("dialog").getByLabel("Placas").fill("QA-123");
+    await page.getByRole("dialog").getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(AGREGAR).length, { timeout: 5_000 }).toBe(1);
+    // Hoy avisa "Vehículo agregado correctamente." antes de la respuesta y, con el error, useUpdateBitacora truena al leer status_code.
+    await expect(page.getByText(mensaje)).toBeVisible({ timeout: 10_000 });
   });
 });

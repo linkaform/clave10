@@ -21,6 +21,8 @@ export interface FacetCountsBase {
   dateTo: string;
   filterDate: string;
   locations: string[];
+  /** Tareas > Solicitudes (spec operaciones-013): cuenta solo las tareas de los tipos de solicitud. */
+  requests_only?: boolean;
   /** Bitácoras: cuenta por vehículo/equipo en vez de por visita. */
   desglose?: string;
 }

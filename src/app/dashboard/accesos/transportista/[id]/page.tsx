@@ -4,10 +4,11 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import useAuthStore from "@/store/useAuthStore";
 import { useBoothStore } from "@/store/useBoothStore";
+import { useAreasLocationStore } from "@/store/useGetAreaLocationByUser";
 import { useGetShift } from "@/hooks/useGetShift";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,7 +58,7 @@ import {
 import { useConfigFlujoTransportista } from "@/hooks/transportistas/useConfigFlujoTransportista";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { PendingChangesFooter } from "@/components/common/PendingChangesFooter";
-import { saveBitacoraTransportistaRecord, saveInspeccionesTransportista, saveInspeccionesSelloTransportista, ocrAccesoTransportista, sendAvisoCorreoTransportista } from "@/services/endpoints";
+import { getAndenes, getLocationData, saveBitacoraTransportistaRecord, saveInspeccionesTransportista, saveInspeccionesSelloTransportista, ocrAccesoTransportista, sendAvisoCorreoTransportista } from "@/services/endpoints";
 import { uploadImage } from "@/lib/get-upload-image";
 import { toast } from "sonner";
 import {
@@ -75,12 +76,15 @@ import {
   SelectorColorVehiculo,
   AgregarUnidadModal,
   serializeUnidades,
-  inferSubtipoContenedor,
+  llevaInspeccionContenedor,
+  subtipoInspeccionUnidad,
+  nombreInspeccionUnidad,
   type OrigenSello,
   ORIGEN_SELLO_LABEL,
   origenAlTeclear,
 } from "@/components/transportista/agregar-unidad-modal";
 import { SeleccionAndenModal } from "@/components/modals/SeleccionAndenModal";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { InspeccionRecordModal, InspeccionRecordContent } from "@/components/transportista/InspeccionRecordModal";
 import { DesgloseMaterialesModal } from "@/components/transportista/desglose-materiales-modal";
 import {
@@ -187,6 +191,67 @@ function Field({
   );
 }
 
+// Campo editable del panel izquierdo (2612-1872): misma etiqueta que Field y
+// el mismo estilo de input que la tarjeta de Material.
+const inputCampoCls =
+  "w-full h-8 rounded-lg border border-gray-200 px-2.5 text-xs bg-white focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
+
+function InputCampo({ label, value, onChange, disabled, mono, inputMode }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  mono?: boolean;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+}) {
+  return (
+    <div>
+      <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">{label}</p>
+      <input
+        className={cn(inputCampoCls, mono && "font-mono")}
+        value={value}
+        disabled={disabled}
+        aria-label={label}
+        inputMode={inputMode}
+        placeholder="Sin información"
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+// Select de catálogo. Si el valor guardado ya no está en el catálogo se
+// conserva como opción para no perderlo al abrir el detalle.
+function SelectCampo({ label, value, options, onChange, disabled, loading, placeholder }: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  loading?: boolean;
+  placeholder?: string;
+}) {
+  // Sin repetidos: el catálogo de ubicaciones puede traer el mismo nombre dos
+  // veces y React exige keys únicas.
+  const opciones = [...new Set(value ? [value, ...options] : options)];
+  return (
+    <div>
+      <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">{label}</p>
+      <select
+        className={cn(inputCampoCls, !value && "text-gray-400")}
+        value={value}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(e) => onChange(e.target.value)}>
+        <option value="">{loading ? "Cargando..." : placeholder ?? "Sin información"}</option>
+        {opciones.map((o) => (
+          <option key={o} value={o} className="text-gray-700">{o}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 
 // ─── Inspección de Entrada Modal ──────────────────────────────────────────────
 
@@ -270,6 +335,7 @@ function InspeccionEntradaModal(props: InspeccionEntradaModalProps) {
       tractorEvidenciaFieldId={puntos.tractorEvidenciaFieldId}
       tractorAdmiteEvidenciaGeneral={puntos.tractorAdmiteEvidenciaGeneral}
       contenedorPorSubtipo={puntos.contenedorPorSubtipo}
+      refrigeradoConfigurado={puntos.refrigeradoConfigurado}
       avisosConfig={puntos.avisos}
     />
   );
@@ -320,6 +386,7 @@ function InspeccionEntradaModalContent({
   tractorEvidenciaFieldId,
   tractorAdmiteEvidenciaGeneral,
   contenedorPorSubtipo,
+  refrigeradoConfigurado,
   avisosConfig,
 }: InspeccionEntradaModalProps & {
   puntosTractor: PuntoConId[];
@@ -328,13 +395,15 @@ function InspeccionEntradaModalContent({
   tractorEvidenciaFieldId: string | null;
   tractorAdmiteEvidenciaGeneral: boolean;
   contenedorPorSubtipo: Record<"caja_seca" | "refrigerado", ContenedorFormResuelta>;
+  refrigeradoConfigurado: boolean;
   avisosConfig: string[];
 }) {
   const queryClient = useQueryClient();
   // Forma resuelta para el contenedor de una unidad, según su subtipo real
-  // (ver inferSubtipoContenedor) — cada unidad puede usar una forma distinta.
+  // (ver subtipoInspeccionUnidad) — cada unidad puede usar una forma distinta.
   const contenedorCfg = (u: UnidadItem): ContenedorFormResuelta =>
-    contenedorPorSubtipo[inferSubtipoContenedor(u.contenedor.tipo)];
+    contenedorPorSubtipo[subtipoInspeccionUnidad(u, refrigeradoConfigurado)];
+  const llevaInspeccion = (u: UnidadItem) => llevaInspeccionContenedor(u, refrigeradoConfigurado);
   useBodyScrollLock(true);
   const withPrefix = (tipo: string) => tipoPrefix ? `${tipoPrefix}_${tipo}` : tipo;
   const buildTipoKey = (tipo: string, unidad?: number) =>
@@ -402,17 +471,18 @@ function InspeccionEntradaModalContent({
   const [comentarioGeneralTractor, setComentarioGeneralTractor] = useState("");
   const [unitsData, setUnitsData] = useState<UnitInspData[]>(() =>
     unidades.map((u) => ({
-      contenedor: u.config === "remolque_contenedor" ? emptyContenedorSection(contenedorCfg(u)) : null,
+      contenedor: llevaInspeccion(u) ? emptyContenedorSection(contenedorCfg(u)) : null,
     }))
   );
 
-  // Tab list: Tractor siempre primero; solo las unidades remolque_contenedor
-  // agregan una pestaña (Contenedor) — el remolque ya no se inspecciona.
+  // Tab list: Tractor siempre primero; solo las unidades con contenedor o caja
+  // refrigerada agregan pestaña (ver llevaInspeccionContenedor) — el resto del
+  // remolque ya no se inspecciona.
   const inspTabs: InspTabDef[] = [
     { kind: "tractor" },
     ...unidades.flatMap((u, i) =>
-      u.config === "remolque_contenedor"
-        ? [{ kind: "contenedor", unitIdx: i, label: `Unidad ${i + 1} · Contenedor` } as InspTabDef]
+      llevaInspeccion(u)
+        ? [{ kind: "contenedor", unitIdx: i, label: `Unidad ${i + 1} · ${nombreInspeccionUnidad(u)}` } as InspTabDef]
         : []
     ),
   ];
@@ -556,7 +626,7 @@ function InspeccionEntradaModalContent({
       if (!d) return;
 
       // Contenedor (solo si aplica)
-      if (u.config === "remolque_contenedor" && d.contenedor) {
+      if (llevaInspeccion(u) && d.contenedor) {
         const sec = d.contenedor;
         const cfg = contenedorCfg(u);
         inspecciones.push({
@@ -605,10 +675,10 @@ function InspeccionEntradaModalContent({
       ...validarPuntosRequeridos(puntosTractor, tractorPuntos, "Tractor / Cabezal"),
       ...unidades.flatMap((u, i) => {
         const d = unitsData[i];
-        if (u.config !== "remolque_contenedor" || !d?.contenedor) return [];
+        if (!llevaInspeccion(u) || !d?.contenedor) return [];
         const cfg = contenedorCfg(u);
         if (cfg.modo !== "puntos") return [];
-        return validarPuntosRequeridos(cfg.puntos, d.contenedor.puntos, `Unidad ${i + 1} · Contenedor`);
+        return validarPuntosRequeridos(cfg.puntos, d.contenedor.puntos, `Unidad ${i + 1} · ${nombreInspeccionUnidad(u)}`);
       }),
     ];
     if (faltantes.length > 0) {
@@ -1037,10 +1107,10 @@ function InspeccionEntradaModalContent({
         <div className="p-5 space-y-4">
           {renderDoneBanner("contenedor", unitIdx + 1)}
           {!done && <>
-          {cfg.admiteEvidenciaGeneral && renderEvidence("EVIDENCIA DEL CONTENEDOR · ENTRADA", `ev:contenedor:${unitIdx}`, sec.evidencia)}
+          {cfg.admiteEvidenciaGeneral && renderEvidence(`EVIDENCIA · ${nombreInspeccionUnidad(u).toUpperCase()} · ENTRADA`, `ev:contenedor:${unitIdx}`, sec.evidencia)}
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
-              Unidad {unitIdx + 1} · Contenedor · Inspección de {cfg.puntos.length} puntos
+              Unidad {unitIdx + 1} · {nombreInspeccionUnidad(u)} · Inspección de {cfg.puntos.length} puntos
               <HelpCircle className="w-3.5 h-3.5 text-gray-300" />
             </span>
             <span className="text-[11px] font-bold text-orange-500 bg-orange-50 px-2.5 py-0.5 rounded-full">
@@ -1083,14 +1153,14 @@ function InspeccionEntradaModalContent({
         {!done && <>
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
-            Unidad {unitIdx + 1} · Contenedor
+            Unidad {unitIdx + 1} · {nombreInspeccionUnidad(u)}
             <HelpCircle className="w-3.5 h-3.5 text-gray-300" />
           </span>
           <span className="text-[11px] font-bold text-orange-500 bg-orange-50 px-2.5 py-0.5 rounded-full">
             {eval_} / {cfg.filas.length} evaluados
           </span>
         </div>
-        {cfg.admiteEvidenciaGeneral && renderEvidence("EVIDENCIA DEL CONTENEDOR · ENTRADA", `ev:contenedor:${unitIdx}`, sec.evidencia)}
+        {cfg.admiteEvidenciaGeneral && renderEvidence(`EVIDENCIA · ${nombreInspeccionUnidad(u).toUpperCase()} · ENTRADA`, `ev:contenedor:${unitIdx}`, sec.evidencia)}
         {renderMeasures(sec, (field, val) => setContenedorMeasure(unitIdx, field, val), cfg.medidasLabelsContenedor)}
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
@@ -1554,12 +1624,13 @@ function InspeccionSelloModalContent({
     setUploadingSlots((p) => new Set(p).add(target));
     try {
       const res = await uploadImage(file);
-      if (res?.file) {
-        setUnitsData((p) => p.map((d, i) => i !== ui ? d : {
-          ...d,
-          evidencias: { ...d.evidencias, [slotKey]: { file_url: res.file, file_name: res.file_name } },
-        }));
-      }
+      if (!res?.file) throw new Error("upload failed");
+      setUnitsData((p) => p.map((d, i) => i !== ui ? d : {
+        ...d,
+        evidencias: { ...d.evidencias, [slotKey]: { file_url: res.file, file_name: res.file_name } },
+      }));
+    } catch {
+      toast.error("Error al subir la evidencia");
     } finally {
       setUploadingSlots((p) => {
         const next = new Set(p);
@@ -2558,6 +2629,7 @@ export default function DetalleTransportistaPage() {
   // Espera a que cargue la ubicación del registro; las formas (custom o default
   // de la cuenta) las resuelve el back.
   const { data: inspeccionPuntos } = useInspeccionPuntosTransportista(data?.ubicacion);
+  const refrigeradoConfigurado = !!inspeccionPuntos?.refrigeradoConfigurado;
   const { data: configFlujo } = useConfigFlujoTransportista();
 
   // La galería de fotos solo aplica una vez terminado el acceso.
@@ -2741,6 +2813,80 @@ export default function DetalleTransportistaPage() {
   const materialDirty = !!materialDraft && !mismosCampos(materialDraft, savedMaterial);
   const setMaterialField = (key: keyof MaterialDraft, value: string) =>
     setMaterialDraft((p) => ({ ...(p ?? savedMaterial), [key]: value }));
+
+  // Chofer y lugar de entrega (2612-1872): mismo esquema de draft que Material.
+  type ChoferDraft = { linea: string; celular: string; no_licencia: string };
+  type LugarDraft = { ubicacion: string; area: string; anden: string };
+
+  const savedChofer = useMemo<ChoferDraft>(() => ({
+    linea:       data?.vehiculo?.transportista ?? "",
+    celular:     data?.conductor?.celular ?? "",
+    no_licencia: data?.conductor?.no_licencia ?? "",
+  }), [data]);
+  const [choferDraft, setChoferDraft] = useState<ChoferDraft | null>(null);
+  const choferValue = choferDraft ?? savedChofer;
+  const choferDirty = !!choferDraft && !mismosCampos(choferDraft, savedChofer);
+  const setChoferField = (key: keyof ChoferDraft, value: string) =>
+    setChoferDraft((p) => ({ ...(p ?? savedChofer), [key]: value }));
+
+  const savedLugar = useMemo<LugarDraft>(() => ({
+    ubicacion: data?.ubicacion ?? "",
+    area:      data?.area ?? "",
+    anden:     data?.embarque?.anden_asignado ?? "",
+  }), [data]);
+  const [lugarDraft, setLugarDraft] = useState<LugarDraft | null>(null);
+  const lugarValue = lugarDraft ?? savedLugar;
+  const lugarDirty = !!lugarDraft && !mismosCampos(lugarDraft, savedLugar);
+  // Cambiar la ubicación limpia el área: cada ubicación tiene sus propias áreas.
+  const setLugarField = (key: keyof LugarDraft, value: string) =>
+    setLugarDraft((p) => {
+      const base = p ?? savedLugar;
+      return key === "ubicacion" ? { ...base, ubicacion: value, area: "" } : { ...base, [key]: value };
+    });
+  const ubicacionCambiada = !!lugarDraft && lugarDraft.ubicacion !== savedLugar.ubicacion;
+
+  // Catálogos del lugar: ubicaciones del usuario, áreas de la ubicación elegida
+  // y andenes (mismas fuentes que el alta del pase y el modal de andén).
+  const { locations: ubicacionesCatalogo, fetchLocations } = useAreasLocationStore();
+  useEffect(() => {
+    if (!ubicacionesCatalogo.length) fetchLocations();
+  }, [ubicacionesCatalogo.length, fetchLocations]);
+  const { data: areasData, isFetching: cargandoAreas } = useQuery({
+    queryKey: ["getLocationData", lugarValue.ubicacion],
+    queryFn: () => getLocationData(lugarValue.ubicacion),
+    enabled: !!lugarValue.ubicacion,
+    refetchOnWindowFocus: false,
+    staleTime: 1000 * 60 * 30,
+  });
+  const areasCatalogo: string[] = areasData?.response?.data?.areas ?? [];
+  const { data: andenesData, isLoading: cargandoAndenes } = useQuery({
+    queryKey: ["getAndenes"],
+    queryFn: getAndenes,
+    refetchOnWindowFocus: false,
+    staleTime: 1000 * 60 * 30,
+  });
+  const andenesCatalogo: string[] = andenesData?.response?.data ?? [];
+
+  const aplicarChoferEnCache = (draft: ChoferDraft) =>
+    queryClient.setQueryData(["visitaTransportista", id], (old: import("@/hooks/useGetVisitTransportista").VisitaTransportista | null) => {
+      if (!old) return old;
+      return {
+        ...old,
+        vehiculo: old.vehiculo ? { ...old.vehiculo, transportista: draft.linea } : old.vehiculo,
+        conductor: old.conductor ? { ...old.conductor, celular: draft.celular, no_licencia: draft.no_licencia } : old.conductor,
+      };
+    });
+
+  const aplicarLugarEnCache = (draft: LugarDraft) =>
+    queryClient.setQueryData(["visitaTransportista", id], (old: import("@/hooks/useGetVisitTransportista").VisitaTransportista | null) => {
+      if (!old) return old;
+      return {
+        ...old,
+        ubicacion: draft.ubicacion,
+        area: draft.area,
+        embarque: old.embarque ? { ...old.embarque, anden_asignado: draft.anden || old.embarque.anden_asignado } : old.embarque,
+      };
+    });
 
   // Tras el guardado único del footer: refleja en cache lo que se mandó para
   // que el campo no parpadee al valor viejo mientras llega el refetch.
@@ -2984,7 +3130,7 @@ export default function DetalleTransportistaPage() {
   const [savingStagedDocs, setSavingStagedDocs] = useState(false);
   // Footer global: secciones con cambios y avance del guardado.
   const [savingAll, setSavingAll] = useState(false);
-  const seccionesConCambios = [vehicleDirty, materialDirty, docsDirty, unidadesDirty].filter(Boolean).length;
+  const seccionesConCambios = [vehicleDirty, materialDirty, choferDirty, lugarDirty, docsDirty, unidadesDirty].filter(Boolean).length;
 
   // Footer, documentos nuevos y unidades guardan sobre el mismo registro —
   // mientras cualquiera esté en curso, se bloquean los demás guardados para no
@@ -2994,6 +3140,8 @@ export default function DetalleTransportistaPage() {
   const descartarCambios = () => {
     setVehicleDraft(null);
     setMaterialDraft(null);
+    setChoferDraft(null);
+    setLugarDraft(null);
     setDocDrafts({});
     setUnidades(unidadesGuardadasRef.current);
     setExpandedUnits(new Set(unidadesGuardadasRef.current.map((u) => u.id)));
@@ -3009,6 +3157,8 @@ export default function DetalleTransportistaPage() {
     const payload: Record<string, unknown> = {};
     const vehiculo = vehicleDirty ? vehicleDraft : null;
     const material = materialDirty ? materialDraft : null;
+    const chofer = choferDirty ? choferDraft : null;
+    const lugar = lugarDirty ? lugarDraft : null;
     const docs = docsDirty ? docsCambiados : [];
     if (vehiculo) {
       payload.vehiculo = {
@@ -3027,6 +3177,16 @@ export default function DetalleTransportistaPage() {
         procedencia:       material.procedencia,
       };
     }
+    if (chofer) {
+      payload.conductor = { celular: chofer.celular, no_licencia: chofer.no_licencia };
+      payload.linea = chofer.linea;
+    }
+    if (lugar) {
+      payload.ubicacion = lugar.ubicacion;
+      payload.area = lugar.area;
+      // El back solo escribe el andén si viene con valor (no se borra aquí).
+      if (lugar.anden) payload.anden = lugar.anden;
+    }
     if (unidadesDirty) Object.assign(payload, payloadUnidades(unidades, unidadesDeletions));
     if (docs.length) payload.documentos_adicionales = docs.map(([idx, d]) => ({ ...d, index: idx }));
     if (!Object.keys(payload).length) return;
@@ -3036,6 +3196,8 @@ export default function DetalleTransportistaPage() {
       await saveBitacoraTransportistaRecord(id, "cambios", payload);
       if (vehiculo) { aplicarVehiculoEnCache(vehiculo); setVehicleDraft(null); }
       if (material) { aplicarMaterialEnCache(material); setMaterialDraft(null); }
+      if (chofer) { aplicarChoferEnCache(chofer); setChoferDraft(null); }
+      if (lugar) { aplicarLugarEnCache(lugar); setLugarDraft(null); }
       if (docs.length) { aplicarDocsEnCache(docs); setDocDrafts({}); }
       if (unidadesDirty) {
         setUnidadesDirty(false);
@@ -3403,7 +3565,13 @@ export default function DetalleTransportistaPage() {
     }
   };
 
+  // Un doble clic dispara dos clics antes de que React vuelva a pintar: el
+  // segundo caería en el documento que sube a su lugar y lo borraría también.
+  const borrandoDocRef = useRef(false);
+  const [docAEliminar, setDocAEliminar] = useState<{ index: number; nombre: string } | null>(null);
   const deleteDocumento = async (index: number) => {
+    if (borrandoDocRef.current) return;
+    borrandoDocRef.current = true;
     const previous = queryClient.getQueryData<import("@/hooks/useGetVisitTransportista").VisitaTransportista>(["visitaTransportista", id]);
     queryClient.setQueryData<import("@/hooks/useGetVisitTransportista").VisitaTransportista>(
       ["visitaTransportista", id],
@@ -3429,6 +3597,8 @@ export default function DetalleTransportistaPage() {
       queryClient.setQueryData(["visitaTransportista", id], previous);
       setDocDrafts(draftsPrevios);
       toast.error("Error al eliminar el archivo");
+    } finally {
+      borrandoDocRef.current = false;
     }
   };
 
@@ -3521,7 +3691,7 @@ export default function DetalleTransportistaPage() {
     salida: { completados: 0, total: 17 },
     sello: {
       completados: (data?.inspecciones ?? []).filter((i) => i.tipo.startsWith("sello_")).length,
-      total: unidades.length,
+      total: unidadesConSello.length,
     },
     selloSalida: {
       completados: (data?.inspecciones ?? []).filter((i) => i.tipo.startsWith("salida_sello_")).length,
@@ -3915,17 +4085,27 @@ export default function DetalleTransportistaPage() {
               </>
             ) : (
               <>
-                <Field
-                  label="Línea"
-                  value={data?.vehiculo?.transportista}
-                />
+                {choferDirty && <div className="flex justify-end"><SinGuardarBadge /></div>}
+                {!isLocked ? (
+                  <InputCampo label="Línea" value={choferValue.linea} disabled={savingAll}
+                    onChange={(v) => setChoferField("linea", v)} />
+                ) : (
+                  <Field label="Línea" value={data?.vehiculo?.transportista} />
+                )}
                 <Field label="Tipo de Operación" value={capitalizeOnlyFirstLetter(data?.tipo_operacion)} />
-                <Field label="Celular" value={data?.conductor?.celular} mono />
-                <Field
-                  label="No. de Licencia"
-                  value={data?.conductor?.no_licencia}
-                  mono
-                />
+                {!isLocked ? (
+                  <>
+                    <InputCampo label="Celular" value={choferValue.celular} disabled={savingAll} mono inputMode="tel"
+                      onChange={(v) => setChoferField("celular", v)} />
+                    <InputCampo label="No. de Licencia" value={choferValue.no_licencia} disabled={savingAll} mono
+                      onChange={(v) => setChoferField("no_licencia", v)} />
+                  </>
+                ) : (
+                  <>
+                    <Field label="Celular" value={data?.conductor?.celular} mono />
+                    <Field label="No. de Licencia" value={data?.conductor?.no_licencia} mono />
+                  </>
+                )}
                 <Field
                   label={estatus === "programado" ? "Fecha Programada" : "Fecha y Hora de Ingreso"}
                   value={
@@ -3939,11 +4119,25 @@ export default function DetalleTransportistaPage() {
 
           {/* Material / carga */}
           <div className="border-t border-gray-100 px-4 py-3 space-y-2.5">
-            <p className="text-xs font-bold text-gray-700">Material / carga</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-gray-700">Material / carga</p>
+              {materialDirty && <SinGuardarBadge />}
+            </div>
             {isLoading ? (
               <>
                 <Skeleton className="h-8 w-full" />
                 <Skeleton className="h-8 w-full" />
+              </>
+            ) : !isLocked ? (
+              // Mismo draft que la tarjeta central de Material: editar aquí o
+              // allá es el mismo cambio pendiente.
+              <>
+                <InputCampo label="Proveedor / Cliente" value={materialValue.proveedor_cliente} disabled={savingAll}
+                  onChange={(v) => setMaterialField("proveedor_cliente", v)} />
+                <InputCampo label="Factura / Orden de compra" value={materialValue.no_orden_compra} disabled={savingAll} mono
+                  onChange={(v) => setMaterialField("no_orden_compra", v)} />
+                <InputCampo label="Procedencia" value={materialValue.procedencia} disabled={savingAll}
+                  onChange={(v) => setMaterialField("procedencia", v)} />
               </>
             ) : (
               <>
@@ -3955,28 +4149,61 @@ export default function DetalleTransportistaPage() {
           </div>
 
           {/* Lugar de entrega */}
-          {data?.tipo_operacion !== "entrega" && (
-            <div className="border-t border-gray-100 px-4 py-3 space-y-2.5">
+          <div className="border-t border-gray-100 px-4 py-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-gray-700">
                 Lugar de entrega / recepción
               </p>
-              <Field label="Ubicación" value={null} />
-              <Field label="Área" value={null} />
-              <div>
-                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-                  Andén
-                </p>
-                {data?.embarque?.anden_asignado ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700">
-                    {data.embarque.anden_asignado}
-                  </span>
-                ) : (
-                  <p className="text-xs text-gray-300 italic">Sin información</p>
-                )}
-              </div>
-              <Field label="Fecha y Hora de Descarga" value={null} />
+              {lugarDirty && <SinGuardarBadge />}
             </div>
-          )}
+            {isLoading ? (
+              <>
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-full" />
+              </>
+            ) : !isLocked ? (
+              <>
+                <SelectCampo label="Ubicación" value={lugarValue.ubicacion} options={ubicacionesCatalogo}
+                  disabled={savingAll} placeholder="Selecciona una ubicación"
+                  onChange={(v) => setLugarField("ubicacion", v)} />
+                {ubicacionCambiada && (
+                  <p className="text-[11px] leading-snug text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    Al guardar, la visita pasa a la ubicación <b>{lugarValue.ubicacion || "sin ubicación"}</b>: aparecerá en el
+                    patio de esa caseta y las inspecciones pendientes usarán su configuración.
+                  </p>
+                )}
+                <SelectCampo label="Área" value={lugarValue.area} options={areasCatalogo}
+                  disabled={savingAll || !lugarValue.ubicacion} loading={cargandoAreas}
+                  placeholder={lugarValue.ubicacion ? "Selecciona un área" : "Selecciona una ubicación primero"}
+                  onChange={(v) => setLugarField("area", v)} />
+                <SelectCampo label="Andén" value={lugarValue.anden} options={andenesCatalogo}
+                  disabled={savingAll} loading={cargandoAndenes} placeholder="Selecciona un andén"
+                  onChange={(v) => setLugarField("anden", v)} />
+              </>
+            ) : (
+              <>
+                <Field label="Ubicación" value={data?.ubicacion} />
+                <Field label="Área" value={data?.area} />
+                <div>
+                  <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                    Andén
+                  </p>
+                  {data?.embarque?.anden_asignado ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700">
+                      {data.embarque.anden_asignado}
+                    </span>
+                  ) : (
+                    <p className="text-xs text-gray-300 italic">Sin información</p>
+                  )}
+                </div>
+              </>
+            )}
+            <Field
+              label="Fecha y Hora de Descarga"
+              value={data?.fecha_hora_descarga ? formatTimestamp(data.fecha_hora_descarga) : null}
+              icon={Clock}
+            />
+          </div>
         </div>
 
         {/* ── CENTER ───────────────────────────────────────────────────────── */}
@@ -4089,7 +4316,7 @@ export default function DetalleTransportistaPage() {
                         ? <div className="w-3.5 h-3.5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
                         : <Camera className="w-3.5 h-3.5" />}
                     </button>
-                    <button type="button" onClick={() => deleteDocumento(docIdx)}
+                    <button type="button" onClick={() => setDocAEliminar({ index: docIdx, nombre: value.file_name })}
                       disabled={savingRegistroCompartido || subiendo}
                       title={savingRegistroCompartido ? "Espera a que termine el guardado en curso" : "Eliminar documento"}
                       aria-label={`Eliminar ${value.file_name}`}
@@ -4595,7 +4822,7 @@ export default function DetalleTransportistaPage() {
             const inspecsSalida = (data?.inspecciones ?? []).filter((i) =>
               i.tipo === "salida_tractor" || i.tipo.startsWith("salida_contenedor_")
             );
-            const totalSecciones = 1 + unidades.filter(u => u.config === "remolque_contenedor").length;
+            const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
             const selloSalidaCompleto = sinInspecciones || !esRecoleccion || (inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total);
             // Pickup sin remolque: ya no se exige lo que falta de la inspección.
             if ((!sinInspecciones && inspecsSalida.length < totalSecciones) || !selloSalidaCompleto) return null;
@@ -4632,14 +4859,14 @@ export default function DetalleTransportistaPage() {
             const inspecsDone = (data?.inspecciones ?? []).filter((i) =>
               i.tipo === "tractor" || i.tipo.startsWith("contenedor_")
             );
-            const totalSecciones = 1 + unidades.filter(u => u.config === "remolque_contenedor").length;
+            const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
             // Pickup sin remolque (el tipo cambió a mitad del flujo): no se exige
             // terminar la inspección ni el sello para avanzar.
             const entradaCompleta = sinInspecciones || inspecsDone.length >= totalSecciones;
             // Solo Recolección: el sello no se pide en entrada (ver cardSello), así
             // que no debe bloquear el avance a la siguiente etapa. Tampoco se exige
             // sin remolques registrados — no hay nada que sellar todavía.
-            const selloCompleto = sinInspecciones || esRecoleccion || unidades.length === 0 || (inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total);
+            const selloCompleto = sinInspecciones || esRecoleccion || inspecciones.sello.completados >= inspecciones.sello.total;
             if (!entradaCompleta || !selloCompleto) return null;
             const requiereInspeccionMateriales = etapasActivas.includes("inspeccion_materiales");
             const materialesRegistrados = !requiereInspeccionMateriales || (data?.materiales ?? []).some((m) => m.producto && m.producto.trim() !== "");
@@ -4775,7 +5002,7 @@ export default function DetalleTransportistaPage() {
               const inspecsDone = (data?.inspecciones ?? []).filter((i) =>
                 i.tipo === "tractor" || i.tipo.startsWith("contenedor_")
               );
-              const totalSecciones = 1 + unidades.filter(u => u.config === "remolque_contenedor").length;
+              const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
               const seccionesDone = inspecsDone.length;
               const hayAlguna = seccionesDone > 0;
               const todasDone = seccionesDone >= totalSecciones;
@@ -4845,7 +5072,7 @@ export default function DetalleTransportistaPage() {
               // Pickup sin remolque: no hay caja que sellar.
               if (sinInspecciones && inspecciones.sello.completados === 0) return null;
               const selloTodasDone = inspecciones.sello.total > 0 && inspecciones.sello.completados >= inspecciones.sello.total;
-              const sinUnidades = unidades.length === 0;
+              const sinUnidades = unidadesConSello.length === 0;
               return (
                 <div key="sello" className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -4967,7 +5194,7 @@ export default function DetalleTransportistaPage() {
               const inspecsDone = (data?.inspecciones ?? []).filter((i) =>
                 i.tipo === "salida_tractor" || i.tipo.startsWith("salida_contenedor_")
               );
-              const totalSecciones = 1 + unidades.filter(u => u.config === "remolque_contenedor").length;
+              const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
               const seccionesDone = inspecsDone.length;
               const hayAlguna = seccionesDone > 0;
               const todasDone = seccionesDone >= totalSecciones;
@@ -5196,6 +5423,17 @@ export default function DetalleTransportistaPage() {
           onNoAplicaChange={setInspeccionMaterialesNoAplica}
         />
       )}
+      <ConfirmModal
+        open={!!docAEliminar}
+        onClose={() => setDocAEliminar(null)}
+        onConfirm={() => {
+          if (docAEliminar) deleteDocumento(docAEliminar.index);
+          setDocAEliminar(null);
+        }}
+        title="Eliminar documento"
+        description={`¿Seguro que quieres eliminar ${docAEliminar?.nombre || "este documento"}? Esta acción no se puede deshacer.`}
+        confirmText="Eliminar"
+      />
       {showAndenModal && (
         <SeleccionAndenModal
           folio={data?.folio}

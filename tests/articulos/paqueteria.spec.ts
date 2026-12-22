@@ -18,10 +18,23 @@ const ACTUALIZAR = "paqueteria.py:actualizar_paquete";
 const LISTA = "paqueteria.py:get_paquetes";
 const CREADO = { success: true, response: { data: { status_code: 201, json: {}, notificaciones: {} } } };
 const RECHAZADO = { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } };
+/** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
+const ERROR_RUNNER = { code: 12, success: false, response: {}, error: { exception: { msg: ["No se pudo consultar los paquetes QA."] } } };
+
+/** PAQ-QA-1 entregado a "Recibe QA", con foto de la identificación y firma. */
+const entregado = (data: any) => {
+  Object.assign(data.records[0], {
+    estatus_paqueteria: "entregado",
+    fecha_entregado_paqueteria: "2026-12-08 17:30:00",
+    entregado_a_paqueteria: "Recibe QA",
+    fotografia_entrega_paqueteria: [{ file_url: "https://f001.backblazeb2.com/file/qa/entrega-qa.jpg", file_name: "entrega-qa.jpg" }],
+    firma_entrega_paqueteria: [{ file_url: "https://f001.backblazeb2.com/file/qa/firma-qa.png", file_name: "firma-qa.png" }],
+  });
+};
 const FOTO = { name: "paquete.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña Paquetería. */
-async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`) {
+async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "paqueteria__get_paquetes",
     "paqueteria__catalogo_destinatarios",
@@ -32,7 +45,7 @@ async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paque
     "pase_de_acceso__catalogos_pase_area",
     "gafetes_lockers__get_lockers",
     "incidencias_sdk__catalogo_area_empleado",
-  ]);
+  ], cambios);
   back.simular("paqueteria.py:get_catalogo_paquetes", { success: true, response: { data: [] } });
   back.simular("paqueteria.py:get_search_fields", { success: true, response: { data: [] } });
   for (const ocr of ["ocr_truck", "ocr_paquete"]) back.simular(`ocr_docs.py:${ocr}`, { success: true, response: { data: {} } });
@@ -127,7 +140,8 @@ test.describe("articulos · paqueteria", () => {
     back.simular(ACTUALIZAR, RECHAZADO);
     const modal = await abrirEntrega(page, back);
     await modal.getByRole("button", { name: /mm \/ dd/ }).click();
-    await page.getByRole("gridcell", { name: "7", exact: true }).first().click();
+    // El calendario deshabilita los días pasados: se elige el día de hoy.
+    await page.getByRole("gridcell", { name: String(new Date().getDate()), exact: true }).first().click();
     await page.keyboard.press("Escape");
     await modal.getByRole("button", { name: "Entregar artículo" }).click();
 
@@ -174,6 +188,159 @@ test.describe("articulos · paqueteria", () => {
     await page.getByTitle("Editar Paquete").first().click();
     // Hoy reset() usa los defaultValues de la primera apertura y muestra la descripción vieja.
     await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
+  });
+
+  // TF-226
+  test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_paquetes") return route.fallback();
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(ERROR_RUNNER) });
+    });
+    await abrirPaqueteria(page, back);
+
+    const aviso = page.locator("[data-sonner-toast]").filter({ hasText: "Error al obtener lista de paquetes" }).first();
+    await expect(aviso).toBeVisible({ timeout: 45_000 });
+    // Hoy arma el aviso con ${data.error}, que es un objeto: dice "Error: [object Object]".
+    await expect(aviso).toContainText("No se pudo consultar los paquetes QA.");
+  });
+
+  // TF-227
+  test("en la tabla la columna fecha de entrega muestra la fecha de entrega", { tag: "@bug-1901" }, async ({ page, back }) => {
+    // PAQ-QA-1 ya entregado.
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => {
+        Object.assign(data.records[0], { estatus_paqueteria: "entregado", fecha_entregado_paqueteria: "2026-12-08 17:30:00", entregado_a_paqueteria: "Recibe QA" });
+      },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await expect(page.getByRole("columnheader", { name: "Fecha de entrega", exact: true })).toBeVisible({ timeout: 10_000 });
+    // textContent y no innerText: los encabezados van en mayúsculas por CSS.
+    const encabezados = await page.getByRole("columnheader").allTextContents();
+    const columna = encabezados.findIndex((h) => h.trim() === "Fecha de entrega");
+    expect(columna).toBeGreaterThanOrEqual(0);
+    const fila = page.getByRole("row").filter({ hasText: "PAQ-QA-1" });
+    // Hoy la columna "Fecha de entrega" muestra fecha_recibido y "Fecha de devolucion" la de entrega.
+    await expect(fila.getByRole("cell").nth(columna)).toHaveText("2026-12-08 17:30:00");
+  });
+
+  // TF-228
+  test("si linkaform responde 500 al registrar el paquete no dice que se registró", { tag: "@bug-1900" }, async ({ page, back }) => {
+    // create_paquete regresa tal cual el status_code de LinkaForm.
+    back.simular(CREAR, { success: true, response: { data: { status_code: 500, json: { error: "Error interno QA" } } } });
+    const modal = await llenarAlta(page, back);
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo toma como error 400 y 401: con 500 dice "Paquete registrado correctamente.".
+    expect(await page.getByText("Paquete registrado correctamente.").count()).toBe(0);
+  });
+
+  // TF-229
+  test("si linkaform rechaza la edición el modal de editar se queda abierto", { tag: "@bug-1787" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, RECHAZADO);
+    await abrirPaqueteria(page, back);
+
+    await page.getByTitle("Editar Paquete").first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar Paqueteria" });
+    await modal.getByPlaceholder("Escribe una descripción...").fill("Caja QA editada");
+    await modal.getByRole("button", { name: "Editar paquetería" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El cierre llega un render después del aviso (efecto sobre isLoading): se da un segundo antes de revisar.
+    await page.waitForTimeout(1_000);
+    // Hoy el modal se cierra al terminar la llamada aunque falle y se pierde la edición.
+    expect(await modal.count()).toBe(1);
+    await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada");
+  });
+
+  // TF-230
+  test("pendientes, entregados y todos piden los paquetes con su estatus", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&status=guardado`);
+    await expect.poll(() => back.llamadas(LISTA).map((b) => b.status), { timeout: 45_000 }).toContain("guardado");
+
+    await abrir(page, `${RUTA}?tab=paqueteria&status=entregado`);
+    await expect.poll(() => back.llamadas(LISTA).map((b) => b.status), { timeout: 45_000 }).toContain("entregado");
+
+    const antes = back.llamadas(LISTA).length;
+    await abrir(page, `${RUTA}?tab=paqueteria`);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(antes);
+    expect(back.llamadas(LISTA).at(-1).status).toBe("");
+  });
+
+  // TF-231
+  test("entregar sale en un paquete guardado y no en uno entregado", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => {
+        data.records.push({ ...data.records[0], _id: "0000000000000000000000c8", folio: "PAQ-QA-2" });
+        entregado({ records: [data.records[1]] });
+        Object.assign(data, { total_records: 2, records_on_page: 2 });
+      },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-1" }).getByTitle("Entregar Paquete")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-2" }).getByTitle("Ver Paquete")).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "PAQ-QA-2" }).getByTitle("Entregar Paquete")).toHaveCount(0);
+  });
+
+  // TF-232
+  test("entregar manda la fecha, quien recibe, la foto de la identificación y la firma", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, CREADO);
+    back.simular("pase_de_acceso_use_api.py:ocr_id", { success: true, response: { data: {} } });
+    await abrirPaqueteria(page, back);
+    await page.getByTitle("Entregar Paquete").first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Entregar paquete" });
+
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await expect(modal.getByText("Análisis completado. Revisa y corrige si es necesario.")).toBeVisible({ timeout: 15_000 });
+    await modal.getByPlaceholder("Nombre de quien recibe...").fill("Recibe QA");
+    // El calendario no deja elegir días pasados: se elige hoy.
+    const hoy = String(new Date().getDate());
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    await page.locator('button[name="day"]:not([disabled])', { hasText: new RegExp(`^${hoy}$`) }).first().click();
+    await page.keyboard.press("Escape");
+    await modal.getByPlaceholder("Escribe tu firma...").fill("Recibe QA");
+    // La firma se convierte en imagen y se sube 0.8 s después de dejar de escribir.
+    await expect(modal.getByAltText("Vista previa de firma")).toBeVisible({ timeout: 10_000 });
+    await expect(modal.getByText("Subiendo firma...")).toHaveCount(0, { timeout: 10_000 });
+    await modal.getByRole("button", { name: "Entregar artículo" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_paquete_actualizar: entrega } = back.llamadas(ACTUALIZAR)[0];
+    expect(folio).toBe("PAQ-QA-1");
+    expect(entrega).toMatchObject({ estatus_paqueteria: ["entregado"], entregado_a_paqueteria: "Recibe QA" });
+    expect(entrega.fecha_entregado_paqueteria).toMatch(new RegExp(`^\\d{4}-\\d{2}-${hoy.padStart(2, "0")} \\d{2}:\\d{2}:\\d{2}$`));
+    expect(entrega.fotografia_entrega_paqueteria).toEqual([{ file_url: "https://f001.backblazeb2.com/file/qa/paquete-qa.jpg", file_name: "paquete-qa.jpg" }]);
+    expect(entrega.firma_entrega_paqueteria).toEqual([{ file_url: "https://f001.backblazeb2.com/file/qa/paquete-qa.jpg", file_name: "paquete-qa.jpg" }]);
+    await expect(page.getByText("Entrega registrada correctamente.")).toBeVisible({ timeout: 10_000 });
+    await expect(modal).toBeHidden();
+  });
+
+  // TF-233
+  test("el detalle de un paquete entregado muestra la entrega", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, { paqueteria__get_paquetes: entregado });
+
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: "PAQ-QA-1" }).getByTitle("Ver Paquete").click();
+    const detalle = page.getByRole("dialog").filter({ hasText: "Fecha entregado" });
+    await expect(detalle.getByText("2026-12-08 17:30:00")).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("Recibe QA")).toBeVisible();
+    await expect(detalle.getByRole("link").filter({ has: page.getByAltText("Fotografía de la entrega") })).toHaveAttribute("href", "https://f001.backblazeb2.com/file/qa/entrega-qa.jpg");
+    await expect(detalle.getByRole("link").filter({ has: page.getByAltText("Firma de entrega") })).toHaveAttribute("href", "https://f001.backblazeb2.com/file/qa/firma-qa.png");
+  });
+
+  // TF-234
+  test("siguiente página pide los paquetes que siguen", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, {
+      paqueteria__get_paquetes: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25, status: "" });
   });
 
   // TF-235

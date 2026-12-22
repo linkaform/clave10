@@ -16,6 +16,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   LayoutDashboard,
   LayoutList,
   LayoutGrid,
@@ -30,6 +32,7 @@ import { SeleccionAndenModal } from "@/components/modals/SeleccionAndenModal";
 import { saveBitacoraTransportistaRecord } from "@/services/endpoints";
 import { toast } from "sonner";
 import { Pencil, X } from "lucide-react";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { PhotoGridView } from "@/components/Bitacoras/PhotoGrid/PhotoGridView";
 import PhotoListView from "@/components/Bitacoras/PhotoList/PhotoListView";
@@ -105,6 +108,55 @@ function formatFechaDisplay(iso: string): string {
   const [y, m, d] = iso.split("-");
   const months = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
   return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${y}`;
+}
+
+// ─── Orden de columnas ──────────────────────────────────────────────────────
+
+type Orden = "asc" | "desc";
+
+// Ordena en el cliente por fecha_hora_ingreso, que en Programados es la hora
+// programada y en las demás columnas es de donde sale el contador de la tarjeta.
+// En Programados "asc" = más temprano primero; en las demás, "asc" = menos
+// tiempo primero (ingreso más reciente). Los que no tienen fecha van al final.
+function ordenarRegistros(
+  records: BitacoraTransportistaRecord[],
+  orden: Orden | undefined,
+  porHora: boolean,
+): BitacoraTransportistaRecord[] {
+  if (!orden) return records;
+  const dir = (orden === "asc") === porHora ? 1 : -1;
+  return [...records].sort((a, b) => {
+    const fa = a.fecha_hora_ingreso;
+    const fb = b.fecha_hora_ingreso;
+    if (!fa || !fb) return fa ? -1 : fb ? 1 : 0;
+    return fa < fb ? -dir : fa > fb ? dir : 0;
+  });
+}
+
+function BotonOrden({
+  orden, porHora, onToggle, className,
+}: {
+  orden: Orden | undefined;
+  porHora: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  const Icon = orden === "asc" ? ArrowUp : orden === "desc" ? ArrowDown : ArrowUpDown;
+  const criterio = porHora ? "hora programada" : "tiempo en etapa";
+  const estado = !orden ? "" : orden === "asc"
+    ? (porHora ? " · más temprano primero" : " · menos tiempo primero")
+    : (porHora ? " · más tarde primero" : " · más tiempo primero");
+  return (
+    <Tooltip content={<span className="text-xs text-gray-600">{`Ordenar por ${criterio}${estado}`}</span>} className="shrink-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={`Ordenar por ${criterio}`}
+        className={cn("w-5 h-5 flex items-center justify-center rounded hover:bg-white/80 transition-colors", className, !orden && "opacity-50")}>
+        <Icon className="w-3 h-3" />
+      </button>
+    </Tooltip>
+  );
 }
 
 // ─── Tarjeta ────────────────────────────────────────────────────────────────
@@ -258,13 +310,16 @@ function KanbanCard({ record, now }: { record: BitacoraTransportistaRecord; now:
 // ─── Columna Programados (especial) ─────────────────────────────────────────
 
 function ProgramadosColumn({
-  records, fecha, now, onChangeDay,
+  records, fecha, now, onChangeDay, orden, onToggleOrden,
 }: {
   records: BitacoraTransportistaRecord[];
   fecha: string;
   now: number;
   onChangeDay: (delta: number) => void;
+  orden: Orden | undefined;
+  onToggleOrden: () => void;
 }) {
+  const ordenados = ordenarRegistros(records, orden, true);
   return (
     <div className="flex flex-col flex-1 min-w-0 h-full">
       {/* Header */}
@@ -272,7 +327,7 @@ function ProgramadosColumn({
         <span className="w-2 h-2 rounded-full bg-gray-400 shrink-0" />
         <span className="text-xs font-bold text-gray-500 flex-1">Programados</span>
         <span className="text-xs font-semibold text-gray-500 bg-white border border-gray-200 px-1.5 py-0.5 rounded-md">{records.length}</span>
-        <ArrowUpDown className="w-3 h-3 text-gray-400 shrink-0" />
+        <BotonOrden orden={orden} porHora onToggle={onToggleOrden} className="text-gray-400" />
       </div>
       {/* Body */}
       <div className="flex-1 border border-t-0 border-gray-200 bg-gray-50 rounded-b-xl flex flex-col overflow-hidden">
@@ -295,7 +350,7 @@ function ProgramadosColumn({
           {records.length === 0 ? (
             <div className="flex items-center justify-center h-16 text-xs text-gray-300 font-medium">Sin registros</div>
           ) : (
-            records.map((r) => <KanbanCard key={r._id} record={r} now={now} />)
+            ordenados.map((r) => <KanbanCard key={r._id} record={r} now={now} />)
           )}
         </div>
       </div>
@@ -306,12 +361,15 @@ function ProgramadosColumn({
 // ─── Columna estándar ────────────────────────────────────────────────────────
 
 function KanbanColumn({
-  col, records, now,
+  col, records, now, orden, onToggleOrden,
 }: {
   col: typeof COLUMNAS[number];
   records: BitacoraTransportistaRecord[];
   now: number;
+  orden: Orden | undefined;
+  onToggleOrden: () => void;
 }) {
+  const ordenados = ordenarRegistros(records, orden, false);
   return (
     <div className="flex flex-col flex-1 min-w-0 h-full">
       {/* Header */}
@@ -324,14 +382,14 @@ function KanbanColumn({
           )}
         </span>
         <span className={cn("text-xs font-semibold px-1.5 py-0.5 rounded-md bg-white border shrink-0", col.border, col.text)}>{records.length}</span>
-        <ArrowUpDown className={cn("w-3 h-3 shrink-0", col.text, "opacity-50")} />
+        <BotonOrden orden={orden} porHora={false} onToggle={onToggleOrden} className={col.text} />
       </div>
       {/* Body */}
       <div className={cn("flex-1 border border-t-0 rounded-b-xl overflow-y-auto p-2 space-y-2", col.border, col.light)} style={{ scrollbarWidth: "none" }}>
         {records.length === 0 ? (
           <div className="flex items-center justify-center h-16 text-xs text-gray-300 font-medium">Sin registros</div>
         ) : (
-          records.map((r) => <KanbanCard key={r._id} record={r} now={now} />)
+          ordenados.map((r) => <KanbanCard key={r._id} record={r} now={now} />)
         )}
       </div>
     </div>
@@ -357,6 +415,7 @@ const savedView: {
   dateFilter: string;
   date1: Date | "";
   date2: Date | "";
+  orden: Record<string, Orden>;
 } = {
   viewMode: "kanban",
   skip: 0,
@@ -367,6 +426,7 @@ const savedView: {
   dateFilter: "",
   date1: "",
   date2: "",
+  orden: {},
 };
 
 // El día elegido solo se conserva el mismo día; si la pestaña queda abierta de
@@ -381,6 +441,12 @@ export default function BitacorasTransportistasPage() {
   const [viewMode, setViewMode] = useState<ViewMode>(() => savedView.viewMode);
   const [skip, setSkip] = useState(() => savedView.skip);
   const [limit, setLimit] = useState(() => savedView.limit);
+  // Orden por columna del Kanban (clave = estatus). Vive en la página para que
+  // sobreviva a los refetch y al cambio de día, que desmontan las columnas.
+  const [ordenColumnas, setOrdenColumnas] = useState<Record<string, Orden>>(() => savedView.orden);
+  const toggleOrden = useCallback((key: string) => {
+    setOrdenColumnas((prev) => ({ ...prev, [key]: prev[key] === "asc" ? "desc" : "asc" }));
+  }, []);
 
   const { isAuth } = useAuthStore();
   const { area, location, extra_locations } = useBoothStore();
@@ -425,8 +491,9 @@ export default function BitacorasTransportistasPage() {
       dateFilter: dateFilter ?? "",
       date1: date1 ?? "",
       date2: date2 ?? "",
+      orden: ordenColumnas,
     });
-  }, [viewMode, skip, limit, fecha, section.facets, dateFilter, date1, date2]);
+  }, [viewMode, skip, limit, fecha, section.facets, dateFilter, date1, date2, ordenColumnas]);
   const fetchCounts = useCallback(
     async (facets: SearchFacet[], candidates: SearchCandidate[]) => {
       const res = await runScript("transportistas_sdk.py", {
@@ -636,7 +703,14 @@ export default function BitacorasTransportistasPage() {
         <div className="flex-1 min-h-0 overflow-hidden">
           <div className="flex gap-3 p-4 h-full w-full">
             {mostrarProgramados && (
-              <ProgramadosColumn records={byEstatus("programado")} fecha={fecha} now={now} onChangeDay={changeDay} />
+              <ProgramadosColumn
+                records={byEstatus("programado")}
+                fecha={fecha}
+                now={now}
+                onChangeDay={changeDay}
+                orden={ordenColumnas.programado}
+                onToggleOrden={() => toggleOrden("programado")}
+              />
             )}
             {columnasVisibles.map((col) => (
               <KanbanColumn
@@ -644,6 +718,8 @@ export default function BitacorasTransportistasPage() {
                 col={col}
                 records={col.key === "terminado" ? byEstatus(col.key).filter((r) => isHoy(r.fecha_hora_ingreso)) : byEstatus(col.key)}
                 now={now}
+                orden={ordenColumnas[col.key]}
+                onToggleOrden={() => toggleOrden(col.key)}
               />
             ))}
           </div>

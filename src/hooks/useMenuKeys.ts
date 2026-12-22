@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import useAuthStore from "@/store/useAuthStore";
-import { getUserMenuItems } from "@/services/menus-admin";
+import { getMyMenuKeys, getUserMenuItems } from "@/services/menus-admin";
 
 /**
  * Keys de menú del usuario en sesión (CONFIGURACION_MENUS). Se piden una vez
@@ -20,6 +20,11 @@ export const useMenuKeys = () => {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: async () => {
+      // Opción de menus.py, compartida con todos. Un back anterior no la trae (responde
+      // "Opción no válida"): en ese caso se usa la del editor, que solo lo logra un administrador.
+      const mine = await getMyMenuKeys();
+      const keys = mine?.response?.data?.item_keys;
+      if (mine?.success && Array.isArray(keys)) return keys;
       const res = await getUserMenuItems(userIdSoter as number);
       if (!res?.success) throw new Error("Error al obtener los menús del usuario");
       return res.response?.data?.item_keys ?? [];

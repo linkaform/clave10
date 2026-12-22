@@ -726,7 +726,7 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
         parentesco: values.parentesco,
         num_doc_identidad: values.num_doc_identidad,
         telefono: values.telefono,
-        // info_coincide_con_videos: values.info_coincide_con_videos,
+        info_coincide_con_videos: values.info_coincide_con_videos,
         // responsable_que_entrega: values.responsable_que_entrega,
         // responsable_que_recibe: values.responsable_que_recibe,
 

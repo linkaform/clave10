@@ -3,13 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { MenuConfig } from "@/types/menu-types";
 import { useMenuStore } from "@/store/useGetMenuStore";
+import useAuthStore from "@/store/useAuthStore";
 
 export const useGetMenus = () => {
   const { menuConfig, setMenuConfig } = useMenuStore();
+  // Sin sesión (p. ej. tras el logout, que limpia el menú) no se consulta.
+  const isAuth = useAuthStore((s) => s.isAuth);
 
   const { isLoading, isFetching, error, refetch } = useQuery<MenuConfig | null>({
     queryKey: ["getMenus"],
-    enabled: !menuConfig,
+    enabled: isAuth && !menuConfig,
     queryFn: async () => {
       const data = await getMenus();
 
