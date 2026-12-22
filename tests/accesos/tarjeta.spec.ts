@@ -98,4 +98,25 @@ test.describe("accesos · tarjeta", () => {
     const [body] = back.llamadas(INGRESO);
     expect(body.selected_passes.map((p: any) => p.id)).toEqual([ACOMPANANTE]);
   });
+
+  // TF-378
+  test("ver el listado de acompañantes y compartir el link de uno lo copia", async ({ page, back, context }) => {
+    const LINK = "https://app.clave10.com/pase/qa-acompanante";
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Sin navigator.share (como en un escritorio), Compartir copia el link.
+    await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
+    await escanearPase(page, back, (pase) => {
+      pase.acompanantes_grupo = [{ nombre_acompanante: "Acompañante QA", qr_code: "0000000000000000000000c3", estatus: "activo", link: LINK }];
+    });
+
+    await expect(page.getByText("PASE CON ACOMPAÑANTES", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Ver listado completo" }).click();
+    // El listado es un panel fijo (no un dialog).
+    const listado = page.locator("div.fixed.inset-0").filter({ hasText: "Acompañante QA" });
+    await expect(listado).toBeVisible();
+    await listado.getByTitle("Compartir link").click();
+
+    await expect(page.getByText("Link copiado al portapapeles")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK);
+  });
 });
