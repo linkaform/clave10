@@ -345,4 +345,15 @@ test.describe("fallas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "tipo_falla", values: ["Eléctrica QA"], exact: true });
   });
+
+  // TF-322
+  test("siguiente página pide las fallas que siguen de la ubicación", async ({ page, back }) => {
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25, locations: [UBICACION] });
+  });
 });
