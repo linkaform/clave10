@@ -104,7 +104,8 @@ test.describe("accesos/transportista · formulario", () => {
 
     await expect.poll(() => back.llamadas(SELLO).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(SELLO);
-    // El remolque 1 ya tiene su sello; volver a mandarlo lo duplica.
+    // Antes también mandaba el remolque 1, que ya tenía su sello, y lo duplicaba.
+    // Corregido en 596dbd46.
     expect(body.inspecciones.map((i: any) => i.unidad)).toEqual([2]);
   });
 
