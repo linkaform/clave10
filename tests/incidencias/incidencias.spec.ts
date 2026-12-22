@@ -178,6 +178,26 @@ test.describe("incidencias", () => {
     expect(await page.getByText("Incidencia eliminada correctamente.").count()).toBe(0);
   });
 
+  // TF-415
+  test("una foto de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/incidencia-qa.jpg";
+    const NOMBRE = "incidencia-qa.jpg";
+    back.simular(CREAR, CREADA);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Foto", exact: true }).click();
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("button", { name: "Foto (1)" })).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.evidencia_incidencia).toMatchObject([{ file_url: URL_ARCHIVO }]);
+  });
+
   // TF-277
   test("abiertas, cerradas y todos piden las incidencias con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
