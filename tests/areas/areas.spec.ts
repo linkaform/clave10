@@ -388,4 +388,16 @@ test.describe("areas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "tipo", values: ["Bodega"], exact: true });
   });
+
+  // TF-335
+  test("quitar Activa del panel pide también las áreas inactivas", async ({ page, back }) => {
+    await abrirAreas(page, back, conPanel);
+    // "Todas" arranca con Estatus Activa marcado.
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 }).toContainEqual({ key: "estado", values: ["activa"], exact: true });
+    await page.locator("aside").getByRole("button", { name: "Activa", exact: true }).click();
+
+    await expect
+      .poll(() => (back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "estado"), { timeout: 10_000 })
+      .toBe(false);
+  });
 });
