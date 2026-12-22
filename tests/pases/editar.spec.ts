@@ -148,4 +148,15 @@ test.describe("pases · editar", () => {
     // Hoy los días anteriores se siguen mandando.
     expect(body.access_pass.config_dias_acceso).toEqual([]);
   });
+
+  // TF-392
+  test("cambiar el número máximo de accesos en la edición lo manda", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, conRango);
+    // Con un límite guardado, abre en "Limitar accesos".
+    await page.getByText("Número máximo de accesos", { exact: true }).locator("xpath=following::input[1]").fill("4");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.config_limitar_acceso).toBe(4);
+  });
 });
