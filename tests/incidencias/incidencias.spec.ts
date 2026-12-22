@@ -241,4 +241,16 @@ test.describe("incidencias", () => {
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
   });
+
+  // TF-304
+  test("siguiente página pide las incidencias que siguen", async ({ page, back }) => {
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
 });
