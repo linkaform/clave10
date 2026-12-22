@@ -469,4 +469,18 @@ test.describe("rondines", () => {
       .poll(() => back.llamadas(BITACORA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "nombre_recorrido", values: ["Ronda"], exact: false });
   });
+
+  // TF-371
+  test("elegir Sí en Con incidencias del buscador de check de áreas filtra exacto", async ({ page, back }) => {
+    simularCampos(back);
+    back.simular(CHECKS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    // "Con incidencias" es un enum: con "si" sale su opción Sí.
+    await page.getByPlaceholder(BUSCADOR).fill("si", { timeout: 45_000 });
+    await sugerencia(page, /^Sí$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(CHECKS).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "incidencias", values: ["Si"], exact: true });
+  });
 });
