@@ -695,8 +695,9 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
         area_incidencia: values.area_incidencia || "",
         incidencia: selectedIncidencia || "",
         comentario_incidencia: values.comentario_incidencia || "",
-        tipo_dano_incidencia: values.tipo_dano_incidencia || "",
-        dano_incidencia: values.dano_incidencia || "",
+        // El modal no los captura: al editar se conservan los que ya tenía.
+        tipo_dano_incidencia: editando ? incidencia.tipo_dano_incidencia || "" : "",
+        dano_incidencia: editando ? incidencia.dano_incidencia || "" : "",
         evidencia_incidencia: evidencia || [],
         documento_incidencia: documento || [],
         prioridad_incidencia: gravedad,
