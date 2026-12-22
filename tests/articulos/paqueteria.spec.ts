@@ -127,7 +127,8 @@ test.describe("articulos · paqueteria", () => {
     back.simular(ACTUALIZAR, RECHAZADO);
     const modal = await abrirEntrega(page, back);
     await modal.getByRole("button", { name: /mm \/ dd/ }).click();
-    await page.getByRole("gridcell", { name: "7", exact: true }).first().click();
+    // El calendario deshabilita los días pasados: se elige el día de hoy.
+    await page.getByRole("gridcell", { name: String(new Date().getDate()), exact: true }).first().click();
     await page.keyboard.press("Escape");
     await modal.getByRole("button", { name: "Entregar artículo" }).click();
 
