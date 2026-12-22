@@ -442,4 +442,19 @@ test.describe("rondines", () => {
       .poll(() => back.llamadas("rondines_sdk.py:get_recorridos").at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "nombre_del_rondin", values: ["Ronda"], exact: false });
   });
+
+  // TF-369
+  test("las sugerencias del buscador de recorridos muestran cuántos darían", async ({ page, back }) => {
+    simularCampos(back);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("rondines_sdk.py:get_search_counts_recorridos", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "nombre_del_rondin" ? 3 : 0)) },
+    }));
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+    await page.getByPlaceholder(BUSCADOR).fill("Ronda", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Recorrido$/)).toContainText("3 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
+  });
 });
