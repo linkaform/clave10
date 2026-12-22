@@ -209,6 +209,34 @@ test.describe("incidencias", () => {
     ]);
   });
 
+  // TF-413
+  test("nueva tarea desde el detalle guarda la incidencia con la tarea", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Tarea" }).click();
+    const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
+    await tarea.getByRole("button", { name: "Preventiva", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Reemplazar la barra de pánico e instalar sensor de apertura.").fill("Rondín extra por la caseta QA");
+    await tarea.getByRole("button", { name: "Rol", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Supervisor de turno").fill("Supervisor de turno QA");
+    await tarea.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update.acciones_correctivas_incidencia).toMatchObject([
+      {
+        tipo: "Preventiva",
+        accion: "Rondín extra por la caseta QA",
+        responsable_tipo: "Rol",
+        responsable: "Supervisor de turno QA",
+        estatus: "Abierta",
+      },
+    ]);
+  });
+
   // TF-142
   test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
