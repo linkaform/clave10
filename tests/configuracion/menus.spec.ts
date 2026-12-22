@@ -241,4 +241,60 @@ test.describe("configuracion · menús", () => {
     // Hoy solo revisa status_code 400/401: con errores avisa "Catálogo importado correctamente.".
     expect(await page.getByText("Catálogo importado correctamente.").count()).toBe(0);
   });
+
+  // TF-300
+  test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
+    back.simularDesde(RUTA, RESPUESTAS);
+    await abrir(page, "admin/menus");
+
+    await expect(page).toHaveURL(/\/dashboard\/configuracion\?tab=menus/, { timeout: 45_000 });
+    await expect(page.getByRole("tablist", { name: "Vista de menús" })).toBeVisible({ timeout: 45_000 });
+  });
+
+  // TF-301
+  test("asignar un módulo a un usuario y guardar manda sus menús", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("tab", { name: "Asignación" }).click();
+    // Usuario QA solo tiene qa_salidas: marcar el módulo le asigna también qa_entradas.
+    await page.getByRole("checkbox", { name: "Asignar o quitar Accesos QA a Usuario QA" }).click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_USUARIO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(GUARDAR_USUARIO)[0];
+    expect(body.user_id).toBe(101);
+    expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
+  });
+
+  // TF-302
+  test("exportar menús descarga el excel", async ({ page, back }) => {
+    await abrirMenus(page, back);
+
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Exportar Men/ }).click();
+
+    expect((await descarga).suggestedFilename()).toBe("Default Menus.xlsx");
+  });
+
+  // TF-303
+  test("descartar en el catálogo regresa a lo guardado sin mandar nada", async ({ page, back }) => {
+    back.simular(BORRAR, { success: true, response: { data: { status_code: 202 } } });
+    back.simular(GUARDAR_CATALOGO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+
+    const fila = page.locator("div").filter({ hasText: "Salidas QA" }).filter({ has: page.getByRole("button", { name: "Eliminar menú" }) }).last();
+    await fila.hover();
+    await fila.getByRole("button", { name: "Eliminar menú" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
+    await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible();
+
+    await page.getByRole("button", { name: "Descartar", exact: true }).click();
+
+    await expect(page.getByText("Tienes cambios sin guardar")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByText("Salidas QA").first()).toBeVisible();
+    expect(back.llamadas(BORRAR)).toHaveLength(0);
+    expect(back.llamadas(GUARDAR_CATALOGO)).toHaveLength(0);
+  });
 });
