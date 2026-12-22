@@ -170,6 +170,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await page.getByRole("button", { name: "Analizar y continuar" }).click();
     await page.getByRole("button", { name: "Registrar acceso" }).click();
 
+    // Antes mostraba "Error 400": apiPost no leía el mensaje del runner. Corregido en 0a772960.
     await expect(page.getByText(mensaje)).toBeVisible();
   });
 
@@ -181,6 +182,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await buscarPasePorFolio(page);
     await page.getByRole("button", { name: "Confirmar llegada" }).click();
 
+    // Antes siempre decía "No se pudo registrar la llegada.". Corregido en 01ec7bc7.
     await expect(page.getByText(mensaje)).toBeVisible();
   });
 

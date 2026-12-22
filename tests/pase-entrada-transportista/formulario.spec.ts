@@ -247,6 +247,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
     // Primero que salga algún aviso; luego que traiga el mensaje del back (si no, el error muestra el texto real).
     const aviso = page.locator("[data-sonner-toast]").first();
     await expect(aviso).toBeVisible({ timeout: 10_000 });
+    // Antes decía "Error 400": apiPost no leía el mensaje del runner. Corregido en 0a772960.
     await expect(aviso).toContainText(/el and.n no existe/);
   });
 
