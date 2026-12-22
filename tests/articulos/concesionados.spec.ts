@@ -323,4 +323,15 @@ test.describe("articulos · concesionados", () => {
       comentario_entrega: "Todo en orden QA",
     });
   });
+
+  // TF-353
+  test("devolver todo como dañado manda el estado damage", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const modal = await devolverTodo(page, back);
+    await modal.getByRole("button", { name: "Dañado", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DEVOLVER)[0]).toMatchObject({ status: "total", state: "damage" });
+  });
 });
