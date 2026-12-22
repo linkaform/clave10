@@ -231,4 +231,60 @@ test.describe("turnos", () => {
     await expect(page.getByText("Checkout de guardias realizado correctamente.").first()).toBeVisible({ timeout: 10_000 });
     expect(salidas).toBe(1);
   });
+
+  // TF-270
+  test("la pantalla pide el turno de la caseta guardada", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+
+    await expect.poll(() => back.llamadas("script_turnos.py:load_shift").length, { timeout: 45_000 }).toBeGreaterThan(0);
+    expect(back.llamadas("script_turnos.py:load_shift")[0]).toMatchObject({ area: CASETA, location: UBICACION });
+  });
+
+  // TF-271
+  test("la barra lateral muestra la ubicación y la caseta", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+
+    // Cada dato es una etiqueta seguida de su valor (location de la respuesta guardada de load_shift).
+    const valor = (etiqueta: string) => page.getByText(etiqueta, { exact: true }).locator("xpath=following::p[1]");
+    await expect(valor("Ubicación:")).toHaveText(UBICACION, { timeout: 45_000 });
+    await expect(valor("Ciudad:")).toHaveText("Monterrey");
+    await expect(valor("Estado:")).toHaveText("Nuevo León");
+    await expect(valor("Dirección:")).toHaveText("Av. Prueba 100");
+    await expect(valor("Caseta:")).toHaveText(CASETA);
+  });
+
+  // TF-272
+  test("iniciar turno con dos roles manda los dos", async ({ page, back }) => {
+    back.simular(INICIAR, OK);
+    await abrirTurnos(page, back);
+
+    await page.getByRole("button", { name: "Iniciar Turno" }).click({ timeout: 45_000 });
+    const foto = page.getByRole("dialog", { name: "Tomar Fotografía" });
+    for (const rol of ["Guardia", "Rondinero"]) {
+      await foto.getByRole("combobox").fill(rol);
+      await page.keyboard.press("Enter");
+    }
+    await foto.getByRole("button", { name: "Continuar sin foto" }).click();
+    await page.getByRole("dialog", { name: "Confirmación" }).getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.poll(() => back.llamadas(INICIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INICIAR)[0].roles).toEqual(["Guardia", "Rondinero"]);
+  });
+
+  // TF-273
+  test("las tarjetas del resumen ligan a su pantalla", async ({ page, back }) => {
+    await abrirTurnos(page, back);
+
+    const tarjetas: [string, string][] = [
+      ["Visitas Dentro", "/dashboard/bitacoras"],
+      ["Incidencias Pendientes", "/dashboard/incidencias"],
+      ["Fallas Pendientes", "/dashboard/incidencias"],
+      ["Articulos Concesionados", "/dashboard/articulos"],
+      ["Vehículos Dentro", "/dashboard/bitacoras"],
+      ["Equipos Dentro", "/dashboard/bitacoras"],
+    ];
+    for (const [titulo, liga] of tarjetas) {
+      await expect(page.getByRole("link").filter({ hasText: titulo })).toHaveAttribute("href", liga, { timeout: 45_000 });
+    }
+  });
 });
