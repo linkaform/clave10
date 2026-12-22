@@ -248,6 +248,7 @@ test.describe("accesos/transportista · formulario", () => {
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(GUARDAR);
     // El back reescribe cada fila de material completa: lo que no llega queda vacío.
+    // Antes el front no mandaba la inspección y se perdía. Corregido en 8325674a.
     expect(body.payload.materiales[0]).toMatchObject({
       cant_buena: "8",
       cant_danada: "2",
