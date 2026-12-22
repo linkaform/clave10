@@ -325,6 +325,24 @@ test.describe("ubicaciones", () => {
     expect(back.llamadas(EDITAR)).toHaveLength(0);
   });
 
+  // TF-421
+  test("descartar cambios en opciones avanzadas regresa a lo guardado sin guardar", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-tolerancia_de_entrada_previa").fill("20");
+    await panel.getByRole("button", { name: "Descartar cambios" }).click();
+
+    // Regresa a los 15 minutos guardados.
+    await expect(panel.locator("#avanzadas-tolerancia_de_entrada_previa")).toHaveValue("15");
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    expect(back.llamadas(GUARDAR_AVANZADAS)).toHaveLength(0);
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
