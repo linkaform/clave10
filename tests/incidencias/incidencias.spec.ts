@@ -96,6 +96,19 @@ test.describe("incidencias", () => {
     expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
   });
 
+  // TF-405
+  test("reportar como falla manda la falla junto con la incidencia", async ({ page, back }) => {
+    // Con la falla creada, el back agrega falla.ok a la respuesta de la incidencia.
+    back.simular(CREAR, { success: true, response: { data: { ...CREADA.response.data, falla: { ok: true } } } });
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByText("Reportar como falla", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.reportar_falla).toEqual({});
+    await expect(page.getByText("También se generó la falla.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
