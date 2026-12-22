@@ -336,4 +336,19 @@ test.describe("notas", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "note", values: ["Ronda"], exact: false });
   });
+
+  // TF-314
+  test("las sugerencias del buscador muestran cuántas notas darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("notes.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "note" ? 1 : 0)) },
+    }));
+    await abrirNotas(page, back);
+    await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("Ronda");
+
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Nota$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
+  });
 });
