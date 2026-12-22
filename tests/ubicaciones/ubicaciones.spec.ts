@@ -373,7 +373,7 @@ test.describe("ubicaciones", () => {
   });
 
   // TF-428
-  test("mientras sube el documento de condiciones no se puede guardar", async ({ page, back }) => {
+  test("mientras sube el documento de condiciones no se puede guardar", { tag: "@bug-1932" }, async ({ page, back }) => {
     back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
     // La subida tarda: el documento sigue subiendo mientras se revisa el botón.
     await page.route("**/cloud_upload/**", async (route) => {
