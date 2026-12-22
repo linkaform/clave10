@@ -388,4 +388,22 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(page.getByText(/"Parachoques QA": falta subir evidencia/)).toBeVisible({ timeout: 10_000 });
     expect(back.llamadas(INSPECCION)).toHaveLength(0);
   });
+
+  // TF-367
+  test("la tarjeta de inspección de entrada dice si falta o si ya se completó", async ({ page, back }) => {
+    // Sin la inspección del tractor: pendiente.
+    await abrirVisita(page, back, (visita) => {
+      visita.inspecciones = visita.inspecciones.filter((i: any) => i.tipo !== "tractor");
+    });
+    const tarjeta = page.locator("div.rounded-xl").filter({ has: page.getByText("Inspección de entrada", { exact: true }) }).last();
+    await expect(tarjeta).toContainText("Pendiente");
+    await expect(tarjeta).toContainText(/0\s*de 1 secciones/);
+    await expect(tarjeta.getByRole("button", { name: "Realizar inspección" })).toBeVisible();
+
+    // Con la inspección del tractor (la visita guardada): completada.
+    await abrirVisita(page, back);
+    await expect(tarjeta).toContainText("Completada");
+    await expect(tarjeta).toContainText(/1\s*de 1 secciones/);
+    await expect(tarjeta.getByRole("button", { name: "Ver inspección" })).toBeVisible();
+  });
 });
