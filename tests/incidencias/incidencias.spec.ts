@@ -269,4 +269,19 @@ test.describe("incidencias", () => {
       "Lugar del incidente": CASETA,
     });
   });
+
+  // TF-310
+  test("el aviso del Excel muestra la ubicación y los filtros activos", async ({ page, back }) => {
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&status=abierto`);
+    await page.getByRole("button", { name: "Descargar Excel" }).click({ timeout: 45_000 });
+
+    const aviso = page.getByRole("dialog", { name: "Descargar Excel" });
+    await expect(aviso).toContainText("1 incidencia que cumplen los filtros activos");
+    await expect(aviso).toContainText(UBICACION);
+    await expect(aviso.getByRole("listitem")).toHaveText(["Estatus: Abierto"]);
+
+    await aviso.getByRole("button", { name: "Cancelar" }).click();
+    await expect(aviso).toBeHidden();
+    expect(back.llamadas(LISTA).some((b) => b.limit === 500)).toBe(false);
+  });
 });
