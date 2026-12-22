@@ -33,8 +33,11 @@ const remolque = (n: number) => ({
   comentarios: null,
 });
 
-/** Abre el detalle de la visita; `cambios` modifica la visita guardada antes de responder. */
-async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => void) {
+/**
+ * Abre el detalle de la visita; `cambios` modifica la visita guardada antes de
+ * responder y `formas` son las formas de inspección que regresa get_form_fields.
+ */
+async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => void, formas: any[] = []) {
   back.simularDesde(
     RUTA,
     [
@@ -51,11 +54,44 @@ async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => vo
     success: true,
     response: { data: { tractor: "forma-tractor-qa", contenedor: "forma-contenedor-qa", sello: "forma-sello-qa" } },
   });
-  back.simular("transportistas_sdk.py:get_form_fields", { success: true, response: { data: [] } });
+  back.simular("transportistas_sdk.py:get_form_fields", { success: true, response: { data: formas } });
   await abrir(page, `accesos/transportista/${ID}`);
   // Mientras llegan las lecturas reales (encabezado, puntos de inspección) la
   // página se queda en el spinner; tras un update de prod puede pasar de 30 s.
   await expect(page.getByText("BT-QA-1").first()).toBeVisible({ timeout: 45_000 });
+}
+
+const INSPECCION = "transportistas_sdk.py:save_inspecciones";
+
+/**
+ * Forma del tractor con un solo punto (radio Sí/No) seguido de su comentario y
+ * su evidencia, como la regresa get_form_fields. `evidenciaRequerida` marca la
+ * evidencia como obligatoria en Linkaform.
+ */
+const formaTractor = (evidenciaRequerida = false) => ({
+  form_id: "forma-tractor-qa",
+  pages: [{
+    page_name: "Tractor",
+    fields: [
+      { field_id: "punto-qa-1", label: "1. Parachoques QA", field_type: "radio", options: [{ label: "Sí", value: "si" }, { label: "No", value: "no" }] },
+      { field_id: "comentario-qa-1", label: "Comentario", field_type: "textarea", options: [] },
+      { field_id: "evidencia-qa-1", label: "Evidencia", field_type: "images", options: [], required: evidenciaRequerida },
+    ],
+  }],
+});
+
+/**
+ * Abre la visita sin la inspección del tractor (solo el sello hecho) y abre
+ * Realizar inspección; regresa el modal (la página tiene otro botón Guardar).
+ */
+async function abrirInspeccionEntrada(page: Page, back: Back, evidenciaRequerida = false) {
+  await abrirVisita(page, back, (visita) => {
+    visita.inspecciones = visita.inspecciones.filter((i: any) => i.tipo !== "tractor");
+  }, [formaTractor(evidenciaRequerida)]);
+  await page.getByRole("button", { name: "Realizar inspección", exact: true }).click();
+  const modal = page.locator("div.fixed.inset-0").filter({ hasText: "Parachoques QA" });
+  await expect(modal).toBeVisible({ timeout: 10_000 });
+  return modal;
 }
 
 /** Imagen mínima para la captura sin cámara; la subida a cloud_upload se simula. */
@@ -323,5 +359,22 @@ test.describe("accesos/transportista · formulario", () => {
 
     await expect(page.getByText("Escribe al menos un correo")).toBeVisible({ timeout: 10_000 });
     expect(back.llamadas(AVISO)).toHaveLength(0);
+  });
+
+  // TF-365
+  test("guardar la inspección de entrada manda cada punto del tractor con su resultado", async ({ page, back }) => {
+    back.simular(INSPECCION, OK);
+    const modal = await abrirInspeccionEntrada(page, back);
+    await modal.getByRole("button", { name: "No", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    const { record_id, inspecciones } = back.llamadas(INSPECCION)[0];
+    expect(record_id).toBe(ID);
+    expect(inspecciones[0]).toMatchObject({
+      tipo: "tractor",
+      form_id: "forma-tractor-qa",
+      puntos: [expect.objectContaining({ field_id: "punto-qa-1", resultado: "no", evidencia_field_id: "evidencia-qa-1" })],
+    });
   });
 });
