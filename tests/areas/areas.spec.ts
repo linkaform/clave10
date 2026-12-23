@@ -263,6 +263,44 @@ test.describe("areas", () => {
     expect(back.llamadas(RONDINES)[0]).toMatchObject({ area_id: "rec-area-qa-1" });
   });
 
+  // TF-443
+  test("incidencias del área pide las incidencias con el área y las muestra", async ({ page, back }) => {
+    const INCIDENCIAS = "rondines_sdk.py:get_incidencias_by_area";
+    back.simular(INCIDENCIAS, {
+      success: true,
+      response: {
+        data: {
+          records: [{
+            id: "rec-rondin-qa-1",
+            folio: "RON-QA-1",
+            ref_number: 1,
+            ubicacion_incidente: UBICACION,
+            area_incidente: "Bodega QA",
+            nombre_del_recorrido: "Recorrido nocturno QA",
+            fecha_hora_incidente: "2026-12-10 22:20:00",
+            categoria: "Seguridad",
+            subcategoria: "Intrusión",
+            incidente: "Puerta forzada QA",
+            accion_tomada: "Se cerró la puerta",
+            comentarios: "",
+            evidencias: [],
+            documentos: [],
+            link: "",
+          }],
+          total_records: 1,
+          total_pages: 1,
+          actual_page: 1,
+          records_on_page: 1,
+        },
+      },
+    });
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Incidencias", exact: true }).click();
+    await expect(panel.getByText("Puerta forzada QA")).toBeVisible({ timeout: 20_000 });
+    expect(back.llamadas(INCIDENCIAS)[0]).toMatchObject({ area_id: "rec-area-qa-1" });
+  });
+
   // TF-109
   test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
