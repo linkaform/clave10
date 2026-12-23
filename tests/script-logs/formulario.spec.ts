@@ -113,6 +113,48 @@ test.describe("script-logs · formulario", () => {
     expect(hastaAlActualizar).toBeGreaterThanOrEqual(hastaAlElegir + 30_000);
   });
 
+  // TF-481
+  test("el filtro script pide solo los logs de ese script", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    // "Script" también es una pestaña de la página: se busca dentro del panel.
+    const panel = page.locator("aside");
+    await panel.getByRole("button", { name: "Script", exact: true }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar script..." }).click();
+    await page.getByRole("option", { name: "reporte_qa.py", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.script_ids, { timeout: 10_000 }).toEqual(["101"]);
+  });
+
+  // TF-482
+  test("el filtro duración manda el rango en segundos", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const panel = page.locator("aside");
+    await panel.getByRole("button", { name: "Duración", exact: true }).click();
+    await panel.getByRole("button", { name: "10 s – 1 min", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ min_duration: "10", max_duration: "60" });
+  });
+
+  // TF-483
+  test("ver log muestra el contenido que regresa el back", async ({ page, back }) => {
+    back.simular(CONTENIDO, { success: true, response: { data: { content: "INICIO reporte_qa.py\nRegistros procesados: 12\nFIN OK" } } });
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+
+    await expect.poll(() => back.llamadas(CONTENIDO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CONTENIDO)[0]).toMatchObject({ log_url: FILA.log_url });
+    await expect(panel.getByText(/Registros procesados: 12/)).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-296
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     await abrirScriptLogs(page, back, {
