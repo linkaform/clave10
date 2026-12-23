@@ -392,6 +392,62 @@ test.describe("articulos · concesionados", () => {
     expect(await page.getByText("PDF descargado.").count()).toBe(0);
   });
 
+  // TF-435
+  test("el área elegida en la concesión se manda como área y caseta con su ubicación", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+    // La ubicación viene con la default (Planta Monterrey); el área sale de catalogos_pase_area.
+    await selector(page, "Selecciona un área").click();
+    await page.getByRole("option", { name: "Recepción QA", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_article).toMatchObject({
+      ubicacion_concesion: "Planta Monterrey",
+      area_concesion: "Recepción QA",
+      caseta_concesion: "Recepción QA",
+    });
+  });
+
+  // TF-436
+  test("el enlace con folio filtra la bitácora por ese folio y abre su detalle", async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&folio=CON-QA-1`);
+    const detalle = page.getByRole("dialog", { name: "Detalle de la Concesión" });
+    await expect(detalle.getByText("Folio: CON-QA-1")).toBeVisible({ timeout: 45_000 });
+    // La bitácora se pide filtrada por ese folio exacto.
+    const LISTA = "articulos_consecionados.py:get_articles";
+    expect(back.llamadas(LISTA).some((b: any) =>
+      (b.facets ?? []).some((f: any) => f.key === "folio" && f.exact && f.values?.includes("CON-QA-1")),
+    )).toBe(true);
+  });
+
+  // TF-437
+  test("cerrar el detalle abierto por el enlace quita el folio de la dirección", async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&folio=CON-QA-1`);
+    const detalle = page.getByRole("dialog", { name: "Detalle de la Concesión" });
+    await expect(detalle.getByText("Folio: CON-QA-1")).toBeVisible({ timeout: 45_000 });
+    await page.keyboard.press("Escape");
+
+    await expect(detalle).toBeHidden();
+    await expect(page).not.toHaveURL(/folio=/);
+    await expect(page).toHaveURL(/tab=articulos_concesionados/);
+  });
+
+  // TF-438
+  test("el detalle de la concesión muestra ubicación, caseta, fecha, solicitante y equipos", async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&folio=CON-QA-1`);
+    const detalle = page.getByRole("dialog", { name: "Detalle de la Concesión" });
+    const dato = (etiqueta: string) => detalle.getByText(etiqueta, { exact: true }).locator("xpath=following-sibling::p[1]");
+    await expect(dato("Ubicación")).toHaveText("Planta Monterrey", { timeout: 45_000 });
+    await expect(dato("Área")).toHaveText("Recepción QA");
+    await expect(dato("Fecha y hora del préstamo")).toHaveText("2026-12-07 09:00:00");
+    await expect(dato("Empleado que solicita el préstamo")).toHaveText("Empleado QA");
+
+    await detalle.getByRole("tab", { name: "Seguimientos" }).click();
+    await expect(detalle.getByText("Radio QA A").first()).toBeVisible();
+    await expect(detalle.getByText("Radio QA B").first()).toBeVisible();
+  });
+
   // TF-287
   test("pendientes, parciales, devueltos y todos piden las concesiones con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
