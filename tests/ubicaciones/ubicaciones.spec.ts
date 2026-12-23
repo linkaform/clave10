@@ -346,6 +346,117 @@ test.describe("ubicaciones", () => {
     await expect(page.getByText(/La tolerancia de entrada previa debe ser un entero positivo/)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-420
+  test("descartar cambios en configuración regresa al contacto original sin guardar", async ({ page, back }) => {
+    back.simular(EDITAR, OK);
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(CONTACTOS, { success: true, response: { data: [contacto("Contacto QA"), contacto("Contacto QA Dos")] } }),
+    );
+
+    await panel.getByRole("button", { name: "Configuración", exact: true }).click();
+    await panel.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA Dos/ }).click();
+    await panel.getByRole("button", { name: "Descartar cambios" }).click();
+
+    await expect(panel.getByRole("combobox")).not.toContainText("Contacto QA Dos");
+    await expect(panel.getByRole("combobox")).toContainText("Contacto QA");
+    // Sin cambios, Guardar se apaga y no se manda nada.
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    expect(back.llamadas(EDITAR)).toHaveLength(0);
+  });
+
+  // TF-421
+  test("descartar cambios en opciones avanzadas regresa a lo guardado sin guardar", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-tolerancia_de_entrada_previa").fill("20");
+    await panel.getByRole("button", { name: "Descartar cambios" }).click();
+
+    // Regresa a los 15 minutos guardados.
+    await expect(panel.locator("#avanzadas-tolerancia_de_entrada_previa")).toHaveValue("15");
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    expect(back.llamadas(GUARDAR_AVANZADAS)).toHaveLength(0);
+  });
+
+  // TF-422
+  test("tolerancia posterior y prefijo telefónico se mandan en las opciones avanzadas", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-tolerancia_de_entrada_posterior").fill("30");
+    await panel.locator("#avanzadas-prefijo_telefonico").fill("1");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0]).toEqual({
+      ubicacion: "Planta QA",
+      config: { tolerancia_de_entrada_posterior: 30, prefijo_telefonico: 1 },
+      option: "update_config_seguridad_ubicacion",
+      script_name: "location_sdk.py",
+    });
+  });
+
+  // TF-423
+  test("áreas de la ubicación no muestra las inactivas y el buscador filtra", async ({ page, back }) => {
+    const panel = await abrirPanel(page, back, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "rondines_sdk__get_catalog_areas_formatted.json");
+      const copia = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      copia.response.data.records.push({
+        record_id: "rec-area-qa-3",
+        folio: "910-3",
+        rondin_area: "Almacén QA viejo",
+        ubicacion: "Planta QA",
+        tipo_de_area: ["bodega"],
+        area_state: ["inactiva"],
+        area_status: ["disponible"],
+      });
+      back.simular("rondines_sdk.py:get_catalog_areas_formatted", copia);
+    });
+
+    await panel.getByRole("button", { name: "Áreas", exact: true }).click();
+    await expect(panel.getByText("Recepción QA")).toBeVisible();
+    await expect(panel.getByText("Bodega QA")).toBeVisible();
+    await expect(panel.getByText("Almacén QA viejo")).toHaveCount(0);
+
+    await panel.getByPlaceholder("Buscar área...").fill("recep");
+    await expect(panel.getByText("Recepción QA")).toBeVisible();
+    await expect(panel.getByText("Bodega QA")).toHaveCount(0);
+  });
+
+  // TF-424
+  test("empleados de la ubicación muestra a quien tiene acceso y el buscador filtra", async ({ page, back }) => {
+    const EMPLEADOS = "location_sdk.py:get_empleados_by_ubicacion";
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(EMPLEADOS, {
+        success: true,
+        response: {
+          data: [
+            { nombre: "Guardia QA", puesto: "Guardia", departamento: "Seguridad" },
+            { nombre: "Supervisor QA", puesto: "Supervisor", departamento: "Operaciones" },
+          ],
+        },
+      }),
+    );
+
+    await panel.getByRole("button", { name: "Empleados", exact: true }).click();
+    await expect(panel.getByText("Guardia QA")).toBeVisible({ timeout: 10_000 });
+    await expect(panel.getByText("Supervisor QA")).toBeVisible();
+    expect(back.llamadas(EMPLEADOS)[0].ubicacion).toBe("Planta QA");
+
+    await panel.getByPlaceholder("Buscar empleado...").fill("super");
+    await expect(panel.getByText("Supervisor QA")).toBeVisible();
+    await expect(panel.getByText("Guardia QA")).toHaveCount(0);
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
