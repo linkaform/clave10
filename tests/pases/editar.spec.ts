@@ -203,4 +203,23 @@ test.describe("pases · editar", () => {
     const body = await guardar(page, back);
     expect(body.access_pass.habilitar_vehiculo).toBe("sí");
   });
+
+  // TF-463
+  test("editar un pase de un solo día sin mover la visita conserva su vigencia", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    // Visita a las 09:00 con 15 min de tolerancia: vence 09:15.
+    await editarPase(page, back, (pase) =>
+      Object.assign(pase, {
+        tipo_fechas_pase: "fecha_fija",
+        fecha_desde_visita: "2027-01-05 09:00:00",
+        fecha_desde_hasta: "2027-01-05 09:15:00",
+      }),
+    );
+    await page.getByPlaceholder("Empresa", { exact: true }).fill("Empresa QA Editada");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.tipo_visita_pase).toBe("fecha_fija");
+    // Editar otro dato no debe alargar el pase hasta las 23:59.
+    expect(body.access_pass.fecha_desde_hasta).toBe("2027-01-05 09:15:00");
+  });
 });
