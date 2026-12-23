@@ -276,7 +276,7 @@ test.describe("turnos", () => {
   });
 
   // TF-450
-  test("si la foto de perfil no se sube avisa el error", async ({ page, back }) => {
+  test("si la foto de perfil no se sube avisa el error", { tag: "@bug-1935" }, async ({ page, back }) => {
     const metodos: string[] = [];
     await page.route("**/user_admin/**", (route) => {
       metodos.push(route.request().method());
