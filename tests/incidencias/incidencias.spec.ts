@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -82,6 +83,14 @@ async function llenarAlta(page: Page, back: Back, tipo: string, cambios: Record<
   await page.getByRole("option", { name: CASETA, exact: true }).click();
   await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Persona rondando la caseta QA");
   return modal;
+}
+
+/** Abre Descargar Excel y confirma; regresa la descarga. */
+async function descargarExcel(page: Page) {
+  await page.getByRole("button", { name: "Descargar Excel" }).click({ timeout: 45_000 });
+  const descarga = page.waitForEvent("download");
+  await page.getByRole("dialog", { name: "Descargar Excel" }).getByRole("button", { name: "Descargar", exact: true }).click();
+  return descarga;
 }
 
 /** Abre el detalle de INC-QA-1: el botón Ver solo está en la vista de tabla. */
@@ -857,5 +866,74 @@ test.describe("incidencias", () => {
     await expect
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "tipo_incidencia", values: ["Persona sospechosa"], exact: true });
+  });
+
+  // TF-309
+  test("descargar Excel baja las incidencias con sus columnas", async ({ page, back }, testInfo) => {
+    await abrirIncidencias(page, back);
+    const descarga = await descargarExcel(page);
+
+    expect(descarga.suggestedFilename()).toMatch(/^Incidencias \d{4}-\d{2}-\d{2}\.xlsx$/);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 500, skip: 0 });
+    const archivo = testInfo.outputPath("incidencias.xlsx");
+    await descarga.saveAs(archivo);
+    const filas = XLSX.utils.sheet_to_json<any>(XLSX.readFile(archivo).Sheets["Incidencias"]);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({
+      "Folio": "INC-QA-1",
+      "Incidencia": "Persona sospechosa",
+      "Prioridad": "Moderada",
+      "Lugar del incidente": CASETA,
+    });
+  });
+
+  // TF-310
+  test("el aviso del Excel muestra la ubicación y los filtros activos", async ({ page, back }) => {
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&status=abierto`);
+    await page.getByRole("button", { name: "Descargar Excel" }).click({ timeout: 45_000 });
+
+    const aviso = page.getByRole("dialog", { name: "Descargar Excel" });
+    await expect(aviso).toContainText("1 incidencia que cumplen los filtros activos");
+    await expect(aviso).toContainText(UBICACION);
+    await expect(aviso.getByRole("listitem")).toHaveText(["Estatus: Abierto"]);
+
+    await aviso.getByRole("button", { name: "Cancelar" }).click();
+    await expect(aviso).toBeHidden();
+    expect(back.llamadas(LISTA).some((b) => b.limit === 500)).toBe(false);
+  });
+
+  // TF-311
+  test("con más de 500 incidencias el Excel pide la siguiente página", async ({ page, back }, testInfo) => {
+    let lista: any;
+    await abrirIncidencias(page, back, undefined, { incidencias_sdk__get_incidences: (data) => (lista = data) });
+    // El Excel pide de 500 en 500: 500 en la primera página y 1 en la segunda.
+    back.simular(LISTA, (body: any) => {
+      if (body.limit !== 500) return { success: true, response: { data: lista } };
+      const records = Array(body.skip === 0 ? 500 : 1).fill(lista.records[0]);
+      return { success: true, response: { data: { ...lista, records, total_records: 501 } } };
+    });
+    const descarga = await descargarExcel(page);
+
+    const paginas = back.llamadas(LISTA).filter((b) => b.limit === 500).map((b) => b.skip);
+    expect(paginas).toEqual([0, 500]);
+    const archivo = testInfo.outputPath("incidencias.xlsx");
+    await descarga.saveAs(archivo);
+    expect(XLSX.utils.sheet_to_json(XLSX.readFile(archivo).Sheets["Incidencias"])).toHaveLength(501);
+  });
+
+  // TF-312
+  test("si falla la descarga del Excel avisa y no baja nada", async ({ page, back }) => {
+    let lista: any;
+    await abrirIncidencias(page, back, undefined, { incidencias_sdk__get_incidences: (data) => (lista = data) });
+    // Así llega un error de Sanic por incidencias_sdk.py.
+    back.simular(LISTA, (body: any) => (body.limit === 500 ? ERROR_SANIC : { success: true, response: { data: lista } }));
+    let descargas = 0;
+    page.on("download", () => descargas++);
+    await page.getByRole("button", { name: "Descargar Excel" }).click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Descargar Excel" }).getByRole("button", { name: "Descargar", exact: true }).click();
+
+    await expect(page.getByText("No se pudieron obtener las incidencias.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("dialog", { name: "Descargar Excel" })).toBeVisible();
+    expect(descargas).toBe(0);
   });
 });
