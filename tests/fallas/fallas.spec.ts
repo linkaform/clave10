@@ -247,6 +247,27 @@ test.describe("fallas", () => {
     expect(JSON.stringify(seguimientos)).toContain("Se cambió el balastro QA");
   });
 
+  // TF-471
+  test("editar una falla resuelta no la vuelve a abrir", async ({ page, back }) => {
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => (data.records[0].falla_estatus = "resuelto"),
+    });
+    await verFalla(page);
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Editar Falla" });
+    // Mientras carga los catálogos el editor muestra un spinner.
+    await editor.getByPlaceholder("Texto").fill("Lámpara cambiada, se corrige la descripción QA", { timeout: 30_000 });
+    await editor.getByRole("button", { name: "Editar falla", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_failure_update } = back.llamadas(EDITAR)[0];
+    expect(folio).toBe("FAL-QA-1");
+    expect(data_failure_update.falla_comentarios).toBe("Lámpara cambiada, se corrige la descripción QA");
+    // Hoy manda falla_estatus "abierto" fijo: guardar la edición reabre la falla.
+    expect(data_failure_update.falla_estatus).toBe("resuelto");
+  });
+
   // TF-281
   test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
