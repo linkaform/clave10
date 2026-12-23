@@ -203,6 +203,21 @@ test.describe("users · formulario", () => {
     expect(back.llamadas(LISTA).at(-1)?.limit).toBe(20);
   });
 
+  // TF-480
+  test("restaurar contraseña manda el registro y avisa a qué correo se envió", async ({ page, back }) => {
+    const RESTAURAR = "users_sdk.py:reset_password";
+    back.simular(RESTAURAR, { success: true, response: { data: { status: "restaurar" } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Restaurar contraseña" }).click();
+    await page.getByRole("button", { name: "Enviar correo" }).click();
+
+    await expect.poll(() => back.llamadas(RESTAURAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(RESTAURAR)[0]).toMatchObject({ record_id: ID });
+    await expect(page.getByText("Se envió un correo para restaurar la contraseña a ana.qa@example.com")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
