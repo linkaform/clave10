@@ -416,4 +416,21 @@ test.describe("bitacoras · formulario", () => {
 
     await expect.poll(() => pidioFiltro(back, "visita_a", "Empleado QA"), { timeout: 10_000 }).toBe(true);
   });
+
+  // TF-375
+  test("las pestañas Vehículos, Equipos y Personal piden la bitácora con su desglose", async ({ page, back }) => {
+    const LISTA = "script_turnos.py:list_bitacora2";
+    const desglose = () => back.llamadas(LISTA).at(-1)?.desglose;
+
+    await page.getByRole("tab", { name: "Vehículos" }).click();
+    await expect.poll(desglose, { timeout: 10_000 }).toBe("vehiculos");
+
+    await page.getByRole("tab", { name: "Equipos" }).click();
+    await expect.poll(desglose, { timeout: 10_000 }).toBe("equipos");
+
+    // Personal ya se pidió al entrar (sin desglose): al regresar vuelven a salir las visitas.
+    expect(back.llamadas(LISTA)[0]?.desglose).toBe("");
+    await page.getByRole("tab", { name: "Personal" }).click();
+    await expect(page.getByText(UNO, { exact: true })).toBeVisible({ timeout: 10_000 });
+  });
 });
