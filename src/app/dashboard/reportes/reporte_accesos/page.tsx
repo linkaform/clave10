@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BarChart3, CalendarDays, ChevronLeft, FileDown, FileSpreadsheet, LayoutDashboard, Loader2, RefreshCw, Search, Table2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useGetVisitTransportista } from "@/hooks/useGetVisitTransportista";
 import { useSelectedLocationsStore } from "@/store/useSelectedLocationsStore";
 import { KpiChip, SegTabs } from "../components/shared/ui";
 import { AvisoDesactualizado, BOTON_BARRA, BarraSeleccion, ErrorCarga, PAGINAS, Vacio, useAncha, useEncabezado } from "../components/shared/pagina";
@@ -29,6 +30,7 @@ import { PanelesDetalle } from "../components/shared/drawer/PanelesDetalle";
 import { Aviso } from "../components/accesos/Aviso";
 import { CalendarioDia, CalendarioPeriodo, Interruptor } from "../components/accesos/Calendario";
 import { Corregir } from "../components/accesos/Corregir";
+import { Inspeccion, Materiales } from "../components/accesos/Inspecciones";
 import { PaseEntrada } from "../components/accesos/PaseEntrada";
 import { Tablero } from "../components/accesos/Tablero";
 import { BotonConteo, Desplegable, Limpiar, TRAZO } from "../components/accesos/piezas";
@@ -36,9 +38,9 @@ import { useDetalleAcceso, useReporteAccesos } from "./lib/api";
 import { Entrada, Estatus, F0, FDEF, FKey, FV, Filtros, NADA, OP, Por, ST, Vista, contexto, cuantos, enriquecer, enriquecerRechazos, filtrosDe, n, palabras, pasa, periodo, personasT, porNombre, rangoDe, uniq } from "./lib/core";
 import { tablero } from "./lib/tablero";
 import { AGRUPA, Agrupa } from "./lib/calendario";
-import { nomina, soloGrupos, tabla } from "./lib/tabla";
+import { nomina, patio, soloGrupos, tabla } from "./lib/tabla";
 import { graficas, refDe } from "./lib/cards";
-import { PanelRef, camposPase, panelSpec, resumenSpec } from "./lib/paneles";
+import { PanelRef, camposPase, panelSpec, registrosDe, resumenSpec } from "./lib/paneles";
 
 const POR: { value: Por; label: string }[] = [
   { value: "G", label: "Global" }, { value: "V", label: "Visita" }, { value: "C", label: "Contratista" }, { value: "T", label: "Transportista" }, { value: "E", label: "Empleado" },
@@ -84,7 +86,10 @@ const ReporteAccesosPage = () => {
   const w = palabras(por), multi = x.multi;
 
   const tab = useMemo(() => (esTablero ? tablero(x) : null), [x, esTablero]);
-  const spec = useMemo(() => (esTabla ? tabla(x) : undefined), [x, esTabla]);
+  // Transportistas trae dos tablas: accesos y control de patio
+  const tablas = useMemo(() => (!esTabla ? [] : x.por === "T" ? [tabla(x), patio(x)] : [tabla(x)]), [x, esTabla]);
+  const [tablaId, setTablaId] = useState("");
+  const spec = tablas.find(t => t.id === tablaId) ?? tablas[0];
   const cards = useMemo(() => (esGraf ? graficas(x) : []), [x, esGraf]);
   const resumen = useMemo(() => (esGraf ? resumenSpec(x) : null), [x, esGraf]);
 
@@ -139,7 +144,11 @@ const ReporteAccesosPage = () => {
   const abrir = useCallback((r: PanelRef) => setPaneles([r]), []);
   const irDesde = (i: number, r: PanelRef) => setPaneles(l => [l[i], r]);
   const cerrarPanel = useCallback((i: number) => setPaneles(l => l.filter((_, k) => k !== i)), []);
-  const abiertos = useMemo(() => paneles.map(r => panelSpec(x, r)).filter(s => s !== null), [x, paneles]);
+  // Registro de la visita de cada panel de transportistas
+  const idVisita = (i: number) => { const r = paneles[i]; return (r?.tipo === "r" || r?.tipo === "insp") && x.todos.some(q => q.id === r.id && q.origen === "transportista") ? r.id : ""; };
+  const v0 = useGetVisitTransportista(idVisita(0)), v1 = useGetVisitTransportista(idVisita(1));
+  const visita0 = v0.isLoading ? undefined : v0.data, visita1 = v1.isLoading ? undefined : v1.data;
+  const abiertos = useMemo(() => paneles.map((r, i) => panelSpec(x, r, i ? visita1 : visita0)).filter(s => s !== null), [x, paneles, visita0, visita1]);
   // Fotos, correcciones y permiso para corregir del acceso de cada panel (los de transportistas no tienen)
   const idDe = (i: number) => { const r = abiertos[i]?.accesos?.[0]; return r?.origen === "acceso" ? r.id : undefined; };
   const detalles = [useDetalleAcceso(idDe(0)), useDetalleAcceso(idDe(1))];
@@ -151,6 +160,8 @@ const ReporteAccesosPage = () => {
     };
   });
   const aparte = (cual: string, i: number) => {
+    const v = i ? visita1 : visita0;
+    if (v && paneles[i]?.tipo === "insp") return cual === "materiales" ? <Materiales materiales={v.materiales} /> : <Inspeccion key={v.id} registros={registrosDe(v, cual)} />;
     const l = abiertos[i]?.accesos ?? [];
     if (!l.length) return null;
     return cual === "corregir"
@@ -159,12 +170,12 @@ const ReporteAccesosPage = () => {
   };
 
   // ───── tabla y descargas ─────
-  const resetKey = `${por}|${vista}|${per}|${p.a}|${grp}|${JSON.stringify(F)}`;
+  const resetKey = `${por}|${spec?.id}|${vista}|${per}|${p.a}|${grp}|${JSON.stringify(F)}`;
   useEffect(() => setElegidas([]), [resetKey, data]);
   const descargar = (filas?: number[]) => {
     if (!spec) return;
     const q = new Set(filas);
-    descargarExcel([filas ? { ...spec, grp: undefined, rows: spec.rows.filter((_, i) => q.has(i)) } : soloGrupos(spec)], `Reporte de accesos - ${!filas && spec.grp ? w.Es : spec.id === "emp" ? "Empresas" : "Personas"} - ${p.label}`);
+    descargarExcel([filas ? { ...spec, grp: undefined, rows: spec.rows.filter((_, i) => q.has(i)) } : soloGrupos(spec)], `Reporte de accesos - ${spec.ids ? spec.title : !filas && spec.grp ? w.Es : spec.id === "emp" ? "Empresas" : "Personas"} - ${p.label}`);
     setElegidas([]);
     toast.success("Se descargaron los registros");
   };
@@ -287,7 +298,7 @@ const ReporteAccesosPage = () => {
     if (esCal) return p.dia
       ? <CalendarioDia x={x} barra={barraCal} onAbrir={abrirDia} />
       : <CalendarioPeriodo x={x} ag={ag.on ? ag.k : null} resetKey={resetKey} barra={barraCal} onAbrir={abrirDia} onPersona={nom => setF(s => ({ ...s, f: { ...s.f, per: [nom] } }))} />;
-    if (esTabla && spec) return <ReportTable key={spec.id} tablas={[spec]} activa={spec} onActiva={() => {}} toolbar={barra} resetKey={resetKey} sel={elegidas} onSel={setElegidas} sizes={PAGINAS} flechas natural vacio={<Vacio />} />;
+    if (esTabla && spec) return <ReportTable key={tablas[0].id} tablas={tablas} activa={spec} onActiva={setTablaId} onFila={spec.ids && (i => abrir({ tipo: "r", id: spec.ids![i] }))} toolbar={barra} resetKey={resetKey} sel={elegidas} onSel={setElegidas} sizes={PAGINAS} flechas natural vacio={<Vacio />} />;
     return cards.map(cd => <ChartCard key={cd.title} card={cd} act={[]} quick={[]} onSelect={s => abrir(refDe(s))} onPdf={imprimirGrafica} />);
   };
   // Las donas de transportistas van juntas en un renglón
@@ -356,7 +367,7 @@ const ReporteAccesosPage = () => {
         </main>
 
         {resumen && hayDatos && (resumenOn
-          ? <PanelResumen angosto spec={resumen} top={top} wide={ancha !== false} onGo={abrir} onClose={cerrarResumen} />
+          ? <PanelResumen angosto ocultar spec={resumen} top={top} wide={ancha !== false} onGo={abrir} onClose={cerrarResumen} />
           : <div className="sticky flex-none" style={{ top: `calc${top}` }}><RailResumen titulo={resumen.tit} onOpen={abrirResumen} /></div>)}
       </div>
 

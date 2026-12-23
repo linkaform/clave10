@@ -23,9 +23,10 @@ type Fila = { c: Cell[]; g: boolean; sub: boolean; key: string; i: number; kids?
 //   los encabezados de grupo).
 // - sizes: opciones de "Mostrar"; la primera es la inicial. flechas: botones para recorrer las
 //   columnas. vacio: qué se enseña cuando no hay renglones.
+// - onFila: la primera columna abre el detalle del renglón (índice de TableSpec.rows).
 // - natural: la primera columna mide lo que su contenido hasta que alguien la arrastra, y ni las
 //   filas ni las pestañas verticales se estiran para llenar la tarjeta.
-export const ReportTable = ({ tablas, activa, onActiva, toolbar, resetKey, sel, onSel, sizes, flechas = false, vacio, natural = false }: {
+export const ReportTable = ({ tablas, activa, onActiva, toolbar, resetKey, sel, onSel, sizes, flechas = false, vacio, natural = false, onFila }: {
   tablas: TableSpec[];
   activa: TableSpec | undefined;
   onActiva: (id: string) => void;
@@ -37,6 +38,7 @@ export const ReportTable = ({ tablas, activa, onActiva, toolbar, resetKey, sel, 
   flechas?: boolean;
   vacio?: React.ReactNode;
   natural?: boolean;
+  onFila?: (fila: number) => void;
 }) => {
   const [orden, setOrden] = useState<0 | 1 | -1>(0);
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
@@ -151,6 +153,8 @@ export const ReportTable = ({ tablas, activa, onActiva, toolbar, resetKey, sel, 
                             <ChevronRight size={16} className={`flex-none text-c10-meta transition-transform duration-200 ${abiertos[f.key] ? "rotate-90" : ""}`} />
                             <span className="truncate">{x.t}</span>
                           </button>
+                        ) : j === 0 && onFila ? (
+                          <button type="button" title="Ver detalle" onClick={() => onFila(f.i)} className={`truncate align-middle text-left text-button-primary hover:underline ${onSel ? "max-w-[calc(100%-30px)]" : "max-w-full"}`}>{x.t}</button>
                         ) : j === 0 ? (
                           // Primera columna de ancho fijo: si no cabe, "…" y el texto completo al pasar el mouse
                           <span title={x.t} className={`truncate ${onSel ? "inline-block max-w-[calc(100%-30px)] align-middle" : "block"} ${f.sub ? "pl-6" : ""}`}>{x.t}</span>

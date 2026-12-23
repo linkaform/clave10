@@ -2,7 +2,7 @@
 // ChartCard. `sel` guarda qué panel abre cada renglón (ver PanelRef en paneles.ts).
 import { DIAS_3 } from "../../components/shared/periodo/period";
 import type { Card, HCard, HRow, TipLine } from "../../components/shared/graficas/tipos";
-import { Acceso, Ctx, EST, ETAPAS, EXM, OP, ST, TIPOS, TL, accesosT, agrupar, colDe, colSalida, columnas, cuantos, deEst, dur, excede, finDe, hm, lineasEst, n, palabras, personasT, porNombre, promEtapa } from "./core";
+import { Acceso, Ctx, EST, ETAPAS, EXM, NADA, OP, ST, TIPOS, TL, accesosT, agrupar, colDe, colSalida, columnas, cuantos, deEst, dur, enCurso, enEtapa, enPatio, excede, finDe, hm, lineasEst, n, palabras, personasT, porNombre, promEtapa, reciente } from "./core";
 import type { PanelRef } from "./paneles";
 
 const AZUL = "#2F80ED", VERDE = "#16A34A", VINO = "#9F1239", GRIS = "#CBD5E1";
@@ -46,13 +46,26 @@ export const graficas = (x: Ctx): Card[] => {
       dona("Operaciones por tipo de vehículo", `${Txt} de cada tipo de vehículo en el periodo.`, r => r.veh?.tipo, "vt"),
       dona("Operaciones por tipo de remolque", `${Txt} con remolque, que solo jalan los tractocamiones.`, r => r.rem, "rm"),
     );
-    const E = ETAPAS.flatMap(([k, t]) => { const m = promEtapa(R, k); return m === null ? [] : [{ l: t, vals: [m] }]; });
-    out.push({ kind: "h", amplia: true, title: "Tiempo promedio por etapa", cap: "Cuánto tardan las unidades en cada etapa, para ver dónde se atoran.", series: [{ k: "m", t: "Tiempo promedio", col: AZUL }], fmt: v => dur(Math.round(v)), rows: E, empty: !E.length, emptyT: SIN });
     const L = ordenar(agrupar(O, r => (porPersona ? r.per : r.emp))), cu = (l: Acceso[], k: "E" | "R") => l.filter(r => r.op === k).length;
     out.push({
       kind: "h", amplia: true, title: `Las 10 ${porPersona ? "personas" : "líneas"} con más ${txt}`, cap: porPersona ? "Entradas de cada persona según si viene a entregar o a recolectar." : "Entradas de cada transportista según si vienen a entregar o a recolectar.", series: SER_OP,
       rows: L.slice(0, 10).map(({ k, l }) => ({ l: nom(k, l), sub: porPersona ? l[0].emp : undefined, vals: [cu(l, "E"), cu(l, "R")], sel: sel({ tipo: "op", modo: porPersona ? "p" : "e", key: k }), tip: { h: nom(k, l), s: `${porPersona ? `${l[0].emp} · ` : ""}${accesosT(l.length)}`, l: [{ t: `Entregas: ${n(cu(l, "E"))}`, col: OP.E.fg }, { t: `Recolecciones: ${n(cu(l, "R"))}`, col: OP.R.fg }] } })),
       nota: L.length ? pie(L.length, una[0], una[1]) : undefined, empty: !L.length, emptyT: SIN,
+    });
+
+    // Tiempo en patio, por etapa
+    const U = R.filter(r => r.et.length).sort(reciente), fuera = U.filter(r => r.outM !== null), fmt = (v: number) => dur(Math.round(v));
+    if (dia) out.push({
+      kind: "h", amplia: true, title: "Tiempo en patio de los 10 vehículos más recientes", cap: "Cuánto tardó cada vehículo en cada etapa del control de patio.", fmt, series: ETAPAS.map(([k, t, col]) => ({ k, t, col })),
+      rows: U.slice(0, 10).map(r => ({
+        l: r.veh?.placas || NADA, sub: `${r.emp} · ${hm(r.inM)}`, vals: ETAPAS.map(([k]) => enEtapa(r, k) ?? 0), sel: sel({ tipo: "r", id: r.id }),
+        tip: { h: r.veh?.placas || NADA, s: `${r.emp} · ${dur(enPatio(r))}${r.s === "AD" ? " · Sigue en patio" : ""}`, l: ETAPAS.map(([k, t, col]) => { const m = enEtapa(r, k); return { t: `${t}: ${m === null ? NADA : dur(m)}${enCurso(r, k) ? " · en curso" : ""}`, col }; }) },
+      })),
+      nota: U.length ? pie(U.length, "vehículo", "vehículos", "todos") : undefined, empty: !U.length, emptyT: SIN,
+    });
+    out.push({
+      kind: "h", amplia: true, title: "Tiempo promedio en cada etapa", cap: "Promedio de los vehículos que ya salieron en el periodo.", fmt, series: [{ k: "m", t: "Tiempo promedio", col: AZUL }],
+      rows: ETAPAS.flatMap(([k, t, col]) => { const m = promEtapa(fuera, k); return m === null ? [] : [{ l: t, vals: [m], cols: [col] }]; }), empty: !fuera.length, emptyT: SIN,
     });
   }
 

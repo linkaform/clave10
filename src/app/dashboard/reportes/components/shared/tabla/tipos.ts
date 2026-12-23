@@ -7,5 +7,6 @@ export type TableSpec = {
   cols: { t: string; r?: boolean }[];
   rows: Cell[][];
   rk?: string[][]; // estatus de cada fila, para los filtros rápidos
+  ids?: string[]; // registro de cada fila, para abrir su detalle (onFila de ReportTable)
   grp?: boolean[]; // filas encabezado de grupo (las demás son su detalle)
 };

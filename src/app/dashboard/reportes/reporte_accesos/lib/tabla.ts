@@ -2,7 +2,7 @@
 // personas. Los demás perfiles: en un día, una fila por acceso; en periodos más largos, una por
 // persona o por empresa.
 import type { Cell, TableSpec } from "../../components/shared/tabla/tipos";
-import { Acceso, Ctx, ETAPAS, GRIS, NADA, ST, TL, agrupar, cuantos, deEst, dur, hf, hm, juntar, n, palabras, porNombre, promEtapa, promedio, trabajado, ultimo, uniq, ymd } from "./core";
+import { Acceso, Ctx, ETAPAS, GRIS, NADA, OP, ST, TL, agrupar, cuantos, deEst, dur, enCurso, enEtapa, enPatio, hf, hm, juntar, n, palabras, porNombre, promEtapa, promedio, reciente, salidaT, trabajado, ultimo, uniq, ymd } from "./core";
 
 const c = (t: string, o: Partial<Cell> = {}): Cell => ({ t, ...o });
 const raya: Cell = { t: NADA, col: GRIS };
@@ -57,7 +57,7 @@ export const tabla = (x: Ctx): TableSpec => {
       { n: e, g: true, x: { l, g: true, rj: RJ.filter(j => j.emp === l[0].emp).length } },
       ...[...agrupar(l, r => r.per)].sort((a, b) => porNombre(a[1][0].n, b[1][0].n)).map(([per, m]) => ({ n: m[0].n, x: { l: m, g: false, rj: RJ.filter(j => j.per === per).length } })),
     ]);
-    return armar(`g${por}`, w.E, cols, filas);
+    return { ...armar(`g${por}`, w.E, cols, filas), ...(T ? { title: "Accesos", short: "Accesos" } : {}) };
   }
 
   // ───── un día: cada acceso ─────
@@ -97,6 +97,22 @@ export const tabla = (x: Ctx): TableSpec => {
     [...agrupar(R, r => r.per).values()].sort((a, b) => porNombre(a[0].n, b[0].n)).map(l => ({ n: l[0].n, x: l })));
   return armar("emp", "Empresa", [perfil, ubic, [true, "Personas", true, l => num(cuantos(l, r => r.per), TITULO)], ...comunes],
     [...agrupar(R, r => (r.emp === NADA ? "Sin empresa" : r.emp))].sort((a, b) => porNombre(a[0], b[0])).map(([e, l]) => ({ n: e, x: l })));
+};
+
+// Control de patio de transportistas: una fila por vehículo con su tiempo en cada etapa
+export const patio = (x: Ctx): TableSpec => {
+  const R = x.R.filter(r => r.et.length).sort(reciente), AZ = { col: "#2F80ED", fw: 600 }, sigue = c("Sigue en patio", AZ);
+  const cols: Col<Acceso>[] = [
+    [true, "Tipo de unidad", false, r => txt(r.veh?.tipo)],
+    [true, "Llegada", false, r => (x.p.dia ? c(hm(r.inM)) : fechaH(r))],
+    [true, "Línea", false, r => txt(r.emp)],
+    [true, "Operador", false, r => c(r.n)],
+    [true, "Operación", false, r => txt(r.op && OP[r.op].l)],
+    ...ETAPAS.map(([k, t]): Col<Acceso> => [true, t, true, r => { const m = enEtapa(r, k); return m === null ? raya : enCurso(r, k) ? c(`${dur(m)} · en curso`, AZ) : c(dur(m)); }]),
+    [true, "Total en patio", true, r => (r.s === "AD" ? sigue : c(dur(enPatio(r)), { fw: 600 }))],
+    [true, "Salida", false, r => (r.outM !== null ? c(salidaT(r)) : r.s === "AD" ? sigue : c("Sin salida", { col: "#B91C1C", fw: 600 }))],
+  ];
+  return { ...armar("patio", "Placas", cols, R.map(r => ({ n: r.veh?.placas || NADA, x: r }))), title: "Control de patio", short: "Control de patio", ids: R.map(r => r.id) };
 };
 
 // Solo los encabezados de empresa, como se descarga la tabla completa

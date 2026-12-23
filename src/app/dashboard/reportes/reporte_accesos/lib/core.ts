@@ -4,6 +4,7 @@
 import { DIA, MES, MESL, addDias, n, plural, sod } from "../../components/shared/formato";
 export { n };
 import { DIAS, DIAS_1, DIAS_3, MESES, PeriodView, periodLabel, periodRange, toISO } from "../../components/shared/periodo/period";
+import type { EtapaVisita } from "@/hooks/useGetVisitTransportista";
 import type { TipLine } from "../../components/shared/graficas/tipos";
 
 export type Tipo = "V" | "C" | "T" | "E";
@@ -21,7 +22,7 @@ export type AccesoRaw = {
   equipo: { tipo: string; color: string; serie: string } | null;
   gafete: string; pase: string; pase_id: string; vigencia_desde: string | null; vigencia_hasta: string | null;
   programada: boolean | null; operacion: "E" | "R" | null; remolque: string;
-  etapas?: { etapa: string; minutos: number }[]; // solo transportistas
+  etapas?: EtapaVisita[]; // solo transportistas
 };
 // Intento de entrada rechazado en caseta. La plataforma todavía no los guarda: la lista llega vacía.
 export type RechazoRaw = Pick<AccesoRaw, "id" | "tipo" | "persona" | "perfil" | "empresa" | "departamento" | "ubicacion" | "caseta" | "area_visitada" | "persona_visitada"> & { fecha: string; motivo: string };
@@ -37,7 +38,7 @@ export type Acceso = {
   desdeT: string; hastaT: string;
   veh: AccesoRaw["vehiculo"]; eq: AccesoRaw["equipo"]; host: string; hp: string;
   f: string; gafete: string; prog: boolean | null; op: "E" | "R" | null; rem: string;
-  et: { etapa: string; minutos: number }[];
+  et: EtapaVisita[];
 };
 export type Rechazo = { id: string; t: Tipo; per: string; n: string; perf: string; emp: string; dep: string; loc: string; cas: string; host: string; hp: string; d: number; inM: number; mot: string };
 
@@ -169,8 +170,10 @@ export const trabajado = (x: Ctx, r: Acceso) => { const e = finDe(x, r); return 
 export const vencido = (x: Ctx, r: Acceso) => r.t !== "E" && r.hasta !== null && r.hasta < (r.outM !== null ? r.d + r.outM * 6e4 : x.ahora);
 export const promedio = (l: Acceso[]) => { const o = l.filter(r => r.outM !== null); return o.length ? Math.round(o.reduce((a, r) => a + r.outM! - r.inM, 0) / o.length) : 0; };
 // Etapas de un transportista: minutos que estuvo en una (null si no pasó por ella) y promedio de varios
-export const ETAPAS: [string, string][] = [["arribo", "Arribo"], ["inspeccion_entrada", "Inspección de entrada"], ["carga_/_descarga", "Carga / Descarga"], ["inspeccion_salida", "Inspección de salida"]];
+export const ETAPAS: [string, string, string][] = [["arribo", "Arribo", "#2F80ED"], ["inspeccion_entrada", "Inspección de entrada", "#8B5CF6"], ["carga_/_descarga", "Carga / Descarga", "#16A34A"], ["inspeccion_salida", "Inspección de salida", "#EA580C"]];
 export const enEtapa = (r: Acceso, k: string) => { const l = r.et.filter(e => e.etapa === k); return l.length ? l.reduce((a, e) => a + e.minutos, 0) : null; };
+export const enCurso = (r: Acceso, k: string) => r.et.some(e => e.etapa === k && !e.fin);
+export const enPatio = (r: Acceso) => r.et.reduce((a, e) => a + e.minutos, 0);
 export const promEtapa = (l: Acceso[], k: string) => { const m = l.flatMap(r => enEtapa(r, k) ?? []); return m.length ? Math.round(m.reduce((a, v) => a + v, 0) / m.length) : null; };
 export const deEst = (l: Acceso[], s: Estatus) => l.filter(r => r.s === s).length;
 export const reciente = (a: Acceso, b: Acceso) => b.d - a.d || b.inM - a.inM;

@@ -11,7 +11,7 @@ reportes/
     shared/                 piezas comunes a todos los reportes  ← usar primero
     asistencia/             vistas propias del reporte de asistencias
     concesionados/          vistas propias del reporte de concesionados (EcoPanel, DetallePanel)
-    accesos/                vistas propias del reporte de accesos (Tablero, Calendario, Corregir, PaseEntrada, Aviso)
+    accesos/                vistas propias del reporte de accesos (Tablero, Calendario, Corregir, PaseEntrada, Inspecciones, Aviso)
   reporte_<nombre>/
     page.tsx                solo arma las piezas: estado, filtros, layout
     layout.tsx              BasicLayout + metadata
@@ -39,7 +39,7 @@ reportes/
 | `periodo/MiniCalendar.tsx` | `MiniCalendar` | Calendario de día, semana, quincena, mes o año. Mide 316px |
 | `periodo/FechaPicker.tsx` | `FechaPicker` | Campo "Fecha" del panel: abre el `MiniCalendar` en un portal fijo (no lo recorta el scroll del panel) |
 | `periodo/period.ts` | `PeriodView`, `periodRange`, `shiftPeriod`, `periodLabel`, `toISO`, `fromISO`, `MESES`, `DIAS`… | Fechas y periodos |
-| `tabla/ReportTable.tsx` | `ReportTable` | Tabla a partir de un `TableSpec`: pestañas verticales si hay varias, primera columna fija, orden A–Z, filas de grupo plegables, paginación. Opcionales: `sel`/`onSel` (casillas), `sizes`, `flechas`, `natural` (ancho según el contenido), `vacio` |
+| `tabla/ReportTable.tsx` | `ReportTable` | Tabla a partir de un `TableSpec`: pestañas verticales si hay varias, primera columna fija, orden A–Z, filas de grupo plegables, paginación. Opcionales: `sel`/`onSel` (casillas), `sizes`, `flechas`, `natural` (ancho según el contenido), `vacio`, `onFila` (la primera columna abre el detalle) |
 | `tabla/Pager.tsx` | `Pager`, `usePaged`, `T` | Paginación (25/50/100/250; `suelto`: sin línea arriba y con las páginas siempre visibles) y clases de tabla, para tablas hechas a mano |
 | `tabla/ResizeHandle.tsx` | `ResizeHandle`, `usePcw`, `pcwVar`, `PCW` | Ancho arrastrable de la primera columna, guardado en el navegador |
 | `tabla/ScrollBox.tsx` | `ScrollBox` | Scroll horizontal que difumina el borde si queda contenido a la derecha |
@@ -87,7 +87,8 @@ Asistencias y concesionados ya lo usan, y la app de producción depende de asist
 
 El diseño trae cosas que la plataforma todavía no guarda. Salen vacías o no salen; no se inventan:
 accesos rechazados (el back regresa la lista vacía), personas esperadas, suplentes, faltas y tarifas
-de contratistas, documentos vencidos y el cierre de quincena. El tiempo permitido solo existe si el
+de contratistas, documentos vencidos, el cierre de quincena y el motivo por el que no aplicó una
+inspección de transportistas. El tiempo permitido solo existe si el
 pase trae hora de salida. "Corregir" solo se enseña si el back dice `puede_corregir`.
 
 ## Reporte de fallas: qué no tiene dato

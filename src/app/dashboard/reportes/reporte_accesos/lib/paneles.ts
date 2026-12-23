@@ -1,10 +1,11 @@
 // Contenido del resumen y de los paneles de detalle del reporte de accesos. Datos puros; los pinta
 // components/shared/drawer/Panel.tsx. Las secciones "pase" y "corregir" las pinta
 // components/accesos/ (necesitan pedir datos del acceso).
+import type { MaterialVisita, VisitaTransportista } from "@/hooks/useGetVisitTransportista";
 import type * as T from "../../components/shared/drawer/tipos";
 import type { Dato, Item as ItemBase, Pildora } from "../../components/shared/drawer/tipos";
 import { plural } from "../../components/shared/formato";
-import { Acceso, Ctx, EST, ETAPAS, GRIS, NADA, OP, ST, TIPOS, TL, Tipo, accesosT, agrupar, colorDe, cuantos, deEst, dur, enEtapa, eqT, excede, fechaA, fechaL, finDe, folioT, hm, juntar, lugar, n, palabras, personasT, porNombre, promedio, quienL, reciente, salidaT, uniq, vehRem, vehT, vencido, ymd } from "./core";
+import { Acceso, Ctx, EST, ETAPAS, GRIS, NADA, OP, ST, TIPOS, TL, Tipo, accesosT, agrupar, colorDe, cuantos, deEst, dur, enCurso, enEtapa, enPatio, eqT, excede, fechaA, fechaL, finDe, folioT, hm, juntar, lugar, n, palabras, personasT, porNombre, promedio, quienL, reciente, salidaT, uniq, vehRem, vehT, vencido, ymd } from "./core";
 import { CL, Clave, cumple, grupoDe, porGrupos } from "./tablero";
 
 type Dim = "t" | "emp" | "dep" | "perf" | "vr";
@@ -14,12 +15,14 @@ export type PanelRef =
   | Lista
   | { tipo: "grp"; dim: "t" | "perf" | "cas" | "host" | "dep" | "loc"; key: string }
   | { tipo: "op"; modo: "op" | "vt" | "rm" | "p" | "e" | "vr"; key: string } // operaciones de transportistas
+  | { tipo: "insp"; id: string; i: number } // inspecciones de un transportista hasta la etapa i
   | { tipo: "r"; id: string } | { tipo: "e"; key: string } | { tipo: "p"; key: string; dia?: number };
 export type Seccion = T.Seccion<PanelRef>;
 export type PanelSpec = T.PanelSpec<PanelRef> & { accesos?: Acceso[] }; // accesos que se pueden corregir
 type Item = ItemBase<PanelRef>;
 
-const AZUL = { bg: "#DBEAFE", fg: "#1E6FDB" }, GRISES = { bg: "#F1F5F9", fg: "#334155" }, ROJO = "#B91C1C";
+const AZUL = { bg: "#DBEAFE", fg: "#1E6FDB" }, GRISES = { bg: "#F1F5F9", fg: "#334155" };
+export const VERDE = { bg: "#DCFCE7", fg: "#15803D" }, ROJO = { bg: "#FEE2E2", fg: "#B91C1C" }, AMBAR = { bg: "rgba(245,158,11,.14)", fg: "#B45309" };
 const VACIO = "No se encontraron registros";
 const pill = (r: Acceso): Pildora => ({ t: ST[r.s].l, bg: ST[r.s].bg, fg: ST[r.s].fg, dot: ST[r.s].ic });
 const pillOp = (o: "E" | "R"): Pildora => ({ t: OP[o].l, bg: OP[o].bg, fg: OP[o].fg, dot: OP[o].fg });
@@ -43,12 +46,12 @@ export const resumenSpec = (x: Ctx): PanelSpec => {
   return {
     id: "resumen", tit: "Resumen de accesos", sub: [p.dia ? "Accesos del periodo y en qué estatus quedaron." : "Distribución de las entradas del periodo.", p.label], chips: [],
     secs: [
-      { k: "dona", title: `Accesos por ${dim}`, donut: { ctr: n(R.length), ctrSub: "Accesos", partes } },
+      { k: "dona", title: `Accesos por ${dim}`, fija: true, donut: { ctr: n(R.length), ctrSub: "Accesos", partes } },
       {
         k: "datos", rows: [
           { t: "Personas", v: n(cuantos(R, r => r.per)) }, { t: "Estancia promedio", v: est(R) },
-          { t: "Sin salida", v: ss ? accesosT(ss) : NADA, col: ss ? "#C2410C" : undefined }, { t: "Pases vencidos", v: pv ? n(pv) : NADA, col: pv ? ROJO : undefined },
-          { t: "Hora pico", v: hp ? `${hm(h)} – ${hm(h + 60)}` : NADA }, { t: "Exceden su tiempo", v: ex ? accesosT(ex) : NADA, col: ex ? ROJO : undefined },
+          { t: "Sin salida", v: ss ? accesosT(ss) : NADA, col: ss ? "#C2410C" : undefined }, { t: "Pases vencidos", v: pv ? n(pv) : NADA, col: pv ? ROJO.fg : undefined },
+          { t: "Hora pico", v: hp ? `${hm(h)} – ${hm(h + 60)}` : NADA }, { t: "Exceden su tiempo", v: ex ? accesosT(ex) : NADA, col: ex ? ROJO.fg : undefined },
         ],
       },
     ],
@@ -173,21 +176,75 @@ const SEC_PASE = (r: Acceso): Seccion => ({ k: "pase", title: "Pase de entrada",
 const SEC_CORREGIR: Seccion = { k: "corregir", title: "Corregir entrada y salida", tab: "Corregir", fija: true, tag: { t: "Administrador", ...GRISES }, aparte: "corregir" };
 const corregibles = (l: Acceso[]) => l.filter(r => r.origen === "acceso");
 
-const registro = (x: Ctx, id: string): PanelSpec | null => {
+// ───── unidad de transportistas: control de patio e inspecciones ─────
+export const cantidad = (v: string | null | undefined) => (v ? (isNaN(+v) ? v : n(+v)) : NADA);
+export const conDiferencias = (m: MaterialVisita) => Number(m.cantidad_danada) > 0 || Number(m.cantidad_faltante) > 0;
+const revisados = (v: VisitaTransportista) => v.materiales.filter(m => m.cantidad_fisica);
+// i: etapa (ETAPAS) en la que se hace. es: qué registros de la visita son de esa inspección
+const INSPECCIONES: { k: string; t: string; tab: string; i: number; es: (tipo: string) => boolean }[] = [
+  { k: "entrada", t: "Inspección de entrada", tab: "Entrada", i: 1, es: t => !/^(salida_|sello)/.test(t) },
+  { k: "sello", t: "Inspección de sello", tab: "Sello", i: 1, es: t => t.startsWith("sello") },
+  { k: "materiales", t: "Inspección de materiales", tab: "Materiales", i: 2, es: () => false },
+  { k: "salida", t: "Inspección de salida", tab: "Salida", i: 3, es: t => t.startsWith("salida_") },
+];
+export const registrosDe = (v: VisitaTransportista, k: string) => v.inspecciones.filter(q => q.url && INSPECCIONES.find(o => o.k === k)?.es(q.tipo));
+const hecha = (v: VisitaTransportista, k: string) => (k === "materiales" ? revisados(v) : registrosDe(v, k)).length > 0;
+const nomEtapa = (r: Acceso, i: number) => (i === 2 && r.op ? (r.op === "R" ? "Carga" : "Descarga") : ETAPAS[i][1]);
+
+// v: registro completo de la visita. undefined: se está pidiendo; null: no se pudo leer
+const unidad = (x: Ctx, r: Acceso, v?: VisitaTransportista | null): PanelSpec => {
+  const pide = (t: string, s?: string | null) => dato(t, v === undefined ? "Cargando…" : s), hora = (s: string) => s.slice(11, 16), desc = v?.fecha_hora_descarga;
+  const foto = v?.documentos_adicionales?.find(d => ["identificacion", "identificacion_chofer", "LICENCIA CONDUCIR"].includes(d.tipo ?? ""));
+  return {
+    id: `r${r.id}`, tit: r.n, sub: [r.emp, `${fechaA(r.d)} · ${hm(r.inM)}`], avatar: r.n, avatarCol: colorDe(r.n),
+    chips: [{ t: TL.T, ...AZUL }, r.outM === null ? { t: "Entrada", ...VERDE } : { t: "Salida", ...GRISES }],
+    secs: [
+      {
+        ...generales([
+          pide("Folio", v?.folio), dato("Línea", r.emp), dato("Placas", r.veh?.placas), dato("Tipo de operación", r.op && OP[r.op].l), pide("Celular", v?.conductor?.celular), pide("No. de licencia", v?.conductor?.no_licencia),
+          dato("Fecha y hora de ingreso", `${ymd(r.d)} · ${hm(r.inM)}`), r.s === "AD" ? { t: "Total en patio", v: "Sigue en patio", col: "#2F80ED" } : dato("Total en patio", r.et.length ? dur(enPatio(r)) : ""), dato("Tipo de remolque", r.rem),
+        ]),
+        fotos: foto && [{ src: foto.file_url, cap: "Identificación" }],
+        partes: [
+          { k: "carga", title: "Material / carga", tres: true, stats: [pide("Proveedor / cliente", v?.embarque?.proveedor_cliente), pide("Factura / orden de compra", v?.embarque?.no_orden_compra), pide("Procedencia", v?.vehiculo?.procedencia)] },
+          { k: "lugar", title: "Lugar de entrega / recepción", tres: true, stats: [dato("Ubicación", r.loc), dato("Área", r.cas), dato("Andén", r.host), pide(`Fecha y hora de ${r.op === "R" ? "carga" : "descarga"}`, desc && `${desc.slice(2, 10)} · ${hora(desc)}`)] },
+        ],
+      },
+      sec("etapas", "Tiempo en cada etapa", ETAPAS.length, "", ETAPAS.map(([k, , col], i) => {
+        const l = r.et.filter(e => e.etapa === k), m = enEtapa(r, k), fin = l[l.length - 1]?.fin, num = v && m !== null ? INSPECCIONES.filter(q => q.i <= i && hecha(v, q.k)).length : 0;
+        return {
+          a: nomEtapa(r, i), pill: m === null ? { t: NADA, ...GRISES } : { t: dur(m), bg: `${col}1F`, fg: col, dot: col }, go: num ? { tipo: "insp", id: r.id, i } : undefined, lines: num ? [plural(num, "inspección", "inspecciones")] : [],
+          sub: !l.length ? (r.outM === null ? "Todavía no empieza" : "Sin registro") : enCurso(r, k) || !fin ? `Empezó a las ${hora(l[0].inicio)} · en curso` : `${hora(l[0].inicio)} a ${hora(fin)}`,
+        };
+      }), { cnt: undefined, desc: undefined }),
+    ],
+  };
+};
+
+const inspecciones = (r: Acceso, i: number, v?: VisitaTransportista | null): PanelSpec => ({
+  id: `insp${r.id}|${i}`, tit: "Inspecciones", sub: [`Hasta ${nomEtapa(r, i)}`, ...(v?.folio ? [`Folio ${v.folio}`] : [])], chips: [],
+  secs: INSPECCIONES.filter(q => q.i <= i).map(q => {
+    const base = { k: q.k, title: q.t, tab: q.tab };
+    if (!v) return { ...base, txt: v === undefined ? "Cargando…" : "No se pudo cargar la visita." };
+    if (!hecha(v, q.k)) return { ...base, txt: enCurso(r, ETAPAS[q.i][0]) ? "Se está haciendo en este momento." : "No se registró esta inspección." };
+    return { ...base, aparte: q.k, tag: q.k !== "materiales" ? undefined : revisados(v).some(conDiferencias) ? { t: "Con diferencias", ...AMBAR } : { t: "Completa", ...VERDE } };
+  }),
+});
+
+const registro = (x: Ctx, id: string, v?: VisitaTransportista | null): PanelSpec | null => {
   const r = x.todos.find(q => q.id === id);
   if (!r) return null;
+  if (r.origen === "transportista") return unidad(x, r, v);
   const E = r.t === "E", e = finDe(x, r), ex = excede(x, r), ed = corregibles([r]);
   return {
     id: `r${id}`, tit: r.n, sub: [juntar(r.perf, r.emp !== NADA ? r.emp : r.dep), `${fechaA(r.d)} · ${hm(r.inM)}`], avatar: r.n, avatarCol: colorDe(r.n), accesos: [r],
-    chips: [{ t: ST[r.s].l, bg: ST[r.s].bg, fg: ST[r.s].fg }, { t: TL[r.t], ...GRISES }, { t: folioT(r), ...AZUL }, ...(ex ? [{ t: `Excedió ${dur(ex)}`, bg: "#FEE2E2", fg: ROJO }] : [])],
+    chips: [{ t: ST[r.s].l, bg: ST[r.s].bg, fg: ST[r.s].fg }, { t: TL[r.t], ...GRISES }, { t: folioT(r), ...AZUL }, ...(ex ? [{ t: `Excedió ${dur(ex)}`, ...ROJO }] : [])],
     secs: [
       generales([
         dato("Perfil", TL[r.t]), dato("Rol", r.perf), dato(palabras(x.por).E, r.emp), dato("Ubicación", r.loc), dato("Caseta", r.cas), dato(E ? "Departamento" : "Área visitada", E ? r.dep : r.host),
         dato("Entrada", `${ymd(r.d)} · ${hm(r.inM)}`), dato("Salida", salidaT(r)), dato("Tiempo dentro", e !== null ? dur(e - r.inM) : ""), dato("Gafete", r.gafete),
         ...(E ? [] : [dato("Persona visitada", r.hp)]), ...(r.t === "V" ? [dato("Visita", r.prog === null ? "" : r.prog ? "Programada" : "Sin programar")] : []),
-        ...(r.t === "T" ? [dato("Operación", r.op && OP[r.op].l), dato("Tipo de remolque", r.rem)] : []),
       ]),
-      ...(r.et.length ? [{ k: "etapas", title: "Tiempo por etapa", tres: true, stats: ETAPAS.map(([k, t]) => { const m = enEtapa(r, k); return dato(t, m === null ? "" : dur(m)); }) }] : []),
       SEC_PASE(r), ...(ed.length ? [SEC_CORREGIR] : []),
     ],
   };
@@ -218,5 +275,8 @@ const persona = (x: Ctx, k: string, dia?: number): PanelSpec | null => {
   };
 };
 
-export const panelSpec = (x: Ctx, r: PanelRef): PanelSpec | null =>
-  r.tipo === "L" ? lista(x, r) : r.tipo === "grp" ? grupo(x, r) : r.tipo === "op" ? operaciones(x, r) : r.tipo === "r" ? registro(x, r.id) : r.tipo === "e" ? empresa(x, r.key) : persona(x, r.key, r.dia);
+const verInspecciones = (x: Ctx, q: Extract<PanelRef, { tipo: "insp" }>, v?: VisitaTransportista | null) => { const r = x.todos.find(o => o.id === q.id); return r ? inspecciones(r, q.i, v) : null; };
+
+// v: registro de la visita, solo para los paneles de transportistas
+export const panelSpec = (x: Ctx, r: PanelRef, v?: VisitaTransportista | null): PanelSpec | null =>
+  r.tipo === "L" ? lista(x, r) : r.tipo === "grp" ? grupo(x, r) : r.tipo === "op" ? operaciones(x, r) : r.tipo === "insp" ? verInspecciones(x, r, v) : r.tipo === "r" ? registro(x, r.id, v) : r.tipo === "e" ? empresa(x, r.key) : persona(x, r.key, r.dia);
