@@ -281,6 +281,18 @@ test.describe("articulos · concesionados", () => {
     });
   });
 
+  // TF-436
+  test("el enlace con folio filtra la bitácora por ese folio y abre su detalle", async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&folio=CON-QA-1`);
+    const detalle = page.getByRole("dialog", { name: "Detalle de la Concesión" });
+    await expect(detalle.getByText("Folio: CON-QA-1")).toBeVisible({ timeout: 45_000 });
+    // La bitácora se pide filtrada por ese folio exacto.
+    const LISTA = "articulos_consecionados.py:get_articles";
+    expect(back.llamadas(LISTA).some((b: any) =>
+      (b.facets ?? []).some((f: any) => f.key === "folio" && f.exact && f.values?.includes("CON-QA-1")),
+    )).toBe(true);
+  });
+
   // TF-287
   test("pendientes, parciales, devueltos y todos piden las concesiones con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
