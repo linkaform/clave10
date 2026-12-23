@@ -213,6 +213,98 @@ test.describe("articulos · paqueteria", () => {
     await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
   });
 
+  // TF-451
+  test("el ocr de la foto llena el destinatario, la descripción y la paquetería", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    // Lo que lee el OCR de la foto: un destinatario que no es empleado.
+    back.simular("ocr_docs.py:ocr_truck", {
+      success: true,
+      response: { data: { receptor: "Visitante QA Externo", descripcion: "Caja de tóner QA", paqueteria: "DHL QA" } },
+    });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+
+    await expect(modal.getByPlaceholder("Nombre del destinatario")).toHaveValue("Visitante QA Externo", { timeout: 45_000 });
+    await expect(modal.getByPlaceholder("Descripción del contenido...")).toHaveValue("Caja de tóner QA");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_paquete).toMatchObject({
+      quien_recibe_otro: "Visitante QA Externo",
+      descripcion_paqueteria: "Caja de tóner QA",
+      proveedor: "DHL QA",
+    });
+  });
+
+  // TF-452
+  test("un destinatario otro se manda como destinatario externo", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+    await modal.getByPlaceholder("Nombre del destinatario").fill("Destinatario QA Externo");
+    await modal.getByPlaceholder("Descripción del contenido...").fill("Sobre con documentos QA");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_paquete } = back.llamadas(CREAR)[0];
+    expect(data_paquete).toMatchObject({
+      quien_recibe_otro: "Destinatario QA Externo",
+      descripcion_paqueteria: "Sobre con documentos QA",
+    });
+    // Un externo no va en el catálogo de empleados.
+    expect(data_paquete).not.toHaveProperty("quien_recibe_paqueteria");
+  });
+
+  // TF-453
+  test("el aviso por sms manda el teléfono del empleado destinatario", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    await modal.getByRole("button", { name: "SMS", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Empleado QA tiene 8110000000 en catalogo_destinatarios: se manda con +52.
+    expect(back.llamadas(CREAR)[0].notificacion).toMatchObject({ canales: ["sms"], telefono: "+528110000000", destinatario: "Empleado QA" });
+  });
+
+  // TF-454
+  test("guardado en manda el locker elegido", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    // Locker QA 1 sale de get_lockers.
+    await modal.getByText("Guardado en", { exact: true }).locator("xpath=following::button[@role='combobox'][1]").click();
+    await page.getByRole("option", { name: "Locker QA 1", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_paquete.guardado_en_paqueteria).toBe("Locker QA 1");
+  });
+
+  // TF-455
+  test("aviso por sms sin teléfono pide el teléfono y no guarda", { tag: "@bug-1936" }, async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    // Un destinatario externo sin teléfono.
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+    await modal.getByPlaceholder("Nombre del destinatario").fill("Destinatario QA Externo");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "SMS", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    // Hoy el aviso se pinta en el campo del paso 1, que no se ve desde el paso 2.
+    await expect(modal.getByText("Captura el teléfono para enviar el aviso por SMS.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
+
   // TF-226
   test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
