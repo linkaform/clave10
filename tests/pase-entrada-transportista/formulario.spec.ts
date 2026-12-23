@@ -410,7 +410,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-459
-  test("listo después de crear el pase deja el formulario limpio", async ({ page, back }) => {
+  test("listo después de crear el pase deja el formulario limpio", { tag: "@bug-1937" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
     await llenarObligatorios(page);
     await page.getByRole("button", { name: "Enviar a proveedor" }).click();
