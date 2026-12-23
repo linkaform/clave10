@@ -74,6 +74,45 @@ async function buscarPasePorFolio(page: Page) {
   await page.getByRole("button", { name: "Continuar" }).click();
 }
 
+const LISTA = "transportistas_sdk.py:get_bitac_transportista_records";
+const CAMPOS = "transportistas_sdk.py:get_search_fields";
+/** Campos del buscador como los arma Sanic (transportistas_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "placas", label: "Placas", type: "text" },
+      { key: "conductor", label: "Conductor", type: "text" },
+      { key: "proveedor_cliente", label: "Proveedor / cliente", type: "text" },
+      { key: "estatus", label: "Estatus", type: "enum", options: [{ value: "arribo", label: "Arribo" }, { value: "carga_descarga", label: "Carga descarga" }] },
+      { key: "tipo_de_operacion", label: "Operación", type: "text" },
+      { key: "tipo_de_vehiculo", label: "Tipo de vehículo", type: "text" },
+      { key: "anden_asignado", label: "Andén", type: "text" },
+      { key: "material", label: "Material", type: "text" },
+    ],
+  },
+};
+
+/** Panel de filtros como lo arma Sanic (get_filters_transportistas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus", label: "Estatus", type: "multiple", options: [{ label: "Arribo", value: "arribo" }, { label: "Carga descarga", value: "carga_descarga" }] },
+  { defaultDisplayOpen: false, key: "tipo_de_vehiculo", label: "Tipo de vehículo", type: "multiselect", options: [{ label: "Torton", value: "Torton" }] },
+  { defaultDisplayOpen: false, key: "proveedor_cliente", label: "Empresa / Transportista", type: "multiselect", options: [{ label: "Proveedor QA", value: "Proveedor QA" }] },
+  { defaultDisplayOpen: false, key: "anden_asignado", label: "Andén asignado", type: "multiselect", options: [{ label: "Andén QA", value: "Andén QA" }] },
+];
+const conPanel = { filters_sdk__transportistas: (data: any[]) => data.push(...FILTROS_PANEL) };
+
+/** Abre el panel de filtros (en el kanban es un cajón lateral). */
+async function abrirFiltros(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
+}
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
 /** Unidad en Arribo para el kanban (la lista guardada viene vacía). */
 const UNIDAD = {
   _id: "0000000000000000000000f2", folio: "BT-QA-2", estatus: "arribo", placas: "QA-777-T",
@@ -245,5 +284,59 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { estatus: "descartado" } });
     await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-340
+  test("elegir Placas en el buscador filtra el kanban por las placas", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirControlDePatio(page, back);
+    await page.getByPlaceholder("Buscar por folio, placas, conductor...").fill("QA-777");
+    await sugerencia(page, /^Buscar QA-777 en\s*Placas$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "placas", values: ["QA-777"], exact: false });
+  });
+
+  // TF-341
+  test("las sugerencias del buscador muestran cuántas unidades darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("transportistas_sdk.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "placas" ? 2 : 0)) },
+    }));
+    await abrirControlDePatio(page, back);
+    await page.getByPlaceholder("Buscar por folio, placas, conductor...").fill("QA-777");
+
+    await expect(sugerencia(page, /^Buscar QA-777 en\s*Placas$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar QA-777 en\s*Conductor$/)).toContainText("Sin resultados");
+  });
+
+  // TF-342
+  test("el filtro Estatus Carga descarga del panel pide solo esa etapa", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // La etiqueta viene del valor sin guion bajo (carga_descarga).
+    await panel.getByRole("button", { name: "Carga descarga", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["carga_descarga"], exact: true });
+  });
+
+  // TF-343
+  test("el filtro Empresa / Transportista del panel pide solo las unidades de esa empresa", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // Empresa / Transportista arranca cerrado.
+    await panel.getByRole("button", { name: "Empresa / Transportista" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar empresa / transportista..." }).click();
+    await page.getByRole("option", { name: "Proveedor QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "proveedor_cliente", values: ["Proveedor QA"], exact: true });
   });
 });
