@@ -89,6 +89,28 @@ test.describe("workflow-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.rules, { timeout: 10_000 }).toEqual(["5"]);
   });
 
+  // TF-485
+  test("el detalle muestra el payload que el workflow mandó al destino", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, { success: true, response: { data: { rule: [], event: [], workflow: [], form: [], user: [] } } });
+    back.simular(DETALLE, {
+      success: true,
+      response: { data: { workflow_request: { form_id: 5002, answers: { folio_origen: "INC-QA-1" } }, record_request: { folio: "INC-QA-1" } } },
+    });
+    await abrir(page, "workflow-logs");
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Detalle del workflow" });
+    await expect.poll(() => back.llamadas(DETALLE).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DETALLE)[0]).toMatchObject({ log_id: FILA.id });
+
+    // Cada sección es un <details> cerrado: se abre con su título.
+    await panel.getByText("Payload enviado al destino").click();
+    const seccion = panel.locator("details").filter({ hasText: "Payload enviado al destino" });
+    await expect(seccion).toContainText('"folio_origen": "INC-QA-1"');
+    await expect(panel.getByText("Registro que disparó el workflow")).toBeVisible();
+  });
+
   // TF-297
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
