@@ -18,6 +18,8 @@ const CREAR = "incidencias_sdk.py:nueva_incidencia";
 const LISTA = "incidencias_sdk.py:get_incidences";
 const EDITAR_INCIDENCIA = "incidencias_sdk.py:update_incidence";
 const TAGS = "incidencias_sdk.py:get_tags_incidencias";
+const SEGUIMIENTO = "incidencias_sdk.py:update_incidence_seguimiento";
+const EDITADA = { success: true, response: { data: { status_code: 202, json: {} } } };
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
 /** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
@@ -242,6 +244,108 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-400
+  test("guardar cambios al editar manda la incidencia editada con su folio", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, EDITADA);
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Persona rondando la caseta QA, ya se retiró");
+    await modal.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update).toMatchObject({
+      comentario_incidencia: "Persona rondando la caseta QA, ya se retiró",
+      incidencia: "Persona sospechosa",
+      area_incidencia: CASETA,
+      estatus: "Abierto",
+    });
+    await expect(page.getByText("Incidencia editada correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-401
+  test("si sanic falla al editar no avisa que se editó", { tag: "@bug-1757" }, async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Editar INC-QA-1" }).getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code: con { error } dice que se editó y cierra.
+    expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
+  });
+
+  // TF-402
+  test("editar un seguimiento conserva quién lo registró", { tag: "@bug-1930" }, async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, EDITADA);
+    // Un solo seguimiento: así el orden por fecha no cambia cuál se edita (bug 2612-1758).
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].seguimientos_incidencia.splice(1); },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("tab", { name: /Seguimiento/ }).click();
+    await modal.getByRole("row").filter({ hasText: "Revisión QA de la tarde" }).getByTitle("Editar").click();
+    const seguimiento = page.getByRole("dialog", { name: "Editar seguimiento" });
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Revisión QA de la tarde corregida");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const [editado] = back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.seguimientos_incidencia;
+    expect(editado.accion_correctiva_incidencia).toBe("Revisión QA de la tarde corregida");
+    // Hoy el seguimiento editado se arma sin registrado_por y el back pone al usuario actual.
+    expect(editado.registrado_por).toBe("Guardia QA");
+  });
+
+  // TF-403
+  test("nuevo seguimiento manda el seguimiento, el folio y el estatus", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, EDITADA);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nuevo Seguimiento" }).click();
+    const seguimiento = page.getByRole("dialog", { name: "Nuevo seguimiento" });
+    await seguimiento.getByRole("button", { name: "Cerrado", exact: true }).click();
+    await seguimiento.getByPlaceholder("Nombre completo").fill("Supervisor QA");
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Se retiró a la persona de la caseta");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(SEGUIMIENTO)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.estatus).toBe("Cerrado");
+    expect(body.seguimientos_incidencia).toMatchObject({
+      accion_correctiva_incidencia: "Se retiró a la persona de la caseta",
+      incidencia_personas_involucradas: "Supervisor QA",
+    });
+    await expect(page.getByText("Seguimiento creado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-404
+  test("si sanic falla en nuevo seguimiento no avisa que se creó", { tag: "@bug-1757" }, async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nuevo Seguimiento" }).click();
+    const seguimiento = page.getByRole("dialog", { name: "Nuevo seguimiento" });
+    await seguimiento.getByPlaceholder("Nombre completo").fill("Supervisor QA");
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Se retiró a la persona de la caseta");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code 400: con { error } dice que se creó.
+    expect(await page.getByText("Seguimiento creado correctamente.").count()).toBe(0);
   });
 
   // 2612-1908
