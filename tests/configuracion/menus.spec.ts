@@ -307,6 +307,23 @@ test.describe("configuracion · menús", () => {
     await expect(page.getByText(/Usuario 101: No se pudo compartir Bitácora QA/)).toBeVisible();
   });
 
+  // TF-489
+  test("quitar un menú desde ver menús asignados y guardar manda los que quedan", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("tab", { name: "Asignación" }).click();
+    await page.getByRole("button", { name: "Ver menús asignados de Usuario QA" }).click({ timeout: 10_000 });
+    // Usuario QA solo tiene qa_salidas: quitarlo lo deja sin menús.
+    await page.getByRole("dialog").getByRole("checkbox", { name: "Asignar o quitar Salidas QA" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_USUARIO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_USUARIO)[0]).toMatchObject({ user_id: 101, item_keys: [] });
+  });
+
   // TF-300
   test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
     back.simularDesde(RUTA, RESPUESTAS);
