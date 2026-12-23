@@ -337,6 +337,18 @@ test.describe("areas", () => {
     expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "rec-area-qa-1" });
   });
 
+  // TF-448
+  test("si los tipos de área no cargan el alta avisa el error", async ({ page, back }) => {
+    await prepararAreas(page, back);
+    back.simular("rondines_sdk.py:filters_areas", { success: false, error: "Error QA" });
+    await abrir(page, RUTA);
+    await expect(page.getByRole("button", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Nueva área" }).click();
+    // Hoy useCreateArea no revisa el error: el select de tipo queda vacío sin aviso.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-293
   test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
     await prepararAreas(page, back);
