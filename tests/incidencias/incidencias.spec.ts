@@ -20,9 +20,36 @@ const EDITAR_INCIDENCIA = "incidencias_sdk.py:update_incidence";
 const TAGS = "incidencias_sdk.py:get_tags_incidencias";
 const SEGUIMIENTO = "incidencias_sdk.py:update_incidence_seguimiento";
 const EDITADA = { success: true, response: { data: { status_code: 202, json: {} } } };
+
+const CAMPOS = "incidencias_sdk.py:get_search_fields";
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
 /** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
 const ERROR_SANIC = { success: true, response: { error: "Linkaform no respondio a tiempo" } };
+/** Campos del buscador como los arma Sanic (incidencias_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "tipo_incidencia", label: "Incidente", type: "text" },
+      { key: "categoria", label: "Categoría", type: "text" },
+      { key: "estatus_incidencia", label: "Estatus", type: "enum", options: [{ value: "abierto", label: "Abierto" }, { value: "cerrado", label: "Cerrado" }] },
+      { key: "prioridad_incidencia", label: "Gravedad", type: "enum", options: [{ value: "leve", label: "Leve" }, { value: "moderada", label: "Moderada" }, { value: "critica", label: "Crítica" }] },
+      { key: "reportado_por", label: "Reportado por", type: "text" },
+      { key: "area", label: "Lugar del incidente", type: "text" },
+      { key: "comentario_incidencia", label: "Descripción", type: "text" },
+    ],
+  },
+};
+
+/** Panel de filtros como lo arma filters.py (get_filters_incidencias), con opciones de prueba. */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_incidencia", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Cerrado", value: "cerrado" }] },
+  { defaultDisplayOpen: true, key: "prioridad_incidencia", label: "Gravedad", type: "multiple", options: [{ label: "Leve", value: "leve" }, { label: "Moderada", value: "moderada" }, { label: "Crítica", value: "critica" }] },
+  { defaultDisplayOpen: true, key: "tipo_incidencia", label: "Incidente", type: "multiselect", options: [{ label: "Persona sospechosa", value: "Persona sospechosa" }, { label: "Robo", value: "Robo" }] },
+  { defaultDisplayOpen: false, key: "area", label: "Lugar del incidente", type: "multiselect", options: [{ label: CASETA, value: CASETA }] },
+];
+const conPanel = { filters__incidencias: (data: any[]) => data.push(...FILTROS_PANEL) };
 
 /** Simula las lecturas, fija la caseta y abre la ruta (con o sin ?action). */
 async function abrirIncidencias(page: Page, back: Back, ruta = `${RUTA}?tab=incidencia`, cambios: Record<string, (data: any) => void> = {}) {
@@ -765,5 +792,70 @@ test.describe("incidencias", () => {
       tipo_dano_incidencia: ["personal", "material"],
       dano_incidencia: "Daño QA",
     });
+  });
+
+  // TF-304
+  test("siguiente página pide las incidencias que siguen", async ({ page, back }) => {
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => Object.assign(data, { total_records: 30, total_pages: 2, actual_page: 1 }),
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-305
+  test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirIncidencias(page, back);
+    await page.getByPlaceholder("Buscar por folio, incidente, lugar...").fill("INC-QA", { timeout: 45_000 });
+    // La primera sugerencia es Folio; Enter aplica la activa.
+    await expect(page.locator("span").filter({ hasText: /^Buscar INC-QA en\s*Folio$/ })).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "folio", values: ["INC-QA"], exact: false });
+  });
+
+  // TF-306
+  test("las sugerencias del buscador muestran cuántas incidencias darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("incidencias_sdk.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "folio" ? 7 : 0)) },
+    }));
+    await abrirIncidencias(page, back);
+    await page.getByPlaceholder("Buscar por folio, incidente, lugar...").fill("INC-QA", { timeout: 45_000 });
+
+    const sugerencia = (campo: string) =>
+      page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: new RegExp(`^Buscar INC-QA en\\s*${campo}$`) }) });
+    await expect(sugerencia("Folio")).toContainText("7 registros", { timeout: 10_000 });
+    await expect(sugerencia("Incidente")).toContainText("Sin resultados");
+  });
+
+  // TF-307
+  test("el filtro Gravedad Crítica pide solo las críticas", async ({ page, back }) => {
+    await abrirIncidencias(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Crítica", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "prioridad_incidencia", values: ["critica"], exact: true });
+  });
+
+  // TF-308
+  test("el filtro Incidente pide solo ese tipo de incidente", async ({ page, back }) => {
+    await abrirIncidencias(page, back, undefined, conPanel);
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await page.locator("aside div[class*='-control']").filter({ hasText: "Buscar incidente..." }).click({ timeout: 45_000 });
+    await page.getByRole("option", { name: "Persona sospechosa", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "tipo_incidencia", values: ["Persona sospechosa"], exact: true });
   });
 });
