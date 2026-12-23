@@ -19,7 +19,7 @@ export function CabeceraConfig({ titulo, kpi, children }: { titulo: string; kpi?
           {kpi}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }

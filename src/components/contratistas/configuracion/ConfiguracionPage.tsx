@@ -3,7 +3,7 @@
 // Diseño: plataforma.dc.html, isEcfg (~1824) y ET (~7170). La pestaña sale de `?tab=`.
 // Cada pestaña es de su tarea (CF-01, CF-02, CF-03); mientras no exista se dice cuál es.
 // Requerimientos acepta ?tipo=Documento|Examen|Inspección (sub-ítems del menú).
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -59,6 +59,12 @@ function Configuracion() {
 
 function PestanasConfig({ activa }: { activa: string }) {
   const pathname = usePathname();
+  // En celular la barra se desliza: que se vea la pestaña abierta.
+  const abierta = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    // Con llaves: en Chrome reciente regresa una promesa y React la tomaría como limpieza.
+    abierta.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activa]);
   return (
     <div role="tablist" aria-label="Configuraciones" className="flex max-w-full overflow-x-auto rounded-lg bg-c10-surface ring-1 ring-c10-line">
       {PESTANAS_CONFIG.map((p, i) => {
@@ -66,6 +72,7 @@ function PestanasConfig({ activa }: { activa: string }) {
         return (
           <Link
             key={p.key}
+            ref={on ? abierta : undefined}
             role="tab"
             aria-selected={on}
             href={`${pathname}?tab=${p.key}`}

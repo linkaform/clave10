@@ -1596,7 +1596,7 @@ const handlers: Record<string, Handler> = {
   },
   save_revision_ia: ({ requerimiento_id, criterios, prompt_ia }) =>
     Object.assign(buscar(db.requerimientos, requerimiento_id, "Requerimiento"), { criterios, prompt_ia }),
-  // El nombre del archivo elige el caso: "rechazo", "duda", "borrosa" u otro (aprobado).
+  // El nombre del archivo elige el caso: "rechazo", "duda", "sello" (no cumple el prompt), "borrosa" u otro (aprobado).
   probar_revision_ia: ({ archivo, criterios, prompt_ia, requerimiento_id, nombre }) => {
     const n = String(archivo?.name ?? "").toLowerCase();
     const legible = !n.includes("borros");
@@ -1611,11 +1611,11 @@ const handlers: Record<string, Handler> = {
       analisis: {
         legible, tipo: nombre, tipo_documento: "Otro", confianza: legible ? 95 : 0, nombre_sugerido: nombre,
         mapeo: { id: legible ? id : null, confianza: legible ? 97 : 0 }, propietario: { id: null, confianza: 0 },
-        criterios: legible ? lista : [], ...(prompt_ia && legible ? { indicaciones: { cumple: n.includes("duda") ? false : null, motivo: n.includes("duda") ? "No trae el sello que se pide." : "" } } : {}),
+        criterios: legible ? lista : [], ...(prompt_ia && legible ? { indicaciones: { exige: /duda|sello/.test(n), cumple: n.includes("sello") ? false : null, motivo: n.includes("sello") ? "No trae el sello que se pide." : n.includes("duda") ? "El sello no se alcanza a ver." : "" } } : {}),
         campos: legible ? { vigencia_inicio: "2026-12-01", vigencia_fin: "2099-12-31", rfc: "EJE010101AB1", razon_social: "Empresa de Ejemplo SA de CV" } : {},
         alertas: [], extraccion: legible ? { folio: "26NA0000001", actividades: ["Limpieza", "Vigilancia"] } : {},
       },
-      decision: !legible || cumple === false ? "Rechazado" : fallo || n.includes("duda") ? "Pendiente" : "Aprobado",
+      decision: !legible || cumple === false ? "Rechazado" : fallo || (prompt_ia && n.includes("sello")) ? "Pendiente" : "Aprobado",
       motivo: !legible ? "No se pudo leer el documento. Sube un archivo más nítido y completo."
         : fallo ? (cumple === false ? `No cumple: ${fallo.texto} (${fallo.motivo})` : `No se pudo confirmar: ${fallo.texto}.`) : "",
       umbral: umbralIaMock ?? 85, umbral_guardado: umbralIaMock != null,

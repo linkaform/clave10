@@ -148,8 +148,14 @@ function filasDe({ analisis: a, umbral }: PruebaRevisionIa, nombre: string, espe
     ...(a.criterios ?? []).map((c) => ({ t: c.texto, v: deCumple(c.cumple), detalle: c.motivo || (c.cumple === null ? "La IA no lo pudo confirmar." : "") })),
   ];
   const i = a.indicaciones;
-  // El prompt no rechaza: si no se cumple, queda por revisar.
-  if (i) filas.push({ t: "Prompt para la IA", v: i.cumple === null ? "nada" : i.cumple ? "si" : "duda", detalle: i.motivo || (i.cumple === null ? "Se usó para leer el documento; no pide algo que se cumpla o no." : "") });
+  // El prompt no rechaza: si no se cumple o no se pudo confirmar, queda por revisar.
+  if (i) {
+    const sinRespuesta = i.exige ? "La IA no lo pudo confirmar." : "Se usó para leer el documento; no pide algo que se cumpla o no.";
+    filas.push({
+      t: "Prompt para la IA", v: i.cumple ? "si" : i.cumple === null && !i.exige ? "nada" : "duda",
+      detalle: i.motivo || (i.cumple === null ? sinRespuesta : ""),
+    });
+  }
   return filas;
 }
 

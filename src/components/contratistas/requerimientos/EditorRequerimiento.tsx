@@ -6,6 +6,7 @@
 //   3. Revisión con IA (solo Documento): criterios, prompt y prueba; el mismo bloque de Configuraciones.
 // Diseño: plataforma.dc.html, rqEdOpen (~2324–2434) y rqVals → rqEd (~7194–7320).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle, BellRing, Check, ExternalLink, FileText, FileUp, Link2, Loader2, MonitorCheck, FilePenLine, SearchCheck,
   ShieldAlert, Shuffle, Sparkles, Stamp, Stethoscope, X,
@@ -19,7 +20,7 @@ import { Pasos, TarjetaOpcion } from "@/components/contratistas/ligar";
 import { Fila, Numero, PanelVigencia, Segmentado, VigenciaRequerimiento } from "@/components/contratistas/vigencia";
 import { BloqueRevisionIa } from "@/components/contratistas/configuracion/BloqueRevisionIa";
 import { sugeridosDe } from "@/components/contratistas/configuracion/revisionIa";
-import { saveRequerimiento } from "@/services/contratistas";
+import { getMiEmpresa, saveRequerimiento } from "@/services/contratistas";
 import { analizarDocumento, subirArchivo } from "@/services/contratistas/analisis";
 import type { Ambito, Plataforma, Requerimiento, TipoRequerimiento } from "@/types/contratistas";
 import { iconoAmbito } from "@/components/contratistas/ligar/piezas";
@@ -52,6 +53,10 @@ export function EditorRequerimiento({
   const set = (p: Partial<RequerimientoEd>) => setE((x) => ({ ...x, ...p }));
 
   const pasos = pasosDe(e.tipo);
+  // Solo la empresa de la cuenta ve el prompt y la prueba: el back se los niega a un contratista con acceso a ella.
+  // Al editar ya lo dice el requerimiento (viene sin prompt_ia); en el alta se pregunta de quién es la empresa.
+  const empresaQ = useQuery({ queryKey: ["contratistas", "mi-empresa"], queryFn: getMiEmpresa, enabled: !requerimiento });
+  const conPrompt = empresaQ.data?.es_propia !== false;
 
   const err1 = erroresPaso1(e);
   const err2 = erroresPaso2(e);
@@ -120,7 +125,7 @@ export function EditorRequerimiento({
         : paso === 2 ? <Configuracion e={e} set={set} intento={intento} />
           : (
             <BloqueRevisionIa
-              nombre={e.nombre} ambito={e.ambito} requerimientoId={requerimiento?.id} criterios={e.criterios} prompt={e.prompt_ia}
+              nombre={e.nombre} ambito={e.ambito} requerimientoId={requerimiento?.id} criterios={e.criterios} prompt={conPrompt ? e.prompt_ia : undefined}
               onCriterios={(criterios) => set({ criterios, criteriosTocados: true })} onPrompt={(prompt_ia) => set({ prompt_ia })}
             />
           )}
