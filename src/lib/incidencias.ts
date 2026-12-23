@@ -98,6 +98,31 @@ export const getUsuariosAsignables = async (): Promise<UsuarioAsignable[]> => {
   return Array.isArray(data?.response?.data) ? data.response.data : [];
 };
 
+// Tags que la cuenta configuró para incidencias (2612-1908). Vacío = no los usa
+// o su script todavía no tiene la opción; cualquier otro fallo lanza error.
+export const getTagsIncidencias = async (): Promise<string[]> => {
+  const payload = {
+    option: "get_tags_incidencias",
+    script_name: "incidencias_sdk.py",
+  };
+
+  const userJwt = await getValidToken();
+
+  const response = await fetch(API_ENDPOINTS.runScript, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${userJwt}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json();
+  if (Array.isArray(data?.response?.data)) return data.response.data;
+  if (JSON.stringify(data ?? "").includes("not supported")) return [];
+  throw new Error("No se pudieron cargar los tags de incidencias");
+};
+
 export interface Depositos {
   tipo_deposito: string;
   origen: string;
