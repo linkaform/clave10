@@ -122,6 +122,23 @@ test.describe("pases · editar", () => {
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-384
+  test("corregir motivo, nombre y empresa manda los datos nuevos", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+    // Motivo no tiene placeholder: el campo que sigue a su etiqueta.
+    await page.getByText("Motivo de visita", { exact: true }).locator("xpath=following::input[1]").fill("Auditoría QA");
+    await page.getByPlaceholder("Nombre Completo", { exact: true }).fill("Visitante QA Corregido");
+    await page.getByPlaceholder("Empresa", { exact: true }).fill("Empresa QA Nueva");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass).toMatchObject({
+      tema_cita: "Auditoría QA",
+      nombre_pase: "Visitante QA Corregido",
+      empresa_pase: "Empresa QA Nueva",
+    });
+  });
+
   // TF-390
   test("limitar días en la edición manda solo los días elegidos", async ({ page, back }) => {
     back.simular(GUARDAR, OK);

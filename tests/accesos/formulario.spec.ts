@@ -222,4 +222,34 @@ test.describe("accesos · formulario", () => {
       .poll(() => back.llamadas("script_turnos.py:list_bitacora2").some((b) => b.filterDate === "today"), { timeout: 45_000 })
       .toBe(true);
   });
+
+  // TF-376
+  test("elegir Scanner guarda la preferencia y Resetear preferencia la quita", async ({ page, back }) => {
+    await abrirNuevoAcceso(page, back);
+    const preferencia = () => page.evaluate(() => localStorage.getItem("scan_preference"));
+
+    await page.getByRole("button", { name: "Escanear Pase", exact: true }).click();
+    await page.getByRole("dialog", { name: "Escanea Pase" }).getByRole("button", { name: "Utilizar Scanner" }).click();
+    await expect(page.getByRole("button", { name: "Escanear con Scanner" })).toBeVisible();
+    expect(await preferencia()).toBe("scanner");
+    // Con el lector, el cursor queda en el campo para escanear.
+    await expect(page.getByPlaceholder("Escanear Pase")).toBeFocused();
+
+    await page.getByTitle("Resetear preferencia").click();
+    await expect(page.getByRole("button", { name: "Escanear Pase", exact: true })).toBeVisible();
+    expect(await preferencia()).toBeNull();
+  });
+
+  // TF-377
+  test("elegir Cámara guarda la preferencia y abre el lector con la cámara", async ({ page, back }) => {
+    await abrirNuevoAcceso(page, back);
+
+    await page.getByRole("button", { name: "Escanear Pase", exact: true }).click();
+    await page.getByRole("dialog", { name: "Escanea Pase" }).getByRole("button", { name: "Utilizar Cámara" }).click();
+    await expect(page.getByRole("dialog", { name: "Escanea un pase con la camara" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("scan_preference"))).toBe("camera");
+    // Al cerrar el lector, el botón ya dice con qué se escanea.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Escanear con Cámara" })).toBeVisible();
+  });
 });

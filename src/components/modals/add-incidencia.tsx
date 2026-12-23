@@ -59,6 +59,7 @@ import { Textarea } from "../ui/textarea";
 import { useEffect, useState } from "react";
 import { useCatalogoAreaEmpleado } from "@/hooks/useCatalogoAreaEmpleado";
 import { SelectorAsignado } from "@/components/incidencias/selector-asignado";
+import { SelectorTags } from "@/components/incidencias/selector-tags";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import {
@@ -694,8 +695,9 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
         area_incidencia: values.area_incidencia || "",
         incidencia: selectedIncidencia || "",
         comentario_incidencia: values.comentario_incidencia || "",
-        tipo_dano_incidencia: values.tipo_dano_incidencia || "",
-        dano_incidencia: values.dano_incidencia || "",
+        // El modal no los captura: al editar se conservan los que ya tenía.
+        tipo_dano_incidencia: editando ? incidencia.tipo_dano_incidencia || "" : "",
+        dano_incidencia: editando ? incidencia.dano_incidencia || "" : "",
         evidencia_incidencia: evidencia || [],
         documento_incidencia: documento || [],
         prioridad_incidencia: gravedad,
@@ -874,6 +876,13 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
                         </p>
                       )}
 
+                      <SelectorTags
+                        className="mt-5"
+                        enabled={isOpen}
+                        value={tagsSeleccionados}
+                        onChange={setTagsSeleccionados}
+                      />
+
                       <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
                         <FormField
                           control={form.control}
@@ -999,46 +1008,9 @@ export const AddIncidenciaModal: React.FC<AddIncidenciaModalProps> = ({
                         </div>
                       )}
 
-                      {/* Tags y notificación por correo: ocultos por ahora. Al editar se
-                          conservan los que ya tenía la incidencia (se mandan sin cambios).
+                      {/* Notificación por correo: oculta por ahora. Al editar se conserva
+                          la que ya tenía la incidencia (se manda sin cambios).
                       <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <div>
-                          <p className={etiqueta}>Tags</p>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <Input
-                              className="h-11"
-                              placeholder="Escribe un tag... (ej: #Urgente)"
-                              value={inputTag}
-                              onChange={(e) => setInputTag(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  agregarTag();
-                                }
-                              }}
-                            />
-                            <Button type="button" className="h-11 bg-blue-500 hover:bg-blue-600 text-white" onClick={agregarTag}>
-                              Agregar
-                            </Button>
-                          </div>
-                          {tagsSeleccionados.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              {tagsSeleccionados.map((tag, index) => (
-                                <div
-                                  key={index}
-                                  className="flex items-center rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-800">
-                                  {tag}
-                                  <button
-                                    type="button"
-                                    onClick={() => quitarTag(tag)}
-                                    className="ml-2 font-bold text-blue-500 hover:text-blue-700">
-                                    &times;
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
                         <div>
                           <p className={etiqueta}>Notificar por correo</p>
                           <div className="mt-1.5 flex h-11 items-center">
