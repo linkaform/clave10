@@ -296,6 +296,27 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(page.getByText("Imagen actualizada")).toBeVisible();
   });
 
+  // TF-468
+  test("subir otra identificación reemplaza la que ya tenía el registro", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => {
+      visita.documentos = [
+        structuredClone(DOCUMENTOS[0]),
+        { tipo: "identificacion_chofer", documento: [{ file_name: "ine-anterior-qa.png", file_url: "https://f001.backblazeb2.com/file/qa/ine-anterior-qa.png" }] },
+      ];
+    });
+
+    // Con imagen, el botón de la identificación se nombra por su foto.
+    await subirIdentificacion(page, "Licencia");
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    // Va al índice de la identificación anterior en lugar de agregar otra.
+    expect(body.payload).toEqual({
+      documentos_adicionales: { file_url: INE_SUBIDA.file, file_name: INE_SUBIDA.file_name, tipo: "identificacion_chofer", index: 1 },
+    });
+  });
+
   // TF-162
   test("editar el sello esperado conserva la inspección de materiales", { tag: "@bug-1781" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
