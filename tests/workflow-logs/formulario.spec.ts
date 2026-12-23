@@ -65,6 +65,30 @@ test.describe("workflow-logs · formulario", () => {
     await expect(panel.getByText(/Linkaform no respondio a tiempo/)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-484
+  test("el filtro acción manda la acción elegida", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, {
+      success: true,
+      response: {
+        data: {
+          rule: [{ value: 2, label: "Crear registro" }, { value: 5, label: "Ejecutar script" }],
+          event: [], workflow: [], form: [], user: [],
+        },
+      },
+    });
+    await abrir(page, "workflow-logs");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    // Acción viene desplegada en el panel; si no, se abre con su encabezado.
+    const ejecutar = page.getByRole("button", { name: "Ejecutar script", exact: true });
+    if (!(await ejecutar.isVisible())) await page.getByRole("button", { name: "Acción" }).click();
+    await ejecutar.click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.rules, { timeout: 10_000 }).toEqual(["5"]);
+  });
+
   // TF-297
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
