@@ -190,6 +190,31 @@ test.describe("articulos · paqueteria", () => {
     await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
   });
 
+  // TF-451
+  test("el ocr de la foto llena el destinatario, la descripción y la paquetería", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    // Lo que lee el OCR de la foto: un destinatario que no es empleado.
+    back.simular("ocr_docs.py:ocr_truck", {
+      success: true,
+      response: { data: { receptor: "Visitante QA Externo", descripcion: "Caja de tóner QA", paqueteria: "DHL QA" } },
+    });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+
+    await expect(modal.getByPlaceholder("Nombre del destinatario")).toHaveValue("Visitante QA Externo", { timeout: 45_000 });
+    await expect(modal.getByPlaceholder("Descripción del contenido...")).toHaveValue("Caja de tóner QA");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_paquete).toMatchObject({
+      quien_recibe_otro: "Visitante QA Externo",
+      descripcion_paqueteria: "Caja de tóner QA",
+      proveedor: "DHL QA",
+    });
+  });
+
   // TF-226
   test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
