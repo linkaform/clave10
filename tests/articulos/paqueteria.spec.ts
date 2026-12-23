@@ -215,6 +215,28 @@ test.describe("articulos · paqueteria", () => {
     });
   });
 
+  // TF-452
+  test("un destinatario otro se manda como destinatario externo", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+    await modal.getByPlaceholder("Nombre del destinatario").fill("Destinatario QA Externo");
+    await modal.getByPlaceholder("Descripción del contenido...").fill("Sobre con documentos QA");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_paquete } = back.llamadas(CREAR)[0];
+    expect(data_paquete).toMatchObject({
+      quien_recibe_otro: "Destinatario QA Externo",
+      descripcion_paqueteria: "Sobre con documentos QA",
+    });
+    // Un externo no va en el catálogo de empleados.
+    expect(data_paquete).not.toHaveProperty("quien_recibe_paqueteria");
+  });
+
   // TF-226
   test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
