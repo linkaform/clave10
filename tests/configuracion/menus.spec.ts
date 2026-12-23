@@ -294,6 +294,19 @@ test.describe("configuracion · menús", () => {
     await expect.poll(() => back.llamadas(ANALIZAR).length, { timeout: 10_000 }).toBe(2);
   });
 
+  // TF-488
+  test("si reaplicar falla para el usuario avisa cuántos quedaron con error", async ({ page, back }) => {
+    back.simular(REAPLICAR, { success: true, response: { data: [{ user_id: 101, ok: false, error: "No se pudo compartir Bitácora QA" }] } });
+    await analizarPermisos(page, back);
+
+    await page.getByRole("row").filter({ hasText: "usuario.qa" }).getByRole("button", { name: "Reaplicar" }).click({ timeout: 10_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Reaplicar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(REAPLICAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Permisos enviados a 0 de 1 usuario(s); 1 con error.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Usuario 101: No se pudo compartir Bitácora QA/)).toBeVisible();
+  });
+
   // TF-300
   test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
     back.simularDesde(RUTA, RESPUESTAS);
