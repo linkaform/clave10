@@ -231,6 +231,24 @@ test.describe("bitacoras_transportistas · formulario", () => {
     expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { anden: "" } });
   });
 
+  // TF-462
+  test("la flecha de programados pide los programados del día siguiente", async ({ page, back }) => {
+    const LISTA = "transportistas_sdk.py:get_bitac_transportista_records";
+    // La columna Programados solo sale si la cuenta la tiene en kanban_view.
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas"], {
+      transportistas_sdk__get_config_flujo_transportistas: (data) => { data.kanban_view = ["programados"]; },
+    });
+    await abrirControlDePatio(page, back);
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+
+    const programados = page.locator("div").filter({ has: page.getByText("Programados", { exact: true }) }).filter({ has: page.locator("svg.lucide-chevron-right") }).last();
+    await programados.locator("button:has(svg.lucide-chevron-right)").click({ timeout: 20_000 });
+
+    await expect.poll(() => back.llamadas(LISTA).some((b: any) => b.fecha === iso(manana)), { timeout: 10_000 }).toBe(true);
+  });
+
   // TF-201
   test("la paginación de la tabla muestra el rango real de la página", { tag: "@bug-1835" }, async ({ page, back }) => {
     // 60 visitas en páginas de 25; la respuesta depende del skip que manda la tabla.
