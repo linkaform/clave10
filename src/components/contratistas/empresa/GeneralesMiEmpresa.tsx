@@ -8,7 +8,7 @@
 import { useMemo, useState, type DragEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, FolderCheck, Loader2, Mail, Pencil, Phone, Plus, Save, Trash2, Upload } from "lucide-react";
+import { ChevronRight, Loader2, Mail, Pencil, Phone, Plus, Save, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   AreaTexto, Boton, BotonCopiar, BotonIcono, CLASE_CHIP, Campo, Entrada, ModalConfirmar, Selector, avisar,
@@ -16,6 +16,7 @@ import {
 import { Avatar } from "@/components/contratistas/ligar";
 import { Dona, RailCerrado } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { fmtFechaCorta } from "@/components/contratistas/documento/formato";
+import { SinPendientes } from "@/components/contratistas/documento/piezas";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { hrefPestana } from "@/lib/contratistas/contexto";
 import {
@@ -399,12 +400,22 @@ const TRAMOS = [
   { k: "Acuses del año", campo: "acuses_pct", color: "var(--c10-warn)", titulo: "acuses del año entregados" },
 ] as const;
 
-/** Promedio de los tramos con dato (un tramo sin obligaciones no cuenta); null = ningún tramo aplica. */
+/** Aceptadas entre aplicables (lo manda el back). null = nada aplica. */
 function pctGlobal(r?: ResumenCumplimiento) {
   if (!r) return 0;
+  if (r.total_pct !== undefined) return r.total_pct;
+  // Back anterior, sin total_pct: promedio de los tramos con dato.
   const xs = TRAMOS.map((t) => r[t.campo]).filter((x): x is number => x != null);
   return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
 }
+
+const plural = (n: number, uno: string, varios: string) => (n ? [`${n} ${n === 1 ? uno : varios}`] : []);
+
+/** Lo que baja el % sin ser un documento por subir de la empresa. */
+const faltanEmpresa = (r?: ResumenCumplimiento) => [
+  ...plural(r?.por_revisar ?? 0, "documento por revisar del cliente", "documentos por revisar del cliente"),
+  ...plural(r?.empleados_pendientes ?? 0, "requerimiento de empleados", "requerimientos de empleados"),
+];
 
 const PLATAFORMA_A_GRUPO: Record<string, string> = { SAT: "Fiscal", IMSS: "Seguridad social", INFONAVIT: "Seguridad social", STPS: "STPS" };
 
@@ -469,8 +480,7 @@ function PanelPendientes({
           <div className="relative flex shrink-0 items-center justify-center">
             <Dona tramos={tramos} />
             <span className="absolute flex flex-col items-center">
-              <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
-              <span className={cn("text-xl font-semibold tabular-nums", pct == null ? "text-c10-title" : COLOR_SEMAFORO[semaforo(pct)])}>{pct == null ? "—" : `${pct}%`}</span>
+              <span className={cn("text-xl font-semibold tabular-nums", pct == null ? "text-c10-title" : COLOR_SEMAFORO[semaforo(pct)])}>{pct == null ? "---" : `${pct}%`}</span>
             </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -540,15 +550,7 @@ function PanelPendientes({
             </ul>
           </>
         ) : (
-          <div className="flex flex-col items-center gap-2 py-4 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-green-100 text-green-700 [&_svg]:size-5" aria-hidden>
-              <FolderCheck />
-            </span>
-            <span className="text-sm font-semibold text-c10-title">Expediente completo</span>
-            <span className="text-xs leading-normal text-c10-meta [text-wrap:pretty]">
-              Si vence un documento o se asigna un empleado nuevo, los pendientes aparecerán aquí otra vez.
-            </span>
-          </div>
+          <SinPendientes pct={pct} titulo="La empresa no tiene pendientes" faltan={faltanEmpresa(resumen)} />
         )}
       </div>
 

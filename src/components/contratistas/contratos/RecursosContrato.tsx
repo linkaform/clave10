@@ -135,7 +135,7 @@ export function RecursosContrato(p: RecursosContratoProps) {
           type="button" onClick={agregar}
           className="flex h-9 items-center gap-1.5 self-start rounded-lg border border-dashed border-c10-line bg-c10-surface px-3.5 text-[13px] font-semibold text-c10-acc transition-colors hover:border-c10-acc hover:bg-c10-acc-l [&_svg]:size-4"
         >
-          <Plus />{esPerfil ? "Añadir perfil" : "Añadir activo"}
+          <Plus />{esPerfil ? "Agregar Perfil" : "Agregar Activo"}
         </button>
       </div>
 

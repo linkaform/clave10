@@ -17,6 +17,7 @@ import {
 import { Dato, Datos, PanelDetalle, TarjetaPanel } from "@/components/contratistas/panel";
 import { FiltroChips, FiltrosCabecera, coincide, enLista, useFiltros } from "@/components/contratistas/filtros";
 import { ChipAmbito, ChipTipoRequerimiento, ModalLigarRequerimientos, useResaltados } from "@/components/contratistas/ligar";
+import { etiquetaAmbito } from "@/components/contratistas/ligar/piezas";
 import { ChipLimitante } from "@/components/contratistas/requerimientos/piezas";
 import { textoVigencia } from "@/components/contratistas/requerimientos/requerimientos";
 import { getAplicacionRecurso, getRecurso, saveRecurso } from "@/services/contratistas";
@@ -137,7 +138,7 @@ function Aplicacion({ r, requerimientos, mapa, onCambio }: { r: RecursoContrato;
               <button
                 key={t.k} type="button" role="tab" aria-selected={on} onClick={() => setSub(t.k)}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors duration-150",
+                  "inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors duration-150",
                   on ? "bg-c10-acc font-semibold text-white" : "bg-c10-surface font-medium text-c10-label shadow-[0_0_0_1px_var(--c10-line)] hover:text-c10-acc",
                 )}
               >
@@ -154,7 +155,7 @@ function Aplicacion({ r, requerimientos, mapa, onCambio }: { r: RecursoContrato;
 
       {sub === "requerimientos" ? (
         <Requerimientos
-          a={a} cargando={q.isLoading} error={q.error} conAmbito={!c.ambito} mapa={mapa} resaltados={resaltados}
+          a={a} cargando={q.isLoading} error={q.error} conAmbito={(a?.requerimientos ?? []).some((x) => x.ambito !== c.ambito)} mapa={mapa} resaltados={resaltados}
           onRemover={setRemover} unico={ligados.length <= 1}
         />
       ) : (
@@ -165,7 +166,7 @@ function Aplicacion({ r, requerimientos, mapa, onCambio }: { r: RecursoContrato;
         abierto={ligar} onCerrar={() => setLigar(false)}
         destino={`este ${c.sustantivo}`}
         requerimientos={opciones} ligados={ligados}
-        agruparPor={c.ambito ? "tipo" : "ambito"}
+        agruparPor="tipo"
         mensajeTodoLigado={c.todoLigado}
         onLigar={async (ids) => {
           await guardarReqs([...ligados, ...ids]);
@@ -283,7 +284,7 @@ function Requerimientos({
   );
   const controles = (
     <>
-      {conAmbito && <FiltroChips titulo="Ámbito" valor={f.valores.ambito} onCambio={(v) => f.poner("ambito", v)} opciones={opcionesDe(base, (x) => x.ambito)} />}
+      {conAmbito && <FiltroChips titulo="Ámbito" valor={f.valores.ambito} onCambio={(v) => f.poner("ambito", v)} opciones={opcionesDe(base, (x) => x.ambito).map((o) => ({ ...o, etiqueta: etiquetaAmbito(o.valor) }))} />}
       <FiltroChips titulo="Tipo" valor={f.valores.tipo} onCambio={(v) => f.poner("tipo", v)} opciones={opcionesDe(base, (x) => x.tipo)} />
       <FiltroChips titulo="Limitante" valor={f.valores.limitante} onCambio={(v) => f.poner("limitante", v)} opciones={opcionesDe(base, lim)} />
     </>

@@ -23,6 +23,7 @@ import type { RecursoContrato, TipoRecurso } from "@/types/contratistas";
 import { DetalleRecurso } from "./DetalleRecurso";
 import { EditorRecurso } from "./EditorRecurso";
 import { ChipsRequerimientos, ConIcono, iconoCategoria, iconoClase } from "./piezas";
+import { compararNombre } from "@/lib/contratistas/matriz";
 import { CLAVE_RECURSOS, CLAVE_REQUERIMIENTOS, CONFIG_RECURSO, claveLista, filtrosDe, recursoCon, reqsDe } from "./recursos";
 
 export function RecursosConfig({ tipo, pestanas }: { tipo: TipoRecurso; pestanas: ReactNode }) {
@@ -57,7 +58,7 @@ export function RecursosConfig({ tipo, pestanas }: { tipo: TipoRecurso; pestanas
     () =>
       base.filter(
         (r) => coincide(q, r.nombre, r.descripcion) && claves.every((k) => !v[k]?.length || defs[k].de(r).some((x) => v[k].includes(x))),
-      ),
+      ).sort((a, b) => compararNombre(a.nombre, b.nombre)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [base, q, v, defs],
   );

@@ -9,13 +9,13 @@
 //     onCambio={(doc) => { setSel(doc); refrescarLista(); }} />
 import { useEffect, useState } from "react";
 import { Building2, Download, ExternalLink, FileSearch, FileText, Share2 } from "lucide-react";
-import { Boton, BotonIcono, ChipEstado, ChipFolio, ChipTipo, avisar, type Tono } from "@/components/contratistas/ui";
+import { Boton, BotonIcono, Campo, ChipEstado, ChipFolio, ChipTipo, Modal, SelectorFecha, avisar, type Tono } from "@/components/contratistas/ui";
 import { Dato, Datos, PanelDetalle, TarjetaPanel } from "@/components/contratistas/panel";
 import { ESTATUS_DOCUMENTO_TONO, diasHasta } from "@/mappers/contratistas.mapper";
 import { abrirVisor } from "@/lib/contratistas/visor";
 import { analizarDocumento, subirArchivo } from "@/services/contratistas/analisis";
 import { uploadDocumento } from "@/services/contratistas/documentos";
-import type { DecisionAprobacion, Documento } from "@/types/contratistas";
+import type { Archivo, DecisionAprobacion, Documento } from "@/types/contratistas";
 import { textoResumenAprobacion, tonoResumenAprobacion } from "./AprobacionCliente";
 import { ComentariosDocumento } from "./ComentariosDocumento";
 import { ModalRevisarDocumento } from "./ModalRevisarDocumento";
@@ -25,6 +25,8 @@ import { Contador, EncabezadoTarjeta, TarjetaDocumento } from "./piezas";
 
 
 const DECISION_TONO: Record<DecisionAprobacion, Tono> = { Aprobado: "success", Rechazado: "danger", Pendiente: "info" };
+
+type Analisis = Awaited<ReturnType<typeof analizarDocumento>>;
 
 export interface PanelDocumentoProps {
   abierto: boolean;
@@ -53,6 +55,10 @@ export function PanelDocumento({
   const [revisando, setRevisando] = useState(false);
   /** Subida de una versión: % mientras sube, "ia" mientras la IA la lee. */
   const [subiendo, setSubiendo] = useState<number | "ia" | null>(null);
+  /** Versión ya leída, en espera de que se confirme su vigencia. */
+  const [porConfirmar, setPorConfirmar] = useState<{ doc: Documento; archivo: Archivo; analisis: Analisis | null } | null>(null);
+  const [vigente, setVigente] = useState("");
+  const [guardando, setGuardando] = useState(false);
 
   // Otro documento: vuelve a Generales
   useEffect(() => setTab("generales"), [documento?.id]);
@@ -72,6 +78,7 @@ export function PanelDocumento({
     a.click();
   };
 
+  // 1. Sube y lee el archivo; 2. la persona confirma o corrige la vigencia; 3. se guarda.
   const subirVersion = async (file: File) => {
     if (!doc || subiendo !== null) return;
     setSubiendo(0);
@@ -85,37 +92,67 @@ export function PanelDocumento({
         { requerimiento_id: doc.requerimiento?.id ?? undefined, propietario_id: doc.dueno.empleado?.id ?? doc.dueno.empresa.id },
         signal,
       ).catch(() => null);
-      const vigencia_fin = analisis?.campos.vigencia_fin || undefined;
-      const nuevo = await uploadDocumento({
-        nombre: doc.nombre,
-        categoria: doc.categoria,
-        requerimiento_id: doc.requerimiento?.id ?? null,
-        dueno: {
-          tipo: doc.dueno.tipo,
-          empresa_id: doc.dueno.empresa.id,
-          empleado_id: doc.dueno.empleado?.id,
-          equipo_id: doc.dueno.equipo?.id,
-        },
-        archivo,
-        reemplaza_id: doc.id,
-        vigencia_fin,
-        lectura_ia: analisis ? { ...analisis } : undefined,
-      });
-      const n = versionActual(nuevo)?.numero ?? doc.versiones.length + 1;
-      if (vigencia_fin && diasHasta(vigencia_fin.slice(0, 10)) < 0) {
-        avisar(`Se subió la versión ${n}, pero ya está vencida (vigencia ${fmtFecha(vigencia_fin)}).`, "info");
-      } else if (!vigencia_fin && doc.vigencia_fin) {
-        avisar(`Se subió la versión ${n}, pero no se pudo leer su vigencia.`, "info");
-      } else {
-        avisar(`Se subió la versión ${n}. Liga los contratos cuando la apruebes.`, "exito");
+      // En un documento periódico manda el periodo: no hay vigencia que confirmar.
+      if (doc.periodo) await guardarVersion(doc, archivo, analisis, analisis?.campos.vigencia_fin || "");
+      else {
+        setVigente(analisis?.campos.vigencia_fin?.slice(0, 10) ?? "");
+        setPorConfirmar({ doc, archivo, analisis });
       }
-      onCambio?.(nuevo);
     } catch (e) {
       avisar(`No se pudo subir la versión: ${(e as Error).message}`, "error");
     } finally {
       setSubiendo(null);
     }
   };
+
+  const descartarVersion = () => {
+    if (guardando) return;
+    setPorConfirmar(null);
+    avisar("No se guardó la versión nueva", "info");
+  };
+
+  const confirmarVersion = async () => {
+    if (!porConfirmar || guardando) return;
+    setGuardando(true);
+    try {
+      await guardarVersion(porConfirmar.doc, porConfirmar.archivo, porConfirmar.analisis, vigente);
+      setPorConfirmar(null);
+    } catch (e) {
+      avisar(`No se pudo subir la versión: ${(e as Error).message}`, "error");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const guardarVersion = async (doc: Documento, archivo: Archivo, analisis: Analisis | null, fin: string) => {
+    const vigencia_fin = fin || undefined;
+    const nuevo = await uploadDocumento({
+      nombre: doc.nombre,
+      categoria: doc.categoria,
+      requerimiento_id: doc.requerimiento?.id ?? null,
+      dueno: {
+        tipo: doc.dueno.tipo,
+        empresa_id: doc.dueno.empresa.id,
+        empleado_id: doc.dueno.empleado?.id,
+        equipo_id: doc.dueno.equipo?.id,
+      },
+      archivo,
+      reemplaza_id: doc.id,
+      vigencia_fin,
+      lectura_ia: analisis ? { ...analisis } : undefined,
+    });
+    const n = versionActual(nuevo)?.numero ?? doc.versiones.length + 1;
+    if (vigencia_fin && diasHasta(vigencia_fin.slice(0, 10)) < 0) {
+      avisar(`Se subió la versión ${n}, pero ya está vencida (vigencia ${fmtFecha(vigencia_fin)}).`, "info");
+    } else if (!vigencia_fin && doc.vigencia_fin) {
+      avisar(`Se subió la versión ${n}, pero quedó sin vigencia.`, "info");
+    } else {
+      avisar(`Se subió la versión ${n}. Liga los contratos cuando la apruebes.`, "exito");
+    }
+    onCambio?.(nuevo);
+  };
+
+  const leida = porConfirmar?.analisis?.campos.vigencia_fin?.slice(0, 10);
 
   const botonRevisar = (
     <Boton onClick={() => setRevisando(true)} icono={<FileSearch />}>
@@ -255,6 +292,19 @@ export function PanelDocumento({
           </TarjetaDocumento>
         )}
       </PanelDetalle>
+
+      <Modal
+        abierto={!!porConfirmar} onCerrar={descartarVersion} titulo="Confirma la vigencia"
+        descripcion={porConfirmar?.archivo.name} ancho={460} onGuardar={confirmarVersion} etiquetaGuardar="Guardar Versión" guardando={guardando}
+      >
+        <Campo
+          etiqueta="Vigente hasta"
+          ayuda={leida ? `La IA leyó ${fmtFecha(leida)}. Corrígela si no coincide con el documento.` : "La IA no encontró la vigencia. Captúrala, o déjala vacía si el documento no vence."}
+        >
+          <SelectorFecha valor={vigente} onCambio={setVigente} />
+        </Campo>
+        {!!vigente && diasHasta(vigente) < 0 && <p className="m-0 text-xs text-red-600">Con esta fecha el documento ya está vencido.</p>}
+      </Modal>
 
       <ModalRevisarDocumento
         abierto={revisando}

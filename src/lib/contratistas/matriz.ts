@@ -60,6 +60,7 @@ export function agruparPeriodos(estados: EstadoCelda[]): MatrizCelda {
     estado: unico ? evaluables[0] : "par",
     estados: presentes.length ? presentes : ["pend"],
     contador: estados.length > 1 && malos > 0 ? malos : undefined,
+    cuenta: estados.length > 1 ? { cumplidas: ok, aplican: evaluables.length } : undefined,
   };
 }
 
@@ -69,14 +70,33 @@ export const aplica = (c: MatrizCelda | undefined) => !!c && c.estado !== "na" &
 export interface Cumplimiento {
   cumplidas: number;
   aplican: number;
-  /** null si nada aplica (se muestra "—"). */
+  /** null si nada aplica (se muestra "---"). */
   pct: number | null;
+  /** Alguna celda agrupa varios periodos: los números son periodos, no filas. */
+  porPeriodos: boolean;
 }
 
+/** Aceptadas entre aplicables, la misma regla que porcentajeCumplimiento() y porcentaje() del back. */
 export function cumplimiento(celdas: (MatrizCelda | undefined)[]): Cumplimiento {
-  const ap = celdas.filter(aplica);
-  const ok = ap.filter((c) => c!.estado === "ok" || c!.estado === "asis").length;
-  return { cumplidas: ok, aplican: ap.length, pct: ap.length ? Math.round((ok / ap.length) * 100) : null };
+  const vistas = new Set<string>();
+  let cumplidas = 0, aplican = 0, porPeriodos = false;
+  for (const c of celdas) {
+    if (!c || !aplica(c) || c.fueraDelPct) continue;
+    if (c.clave) {
+      if (vistas.has(c.clave)) continue;
+      vistas.add(c.clave);
+    }
+    if (c.cuenta) porPeriodos = true;
+    cumplidas += c.cuenta ? c.cuenta.cumplidas : c.estado === "ok" || c.estado === "asis" ? 1 : 0;
+    aplican += c.cuenta ? c.cuenta.aplican : 1;
+  }
+  return { cumplidas, aplican, pct: aplican ? Math.round((cumplidas / aplican) * 100) : null, porPeriodos };
+}
+
+/** Celdas con incumplimiento, contando una vez las que repiten `clave` (un "único" en cada mes). */
+export function contarIncumplimientos(celdas: (MatrizCelda | undefined)[]): number {
+  const malas = celdas.filter((c): c is MatrizCelda => estadosDe(c).some(esIncumplimiento));
+  return new Set(malas.map((c, i) => c.clave ?? `#${i}`)).size;
 }
 
 /** Umbrales: ≥90 verde, 51–89 ámbar, ≤50 rojo. */
@@ -92,7 +112,7 @@ export function colorPct(pct: number | null): string {
 export const nombreCortoDoc = (nombre: string) =>
   nombre.replace(/^Opinión de cumplimiento /i, "Opinión ").replace(/^Declaración informativa /i, "Decl. informativa ");
 
-export const fmtPct = (pct: number | null) => (pct == null ? "—" : `${pct}%`);
+export const fmtPct = (pct: number | null) => (pct == null ? "---" : `${pct}%`);
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 

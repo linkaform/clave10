@@ -20,8 +20,10 @@ import { CabeceraConfig } from "@/components/contratistas/configuracion/Cabecera
 import { getAplicacionRequerimiento, listRequerimientos, saveRequerimiento } from "@/services/contratistas";
 import type { Requerimiento } from "@/types/contratistas";
 import { DetalleRequerimiento } from "./DetalleRequerimiento";
+import { etiquetaAmbito } from "@/components/contratistas/ligar/piezas";
 import { ChipLimitante } from "./piezas";
 import { EditorRequerimiento } from "./EditorRequerimiento";
+import { compararNombre } from "@/lib/contratistas/matriz";
 import {
   CLAVES_FILTRO, CLAVE_LISTA, type AbrirEditorReq, CLAVE_REQUERIMIENTOS, FILTROS_REQ, SUJETOS_AMBITO, requerimientoInactivo, textoVigencia, todasLasPaginas,
 } from "./requerimientos";
@@ -51,7 +53,8 @@ export function RequerimientosConfig({ pestanas }: { pestanas: ReactNode }) {
 
   const base = useMemo(() => (reqsQ.data ?? []).filter((r) => r.estatus !== "Inactivo"), [reqsQ.data]);
   const datos = useMemo(
-    () => base.filter((r) => coincide(q, r.nombre, r.descripcion) && CLAVES_FILTRO.every((k) => enLista(v[k], FILTROS_REQ[k].de(r)))),
+    () => base.filter((r) => coincide(q, r.nombre, r.descripcion) && CLAVES_FILTRO.every((k) => enLista(v[k], FILTROS_REQ[k].de(r))))
+      .sort((a, b) => compararNombre(a.nombre, b.nombre)),
     [base, q, v],
   );
 
@@ -62,7 +65,7 @@ export function RequerimientosConfig({ pestanas }: { pestanas: ReactNode }) {
         return (
           <FiltroChips
             key={k} titulo={def.titulo} valor={v[k]} onCambio={(x) => f.poner(k, x)}
-            opciones={def.opciones.map((o) => ({ valor: o, cuenta: base.filter((r) => def.de(r) === o).length }))}
+            opciones={def.opciones.map((o) => ({ valor: o, etiqueta: k === "ambito" ? etiquetaAmbito(o) : undefined, cuenta: base.filter((r) => def.de(r) === o).length }))}
           />
         );
       })}

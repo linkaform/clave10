@@ -15,7 +15,7 @@ import {
 /** Marca "IA" junto a la etiqueta, con el documento de origen en el tooltip. */
 export const MarcaIA = ({ de }: { de?: string }) =>
   de ? (
-    <span title={`Extraído con IA de ${de}`} className="ml-1.5 inline-flex h-[18px] items-center gap-1 rounded-full bg-c10-acc-l px-[7px] text-[10px] font-semibold normal-case tracking-normal text-c10-acc-h [&_svg]:size-2.5">
+    <span title={`Extraído con IA de ${de}`} className="ml-1.5 inline-flex h-[18px] items-center gap-1 rounded-full bg-c10-acc-l px-[7px] text-[11px] font-semibold normal-case tracking-normal text-c10-acc-h [&_svg]:size-2.5">
       <Sparkles />IA
     </span>
   ) : null;

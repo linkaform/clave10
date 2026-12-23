@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Campo } from "../ui";
 import { FiltroChips, coincide, enLista, useFiltros } from "../filtros";
 import { ModalSeleccion } from "./ModalSeleccion";
-import { BarraBusqueda, ChipSeleccionados } from "./piezas";
+import { BarraBusqueda, ChipSeleccionados, etiquetaAmbito } from "./piezas";
 import { useAlAbrir } from "./seleccion";
 import { TablaRequerimientos, type RequerimientoLigar } from "./TablaRequerimientos";
 
@@ -106,7 +106,7 @@ export function ListaRequerimientos({
       {conAmbito && (
         <FiltroChips
           titulo="Ámbito"
-          opciones={AMBITOS.filter((a) => cuenta("ambito", a)).map((a) => ({ valor: a, cuenta: cuenta("ambito", a) }))}
+          opciones={AMBITOS.filter((a) => cuenta("ambito", a)).map((a) => ({ valor: a, etiqueta: etiquetaAmbito(a), cuenta: cuenta("ambito", a) }))}
           valor={f.valores.ambito}
           onCambio={(v) => f.poner("ambito", v)}
         />

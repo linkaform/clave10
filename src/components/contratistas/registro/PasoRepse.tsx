@@ -112,7 +112,7 @@ function FormRepse({ d, moral, onCambio }: { d: DatosRepse; moral: boolean; onCa
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <Etiqueta>Actividades autorizadas ante la STPS</Etiqueta>
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-c10-sunken px-1.5 text-[11px] font-semibold tabular-nums text-c10-secondary">
+          <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-c10-sunken px-[5px] text-[11px] font-semibold tabular-nums text-c10-secondary">
             {d.actividades.length}
           </span>
         </div>

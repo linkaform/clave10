@@ -107,7 +107,7 @@ export function ModalAcuse({
     }
   };
 
-  const errReq = intento && !reqId ? "Selecciona la obligación" : null;
+  const errReq = intento && !reqId ? "Selecciona el requerimiento" : null;
   const errPer = intento && columnas.length > 0 && !periodo ? "Selecciona el periodo" : null;
   const errFecha = intento && !fecha ? "La fecha es obligatoria" : null;
 
@@ -145,7 +145,7 @@ export function ModalAcuse({
       abierto={abierto && ocupado} fase={fase === "subiendo" ? "subiendo" : "analizando"} pct={pct} onCancelar={cerrar}
       titulo={fase === "subiendo" ? "Subiendo acuse" : "Analizando con IA"}
       subtitulo={fase === "subiendo" ? "No cierres esta ventana" : "Extrayendo y validando los datos del acuse"}
-      pasos={["Identificando la obligación", "Leyendo periodo y fecha", "Validando contra tu cumplimiento"]}
+      pasos={["Identificando el requerimiento", "Leyendo periodo y fecha", "Validando contra tu cumplimiento"]}
       archivo={archivoNombre}
     />
     <Modal
@@ -179,7 +179,7 @@ export function ModalAcuse({
             {!analisis && <span className="shrink-0 text-xs text-c10-meta">No se pudo leer: captura los datos</span>}
           </div>
           <div className="grid gap-4 min-[640px]:grid-cols-2">
-          <Campo etiqueta="Obligación" extra={<Etiqueta conf={confReq} />} obligatorio error={errReq} className="min-[640px]:col-span-2">
+          <Campo etiqueta="Requerimiento" extra={<Etiqueta conf={confReq} />} obligatorio error={errReq} className="min-[640px]:col-span-2">
             <Selector
               valor={reqId} invalido={!!errReq}
               onCambio={(v) => { setReqId(v); setPeriodo(null); setEnCeros(false); }}

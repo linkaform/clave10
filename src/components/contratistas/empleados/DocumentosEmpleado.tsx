@@ -350,7 +350,7 @@ function Documentos({ e, editable, origen }: { e: EmpleadoContratista; editable:
                               title={abierto ? "Ocultar versiones anteriores" : "Ver versiones anteriores"}
                               onClick={() => setVersiones((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
                               className={cn(
-                                "inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-2 text-[11px] font-medium",
+                                "inline-flex h-[22px] shrink-0 items-center gap-0.5 rounded-full px-[9px] text-[11px] font-semibold",
                                 abierto ? "bg-c10-acc-l text-c10-acc-h" : "bg-c10-sunken text-c10-secondary",
                               )}
                             >
@@ -387,8 +387,8 @@ function Documentos({ e, editable, origen }: { e: EmpleadoContratista; editable:
                             </span>
                           </span>
                           <span className="truncate text-c10-meta">Subido {fmtFecha(x.fecha)} · {x.subido_por}</span>
-                          <span className="text-c10-faint">—</span>
-                          <span className="text-c10-faint">—</span>
+                          <span className="text-c10-faint">---</span>
+                          <span className="text-c10-faint">---</span>
                           <span><ChipEstado texto={x.estatus} tono={TONO_DOC[x.estatus as keyof typeof TONO_DOC] ?? "neutral"} /></span>
                           <span className={cn("truncate", x.motivo_rechazo ? "text-c10-secondary" : "text-c10-faint")} title={x.motivo_rechazo}>
                             {x.motivo_rechazo || "Sin comentarios"}
@@ -433,7 +433,7 @@ function Documentos({ e, editable, origen }: { e: EmpleadoContratista; editable:
         onCancelar={() => !eliminando && setEliminar(null)}
         onConfirmar={confirmarEliminar}
         titulo="¿Eliminar documento?"
-        descripcion="Se quitará el archivo cargado y el requisito volverá a Por subir."
+        descripcion="Se quitará el archivo cargado y el requerimiento volverá a Por subir."
         etiqueta="Eliminar"
         peligro
         icono={<Trash2 />}

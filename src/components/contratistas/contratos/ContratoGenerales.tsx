@@ -303,7 +303,7 @@ function Recursos({ c }: { c: Contrato }) {
                     >
                       <span className="truncate">{x.nombre}</span>
                       {x.cantidad !== undefined ? (
-                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-c10-sunken px-1.5 text-[11px] font-semibold tabular-nums text-c10-title">
+                        <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-c10-sunken px-[5px] text-[11px] font-semibold tabular-nums text-c10-title">
                           {x.cantidad}
                         </span>
                       ) : (
@@ -397,8 +397,8 @@ const ANILLOS = [
 ] as const;
 
 const pct = (n: number | null) => Math.max(0, Math.min(100, Math.round(n || 0)));
-/** null = el tramo no tiene requerimientos que apliquen: "—" en vez de un 100% que no dice nada. */
-const txtPct = (n: number | null) => (n == null ? "—" : `${pct(n)}%`);
+/** null = el tramo no tiene requerimientos que apliquen: "---" en vez de un 100% que no dice nada. */
+const txtPct = (n: number | null) => (n == null ? "---" : `${pct(n)}%`);
 const tituloPct = (nombre: string, n: number | null) => `${nombre}: ${n == null ? "sin requerimientos" : `${pct(n)}%`}`;
 
 /** Lo que tarda cada tramo de la dona en dibujarse al entrar; el siguiente arranca un poco después. */

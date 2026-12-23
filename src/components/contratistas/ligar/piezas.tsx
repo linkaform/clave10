@@ -1,13 +1,13 @@
 "use client";
 // F0-15 · Piezas de los modales de ligar: casilla dibujada, "seleccionar todos", buscador con
 // filtros, fila y tarjeta seleccionables, avatar, barra de pasos, chips, mensaje vacío y "+N".
-import { useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode } from "react";
 import {
   Building2, Check, FileText, GraduationCap, HardHat, Minus, SearchCheck, Stethoscope, Truck, Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Buscador, CLASE_CHIP } from "../ui";
+import { useGlobo } from "../ui/Globo";
 import { TONO } from "../ui/tonos";
 import { FiltrosCabecera } from "../filtros";
 import { colorAvatar, iniciales } from "../documento/formato";
@@ -268,6 +268,9 @@ export function Pasos({ pasos, actual }: { pasos: string[]; actual: number }) {
 
 export type Ambito = "Empresa" | "Persona" | "Equipo";
 
+/** Cómo se lee el ámbito: el valor guardado "Equipo" se muestra como "Activo" (Paco, 2026-12-23). */
+export const etiquetaAmbito = (a: string) => (a === "Equipo" ? "Activo" : a);
+
 const AMBITO: Record<Ambito, { clase: string; Icono: typeof Building2 }> = {
   Empresa: { clase: TONO.success.chip, Icono: Building2 },
   Persona: { clase: TONO.info.chip, Icono: HardHat },
@@ -290,7 +293,7 @@ export function ChipAmbito({ ambito }: { ambito: string }) {
   return (
     <span className={cn(CLASE_CHIP, clase)}>
       <Icono className="size-3" aria-hidden />
-      {ambito}
+      {etiquetaAmbito(ambito)}
     </span>
   );
 }
@@ -308,54 +311,37 @@ export function ChipTipoRequerimiento({ tipo }: { tipo: string }) {
 // ---------- "+N" con la lista completa ----------
 
 /**
- * Chip "+N" que al pasar el cursor (o enfocarlo) muestra el resto en un globo. Se pinta en un
- * portal con posición fija para que el scroll de la lista no lo corte. Solo aparece tras una
- * interacción, así que en el servidor nunca se intenta el portal.
+ * Chip "+N" que al pasar el cursor (o enfocarlo) muestra el resto en un globo.
  */
 export function ChipMas({ titulo, lista, icono }: { titulo: string; lista: string[]; icono?: ReactNode }) {
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const mostrar = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    setPos({ x: r.left + r.width / 2, y: r.top });
-  };
+  const { props, globo } = useGlobo(
+    <>
+      <span className="flex items-center gap-2">
+        {icono && (
+          <span className="flex size-7 items-center justify-center rounded-lg bg-c10-sunken text-c10-secondary [&_svg]:size-[15px]">{icono}</span>
+        )}
+        <span className="text-sm font-semibold text-c10-title">{titulo}</span>
+      </span>
+      <span className="flex flex-wrap gap-1">
+        {lista.map((x) => (
+          <span key={x} className={cn(CLASE_CHIP, "bg-c10-sunken text-c10-label")}>
+            {x}
+          </span>
+        ))}
+      </span>
+    </>,
+  );
   return (
     <>
       <span
-        tabIndex={0}
+        {...props}
         aria-label={`${titulo}: ${lista.join(", ")}`}
-        onMouseEnter={(e) => mostrar(e.currentTarget)}
-        onMouseLeave={() => setPos(null)}
-        onFocus={(e) => mostrar(e.currentTarget)}
-        onBlur={() => setPos(null)}
         onClick={(e) => e.stopPropagation()}
-        className={cn(CLASE_CHIP, "h-5 cursor-default bg-c10-acc-l px-2 tabular-nums text-c10-acc-h", ANILLO_FOCO)}
+        className={cn(CLASE_CHIP, "cursor-default bg-c10-acc-l tabular-nums text-c10-acc-h", ANILLO_FOCO)}
       >
         +{lista.length}
       </span>
-      {pos &&
-        createPortal(
-          <div
-            role="tooltip"
-            style={{ left: pos.x, top: pos.y }}
-            className="pointer-events-none fixed z-[120] flex w-max max-w-[260px] -translate-x-1/2 -translate-y-[calc(100%+10px)] flex-col gap-2 rounded-[14px] bg-c10-surface px-3.5 py-3 font-[Arial,Helvetica,sans-serif] shadow-[0_0_0_1px_var(--c10-line-card),0_12px_32px_rgba(15,23,42,.16)] animate-in fade-in duration-150"
-          >
-            <span className="flex items-center gap-2">
-              {icono && (
-                <span className="flex size-7 items-center justify-center rounded-lg bg-c10-sunken text-c10-secondary [&_svg]:size-[15px]">{icono}</span>
-              )}
-              <span className="text-sm font-semibold text-c10-title">{titulo}</span>
-            </span>
-            <span className="flex flex-wrap gap-1">
-              {lista.map((x) => (
-                <span key={x} className={cn(CLASE_CHIP, "bg-c10-sunken text-c10-label")}>
-                  {x}
-                </span>
-              ))}
-            </span>
-            <span className="absolute -bottom-1.5 left-1/2 -ml-1.5 size-3 rotate-45 bg-c10-surface shadow-[1px_1px_0_var(--c10-line-card)]" />
-          </div>,
-          document.body,
-        )}
+      {globo}
     </>
   );
 }

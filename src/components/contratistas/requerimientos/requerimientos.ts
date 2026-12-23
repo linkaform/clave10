@@ -69,7 +69,7 @@ export const CRITERIOS_DEFECTO: Record<TipoRequerimiento, string[]> = {
 
 export const AYUDA_AMBITO: Record<Ambito, string> = {
   Empresa: "Aplica para empresas contratistas, clientes o contratos.",
-  Equipo: "Aplica para vehículos y maquinaria.",
+  Equipo: "Aplica para vehículos, maquinaria y herramientas.",
   Persona: "Aplica para empleados.",
 };
 

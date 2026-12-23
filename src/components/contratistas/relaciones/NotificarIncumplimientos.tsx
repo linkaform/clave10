@@ -24,11 +24,13 @@ interface Abierto {
 export function useNotificarIncumplimientos({ periodo }: { periodo: string }) {
   const qc = useQueryClient();
   const [abierto, setAbierto] = useState<Abierto | null>(null);
+  const [cargando, setCargando] = useState(false);
   /** "Alerta enviada" en esta sesión (el back también guarda ultima_notificacion). */
   const [enviadas, setEnviadas] = useState<Set<string>>(new Set());
 
   const abrir = async (relacionIds: Id[], requerimiento?: { id: Id; nombre: string }) => {
-    if (!relacionIds.length) return;
+    if (!relacionIds.length || cargando) return;
+    setCargando(true);
     try {
       const r = await getIncumplimientos(relacionIds, requerimiento?.id);
       const items = r.items.filter((i) => i.total > 0);
@@ -36,6 +38,8 @@ export function useNotificarIncumplimientos({ periodo }: { periodo: string }) {
       setAbierto({ items, motivo: items.length === 1 ? items[0].mensaje_sugerido : r.mensaje_sugerido, requerimiento });
     } catch (e) {
       avisar(`No se pudieron cargar los incumplimientos: ${(e as Error).message}`);
+    } finally {
+      setCargando(false);
     }
   };
 
@@ -64,11 +68,12 @@ export function useNotificarIncumplimientos({ periodo }: { periodo: string }) {
         representante: i.destinatario?.nombre ?? "Sin correo registrado",
         correo: i.destinatario?.email ?? "solo aviso en el portal",
         incumplimientos: i.total,
+        detalle: i.incumplimientos.map((g) => g.requerimiento.nombre),
       }))}
       motivoInicial={abierto.motivo}
       onEnviar={enviar}
     />
   );
 
-  return { abrir, modal, enviadas };
+  return { abrir, cargando, modal, enviadas };
 }

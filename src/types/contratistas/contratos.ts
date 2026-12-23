@@ -525,6 +525,12 @@ export interface ResumenCumplimiento {
   empresa_pct: number | null;
   empleados_pct: number | null;
   acuses_pct: number | null;
+  /** Aceptadas entre aplicables de los tres tramos juntos. */
+  total_pct?: number | null;
+  /** De la empresa: subidos, esperando la decisión del cliente. */
+  por_revisar?: number;
+  /** De sus empleados: requerimientos que aplican y no están aceptados. */
+  empleados_pendientes?: number;
   pendientes: {
     requerimiento: Ref;
     requiere_acuse: boolean;

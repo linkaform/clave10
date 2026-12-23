@@ -16,6 +16,7 @@ import { CLAVE_LISTA, CLAVE_REQUERIMIENTOS, criterio, todasLasPaginas, type Crit
 import { listRequerimientos, saveRevisionIa } from "@/services/contratistas";
 import type { Requerimiento } from "@/types/contratistas";
 import { BloqueRevisionIa } from "./BloqueRevisionIa";
+import { compararNombre } from "@/lib/contratistas/matriz";
 import { origenDe, type Origen } from "./revisionIa";
 
 const TONO_ORIGEN: Record<Origen, Tono> = { Sugerido: "neutral", Personalizado: "success", "Solo lo básico": "warning" };
@@ -40,7 +41,7 @@ export function RevisionDocumentos() {
   };
 
   const docs = useMemo(() => (reqsQ.data ?? []).filter((r) => r.tipo === "Documento" && r.estatus !== "Inactivo"), [reqsQ.data]);
-  const datos = useMemo(() => docs.filter((r) => coincide(q, r.nombre, r.criterios.join(" "), r.prompt_ia)), [docs, q]);
+  const datos = useMemo(() => docs.filter((r) => coincide(q, r.nombre, r.criterios.join(" "), r.prompt_ia)).sort((a, b) => compararNombre(a.nombre, b.nombre)), [docs, q]);
 
   const columnas = useMemo<ColumnDef<Requerimiento, unknown>[]>(
     () => [

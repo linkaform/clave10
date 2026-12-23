@@ -9,21 +9,22 @@
 // ME-15 (list_cumplimiento) y MX-03 (get_incumplimientos, notificar_incumplimientos).
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, FolderCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Boton, BotonIcono, CLASE_CHIP } from "@/components/contratistas/ui";
-import { ModalNotificar, descripcionNotificar } from "@/components/contratistas/ligar";
 import { fmtFechaHora } from "@/components/contratistas/documento/formato";
+import { SinPendientes } from "@/components/contratistas/documento/piezas";
 import { DocumentosEmpresa } from "@/components/contratistas/empresa/DocumentosEmpresa";
 import { GeneralesEmpresa } from "@/components/contratistas/empresa/GeneralesEmpresa";
 import { Cargando } from "@/components/contratistas/empresa/piezas";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { hrefPestana } from "@/lib/contratistas/contexto";
 import { cn } from "@/lib/utils";
-import { getEmpresa, getIncumplimientos, listCumplimiento, notificarIncumplimientos } from "@/services/contratistas";
+import { getEmpresa, getIncumplimientos, listCumplimiento } from "@/services/contratistas";
 import type { Empresa, Relacion } from "@/types/contratistas";
 import { ConexionCuenta } from "./ConexionCuenta";
-import { estadoPendiente, totalIncumplimientos, tramosCumplimiento, type TramoCumplimiento } from "./relacionDetalle";
+import { useNotificarIncumplimientos } from "./NotificarIncumplimientos";
+import { estadoPendiente, faltanPara100, tramosCumplimiento, type TramoCumplimiento } from "./relacionDetalle";
 import { semaforo } from "@/mappers/contratistas.mapper";
 
 // Escala única de cumplimiento (≥ 90 verde, 51–89 ámbar, ≤ 50 rojo).
@@ -97,8 +98,8 @@ export function RelacionDocumentos() {
 /* ---------------------------------------------------------------- Panel lateral */
 
 const pct0 = (n: number | null | undefined) => Math.max(0, Math.min(100, Math.round(n ?? 0)));
-/** null = sin requerimientos que apliquen: "—" en vez de un 100% que no dice nada. */
-const txtPct = (n: number | null | undefined) => (n == null ? "—" : `${pct0(n)}%`);
+/** null = sin requerimientos que apliquen: "---" en vez de un 100% que no dice nada. */
+const txtPct = (n: number | null | undefined) => (n == null ? "---" : `${pct0(n)}%`);
 
 export function Dona({ tramos }: { tramos: TramoCumplimiento[] }) {
   const R = 42;
@@ -125,8 +126,7 @@ export function Dona({ tramos }: { tramos: TramoCumplimiento[] }) {
 function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
-  const qc = useQueryClient();
-  const [notificar, setNotificar] = useState(false);
+  const ntf = useNotificarIncumplimientos({ periodo: String(new Date().getFullYear()) });
 
   const filasQ = useQuery({
     queryKey: ["contratistas", "cumplimiento", "relacion", relacion.id],
@@ -141,16 +141,8 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
   const pct = relacion.cumplimiento_pct;
   const destino = incQ.data?.items[0];
   const pendientes = destino?.incumplimientos ?? [];
-  const total = totalIncumplimientos(pendientes);
   const activa = relacion.estatus === "Activo";
   const irACumplimiento = () => router.push(hrefPestana(pathname, "cumplimiento"), { scroll: false });
-
-  const enviar = async (motivo: string) => {
-    await notificarIncumplimientos([relacion.id], motivo);
-    qc.invalidateQueries({ queryKey: ["contratistas", "relacion", relacion.id] });
-    qc.invalidateQueries({ queryKey: ["contratistas", "incumplimientos", relacion.id] });
-    qc.invalidateQueries({ queryKey: ["contratistas", "relaciones"] });
-  };
 
   return (
     <aside
@@ -178,7 +170,6 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
           <div className="relative flex shrink-0 items-center justify-center">
             <Dona tramos={tramos} />
             <span className="absolute flex flex-col items-center">
-              <span className="text-[10px] font-semibold uppercase tracking-[.04em] text-c10-meta">Cumplimiento</span>
               <span className={cn("text-xl font-semibold tabular-nums", pct == null ? "text-c10-title" : COLOR_SEMAFORO[semaforo(pct)])}>{txtPct(pct)}</span>
             </span>
           </div>
@@ -220,7 +211,7 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
               ))}
             </ul>
             <Boton
-              icono={<Bell />} onClick={() => setNotificar(true)} disabled={!activa}
+              icono={<Bell />} onClick={() => ntf.abrir([relacion.id])} disabled={!activa || ntf.cargando}
               title={activa ? undefined : "La relación con este contratista está inactiva"}
             >
               Enviar Notificación
@@ -231,40 +222,16 @@ function RailCumplimiento({ relacion, onCerrar }: { relacion: Relacion; onCerrar
               </span>
             )}
           </>
+        ) : filasQ.isLoading ? (
+          <Cargando />
+        ) : filasQ.error ? (
+          <span className="text-sm text-red-600">No se pudo cargar el cumplimiento.</span>
         ) : (
-          <div className="flex flex-col items-center gap-2 py-4 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-green-100 text-green-700 [&_svg]:size-5" aria-hidden>
-              <FolderCheck />
-            </span>
-            <span className="text-sm font-semibold text-c10-title">Expediente completo</span>
-            <span className="text-xs leading-normal text-c10-meta [text-wrap:pretty]">
-              Si vence un documento o se asigna un empleado nuevo, los pendientes aparecerán aquí otra vez.
-            </span>
-          </div>
+          <SinPendientes pct={pct} titulo="Sin incumplimientos" faltan={faltanPara100(filasQ.data ?? [])} />
         )}
       </div>
 
-      {destino && (
-        <ModalNotificar
-          abierto={notificar}
-          onCerrar={() => setNotificar(false)}
-          descripcion={descripcionNotificar({
-            cuantos: 1,
-            documento: pendientes.length === 1 ? pendientes[0].requerimiento.nombre : `${pendientes.length} documentos pendientes`,
-          })}
-          destinatarios={[
-            {
-              id: relacion.id,
-              razonSocial: destino.contratista.razon_social,
-              representante: destino.destinatario?.nombre ?? "Sin correo registrado",
-              correo: destino.destinatario?.email ?? "solo aviso en el portal",
-              incumplimientos: total,
-            },
-          ]}
-          motivoInicial={destino.mensaje_sugerido}
-          onEnviar={enviar}
-        />
-      )}
+      {ntf.modal}
     </aside>
   );
 }

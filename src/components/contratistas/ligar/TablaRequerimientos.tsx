@@ -3,9 +3,10 @@
 // grupos (por ámbito o por tipo) con su casilla y "n de m", filas con casilla.
 // La usan el modal de ligar requerimientos y la lista dentro del alta de servicio/perfil.
 // Diseño: plataforma.dc.html, svLk (~2096, ~7698) y svEd (~2303, ~7708).
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { BotonTodos, ChipAmbito, ChipTipoRequerimiento, Marca, MensajeVacio, iconoAmbito, iconoTipo } from "./piezas";
+import { BotonTodos, ChipAmbito, ChipTipoRequerimiento, Marca, MensajeVacio, etiquetaAmbito, iconoAmbito, iconoTipo } from "./piezas";
+import { compararNombre } from "@/lib/contratistas/matriz";
 import { alternarUno, alternarVarios, estadoDe } from "./seleccion";
 
 export interface RequerimientoLigar {
@@ -44,18 +45,32 @@ export function TablaRequerimientos({
     ? "44px minmax(180px,1.6fr) minmax(150px,1fr) 124px 124px"
     : "44px minmax(180px,1.6fr) minmax(150px,1fr) 124px";
   const ids = filas.map((r) => r.id);
+  // Lo seleccionado sube arriba (de su grupo) y el resto va en orden alfabético.
+  // Se acomoda al abrir y al buscar o filtrar, no con cada clic: si la fila marcada saltara,
+  // el siguiente clic caería en otra.
+  const lista = ids.join();
+  // Por contenido: algunos padres pasan un arreglo nuevo en cada render.
+  const marcados = [...sel].sort().join();
+  const fijo = useRef({ lista, marcados, arriba: sel });
+  if (fijo.current.lista !== lista || fijo.current.marcados !== marcados) fijo.current = { lista, marcados, arriba: sel };
+  const marcar = (x: string[]) => {
+    fijo.current.marcados = [...x].sort().join();
+    onSel(x);
+  };
+  const { arriba } = fijo.current;
+  const orden = [...filas].sort((a, b) => Number(arriba.includes(b.id)) - Number(arriba.includes(a.id)) || compararNombre(a.nombre, b.nombre));
 
   const grupos: { clave: string; filas: RequerimientoLigar[] }[] = [];
   if (agruparPor) {
     const pos = (k: string) => (ordenGrupos.includes(k) ? ordenGrupos.indexOf(k) : ordenGrupos.length);
-    for (const r of filas) {
+    for (const r of orden) {
       const k = r[agruparPor];
       const g = grupos.find((x) => x.clave === k);
       if (g) g.filas.push(r);
       else grupos.push({ clave: k, filas: [r] });
     }
     grupos.sort((a, b) => pos(a.clave) - pos(b.clave));
-  } else if (filas.length) grupos.push({ clave: "", filas });
+  } else if (filas.length) grupos.push({ clave: "", filas: orden });
 
   const fila = (r: RequerimientoLigar): ReactNode => {
     const on = sel.includes(r.id);
@@ -65,7 +80,7 @@ export function TablaRequerimientos({
         type="button"
         role="checkbox"
         aria-checked={on}
-        onClick={() => onSel(alternarUno(sel, r.id))}
+        onClick={() => marcar(alternarUno(sel, r.id))}
         style={{ gridTemplateColumns: cols }}
         className={cn(
           "grid min-h-12 w-full items-center border-t border-c10-sunken text-left outline-none transition-colors duration-150",
@@ -103,7 +118,7 @@ export function TablaRequerimientos({
           <div role="row" style={{ gridTemplateColumns: cols }} className="sticky top-0 z-[2] grid h-10 items-center bg-c10-acc-l">
             <BotonTodos
               estado={estadoDe(ids, sel)}
-              onAlternar={() => onSel(alternarVarios(sel, ids))}
+              onAlternar={() => marcar(alternarVarios(sel, ids))}
               deshabilitado={!ids.length}
               tam={20}
               className="h-10 rounded-none px-3"
@@ -120,16 +135,16 @@ export function TablaRequerimientos({
             const Icono = agruparPor === "ambito" ? iconoAmbito(g.clave) : iconoTipo(g.clave);
             const marcados = gIds.filter((id) => sel.includes(id)).length;
             return (
-              <div key={g.clave} role="group" aria-label={g.clave}>
+              <div key={g.clave} role="group" aria-label={etiquetaAmbito(g.clave)}>
                 <BotonTodos
                   estado={estadoDe(gIds, sel)}
-                  onAlternar={() => onSel(alternarVarios(sel, gIds))}
+                  onAlternar={() => marcar(alternarVarios(sel, gIds))}
                   tam={20}
-                  titulo={`Seleccionar todos: ${g.clave}`}
+                  titulo={`Seleccionar todos: ${etiquetaAmbito(g.clave)}`}
                   className="h-10 w-full rounded-none border-t border-c10-line bg-c10-panel px-3 text-left focus-visible:shadow-[inset_0_0_0_2px_var(--c10-acc)]"
                 >
                   <Icono className="size-4 shrink-0 text-c10-meta" aria-hidden />
-                  <span className="min-w-0 flex-1 text-[13px] font-semibold text-c10-label">{g.clave}</span>
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold text-c10-label">{agruparPor === "ambito" ? etiquetaAmbito(g.clave) : g.clave}</span>
                   <span className="shrink-0 text-xs tabular-nums text-c10-meta">
                     {marcados} de {gIds.length}
                   </span>

@@ -2,7 +2,7 @@
 // Orden, filtro por chips, selección, ancho de la primera columna y popover.
 import { useCallback, useMemo, useState } from "react";
 import {
-  ESTADOS_CHIPS, compararNombre, cumplimiento, esIncumplimiento, estadosDe,
+  ESTADOS_CHIPS, compararNombre, contarIncumplimientos, cumplimiento, estadosDe,
   type Cumplimiento, type PosPopover,
 } from "@/lib/contratistas/matriz";
 import type { EstadoCelda, MatrizCelda, MatrizColumna, MatrizFila, OrdenDir } from "@/types/contratistas/matriz";
@@ -44,7 +44,7 @@ export function useMatriz({ filas, columnas, celda, estadosChips = ESTADOS_CHIPS
       const cs = columnas.map((c) => celda(f, c));
       return {
         fila: f, celdas: cs, cumplimiento: cumplimiento(cs),
-        incumplimientos: cs.filter((c) => estadosDe(c).some(esIncumplimiento)).length,
+        incumplimientos: contarIncumplimientos(cs),
       };
     }),
     [filas, columnas, celda],

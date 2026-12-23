@@ -38,7 +38,8 @@ export const CON_DOCUMENTO: EstadoDocumental[] = ["Aceptado", "Por revisar", "Re
 
 export function celdaMotor(c: CeldaDocumental | undefined): MatrizCelda {
   if (!c || !c.estado) return { estado: "fut", titulo: "Periodo por transcurrir" };
-  return { estado: ESTADO_CELDA[c.estado], titulo: c.estado === "En ceros" ? "En ceros" : undefined };
+  // Un periodo "Por subir" todavía no vence: get_resumen_cumplimiento no lo cuenta.
+  return { estado: ESTADO_CELDA[c.estado], fueraDelPct: c.estado === "Por subir" || undefined, titulo: c.estado === "En ceros" ? "En ceros" : undefined };
 }
 
 const MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];

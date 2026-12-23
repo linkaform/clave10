@@ -54,7 +54,7 @@ const REGRESAR =
 function Pill({ texto, tono }: { texto: string; tono: Tono }) {
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ${TONO_PILL[tono]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-[9px] text-[11px] font-semibold ${TONO_PILL[tono]}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {texto}
@@ -150,7 +150,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                   <ChevronLeft className="h-4 w-4" />
                 </Link>
                 <h1 className={TITULO} title={contraparte?.razon_social}>
-                  {contraparte ? nombreCorto(contraparte.razon_social) : ctx.isLoading ? "Cargando…" : "—"}
+                  {contraparte ? nombreCorto(contraparte.razon_social) : ctx.isLoading ? "Cargando…" : "---"}
                 </h1>
                 {relacion && (
                   <Pill texto={relacion.estatus} tono={relacion.estatus === "Activo" ? "success" : "neutral"} />
@@ -170,7 +170,7 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
                   <ChevronLeft className="h-4 w-4" />
                 </Link>
                 <h1 className={TITULO} title={contrato?.objeto}>
-                  {contrato ? contrato.objeto : ctx.isLoading ? "Cargando…" : "—"}
+                  {contrato ? contrato.objeto : ctx.isLoading ? "Cargando…" : "---"}
                 </h1>
                 {contrato && (
                   // ME-10: punto de estatus con tooltip ("Contrato pausado"), como empModeCto del diseño.

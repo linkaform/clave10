@@ -1951,6 +1951,13 @@ const handlers: Record<string, Handler> = {
       empresa_pct: pctDoc(empresa),
       empleados_pct: porcentajeCumplimiento(personas.map((f) => f.estado)),
       acuses_pct: pctDoc(acuses),
+      total_pct: porcentajeCumplimiento([
+        ...[...empresa, ...acuses].filter((e): e is EstadoDocumental => !!e && e !== "No aplica" && e !== "Por subir")
+          .map((e) => (e === "Aceptado" || e === "En ceros" ? "Cumplido" as const : "Por subir" as const)),
+        ...personas.map((f) => f.estado),
+      ]),
+      por_revisar: [...empresa, ...acuses].filter((e) => e === "Por revisar").length,
+      empleados_pendientes: personas.filter((f) => !["Cumplido", "En ceros", "No aplica", "Por transcurrir"].includes(f.estado)).length,
       pendientes: pendientes.slice(0, Number(limit) || 50),
       total_pendientes: pendientes.length,
     };
@@ -2085,7 +2092,7 @@ const handlers: Record<string, Handler> = {
         relacion_id: r.id, folio: r.folio, contratista: r.contratista, estatus: r.estatus, destinatario: dest,
         incumplimientos: inc, total: inc.reduce((n, g) => n + g.periodos.length, 0),
         mensaje_sugerido: inc.length
-          ? [dest ? `Hola ${dest.nombre},` : "Hola,", "", `${cliente} te avisa que estas obligaciones no se cumplieron en ${anio}:`, "", ...lista, "", "Sube o corrige los documentos en tu portal de Clave 10 para regularizarte."].join("\n")
+          ? [dest ? `Hola ${dest.nombre},` : "Hola,", "", `${cliente} te avisa que estos requerimientos no se cumplieron en ${anio}:`, "", ...lista, "", "Sube o corrige los documentos en tu portal de Clave 10 para regularizarte."].join("\n")
           : "",
         ultima_notificacion: r.ultima_notificacion,
       };
@@ -2095,7 +2102,7 @@ const handlers: Record<string, Handler> = {
       items,
       con_incumplimientos: con.length,
       mensaje_sugerido: con.length === 1 ? con[0].mensaje_sugerido
-        : `${cliente} te avisa que tienes obligaciones de cumplimiento pendientes en ${anio}. Revisa el detalle en tu portal de Clave 10 y sube o corrige los documentos para regularizarte.`,
+        : `${cliente} te avisa que tienes requerimientos pendientes en ${anio}. Revisa el detalle en tu portal de Clave 10 y sube o corrige los documentos para regularizarte.`,
     };
   },
   notificar_incumplimientos: ({ relacion_ids, motivo, requerimiento_id }) => {

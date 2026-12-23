@@ -152,7 +152,7 @@ export function CumplimientoDocumental() {
         <div className="border-b border-c10-line px-4 py-3">{encabezado}</div>
         <EstadoVacio
           tipo={tipoVacio({ error: q0.error })}
-          titulo={q0.error ? undefined : "Sin obligaciones de empresa"}
+          titulo={q0.error ? undefined : "Sin requerimientos de empresa"}
           texto={q0.error ? undefined : "No hay requerimientos de ámbito Empresa que aplicar. Se dan de alta en Configuración."}
           accion={q0.error ? <Boton variante="contorno" tam="sm" icono={<RotateCw />} onClick={() => q0.refetch()}>Reintentar</Boton> : undefined}
         />
@@ -176,7 +176,7 @@ export function CumplimientoDocumental() {
         titulo="Cumplimiento documental" kpi={tab?.filas.length ?? 0} onRecargar={refrescar}
         vista={<SelectorVista vista={null} deshabilitado />}
       >
-        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar obligación" className="w-[260px]" />
+        <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar requerimiento" className="w-[260px]" />
       </CabeceraLista>
       {cuerpo}
 
@@ -261,9 +261,9 @@ function MatrizPeriodo({
     <Matriz
       filas={filas} columnas={columnas} celda={celda} popover={popover}
       encabezado={encabezado} chipsIzquierda trasChips={filtroAcuse}
-      etiquetaFila="Obligación"
+      etiquetaFila="Requerimiento"
       etiquetaPie={tab.pestana === "Mensuales" ? "Cumplimiento por mes" : "Cumplimiento por periodo"}
-      unidadPie="obligaciones"
+      unidadPie="requerimientos"
       nombreCsv={`cumplimiento_${tab.pestana.toLowerCase()}_${anio}`}
     />
   );
@@ -336,7 +336,7 @@ function TablaVigencia({
         cell: ({ row: { original: f } }) =>
           tab.pestana === "Sin vencimiento" ? <span className="text-c10-meta">Sin vencimiento</span>
             : f.documento?.vigencia_fin ? <span className="tabular-nums">Vence {fmtFecha(f.documento.vigencia_fin)}</span>
-              : <span className="text-c10-faint">—</span>,
+              : <span className="text-c10-faint">---</span>,
       },
       {
         id: "estatus", header: "Estatus", accessorFn: (f) => f.estado, meta: { minimo: 150 },
@@ -438,7 +438,7 @@ function ModalDescargar({
             <label key={t.pestana} className="flex cursor-pointer items-center gap-2.5 text-sm text-c10-title">
               <input type="checkbox" checked={on} onChange={() => alternar(t.pestana)} className="size-4 accent-[var(--c10-acc)]" />
               <span className="flex-1">{t.pestana}</span>
-              <span className="text-xs tabular-nums text-c10-meta">{t.filas.length} {t.filas.length === 1 ? "obligación" : "obligaciones"}</span>
+              <span className="text-xs tabular-nums text-c10-meta">{t.filas.length} {t.filas.length === 1 ? "requerimiento" : "requerimientos"}</span>
             </label>
           );
         })}

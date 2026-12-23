@@ -154,7 +154,7 @@ function Cabecera({ e }: { e: EmpleadoContratista }) {
           <Copiar valor={String(e.usuario.id)} texto="el ID de cuenta" etiqueta="ID de cuenta" />
         </span>
       ) : (
-        <span title="Sin cuenta de Clave 10" className="inline-flex h-6 items-center rounded-full bg-c10-sunken px-2.5 text-xs font-medium text-c10-secondary">
+        <span title="Sin cuenta de Clave 10" className="inline-flex h-[22px] items-center rounded-full bg-c10-sunken px-[9px] text-[11px] font-semibold text-c10-secondary">
           Empleado
         </span>
       )}

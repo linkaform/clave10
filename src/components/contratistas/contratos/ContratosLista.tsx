@@ -98,11 +98,11 @@ export function ContratosLista() {
         ),
       },
       {
-        id: "contraparte", header: etiquetas.kSg, enableSorting: false, meta: { minimo: 280 },
+        id: "contraparte", header: etiquetas.kSg, enableSorting: false, meta: { minimo: 230 },
         cell: ({ row: { original: c } }) => {
           const o = contraparte(c, miEmpresa);
           return (
-            <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex min-w-0 max-w-[230px] items-center gap-2.5">
               <Avatar nombre={o.razon_social} tam={32} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium text-c10-title" title={o.razon_social}>{o.razon_social}</span>
@@ -116,7 +116,7 @@ export function ContratosLista() {
         },
       },
       {
-        id: "vigencia", header: "Vigencia", enableSorting: false, meta: { minimo: 170 },
+        id: "vigencia", header: "Vigencia", enableSorting: false, meta: { minimo: 120 },
         cell: ({ row: { original: c } }) => (
           <span className="flex flex-col whitespace-nowrap tabular-nums">
             <span>{fmtFecha(c.inicio)}</span>
@@ -125,12 +125,12 @@ export function ContratosLista() {
         ),
       },
       {
-        id: "ubicacion", header: "Ubicación", enableSorting: false, meta: { minimo: 180 },
+        id: "ubicacion", header: "Ubicación", enableSorting: false, meta: { minimo: 150 },
         cell: ({ row: { original: c } }) => {
           const [primera, ...resto] = ubicacionesDe(c);
           if (!primera) return <span className="text-c10-faint">---</span>;
           return (
-            <span className="flex min-w-0 items-center gap-1.5">
+            <span className="flex min-w-0 max-w-[170px] items-center gap-1.5">
               <span className="truncate" title={primera}>{primera}</span>
               {!!resto.length && <ChipMas titulo="Otras ubicaciones" lista={resto} icono={<MapPin />} />}
             </span>
@@ -138,21 +138,21 @@ export function ContratosLista() {
         },
       },
       {
-        id: "recursos", header: "Recursos", enableSorting: false, meta: { minimo: 190 },
+        id: "recursos", header: "Recursos", enableSorting: false, meta: { minimo: 120 },
         cell: ({ row: { original: c } }) => (
-          <span className="flex flex-wrap gap-1.5">
+          <span className="flex flex-col items-start gap-1">
             <ChipTipo icono={<UsersRound />}>{plural(numEmpleados(c), "empleado", "empleados")}</ChipTipo>
             <ChipTipo icono={<Wrench />}>{plural(numEquipos(c), "activo", "activos")}</ChipTipo>
           </span>
         ),
       },
       {
-        id: "cumplimiento", header: "Cumplimiento", enableSorting: false, meta: { minimo: 160 },
+        id: "cumplimiento", header: "Cumplimiento", enableSorting: false, meta: { minimo: 130 },
         cell: ({ row: { original: c } }) =>
           c.cumplimiento?.total == null ? (
             <span className="text-c10-faint">Sin requerimientos</span>
           ) : (
-            <BarraCumplimiento pct={Math.round(c.cumplimiento.total)} />
+            <BarraCumplimiento sinEtiqueta pct={Math.round(c.cumplimiento.total)} />
           ),
       },
       {

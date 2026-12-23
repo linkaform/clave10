@@ -3,9 +3,9 @@
 // Generales, Mantenimientos (historial, agregar, cambiar estatus, editar, eliminar) y
 // Concesiones (préstamos del módulo Concesiones). Diseño: plataforma.dc.html,
 // avPOpen (~3658–3724) y avEvVals (~8015).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, ExternalLink, Paperclip, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import {
   AreaTexto, Boton, BotonIcono, Campo, ChipEstado, ChipFolio, ChipPrioridad, Interruptor, Modal, ModalConfirmar, Selector, SelectorFecha, avisar,
 } from "@/components/contratistas/ui";
@@ -15,7 +15,10 @@ import {
   changeEstadoActivo, changeStatusMantenimiento, deleteMantenimiento, getActivo, listConcesionesActivo, listEmpleados, listMantenimientos,
   saveMantenimiento,
 } from "@/services/contratistas";
-import type { Activo, EstatusMantenimiento, Mantenimiento, PrioridadMantenimiento } from "@/types/contratistas";
+import type { Activo, Archivo, EstatusMantenimiento, Mantenimiento, PrioridadMantenimiento } from "@/types/contratistas";
+import { subirArchivo } from "@/services/contratistas/analisis";
+import { EvidenciasSancion } from "@/components/contratistas/empleados/EvidenciasSancion";
+import { fmtMb, limiteDe } from "@/components/contratistas/empleados/sancionesEmpleado";
 import { CLAVE_ACTIVOS, ESTATUS_MANT, PRIORIDADES, TONO_MANT, disponibilidad, fmtCosto, fmtLectura, inventarioTexto } from "./activos";
 
 const TABS = [{ k: "generales", etiqueta: "Generales" }, { k: "mantenimientos", etiqueta: "Mantenimientos" }, { k: "concesiones", etiqueta: "Concesiones" }];
@@ -233,7 +236,7 @@ function Mantenimientos({
                       <li key={i} className="flex flex-col gap-0.5">
                         <span className="text-xs font-medium text-c10-title">{h.estatus || "Comentario"} · <span className="font-normal text-c10-meta">{h.autor} · {fmtFechaHora(h.fecha)}</span></span>
                         {h.comentario && <span className="text-xs text-c10-secondary">{h.comentario}</span>}
-                        {!!h.evidencias.length && <span className="text-xs text-c10-meta">{h.evidencias.length} {h.evidencias.length === 1 ? "evidencia" : "evidencias"}</span>}
+                        <EvidenciasSancion evidencias={h.evidencias} className="pt-1" />
                       </li>
                     ))}
                   </ol>
@@ -324,18 +327,39 @@ function ModalMantenimiento({
 function ModalEstatus({ mantenimiento: m, onCerrar, onGuardado }: { mantenimiento: Mantenimiento | null; onCerrar: () => void; onGuardado: () => void }) {
   const [estatus, setEstatus] = useState<EstatusMantenimiento | null>(null);
   const [comentario, setComentario] = useState("");
+  const [evidencias, setEvidencias] = useState<Archivo[]>([]);
+  const [subiendo, setSubiendo] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  // Cuenta las veces que se abre o se cierra: lo que se subía para otra apertura se descarta.
+  const apertura = useRef(0);
+  useEffect(() => { apertura.current += 1; setSubiendo(0); }, [m?.id]);
   const [guardando, setGuardando] = useState(false);
   const [inicial, setInicial] = useState<string | null>(null);
   if ((m?.id ?? null) !== inicial) {
     setInicial(m?.id ?? null);
     setEstatus(m ? (m.estatus === "Abierta" ? "En proceso" : "Cerrada") : null);
     setComentario("");
+    setEvidencias([]);
   }
+  const agregar = async (files: File[]) => {
+    const ok = files.filter((f) => f.size <= limiteDe(f));
+    if (ok.length < files.length) avisar("No se agregaron los archivos que superan el límite (videos 500 MB, otros 50 MB)");
+    if (!ok.length) return;
+    const de = apertura.current;
+    setSubiendo((n) => n + ok.length);
+    const res = await Promise.allSettled(ok.map((f) => subirArchivo(f, () => {}, new AbortController().signal)));
+    if (de !== apertura.current) return;
+    setSubiendo((n) => n - ok.length);
+    setEvidencias((x) => [...x, ...res.flatMap((r) => (r.status === "fulfilled" ? [{ name: r.value.name, file_url: r.value.file_url, size: r.value.size }] : []))]);
+    const fallas = res.filter((r) => r.status === "rejected").length;
+    if (fallas) avisar(fallas === 1 ? "No se pudo subir un archivo" : `No se pudieron subir ${fallas} archivos`);
+  };
   const guardar = async () => {
     if (!m || !estatus) return;
+    if (subiendo) { avisar("Espera a que terminen de subir las evidencias", "info"); return; }
     setGuardando(true);
     try {
-      await changeStatusMantenimiento(m.id, estatus, comentario.trim());
+      await changeStatusMantenimiento(m.id, estatus, comentario.trim(), evidencias);
       avisar(`El mantenimiento quedó ${estatus === "Cerrada" ? "cerrado" : estatus.toLowerCase()}`);
       onGuardado();
       onCerrar();
@@ -353,6 +377,24 @@ function ModalEstatus({ mantenimiento: m, onCerrar, onGuardado }: { mantenimient
       </Campo>
       <Campo etiqueta="Comentario">
         <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Qué se hizo" />
+      </Campo>
+      <Campo etiqueta="Evidencias">
+        <div className="flex flex-col gap-2">
+          {evidencias.map((a, i) => (
+            <span key={`${a.file_url}-${i}`} className="flex items-center gap-2 rounded-lg bg-c10-sunken py-1 pl-3 pr-1 text-[13px] text-c10-title">
+              <span className="min-w-0 flex-1 truncate">{a.name}</span>
+              <span className="shrink-0 text-xs text-c10-meta">{fmtMb(a.size)}</span>
+              <BotonIcono titulo="Quitar evidencia" sinFondo icono={<X />} onClick={() => setEvidencias((x) => x.filter((_, k) => k !== i))} />
+            </span>
+          ))}
+          <Boton type="button" tam="sm" variante="contorno" icono={<Paperclip />} disabled={subiendo > 0} onClick={() => input.current?.click()} className="self-start">
+            {subiendo > 0 ? "Subiendo…" : "Agregar Evidencia"}
+          </Boton>
+          <input
+            ref={input} type="file" multiple accept="image/*,video/*,.pdf" className="hidden"
+            onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; void agregar(fs); }}
+          />
+        </div>
       </Campo>
       {estatus === "Cerrada" && <p className="m-0 text-xs text-c10-meta">Al cerrar se actualiza el último mantenimiento del activo.</p>}
     </Modal>

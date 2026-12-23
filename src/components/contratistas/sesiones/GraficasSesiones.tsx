@@ -47,7 +47,7 @@ export function GraficasSesiones({ sesiones, cargando }: { sesiones: Sesion[]; c
     { icono: <Users />, titulo: "Personas capacitadas", valor: num(M.personas), sub: `${num(M.inscripciones)} inscripciones en sesiones realizadas`, delta: M.personas - P.personas, sufijo: "" },
     { icono: <UserCheck />, titulo: "Asistencia promedio", valor: `${pct(M.asistieron, M.inscripciones)}%`, sub: `${num(M.asistieron)} de ${num(M.inscripciones)} inscritos asistieron`, delta: P.inscripciones ? pct(M.asistieron, M.inscripciones) - pct(P.asistieron, P.inscripciones) : null, sufijo: " pts" },
     { icono: <BadgeCheck />, titulo: "Acreditación", valor: `${pct(M.acreditaron, M.inscripciones)}%`, sub: `${num(M.acreditaron)} personas acreditaron`, delta: P.inscripciones ? pct(M.acreditaron, M.inscripciones) - pct(P.acreditaron, P.inscripciones) : null, sufijo: " pts" },
-    { icono: <ClipboardCheck />, titulo: "Calificación promedio", valor: M.promedio == null ? "—" : String(M.promedio), unidad: M.promedio == null ? undefined : "/100", sub: M.examenes ? `${M.examenes} exámenes · ${pct(M.aprobados, M.examenes)}% aprobados` : "Sin exámenes en el periodo", delta: M.promedio != null && P.promedio != null ? M.promedio - P.promedio : null, sufijo: " pts" },
+    { icono: <ClipboardCheck />, titulo: "Calificación promedio", valor: M.promedio == null ? "---" : String(M.promedio), unidad: M.promedio == null ? undefined : "/100", sub: M.examenes ? `${M.examenes} exámenes · ${pct(M.aprobados, M.examenes)}% aprobados` : "Sin exámenes en el periodo", delta: M.promedio != null && P.promedio != null ? M.promedio - P.promedio : null, sufijo: " pts" },
   ];
 
   const cum = cumplimiento(del);
@@ -226,7 +226,7 @@ export function GraficasSesiones({ sesiones, cargando }: { sesiones: Sesion[]; c
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-c10-sunken"><span className="block h-full rounded-full bg-c10-acc" style={{ width: `${r.asistencia}%` }} /></span>
                     {r.asistencia}%
                   </span>
-                  <span className="text-right tabular-nums">{r.promedio ?? "—"}</span>
+                  <span className="text-right tabular-nums">{r.promedio ?? "---"}</span>
                 </div>
               ))}
             </div>

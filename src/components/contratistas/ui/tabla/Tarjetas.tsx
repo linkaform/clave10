@@ -84,8 +84,8 @@ const COLOR = {
  * "fila": dentro de una card compacta. "bloque": en la lista de cards, a todo lo ancho.
  */
 export function BarraCumplimiento({
-  pct, detalle, variante = "fila", icono, onClick,
-}: { pct: number; detalle?: string; variante?: "fila" | "bloque"; icono?: ReactNode; onClick?: () => void }) {
+  pct, detalle, variante = "fila", icono, onClick, sinEtiqueta,
+}: { pct: number; /** En una tabla el encabezado ya dice "Cumplimiento". */ sinEtiqueta?: boolean; detalle?: string; variante?: "fila" | "bloque"; icono?: ReactNode; onClick?: () => void }) {
   const c = COLOR[semaforo(pct)];
   const ancho = `${Math.max(0, Math.min(100, pct))}%`;
   const Raiz = onClick ? "button" : "div";
@@ -111,7 +111,7 @@ export function BarraCumplimiento({
       className={cn("flex w-full min-w-0 items-center gap-2 text-left text-[13px] leading-[18px] text-c10-secondary", onClick && "hover:text-c10-acc")}
     >
       {icono && <span className="flex size-[13px] shrink-0 [&_svg]:size-[13px]">{icono}</span>}
-      <span className="shrink-0">Cumplimiento:</span>
+      {!sinEtiqueta && <span className="shrink-0">Cumplimiento:</span>}
       <span className="h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-c10-line">
         <span className={cn("block h-full rounded-full", c.barra)} style={{ width: ancho }} />
       </span>

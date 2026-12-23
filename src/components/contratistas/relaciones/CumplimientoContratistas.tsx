@@ -155,7 +155,7 @@ export function CumplimientoContratistas() {
           <VistaRequerimiento
             key={req.id} req={req} reqs={reqs} onReq={setReqSel} filas={error ? [] : filas} indice={indice} hoy={hoy} anio={anio}
             vacio={vacio} onVer={setDocId} onDetalle={verDetalle} periodo={periodo} cargando={cargando} resalte={resalte}
-            onNotificar={(ids) => ntf.abrir(ids, { id: req.id, nombre: req.nombre })}
+            onNotificar={(ids) => ntf.abrir(ids, { id: req.id, nombre: req.nombre })} notificando={ntf.cargando}
           />
         ) : (
           <VistaGeneral
@@ -247,7 +247,7 @@ function VistaGeneral({
     <Matriz
       filas={filas} columnas={columnas} celda={celda} popover={popover} vacio={vacio}
       fija barra={periodo} cargando={cargando} resaltada={resalte}
-      etiquetaFila="Contratista" etiquetaPie="Cumplimiento por obligación" unidadPie="contratistas"
+      etiquetaFila="Contratista" etiquetaPie="Cumplimiento por requerimiento" unidadPie="contratistas"
       nombreCsv={`cumplimiento_contratistas_${anio}`}
       onNotificar={(ids) => onNotificar(ids)}
       onFilaClick={(f) => onDetalle(f.id)}
@@ -258,12 +258,13 @@ function VistaGeneral({
 /* ---------- Vista por requerimiento: contratista × periodo ---------- */
 
 function VistaRequerimiento({
-  req, reqs, onReq, filas, indice, hoy, anio, vacio, onVer, onDetalle, onNotificar, periodo, cargando, resalte,
+  req, reqs, onReq, filas, indice, hoy, anio, vacio, onVer, onDetalle, onNotificar, notificando, periodo, cargando, resalte,
 }: VistaProps & {
   req: ColumnaAsignacion;
   reqs: ColumnaAsignacion[];
   onReq: (id: string | null) => void;
   onNotificar: (ids: string[]) => void;
+  notificando: boolean;
 }) {
   // Columnas = periodos que tiene el requerimiento en el ejercicio (de cualquier contratista).
   const periodos = useMemo(() => {
@@ -315,8 +316,8 @@ function VistaRequerimiento({
         opciones={reqs.map((r) => ({ valor: r.id, etiqueta: `${r.nombre}${r.periodicidad ? ` · ${r.periodicidad}` : ""}` }))}
       />
       <BotonIcono
-        titulo={incumplidos.length ? `Notificar incumplidos (${incumplidos.length})` : "Ningún contratista tiene incumplimientos"}
-        icono={<Bell />} disabled={!incumplidos.length} onClick={() => onNotificar(incumplidos)}
+        titulo={incumplidos.length ? "Notificar Incumplimientos" : "Ningún contratista tiene incumplimientos"}
+        icono={<Bell />} disabled={!incumplidos.length || notificando} onClick={() => onNotificar(incumplidos)}
       />
     </>
   );

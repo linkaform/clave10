@@ -23,7 +23,7 @@ import { sugeridosDe } from "@/components/contratistas/configuracion/revisionIa"
 import { getMiEmpresa, saveRequerimiento } from "@/services/contratistas";
 import { analizarDocumento, subirArchivo } from "@/services/contratistas/analisis";
 import type { Ambito, Plataforma, Requerimiento, TipoRequerimiento } from "@/types/contratistas";
-import { iconoAmbito } from "@/components/contratistas/ligar/piezas";
+import { etiquetaAmbito, iconoAmbito } from "@/components/contratistas/ligar/piezas";
 import {
   AMBITOS_REQ, AYUDA_AMBITO, CRITERIOS_DEFECTO, INSPECCIONES, PLATAFORMAS, SUJETO_LIMITANTE, TIPOS_REQ, UNIDADES_AVISO,
   avisoDeAplicacion, categoriaInspeccion, conVigencia, criterio, criteriosDeFabrica, erroresPaso1, erroresPaso2, requerimientoEditor, requerimientoInput,
@@ -201,7 +201,7 @@ function DatosGenerales({ e, set, setE, err }: PasoProps & { setE: React.Dispatc
 }
 
 const MarcaIA = () => (
-  <span className="inline-flex h-[18px] items-center gap-[3px] rounded-full bg-c10-acc-l pl-1 pr-[7px] text-[10px] font-bold tracking-[.02em] text-c10-acc-h" title="Completado con IA a partir del documento de ejemplo">
+  <span className="inline-flex h-[18px] items-center gap-[3px] rounded-full bg-c10-acc-l pl-1 pr-[7px] text-[11px] font-bold tracking-[.02em] text-c10-acc-h" title="Completado con IA a partir del documento de ejemplo">
     <Sparkles className="size-[11px]" aria-hidden />
     IA
   </span>
@@ -215,7 +215,7 @@ function OpcionAmbito({ ambito, on, onClick, error }: { ambito: Ambito; on: bool
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex items-center gap-2 text-sm font-semibold text-c10-title">
             <Icono className={cn("size-4 shrink-0", on ? "text-c10-acc" : "text-c10-meta")} aria-hidden />
-            Cumplimiento por {ambito.toLowerCase()}
+            Cumplimiento por {etiquetaAmbito(ambito).toLowerCase()}
           </span>
           <span className="text-xs leading-snug text-c10-meta">{AYUDA_AMBITO[ambito]}</span>
         </span>

@@ -91,7 +91,7 @@ export function ChipQuitable({ texto, n, titulo, onQuitar, etiquetaQuitar }: {
   texto: string; n?: number; titulo?: string; onQuitar: () => void; etiquetaQuitar: string;
 }) {
   return (
-    <span title={titulo} className="inline-flex h-[34px] items-center gap-2 rounded-full bg-c10-acc-l pl-3.5 pr-2 text-[13px] font-semibold text-c10-acc-h ring-1 ring-blue-200">
+    <span title={titulo} className="inline-flex h-[30px] items-center gap-2 rounded-full bg-c10-acc-l pl-3 pr-2 text-[13px] font-semibold text-c10-acc-h ring-1 ring-blue-200">
       {texto}
       {n !== undefined && (
         <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-c10-acc px-1.5 text-[11px] font-bold tabular-nums text-white">{n}</span>
