@@ -16,6 +16,36 @@ const RUTA = "articulos";
 const CREAR = "articulos_consecionados.py:new_article";
 const DEVOLVER = "articulos_consecionados.py:update_article";
 const CREADO = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000da" } } } };
+const LISTA = "articulos_consecionados.py:get_articles";
+const CAMPOS = "articulos_consecionados.py:get_search_fields";
+/** Campos del buscador como los arma el back (concesionados_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "nombre_equipo", label: "Nombre del equipo", type: "text" },
+      { key: "categoria_equipo_concesion", label: "Categoría", type: "text" },
+      {
+        key: "status_concesion", label: "Estado", type: "enum",
+        options: [
+          { value: "abierto", label: "Abierto" },
+          { value: "parcial", label: "Parcial" },
+          { value: "devuelto", label: "Devuelto" },
+        ],
+      },
+      { key: "persona_nombre_concesion", label: "Empleado", type: "text" },
+      { key: "created_by", label: "Creado por", type: "text" },
+      { key: "area_paqueteria", label: "Área", type: "text" },
+    ],
+  },
+};
+/** Panel de filtros como lo arma filters.py (get_filters_concesionados). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "status_concesion", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Parcial", value: "parcial" }, { label: "Devuelto", value: "devuelto" }] },
+  { defaultDisplayOpen: false, key: "categoria_equipo_concesion", label: "Categoría", type: "multiselect", options: [{ label: "Comunicación QA", value: "Comunicación QA" }] },
+];
+const conPanel = { filters__concesionados: (data: any[]) => data.push(...FILTROS_PANEL) };
 const FOTO = { name: "identificacion.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
 /** Simula lecturas, catálogos y subidas; fija la caseta; abre la ruta. */
@@ -49,6 +79,10 @@ async function abrirConcesionados(page: Page, back: Back, ruta = `${RUTA}?tab=ar
   });
   await abrir(page, ruta);
 }
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer.h-9").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Control de un react-select dentro de `scope` por el texto que muestra. */
 const selector = (page: Page, texto: string) =>
@@ -520,5 +554,70 @@ test.describe("articulos · concesionados", () => {
     await expect(modal.getByText("Escribe el nombre de la persona que devuelve")).toBeVisible();
     await expect(modal.getByText("Este campo es obligatorio")).toBeVisible();
     expect(back.llamadas(DEVOLVER)).toHaveLength(0);
+  });
+
+  // TF-355
+  test("elegir Nombre del equipo en el buscador filtra por el equipo", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirConcesionados(page, back);
+    await page.getByPlaceholder("Buscar por folio, equipo, empleado...").fill("Radio", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Radio en\s*Nombre del equipo$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_equipo", values: ["Radio"], exact: false });
+  });
+
+  // TF-356
+  test("las sugerencias del buscador muestran cuántas concesiones darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("articulos_consecionados.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "nombre_equipo" ? 2 : 0)) },
+    }));
+    await abrirConcesionados(page, back);
+    await page.getByPlaceholder("Buscar por folio, equipo, empleado...").fill("Radio", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Radio en\s*Nombre del equipo$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Radio en\s*Empleado$/)).toContainText("Sin resultados");
+  });
+
+  // TF-357
+  test("elegir Parcial en el buscador filtra por estado exacto", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirConcesionados(page, back);
+    // El estado es un enum: con "parc" sale su opción Parcial.
+    await page.getByPlaceholder("Buscar por folio, equipo, empleado...").fill("parc", { timeout: 45_000 });
+    await sugerencia(page, /^Parcial$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "status_concesion", values: ["parcial"], exact: true });
+  });
+
+  // TF-358
+  test("el filtro Estatus Devuelto del panel pide solo las devueltas", async ({ page, back }) => {
+    await abrirConcesionados(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Devuelto", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "status_concesion", values: ["devuelto"], exact: true });
+  });
+
+  // TF-359
+  test("el filtro Categoría del panel pide solo las concesiones de esa categoría", async ({ page, back }) => {
+    await abrirConcesionados(page, back, undefined, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Categoría" });
+    // Categoría arranca cerrado.
+    await panel.getByRole("button", { name: "Categoría" }).click({ timeout: 45_000 });
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar categoría..." }).click();
+    await page.getByRole("option", { name: "Comunicación QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "categoria_equipo_concesion", values: ["Comunicación QA"], exact: true });
   });
 });
