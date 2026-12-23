@@ -424,6 +424,95 @@ test.describe("areas", () => {
     await expect(modal.getByRole("button", { name: "Imprimir plantilla" })).toBeDisabled();
   });
 
+  // TF-444
+  test("fallas del área pide las fallas con la ubicación y el área y las muestra", async ({ page, back }) => {
+    const FALLAS = "fallas_sdk.py:get_fallas";
+    const panel = await abrirDetalle(page, back);
+    // Una falla de hoy: la pestaña pide los últimos 360 días.
+    const hoy = new Date().toISOString().slice(0, 10);
+    back.simular(FALLAS, {
+      success: true,
+      response: {
+        data: [{
+          folio: "FAL-QA-1",
+          created_at: `${hoy} 08:00:00`,
+          falla_estatus: "abierto",
+          falla_fecha_hora: `${hoy} 08:00:00`,
+          falla_reporta_nombre: "Guardia QA",
+          falla_reporta_departamento: "Seguridad",
+          falla_ubicacion: UBICACION,
+          falla_caseta: "Bodega QA",
+          falla: "Luminaria fundida QA",
+          falla_objeto_afectado: "Lámpara",
+          falla_comentarios: "",
+          falla_evidencia: [],
+          falla_documento: [],
+          falla_responsable_solucionar_nombre: "",
+          falla_comentario_solucion: "",
+          falla_folio_accion_correctiva: "",
+          falla_grupo_seguimiento_formated: [],
+        }],
+      },
+    });
+
+    await panel.getByRole("button", { name: "Fallas", exact: true }).click();
+    await expect(panel.getByText("Luminaria fundida QA").first()).toBeVisible({ timeout: 20_000 });
+    expect(back.llamadas(FALLAS).at(-1)).toMatchObject({ location: UBICACION, area: "Bodega QA", filterDate: "range" });
+  });
+
+  // TF-445
+  test("ver área desde la fila abre su detalle en general", async ({ page, back }) => {
+    await abrirAreas(page, back);
+    // Los botones de la fila salen en la vista de tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByTitle("Ver Área").first().click();
+
+    const panel = page.getByRole("dialog", { name: "Detalle del área" });
+    await expect(panel.getByRole("heading", { name: "Bodega QA" })).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(/id=rec-area-qa-1/);
+    await expect(panel.getByText("Sin tag", { exact: true })).toBeVisible();
+  });
+
+  // TF-446
+  test("editar área desde la fila abre su detalle en configuración", async ({ page, back }) => {
+    await abrirAreas(page, back);
+    // Los botones de la fila salen en la vista de tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByTitle("Editar área").first().click();
+
+    const panel = page.getByRole("dialog", { name: "Detalle del área" });
+    await expect(panel.getByRole("heading", { name: "Bodega QA" })).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(/id=rec-area-qa-1/);
+    // Abre en Configuración: se ve el botón de guardar del formulario.
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  });
+
+  // TF-447
+  test("imprimir qr desde la fila pide el pdf del área", async ({ page, back }) => {
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: { download_url: PDF_QA } } } });
+    await page.route(PDF_QA, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4\n%QA\n" }));
+    await abrirAreas(page, back);
+    // Los botones de la fila salen en la vista de tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByTitle("Imprimir QR").first().click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
+    // El QR físico del área es su record_id.
+    expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "rec-area-qa-1" });
+  });
+
+  // TF-448
+  test("si los tipos de área no cargan el alta avisa el error", { tag: "@bug-1934" }, async ({ page, back }) => {
+    await prepararAreas(page, back);
+    back.simular("rondines_sdk.py:filters_areas", { success: false, error: "Error QA" });
+    await abrir(page, RUTA);
+    await expect(page.getByRole("button", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Nueva área" }).click();
+    // Hoy useCreateArea no revisa el error: el select de tipo queda vacío sin aviso.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-293
   test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
     await prepararAreas(page, back);
