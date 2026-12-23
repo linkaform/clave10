@@ -93,6 +93,17 @@ async function abrirDevolucion(page: Page, back: Back) {
   return page.getByRole("dialog").filter({ hasText: "Pendientes:" });
 }
 
+/** Abre Devolver todo de CON-QA-1 y llena quién devuelve ("Otro"); regresa el modal. */
+async function devolverTodo(page: Page, back: Back) {
+  const devolucion = await abrirDevolucion(page, back);
+  await devolucion.getByRole("button", { name: "Devolver todo" }).click({ timeout: 45_000 });
+  const modal = page.getByRole("dialog", { name: "Devolución Total" });
+  await modal.getByRole("button", { name: "Otro", exact: true }).click();
+  await modal.getByPlaceholder("Nombre de la persona").fill("Visitante QA");
+  await modal.getByPlaceholder("Empresa (opcional)").fill("Empresa QA");
+  return modal;
+}
+
 test.describe("articulos · concesionados", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -291,5 +302,50 @@ test.describe("articulos · concesionados", () => {
     await page.getByRole("button", { name: "Siguiente", exact: true }).click({ timeout: 45_000 });
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
     expect(back.llamadas(LISTA).at(-1)).toMatchObject({ limit: 25 });
+  });
+
+  // TF-352
+  test("devolver todo manda la devolución total con el estado y quien devuelve", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const modal = await devolverTodo(page, back);
+    await modal.getByRole("button", { name: "Completo", exact: true }).click();
+    await modal.getByPlaceholder("Escribe un comentario...").fill("Todo en orden QA");
+    await modal.getByRole("button", { name: "Devolver", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DEVOLVER)[0]).toMatchObject({
+      record_id: "0000000000000000000000d9",
+      status: "total",
+      state: "complete",
+      entregado_por: "otro",
+      quien_entrega: "Visitante QA",
+      company: "Empresa QA",
+      comentario_entrega: "Todo en orden QA",
+    });
+  });
+
+  // TF-353
+  test("devolver todo como dañado manda el estado damage", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const modal = await devolverTodo(page, back);
+    await modal.getByRole("button", { name: "Dañado", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(DEVOLVER).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(DEVOLVER)[0]).toMatchObject({ status: "total", state: "damage" });
+  });
+
+  // TF-354
+  test("devolver todo sin persona ni estado no manda nada y dice qué falta", async ({ page, back }) => {
+    back.simular(DEVOLVER, CREADO);
+    const devolucion = await abrirDevolucion(page, back);
+    await devolucion.getByRole("button", { name: "Devolver todo" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Devolución Total" });
+    await modal.getByRole("button", { name: "Otro", exact: true }).click();
+    await modal.getByRole("button", { name: "Devolver", exact: true }).click();
+
+    await expect(modal.getByText("Escribe el nombre de la persona que devuelve")).toBeVisible();
+    await expect(modal.getByText("Este campo es obligatorio")).toBeVisible();
+    expect(back.llamadas(DEVOLVER)).toHaveLength(0);
   });
 });
