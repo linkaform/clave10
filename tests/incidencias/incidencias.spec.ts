@@ -237,6 +237,142 @@ test.describe("incidencias", () => {
     await expect(modal.getByText("$300.00")).toBeVisible();
   });
 
+  // TF-410
+  test("usar otro manda el tipo escrito sin clasificar", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&action=nueva_incidencia`);
+    const modal = page.getByRole("dialog", { name: "Nueva incidencia" });
+    await modal.getByPlaceholder("Busca el tipo de incidencia").fill("Fuga de agua QA");
+    await modal.getByRole("button", { name: 'Usar "Otro": Fuga de agua QA' }).click();
+    await modal.getByRole("combobox").filter({ hasText: /Selecciona el .rea/ }).click();
+    await page.getByRole("option", { name: CASETA, exact: true }).click();
+    await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Se encontró agua en el piso de la caseta QA");
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Un tipo fuera del catálogo se guarda en "Sin clasificar" para que el supervisor lo clasifique.
+    expect(back.llamadas(CREAR)[0].data_incidence).toMatchObject({
+      incidencia: "Fuga de agua QA",
+      categoria: "Sin clasificar",
+      sub_categoria: "",
+    });
+  });
+
+  // TF-411
+  test("tareas en el alta manda la tarea con su tipo y responsable", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("tab", { name: /Tareas/ }).click();
+    await modal.getByRole("tabpanel").getByRole("button", { name: "Agregar" }).click();
+    const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
+    await tarea.getByRole("button", { name: "Correctiva", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Reemplazar la barra de pánico e instalar sensor de apertura.").fill("Instalar cámara en la caseta QA");
+    // Rol se escribe a mano: no depende del catálogo de empleados.
+    await tarea.getByRole("button", { name: "Rol", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Supervisor de turno").fill("Supervisor de turno QA");
+    await tarea.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(tarea).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.acciones_correctivas_incidencia).toMatchObject([
+      {
+        tipo: "Correctiva",
+        accion: "Instalar cámara en la caseta QA",
+        responsable_tipo: "Rol",
+        responsable: "Supervisor de turno QA",
+        estatus: "Abierta",
+      },
+    ]);
+  });
+
+  // TF-412
+  test("nueva afectación desde el detalle guarda la incidencia con la afectación", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    // Se guarda la incidencia completa con la afectación nueva.
+    expect(body.data_incidence_update.comentario_incidencia).toBe("Persona rondando la caseta QA");
+    expect(body.data_incidence_update.afectacion_patrimonial_incidencia).toMatchObject([
+      {
+        tipo_afectacion: "Paro de producción",
+        descripcion_afectacion: "Se detuvo la línea QA mientras se revisaba la caseta",
+        estatus_afectacion: "Recuperación total",
+      },
+    ]);
+  });
+
+  // TF-413
+  test("nueva tarea desde el detalle guarda la incidencia con la tarea", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Tarea" }).click();
+    const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
+    await tarea.getByRole("button", { name: "Preventiva", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Reemplazar la barra de pánico e instalar sensor de apertura.").fill("Rondín extra por la caseta QA");
+    await tarea.getByRole("button", { name: "Rol", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Supervisor de turno").fill("Supervisor de turno QA");
+    await tarea.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update.acciones_correctivas_incidencia).toMatchObject([
+      {
+        tipo: "Preventiva",
+        accion: "Rondín extra por la caseta QA",
+        responsable_tipo: "Rol",
+        responsable: "Supervisor de turno QA",
+        estatus: "Abierta",
+      },
+    ]);
+  });
+
+  // TF-414
+  test("historial muestra los cambios que manda el back", async ({ page, back }) => {
+    const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
+    back.simular(HISTORIAL, {
+      success: true,
+      response: {
+        data: [
+          {
+            fecha: "2026-12-02 11:00:00",
+            usuario: "Supervisor QA",
+            tipo_evento: "datos",
+            accion: "cambio",
+            descripcion: "Cambió la gravedad",
+            valor_anterior: "Leve",
+            valor_nuevo: "Moderada",
+          },
+        ],
+      },
+    });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await expect.poll(() => back.llamadas(HISTORIAL).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Se pide con el _id de INC-QA-1.
+    expect(back.llamadas(HISTORIAL)[0].record_id).toBe("0000000000000000000000d1");
+    const evento = page.getByRole("listitem").filter({ hasText: "Cambió la gravedad" });
+    await expect(evento).toContainText("Supervisor QA");
+    await expect(evento).toContainText("Leve");
+    await expect(evento).toContainText("Moderada");
+  });
+
   // TF-142
   test("si la lista no carga avisa el error", { tag: "@bug-1760" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
