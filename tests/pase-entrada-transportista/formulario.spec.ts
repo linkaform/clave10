@@ -351,6 +351,25 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(back.llamadas(CREAR)[0].payload.material).toMatchObject({ proveedor_cliente: "Proveedor Material QA", orden_compra: "OC-QA-0001" });
   });
 
+  // TF-456
+  test("cambiar quien recibe manda el empleado elegido con su correo y teléfono", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    // Empleado QA sale de get_users_data.
+    await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+    await page.getByPlaceholder("Buscar empleado...").fill("Empleado");
+    await page.getByRole("button", { name: /Empleado QA/ }).first().click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.crea_el_pase).toMatchObject({
+      nombre: "Empleado QA",
+      email: "empleado.qa@ejemplo.com",
+      telefono: "+528100000000",
+    });
+  });
+
   // TF-262
   test("el andén de entrega elegido viaja en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
