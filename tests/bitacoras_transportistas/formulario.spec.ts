@@ -339,4 +339,74 @@ test.describe("bitacoras_transportistas · formulario", () => {
       .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
       .toContainEqual({ key: "proveedor_cliente", values: ["Proveedor QA"], exact: true });
   });
+
+  // TF-360
+  test("analizar y continuar manda cada foto con su url y el tipo de documento", async ({ page, back }) => {
+    await subidaDeFotos(page, true);
+    back.simular(OCR, { success: true, response: { status_code: 200, data: { vehiculo: { placa: "QA-456" } } } });
+
+    await capturarLlegada(page);
+    await expect(page.getByText("Archivo cargado con éxito")).toBeVisible();
+    await page.getByRole("button", { name: "Analizar y continuar" }).click();
+
+    await expect.poll(() => back.llamadas(OCR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(OCR)[0].image_source).toEqual([
+      {
+        file_url: "https://f001.backblazeb2.com/file/qa/licencia-qa.jpg",
+        file_name: "licencia-qa.jpg",
+        tipo_hint: "Documento del conductor: licencia de conducir o identificación",
+      },
+    ]);
+    await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeVisible();
+  });
+
+  // TF-361
+  test("si la IA falla sin código de error avisa y se queda en las fotos", { tag: "@bug-1928" }, async ({ page, back }) => {
+    await subidaDeFotos(page, true);
+    // ocr_docs_sdk.py escribe la respuesta de Sanic tal cual: un error sin
+    // status_code llega como éxito con { error }.
+    back.simular(OCR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+
+    await capturarLlegada(page);
+    await expect(page.getByText("Archivo cargado con éxito")).toBeVisible();
+    await page.getByRole("button", { name: "Analizar y continuar" }).click();
+
+    await expect(page.getByText(/Linkaform no respondio a tiempo|Error al analizar los documentos con IA/)).toBeVisible({ timeout: 10_000 });
+    // Hoy pasa al formulario vacío sin avisar.
+    await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeHidden();
+  });
+
+  // TF-362
+  test("buscar pase por folio pide ese pase y pasa a las fotos", async ({ page, back }) => {
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect.poll(() => back.llamadas("transportistas_sdk.py:get_pass_transportista").at(-1)?.record_id, { timeout: 10_000 }).toBe(PASE);
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
+  });
+
+  // TF-363
+  test("buscar un pase que no existe avisa y no avanza", async ({ page, back }) => {
+    back.simular("transportistas_sdk.py:get_pass_transportista", { success: true, response: { data: {} } });
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill("PT-QA-999");
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect(page.getByText("No se encontró ningún pase con ese folio/id.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+  });
+
+  // TF-364
+  test("buscar un pase ya completado avisa que ya se registró", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_pass_transportista: (data) => Object.assign(data, { estado_transportista: "completado" }),
+    });
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect(page.getByText("Este pase ya fue registrado anteriormente en la bitácora.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+  });
 });
