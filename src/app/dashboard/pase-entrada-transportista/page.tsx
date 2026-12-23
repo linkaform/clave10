@@ -1000,7 +1000,7 @@ function SeccionMaterial({
                   </td>
                   {/* Eliminar fila */}
                   <td className="px-2 py-2">
-                    {documentos.length > 1 && (
+                    {(documentos.length > 1 || doc.archivo) && (
                       <button
                         type="button"
                         onClick={() => onRemoveDoc(doc.id)}
@@ -2378,6 +2378,10 @@ const PaseEntradaTransportistaPage = () => {
   });
 
   const onSubmit = (data: FormValues) => {
+    if (documentos.some((d) => d.archivo && !d.file_url)) {
+      toast.error("Hay un documento sin subir. Vuelve a seleccionarlo o quita la fila.");
+      return;
+    }
     setModalPayload(buildPayload(data) as Record<string, any>);
   };
 

@@ -12,6 +12,7 @@ export const uploadImage = async (img: File|null) => {
             body:formData,
         });
       
-        const data = await response.json();
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.file) throw new Error("Hubo un error al subir el archivo.");
         return data;
   };

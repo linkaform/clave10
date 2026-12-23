@@ -74,6 +74,45 @@ async function buscarPasePorFolio(page: Page) {
   await page.getByRole("button", { name: "Continuar" }).click();
 }
 
+const LISTA = "transportistas_sdk.py:get_bitac_transportista_records";
+const CAMPOS = "transportistas_sdk.py:get_search_fields";
+/** Campos del buscador como los arma Sanic (transportistas_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "placas", label: "Placas", type: "text" },
+      { key: "conductor", label: "Conductor", type: "text" },
+      { key: "proveedor_cliente", label: "Proveedor / cliente", type: "text" },
+      { key: "estatus", label: "Estatus", type: "enum", options: [{ value: "arribo", label: "Arribo" }, { value: "carga_descarga", label: "Carga descarga" }] },
+      { key: "tipo_de_operacion", label: "Operación", type: "text" },
+      { key: "tipo_de_vehiculo", label: "Tipo de vehículo", type: "text" },
+      { key: "anden_asignado", label: "Andén", type: "text" },
+      { key: "material", label: "Material", type: "text" },
+    ],
+  },
+};
+
+/** Panel de filtros como lo arma Sanic (get_filters_transportistas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus", label: "Estatus", type: "multiple", options: [{ label: "Arribo", value: "arribo" }, { label: "Carga descarga", value: "carga_descarga" }] },
+  { defaultDisplayOpen: false, key: "tipo_de_vehiculo", label: "Tipo de vehículo", type: "multiselect", options: [{ label: "Torton", value: "Torton" }] },
+  { defaultDisplayOpen: false, key: "proveedor_cliente", label: "Empresa / Transportista", type: "multiselect", options: [{ label: "Proveedor QA", value: "Proveedor QA" }] },
+  { defaultDisplayOpen: false, key: "anden_asignado", label: "Andén asignado", type: "multiselect", options: [{ label: "Andén QA", value: "Andén QA" }] },
+];
+const conPanel = { filters_sdk__transportistas: (data: any[]) => data.push(...FILTROS_PANEL) };
+
+/** Abre el panel de filtros (en el kanban es un cajón lateral). */
+async function abrirFiltros(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
+}
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
 /** Unidad en Arribo para el kanban (la lista guardada viene vacía). */
 const UNIDAD = {
   _id: "0000000000000000000000f2", folio: "BT-QA-2", estatus: "arribo", placas: "QA-777-T",
@@ -107,7 +146,8 @@ test.describe("bitacoras_transportistas · formulario", () => {
 
     await expect.poll(() => back.llamadas(ALTA).length, { timeout: 10_000 }).toBe(1);
     const [body] = back.llamadas(ALTA);
-    // El back busca la visita programada por el id del pase; con el folio crea otra.
+    // El back busca la visita programada por el id del pase. Antes mandaba el folio buscado
+    // y el back creaba otra bitácora. Corregido en d8aab1e2.
     expect(body.payload.num_de_pase).toBe(PASE_ID);
   });
 
@@ -244,6 +284,130 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { estatus: "descartado" } });
     await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-340
+  test("elegir Placas en el buscador filtra el kanban por las placas", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirControlDePatio(page, back);
+    await page.getByPlaceholder("Buscar por folio, placas, conductor...").fill("QA-777");
+    await sugerencia(page, /^Buscar QA-777 en\s*Placas$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "placas", values: ["QA-777"], exact: false });
+  });
+
+  // TF-341
+  test("las sugerencias del buscador muestran cuántas unidades darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("transportistas_sdk.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "placas" ? 2 : 0)) },
+    }));
+    await abrirControlDePatio(page, back);
+    await page.getByPlaceholder("Buscar por folio, placas, conductor...").fill("QA-777");
+
+    await expect(sugerencia(page, /^Buscar QA-777 en\s*Placas$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar QA-777 en\s*Conductor$/)).toContainText("Sin resultados");
+  });
+
+  // TF-342
+  test("el filtro Estatus Carga descarga del panel pide solo esa etapa", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // La etiqueta viene del valor sin guion bajo (carga_descarga).
+    await panel.getByRole("button", { name: "Carga descarga", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["carga_descarga"], exact: true });
+  });
+
+  // TF-343
+  test("el filtro Empresa / Transportista del panel pide solo las unidades de esa empresa", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // Empresa / Transportista arranca cerrado.
+    await panel.getByRole("button", { name: "Empresa / Transportista" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar empresa / transportista..." }).click();
+    await page.getByRole("option", { name: "Proveedor QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "proveedor_cliente", values: ["Proveedor QA"], exact: true });
+  });
+
+  // TF-360
+  test("analizar y continuar manda cada foto con su url y el tipo de documento", async ({ page, back }) => {
+    await subidaDeFotos(page, true);
+    back.simular(OCR, { success: true, response: { status_code: 200, data: { vehiculo: { placa: "QA-456" } } } });
+
+    await capturarLlegada(page);
+    await expect(page.getByText("Archivo cargado con éxito")).toBeVisible();
+    await page.getByRole("button", { name: "Analizar y continuar" }).click();
+
+    await expect.poll(() => back.llamadas(OCR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(OCR)[0].image_source).toEqual([
+      {
+        file_url: "https://f001.backblazeb2.com/file/qa/licencia-qa.jpg",
+        file_name: "licencia-qa.jpg",
+        tipo_hint: "Documento del conductor: licencia de conducir o identificación",
+      },
+    ]);
+    await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeVisible();
+  });
+
+  // TF-361
+  test("si la IA falla sin código de error avisa y se queda en las fotos", { tag: "@bug-1928" }, async ({ page, back }) => {
+    await subidaDeFotos(page, true);
+    // ocr_docs_sdk.py escribe la respuesta de Sanic tal cual: un error sin
+    // status_code llega como éxito con { error }.
+    back.simular(OCR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+
+    await capturarLlegada(page);
+    await expect(page.getByText("Archivo cargado con éxito")).toBeVisible();
+    await page.getByRole("button", { name: "Analizar y continuar" }).click();
+
+    await expect(page.getByText(/Linkaform no respondio a tiempo|Error al analizar los documentos con IA/)).toBeVisible({ timeout: 10_000 });
+    // Hoy pasa al formulario vacío sin avisar.
+    await expect(page.getByRole("button", { name: "Registrar acceso" })).toBeHidden();
+  });
+
+  // TF-362
+  test("buscar pase por folio pide ese pase y pasa a las fotos", async ({ page, back }) => {
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect.poll(() => back.llamadas("transportistas_sdk.py:get_pass_transportista").at(-1)?.record_id, { timeout: 10_000 }).toBe(PASE);
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
+  });
+
+  // TF-363
+  test("buscar un pase que no existe avisa y no avanza", async ({ page, back }) => {
+    back.simular("transportistas_sdk.py:get_pass_transportista", { success: true, response: { data: {} } });
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill("PT-QA-999");
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect(page.getByText("No se encontró ningún pase con ese folio/id.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+  });
+
+  // TF-364
+  test("buscar un pase ya completado avisa que ya se registró", async ({ page, back }) => {
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_pass_transportista: (data) => Object.assign(data, { estado_transportista: "completado" }),
+    });
+    await page.getByTitle("Registrar llegada de pase").click();
+    await page.getByPlaceholder("Folio o ID del pase de entrada").fill(PASE);
+    await page.getByRole("button", { name: "Buscar" }).click();
+
+    await expect(page.getByText("Este pase ya fue registrado anteriormente en la bitácora.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCount(0);
   });
 
   // TF-375

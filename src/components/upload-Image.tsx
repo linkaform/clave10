@@ -157,7 +157,8 @@ const LoadImage: React.FC<CalendarDaysProps> = ({
         const extension = tipoMime.split("/")[1];
         const nuevoNombre = `${quitarAcentosYMinusculasYEspacios(id)}.${extension}`;
         const nuevoArchivo = new File([file], nuevoNombre, { type: file.type });
-        return uploadImageMutation.mutateAsync({ img: nuevoArchivo });
+        // El hook ya avisa del error; las demás del lote se conservan.
+        return uploadImageMutation.mutateAsync({ img: nuevoArchivo }).catch((): Imagen => ({}));
       })
     );
 
@@ -334,7 +335,7 @@ const LoadImage: React.FC<CalendarDaysProps> = ({
     setHideButtonWebcam(false);
     setWebcamReady(false);
 
-    const result = await uploadImageMutation.mutateAsync({ img: nuevoArchivo });
+    const result = await uploadImageMutation.mutateAsync({ img: nuevoArchivo }).catch(() => null);
     if (result?.file_url) {
       const updatedImgs = [...(imgArray ?? []), result];
       setImg(updatedImgs);

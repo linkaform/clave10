@@ -351,6 +351,80 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(back.llamadas(CREAR)[0].payload.material).toMatchObject({ proveedor_cliente: "Proveedor Material QA", orden_compra: "OC-QA-0001" });
   });
 
+  // TF-456
+  test("cambiar quien recibe manda el empleado elegido con su correo y teléfono", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    // Empleado QA sale de get_users_data.
+    await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+    await page.getByPlaceholder("Buscar empleado...").fill("Empleado");
+    await page.getByRole("button", { name: /Empleado QA/ }).first().click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.crea_el_pase).toMatchObject({
+      nombre: "Empleado QA",
+      email: "empleado.qa@ejemplo.com",
+      telefono: "+528100000000",
+    });
+  });
+
+  // TF-457
+  test("el horario y el andén de recolección y el teléfono del transporte viajan en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await page.getByRole("button", { name: /Recolección de materia prima/ }).click();
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("Buscar o escribir proveedor...").fill("Proveedor QA");
+    await page.getByRole("button", { name: "Proveedor QA", exact: true }).click();
+    await page.getByRole("button", { name: "Selecciona una fecha" }).first().click();
+    await elegirDia15(page);
+    await page.getByRole("combobox").filter({ hasText: "Seleccionar..." }).first().click();
+    await page.getByRole("option", { name: "08:00-10:00", exact: true }).click();
+    await page.getByPlaceholder("Opcional").first().fill("Andén R QA");
+    await page.getByPlaceholder("Contacto en transportista").fill("Transportista QA");
+    await page.getByPlaceholder("transportista@empresa.com").fill("transportista.qa@ejemplo.com");
+    // El teléfono del transporte es el último de la página.
+    await page.getByPlaceholder("Teléfono").last().fill("8112345678");
+    await page.getByRole("button", { name: "Enviar a transportista" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { lugar_recoleccion } = back.llamadas(CREAR)[0].payload;
+    expect(lugar_recoleccion).toMatchObject({ horario: "08:00-10:00", anden: "Andén R QA" });
+    expect(lugar_recoleccion.transporte.telefono).toContain("8112345678");
+  });
+
+  // TF-458
+  test("el área de entrega elegida viaja en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    // Recepción QA es el área de Planta Monterrey en get_location_data.
+    await page.getByPlaceholder("Buscar área...").click();
+    await page.getByRole("button", { name: "Recepción QA", exact: true }).click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.lugar_entrega_recepcion).toMatchObject({ ubicacion: UBICACION, area: "Recepción QA" });
+  });
+
+  // TF-459
+  test("listo después de crear el pase deja el formulario limpio", { tag: "@bug-1937" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Folio 999-1")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Listo" }).click();
+
+    // Hoy el formulario conserva lo capturado y es fácil reenviar el mismo pase.
+    await expect(page.getByPlaceholder("Nombre completo")).toHaveValue("");
+    await expect(page.getByPlaceholder("Mín. 4 caracteres")).toHaveValue("");
+  });
+
   // TF-262
   test("el andén de entrega elegido viaja en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);

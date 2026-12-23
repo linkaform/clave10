@@ -138,6 +138,8 @@ export const EvidenciaCaptura = ({ id, evidencia, setEvidencia, documento, setDo
       const res = await uploadImageMutation.mutateAsync({ img: archivo });
       if (res?.file_url) setDocumento((prev) => [...(prev ?? []), { file_url: res.file_url, file_name: archivo.name }]);
       return res?.file_url;
+    } catch {
+      return undefined; // el hook ya avisa del error
     } finally {
       setSubiendo(null);
     }

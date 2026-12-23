@@ -26,6 +26,46 @@ const PAUSAR = "rondines_sdk.py:pause_or_play_rondin";
 const ELIMINAR = "rondines_sdk.py:delete_rondin";
 const INCIDENCIAS = "rondines_sdk.py:get_incidencias_rondines";
 const VACIA = { success: true, response: { data: [] } };
+/** Campos del buscador de cada pestaña como los arma Sanic (*_search_fields). */
+const CAMPOS: Record<string, unknown[]> = {
+  recorridos: [
+    { key: "folio", label: "Folio", type: "text" },
+    { key: "nombre_del_rondin", label: "Recorrido", type: "text" },
+    { key: "ubicacion", label: "Ubicación", type: "text" },
+    { key: "area", label: "Área", type: "text" },
+  ],
+  rondines: [
+    { key: "folio", label: "Folio", type: "text" },
+    { key: "nombre_recorrido", label: "Recorrido", type: "text" },
+    { key: "ubicacion", label: "Ubicación", type: "text" },
+    { key: "area", label: "Área", type: "text" },
+  ],
+  check_areas: [
+    { key: "folio", label: "Folio", type: "text" },
+    { key: "area", label: "Área", type: "text" },
+    { key: "ubicacion", label: "Ubicación", type: "text" },
+    { key: "incidencias", label: "Con incidencias", type: "enum", options: [{ value: "Si", label: "Sí" }, { value: "No", label: "No" }] },
+  ],
+  incidencias_rondines: [
+    { key: "folio", label: "Folio", type: "text" },
+    { key: "tipo_incidencia", label: "Incidente", type: "text" },
+    { key: "area", label: "Área", type: "text" },
+    { key: "nombre_del_recorrido", label: "Recorrido", type: "text" },
+  ],
+};
+
+/** Simula los campos del buscador de las cuatro pestañas (todas los piden al abrir). */
+function simularCampos(back: Back) {
+  for (const [sufijo, data] of Object.entries(CAMPOS)) {
+    back.simular(`rondines_sdk.py:get_search_fields_${sufijo}`, { success: true, response: { data } });
+  }
+}
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer.h-9").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
+const BUSCADOR = "Buscar por recorrido, ubicación, área...";
 const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 
 /** Simula filtros, catálogos y listas vacías; fija la caseta y la ubicación; abre la ruta. */
@@ -389,5 +429,71 @@ test.describe("rondines", () => {
     await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Ver Rondin").click({ timeout: 45_000 });
 
     await expect(page).toHaveURL(new RegExp(`/dashboard/ver-recorrido/${ID}`), { timeout: 30_000 });
+  });
+
+  // TF-368
+  test("elegir Recorrido en el buscador de recorridos filtra por el nombre", async ({ page, back }) => {
+    simularCampos(back);
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+    await page.getByPlaceholder(BUSCADOR).fill("Ronda", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Ronda en\s*Recorrido$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas("rondines_sdk.py:get_recorridos").at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_del_rondin", values: ["Ronda"], exact: false });
+  });
+
+  // TF-369
+  test("las sugerencias del buscador de recorridos muestran cuántos darían", async ({ page, back }) => {
+    simularCampos(back);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("rondines_sdk.py:get_search_counts_recorridos", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "nombre_del_rondin" ? 3 : 0)) },
+    }));
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+    await page.getByPlaceholder(BUSCADOR).fill("Ronda", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Recorrido$/)).toContainText("3 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
+  });
+
+  // TF-370
+  test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
+    simularCampos(back);
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+    await page.getByPlaceholder(BUSCADOR).fill("Ronda", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Ronda en\s*Recorrido$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(BITACORA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_recorrido", values: ["Ronda"], exact: false });
+  });
+
+  // TF-371
+  test("elegir Sí en Con incidencias del buscador de check de áreas filtra exacto", async ({ page, back }) => {
+    simularCampos(back);
+    back.simular(CHECKS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    // "Con incidencias" es un enum: con "si" sale su opción Sí.
+    await page.getByPlaceholder(BUSCADOR).fill("si", { timeout: 45_000 });
+    await sugerencia(page, /^Sí$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(CHECKS).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "incidencias", values: ["Si"], exact: true });
+  });
+
+  // TF-372
+  test("elegir Incidente en el buscador de incidencias de rondines filtra por el tipo", async ({ page, back }) => {
+    simularCampos(back);
+    back.simular(INCIDENCIAS, { success: true, response: { data: { data: [], total_records: 0 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+    await page.getByPlaceholder(BUSCADOR).fill("Robo", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Robo en\s*Incidente$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(INCIDENCIAS).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "tipo_incidencia", values: ["Robo"], exact: false });
   });
 });
