@@ -261,7 +261,7 @@ test.describe("fallas", () => {
   });
 
   // TF-471
-  test("editar una falla resuelta no la vuelve a abrir", async ({ page, back }) => {
+  test("editar una falla resuelta no la vuelve a abrir", { tag: "@bug-1942" }, async ({ page, back }) => {
     back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirFallas(page, back, undefined, {
       fallas__get_failures: (data) => (data.records[0].falla_estatus = "resuelto"),
@@ -295,7 +295,7 @@ test.describe("fallas", () => {
   });
 
   // TF-473
-  test("después de agregar un seguimiento desde la fila se vuelve a pedir la lista de fallas", async ({ page, back }) => {
+  test("después de agregar un seguimiento desde la fila se vuelve a pedir la lista de fallas", { tag: "@bug-1943" }, async ({ page, back }) => {
     back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
     const modal = await seguimientoDesdeFila(page, back);
     const antes = back.llamadas(LISTA).length;
