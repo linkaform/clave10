@@ -294,6 +294,18 @@ test.describe("fallas", () => {
     expect(JSON.stringify(body.falla_grupo_seguimiento)).toContain("Se cambió la lámpara QA");
   });
 
+  // TF-473
+  test("después de agregar un seguimiento desde la fila se vuelve a pedir la lista de fallas", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    const modal = await seguimientoDesdeFila(page, back);
+    const antes = back.llamadas(LISTA).length;
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    // Hoy invalida las llaves de Incidencias (getListIncidencias): la lista de fallas no se refresca.
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(antes);
+  });
+
   // TF-281
   test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
