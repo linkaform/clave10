@@ -209,6 +209,28 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(page.getByText("Andén actualizado")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-461
+  test("sin andén desde la tarjeta manda el andén vacío", async ({ page, back }) => {
+    const GUARDAR = "transportistas_sdk.py:save_bitac_transportista_record";
+    back.simular(GUARDAR, { success: true, response: { data: { status_code: 200, msg: "OK" } } });
+    // La unidad ya trae andén: solo así sale el lápiz. Los andenes salen de get_andenes.
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas", "transportistas_sdk__get_andenes"]);
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_bitac_transportista_records: (data) => {
+        data.records.push({ ...UNIDAD, anden_asignado: "Andén QA 1" });
+        Object.assign(data, { total_records: 1, records_on_page: 1 });
+      },
+    });
+    const tarjeta = page.getByRole("link").filter({ hasText: UNIDAD.placas });
+    await tarjeta.getByText("Andén QA 1").locator("xpath=following::button[1]").click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Sin andén" }).click();
+    await page.getByRole("button", { name: "Confirmar andén" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    // El front manda el andén vacío; que el back no lo quite es 2610-1486.
+    expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { anden: "" } });
+  });
+
   // TF-201
   test("la paginación de la tabla muestra el rango real de la página", { tag: "@bug-1835" }, async ({ page, back }) => {
     // 60 visitas en páginas de 25; la respuesta depende del skip que manda la tabla.
