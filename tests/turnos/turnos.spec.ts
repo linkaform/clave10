@@ -42,6 +42,35 @@ async function abrirTurnos(page: Page, back: Back, turno?: (data: any) => void) 
   await abrir(page, RUTA);
 }
 
+const TURNO = "script_turnos.py:load_shift";
+/** Casetas del usuario como las regresa get_user_booths (la actual y otra). */
+const CASETAS = {
+  success: true,
+  response: {
+    data: [
+      { area: CASETA, location: UBICACION, status: "Disponible", extra_locations: [] },
+      { area: "Caseta Norte QA", location: "Planta Norte QA", status: "Disponible", extra_locations: ["Planta Sur QA"] },
+    ],
+  },
+};
+
+/**
+ * Abre Turnos con las casetas del usuario. load_shift contesta con la caseta
+ * que se le pide, como el back: la pantalla guarda la caseta que regresa.
+ */
+async function abrirConCasetas(page: Page, back: Back) {
+  let turno: any;
+  await abrirTurnos(page, back, (data) => (turno = data));
+  back.simular("script_turnos.py:get_user_booths", CASETAS);
+  back.simular(TURNO, (body: any) => {
+    const caseta = CASETAS.response.data.find((c) => c.area === body.area) ?? CASETAS.response.data[0];
+    const copia = structuredClone(turno);
+    Object.assign(copia.location, { name: caseta.location, area: caseta.area, extra_locations: caseta.extra_locations });
+    Object.assign(copia.guard, { area: caseta.area, location: caseta.location });
+    return { success: true, response: { data: copia } };
+  });
+}
+
 /** Así contesta el runner cuando el script lanza una excepción (HTTP 400). */
 async function fallarCon(page: Page, option: string, mensaje: string) {
   await page.route("**/scripts/run/", async (route) => {
@@ -286,5 +315,43 @@ test.describe("turnos", () => {
     for (const [titulo, liga] of tarjetas) {
       await expect(page.getByRole("link").filter({ hasText: titulo })).toHaveAttribute("href", liga, { timeout: 45_000 });
     }
+  });
+
+  // TF-349
+  test("cambiar caseta pide el turno de la caseta elegida y la guarda", async ({ page, back }) => {
+    await abrirConCasetas(page, back);
+    await page.getByRole("button", { name: "Cambiar Caseta" }).click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Cambiar caseta" }).getByText("Caseta Norte QA", { exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(TURNO).at(-1), { timeout: 10_000 })
+      .toMatchObject({ area: "Caseta Norte QA", location: "Planta Norte QA" });
+    // La caseta queda guardada en el navegador, con sus ubicaciones extra.
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("booth-storage") ?? "{}").state), { timeout: 10_000 })
+      .toMatchObject({ area: "Caseta Norte QA", location: "Planta Norte QA", extra_locations: ["Planta Sur QA"] });
+  });
+
+  // TF-350
+  test("el buscador de cambiar caseta filtra por área o ubicación", async ({ page, back }) => {
+    await abrirConCasetas(page, back);
+    await page.getByRole("button", { name: "Cambiar Caseta" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Cambiar caseta" });
+    await expect(modal.getByText(CASETA, { exact: true })).toBeVisible({ timeout: 10_000 });
+
+    await modal.getByPlaceholder("Buscar por área o ubicación...").fill("norte");
+    await expect(modal.getByText("Caseta Norte QA", { exact: true })).toBeVisible();
+    await expect(modal.getByText(CASETA, { exact: true })).toHaveCount(0);
+
+    await modal.getByPlaceholder("Buscar por área o ubicación...").fill("Planta Sin QA");
+    await expect(modal.getByText("No se encontraron resultados.")).toBeVisible();
+  });
+
+  // TF-351
+  test("con el turno abierto no deja cambiar de caseta", async ({ page, back }) => {
+    await abrirTurnos(page, back, turnoAbierto);
+
+    await expect(page.getByRole("button", { name: "Cerrar Turno" })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole("button", { name: "Cambiar Caseta" })).toBeDisabled();
   });
 });
