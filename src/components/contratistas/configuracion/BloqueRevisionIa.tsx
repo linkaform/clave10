@@ -58,7 +58,7 @@ export function BloqueRevisionIa({ nombre, ambito, requerimientoId, criterios, p
           <TarjetaPanel titulo="Prompt para la IA (opcional)">
             <div className="flex flex-col gap-2">
               <p className="m-0 text-sm text-c10-meta">
-                Explica con más detalle cómo revisar este documento. Si algo de aquí no se cumple, el documento queda por revisar; no se rechaza solo.
+                Explica con más detalle cómo revisar este documento. Si algo de aquí no se cumple o la IA no lo puede confirmar, el documento queda por revisar; no se rechaza solo.
               </p>
               <AreaTexto
                 rows={6} maxLength={MAX_PROMPT_IA} value={prompt} aria-label="Prompt para la IA"
