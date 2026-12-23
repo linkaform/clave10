@@ -113,6 +113,22 @@ test.describe("script-logs · formulario", () => {
     expect(hastaAlActualizar).toBeGreaterThanOrEqual(hastaAlElegir + 30_000);
   });
 
+  // TF-481
+  test("el filtro script pide solo los logs de ese script", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    // "Script" también es una pestaña de la página: se busca dentro del panel.
+    const panel = page.locator("aside");
+    await panel.getByRole("button", { name: "Script", exact: true }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar script..." }).click();
+    await page.getByRole("option", { name: "reporte_qa.py", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.script_ids, { timeout: 10_000 }).toEqual(["101"]);
+  });
+
   // TF-296
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     await abrirScriptLogs(page, back, {
