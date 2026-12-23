@@ -264,6 +264,23 @@ test.describe("articulos · concesionados", () => {
     expect(await page.getByText("PDF descargado.").count()).toBe(0);
   });
 
+  // TF-435
+  test("el área elegida en la concesión se manda como área y caseta con su ubicación", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+    // La ubicación viene con la default (Planta Monterrey); el área sale de catalogos_pase_area.
+    await selector(page, "Selecciona un área").click();
+    await page.getByRole("option", { name: "Recepción QA", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear Consesión" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_article).toMatchObject({
+      ubicacion_concesion: "Planta Monterrey",
+      area_concesion: "Recepción QA",
+      caseta_concesion: "Recepción QA",
+    });
+  });
+
   // TF-287
   test("pendientes, parciales, devueltos y todos piden las concesiones con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
