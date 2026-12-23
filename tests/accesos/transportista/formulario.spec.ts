@@ -341,6 +341,18 @@ test.describe("accesos/transportista · formulario", () => {
     });
   });
 
+  // TF-470
+  test("si falla la subida de la identificación avisa y no guarda nada", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back);
+
+    await subirIdentificacion(page, "IDENTIFICACIÓN", true);
+
+    await expect(page.getByText("Error al subir la imagen")).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(GUARDAR)).toHaveLength(0);
+  });
+
   // TF-162
   test("editar el sello esperado conserva la inspección de materiales", { tag: "@bug-1781" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
