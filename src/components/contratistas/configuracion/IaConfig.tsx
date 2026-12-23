@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { getUmbralIa, setUmbralIa } from "@/services/contratistas/configuracion";
 import { CabeceraConfig } from "./CabeceraConfig";
+import { RevisionDocumentos } from "./RevisionDocumentos";
 
 const MIN = 70;
 const MAX = 95;
@@ -42,8 +43,8 @@ export function IaConfig({ pestanas }: { pestanas: ReactNode }) {
 
   return (
     <>
-      <CabeceraConfig titulo="IA">{pestanas}</CabeceraConfig>
-      <section className="flex max-w-3xl flex-col gap-5 rounded-xl bg-c10-surface p-6 ring-1 ring-c10-line-card">
+      <CabeceraConfig titulo="Revisión con IA">{pestanas}</CabeceraConfig>
+      <section className="flex flex-col gap-4 rounded-xl bg-c10-surface p-6 ring-1 ring-c10-line-card">
         {q.isLoading ? (
           <Loader2 className="animate-spin text-c10-meta" />
         ) : q.isError || !q.data ? (
@@ -55,7 +56,10 @@ export function IaConfig({ pestanas }: { pestanas: ReactNode }) {
                 <h2 className="text-base font-semibold text-c10-title">
                   Aprobación automática de documentos de contratistas
                 </h2>
-                <p className="text-sm text-c10-meta">La IA aprueba sola los documentos que suban tus contratistas.</p>
+                <p className="text-sm text-c10-meta">
+                  La IA revisa cada documento que suben tus contratistas. Si está segura, lo aprueba o lo rechaza con su
+                  motivo; si duda, queda por revisar.
+                </p>
               </div>
               <Switch
                 checked={activo}
@@ -66,7 +70,7 @@ export function IaConfig({ pestanas }: { pestanas: ReactNode }) {
 
             <div className={activo ? "" : "pointer-events-none opacity-50"}>
               <label htmlFor="umbral-ia" className="text-sm text-c10-meta">
-                Confianza mínima de la IA para aprobar documentos de contratistas
+                Confianza mínima para que la IA decida sola
               </label>
               <div className="mt-2 flex items-center gap-3">
                 <span className="text-xs text-c10-meta">{MIN} %</span>
@@ -86,11 +90,6 @@ export function IaConfig({ pestanas }: { pestanas: ReactNode }) {
               </div>
             </div>
 
-            <p className="text-xs text-c10-meta">
-              Los documentos que suban tus contratistas se aprueban solos si la IA los lee con esta confianza o más y
-              no detecta errores (vencido, RFC o registro patronal distinto). Abajo del umbral quedan por revisar.
-            </p>
-
             <div className="flex justify-end">
               <Button
                 className="bg-green-700 hover:bg-green-800"
@@ -104,6 +103,7 @@ export function IaConfig({ pestanas }: { pestanas: ReactNode }) {
           </>
         )}
       </section>
+      <RevisionDocumentos />
     </>
   );
 }

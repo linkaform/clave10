@@ -1,13 +1,14 @@
 "use client";
-// CF-01 · Asistente Nuevo / Editar requerimiento en 2 pasos.
+// CF-01 · Asistente Nuevo / Editar requerimiento en 2 pasos (3 si es Documento).
 //   1. Datos generales: documento de ejemplo (la IA autocompleta nombre, tipo y descripción),
 //      nombre, plataforma, descripción, tipo (inspección / examen) y ámbito.
-//   2. Configuración: vigencia o periodicidad (F0-14), avisos, acuse, limitante y criterios.
+//   2. Configuración: vigencia o periodicidad (F0-14), avisos, acuse y limitante; los criterios si no es Documento.
+//   3. Revisión con IA (solo Documento): criterios, prompt y prueba; el mismo bloque de Configuraciones.
 // Diseño: plataforma.dc.html, rqEdOpen (~2324–2434) y rqVals → rqEd (~7194–7320).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AlertTriangle, BellRing, Check, ExternalLink, FileText, FileUp, Link2, Loader2, MonitorCheck, FilePenLine, Pencil, Plus, SearchCheck,
-  ShieldAlert, Shuffle, Sparkles, Stamp, Stethoscope, Trash2, X,
+  AlertTriangle, BellRing, Check, ExternalLink, FileText, FileUp, Link2, Loader2, MonitorCheck, FilePenLine, SearchCheck,
+  ShieldAlert, Shuffle, Sparkles, Stamp, Stethoscope, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -16,17 +17,21 @@ import {
 import { AnilloProgreso } from "@/components/contratistas/uploader/Progreso";
 import { Pasos, TarjetaOpcion } from "@/components/contratistas/ligar";
 import { Fila, Numero, PanelVigencia, Segmentado, VigenciaRequerimiento } from "@/components/contratistas/vigencia";
+import { BloqueRevisionIa } from "@/components/contratistas/configuracion/BloqueRevisionIa";
+import { sugeridosDe } from "@/components/contratistas/configuracion/revisionIa";
 import { saveRequerimiento } from "@/services/contratistas";
 import { analizarDocumento, subirArchivo } from "@/services/contratistas/analisis";
 import type { Ambito, Plataforma, Requerimiento, TipoRequerimiento } from "@/types/contratistas";
 import { iconoAmbito } from "@/components/contratistas/ligar/piezas";
 import {
   AMBITOS_REQ, AYUDA_AMBITO, CRITERIOS_DEFECTO, INSPECCIONES, PLATAFORMAS, SUJETO_LIMITANTE, TIPOS_REQ, UNIDADES_AVISO,
-  avisoDeAplicacion, categoriaInspeccion, conVigencia, criterio, erroresPaso1, erroresPaso2, requerimientoEditor, requerimientoInput,
-  requerimientoNuevo, resumenAviso, urlSugerida, type CriterioEd, type RequerimientoEd,
+  avisoDeAplicacion, categoriaInspeccion, conVigencia, criterio, criteriosDeFabrica, erroresPaso1, erroresPaso2, requerimientoEditor, requerimientoInput,
+  requerimientoNuevo, resumenAviso, urlSugerida, type RequerimientoEd,
 } from "./requerimientos";
+import { Criterios } from "./Criterios";
 
-const PASOS = ["Datos generales", "Configuración"];
+const pasosDe = (tipo: TipoRequerimiento) =>
+  tipo === "Documento" ? ["Datos generales", "Configuración", "Revisión con IA"] : ["Datos generales", "Configuración"];
 const MAX_MB = 10;
 
 const ICONO_TIPO: Record<TipoRequerimiento, ReactNode> = {
@@ -46,6 +51,8 @@ export function EditorRequerimiento({
   const [guardando, setGuardando] = useState(false);
   const set = (p: Partial<RequerimientoEd>) => setE((x) => ({ ...x, ...p }));
 
+  const pasos = pasosDe(e.tipo);
+
   const err1 = erroresPaso1(e);
   const err2 = erroresPaso2(e);
   const hay = (o: object) => Object.keys(o).length > 0;
@@ -56,13 +63,20 @@ export function EditorRequerimiento({
       setIntento(false);
       return setPaso(2);
     }
+    if (paso === 2 && pasos.length > 2) {
+      if (hay(err2)) return setIntento(true);
+      setIntento(false);
+      // Uno nuevo nace con los sugeridos de su nombre, mientras nadie los edite.
+      if (!requerimiento && !e.criteriosTocados) set({ criterios: sugeridosDe(e.nombre).map(criterio) });
+      return setPaso(3);
+    }
     guardar();
   };
 
   const guardar = async () => {
     setIntento(true);
     if (hay(err1)) return setPaso(1);
-    if (hay(err2)) return;
+    if (hay(err2)) return setPaso(2);
     setGuardando(true);
     try {
       const r = await saveRequerimiento(requerimientoInput(e), requerimiento?.id);
@@ -85,24 +99,31 @@ export function EditorRequerimiento({
       cabecera={
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-c10-meta">
-            Paso {paso} de 2 · <b className="font-semibold text-c10-label">{PASOS[paso - 1]}</b>
+            Paso {paso} de {pasos.length} · <b className="font-semibold text-c10-label">{pasos[paso - 1]}</b>
           </span>
-          <Pasos pasos={PASOS} actual={paso} />
+          <Pasos pasos={pasos} actual={paso} />
         </div>
       }
       pie={
         <div className="flex gap-2 border-t border-c10-sunken px-6 py-4">
-          <Boton variante="cancelar" flex disabled={guardando} onClick={paso === 1 ? onCerrar : () => { setIntento(false); setPaso(1); }}>
+          <Boton variante="cancelar" flex disabled={guardando} onClick={paso === 1 ? onCerrar : () => { setIntento(false); setPaso(paso - 1); }}>
             {paso === 1 ? "Cancelar" : "Anterior"}
           </Boton>
           <Boton type="submit" flex disabled={guardando}>
             {guardando && <Loader2 className="animate-spin" />}
-            {paso === 1 ? "Siguiente" : etiquetaGuardar}
+            {paso < pasos.length ? "Siguiente" : etiquetaGuardar}
           </Boton>
         </div>
       }
     >
-      {paso === 1 ? <DatosGenerales e={e} set={set} setE={setE} err={intento ? err1 : {}} /> : <Configuracion e={e} set={set} intento={intento} />}
+      {paso === 1 ? <DatosGenerales e={e} set={set} setE={setE} err={intento ? err1 : {}} /> 
+        : paso === 2 ? <Configuracion e={e} set={set} intento={intento} />
+          : (
+            <BloqueRevisionIa
+              nombre={e.nombre} ambito={e.ambito} requerimientoId={requerimiento?.id} criterios={e.criterios} prompt={e.prompt_ia}
+              onCriterios={(criterios) => set({ criterios, criteriosTocados: true })} onPrompt={(prompt_ia) => set({ prompt_ia })}
+            />
+          )}
     </Modal>
   );
 }
@@ -119,10 +140,9 @@ function DatosGenerales({ e, set, setE, err }: PasoProps & { setE: React.Dispatc
 
   const cambiarTipo = (tipo: TipoRequerimiento) => {
     // Si los criterios siguen siendo los de fábrica del tipo anterior, se cambian por los del nuevo.
-    const deFabrica = e.criterios.map((c) => c.texto).join("|") === CRITERIOS_DEFECTO[e.tipo].join("|");
     set({
       tipo, tipoManual: true, ia: { ...e.ia, tipo: false },
-      ...(deFabrica ? { criterios: CRITERIOS_DEFECTO[tipo].map(criterio) } : {}),
+      ...(criteriosDeFabrica(e) ? { criterios: CRITERIOS_DEFECTO[tipo].map(criterio) } : {}),
       ...(tipo !== "Documento" ? { requiere_acuse: false } : {}),
     });
   };
@@ -306,7 +326,7 @@ function DocumentoEjemplo({ e, setE }: { e: RequerimientoEd; setE: React.Dispatc
           marca.tipo = true;
           n++;
           // Criterios de fábrica del tipo anterior → los del tipo nuevo
-          if (tipo !== x.tipo && x.criterios.map((c) => c.texto).join("|") === CRITERIOS_DEFECTO[x.tipo].join("|")) {
+          if (tipo !== x.tipo && criteriosDeFabrica(x)) {
             p.criterios = CRITERIOS_DEFECTO[tipo].map(criterio);
           }
         }
@@ -552,72 +572,7 @@ function Configuracion({ e, set, intento }: PasoProps & { intento: boolean }) {
         activa={e.limitante} onActiva={(limitante) => set({ limitante })}
       />
 
-      <Criterios criterios={e.criterios} onCambio={(criterios) => set({ criterios })} />
+      {e.tipo !== "Documento" && <Criterios criterios={e.criterios} onCambio={(criterios) => set({ criterios, criteriosTocados: true })} />}
     </div>
-  );
-}
-
-/** Criterios de revisión: alta, edición y borrado en línea. */
-function Criterios({ criterios, onCambio }: { criterios: CriterioEd[]; onCambio: (c: CriterioEd[]) => void }) {
-  const [nuevo, setNuevo] = useState("");
-  const [editando, setEditando] = useState<{ key: string; texto: string } | null>(null);
-  const agregar = () => {
-    if (!nuevo.trim()) return;
-    onCambio([...criterios, criterio(nuevo.trim())]);
-    setNuevo("");
-  };
-  const confirmar = () => {
-    if (!editando) return;
-    const t = editando.texto.trim();
-    onCambio(t ? criterios.map((c) => (c.key === editando.key ? { ...c, texto: t } : c)) : criterios);
-    setEditando(null);
-  };
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-c10-title">Criterios de revisión</span>
-        <span className="text-xs tabular-nums text-c10-meta">{criterios.length} {criterios.length === 1 ? "criterio" : "criterios"}</span>
-      </div>
-      {!!criterios.length && (
-        <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {criterios.map((c, i) => {
-            const ed = editando?.key === c.key;
-            return (
-              <li key={c.key} className={cn("flex min-h-10 items-center gap-2 rounded-lg px-2", ed ? "bg-c10-surface ring-1 ring-c10-acc" : "hover:bg-c10-sunken")}>
-                <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-c10-meta">{i + 1}</span>
-                {ed ? (
-                  <>
-                    <Entrada
-                      autoFocus className="h-8 flex-1" value={editando.texto} aria-label={`Criterio ${i + 1}`}
-                      onChange={(x) => setEditando({ key: c.key, texto: x.target.value })}
-                      onKeyDown={(x) => {
-                        if (x.key === "Enter") { x.preventDefault(); confirmar(); }
-                        if (x.key === "Escape") { x.preventDefault(); x.stopPropagation(); setEditando(null); }
-                      }}
-                    />
-                    <BotonIcono titulo="Guardar criterio" icono={<Check />} sinFondo onClick={confirmar} />
-                    <BotonIcono titulo="Cancelar" icono={<X />} sinFondo onClick={() => setEditando(null)} />
-                  </>
-                ) : (
-                  <>
-                    <span className="min-w-0 flex-1 text-sm text-c10-title">{c.texto}</span>
-                    <BotonIcono titulo="Editar criterio" icono={<Pencil />} sinFondo onClick={() => setEditando({ key: c.key, texto: c.texto })} />
-                    <BotonIcono titulo="Eliminar criterio" icono={<Trash2 />} sinFondo peligro onClick={() => onCambio(criterios.filter((x) => x.key !== c.key))} />
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <div className="flex items-center gap-2">
-        <Entrada
-          value={nuevo} placeholder="Agrega un criterio de revisión" aria-label="Nuevo criterio"
-          onChange={(x) => setNuevo(x.target.value)}
-          onKeyDown={(x) => { if (x.key === "Enter") { x.preventDefault(); agregar(); } }}
-        />
-        <Boton variante="contorno" icono={<Plus />} disabled={!nuevo.trim()} onClick={agregar}>Agregar</Boton>
-      </div>
-    </section>
   );
 }

@@ -43,6 +43,10 @@ export interface AnalisisIA {
   alertas: AlertaIA[];
   /** "Contrato", "REPSE", "CSF"…; null si no se identificó. */
   tipo_documento?: string | null;
+  /** Criterios del requerimiento esperado; cumple null = la IA no lo pudo confirmar. */
+  criterios?: { texto: string; cumple: boolean | null; motivo: string }[];
+  /** Respuesta al prompt del cliente; null = no pide nada que evaluar o no se supo. */
+  indicaciones?: { cumple: boolean | null; motivo: string };
   /** Datos propios del tipo (p. ej. ExtraccionContrato en ME-12). */
   extraccion?: Record<string, unknown>;
 }

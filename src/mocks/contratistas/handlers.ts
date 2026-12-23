@@ -54,7 +54,7 @@ const LATENCIA_MS = 250;
 const db = {
   empresas: clone(seed.EMPRESAS) as Empresa[],
   relaciones: clone(seed.RELACIONES) as Relacion[],
-  requerimientos: clone(seed.REQUERIMIENTOS) as Requerimiento[],
+  requerimientos: (clone(seed.REQUERIMIENTOS) as Requerimiento[]).map((r): Requerimiento => ({ ...r, prompt_ia: "" })),
   recursos: clone(seed.RECURSOS) as RecursoContrato[],
   empleados: clone(seed.EMPLEADOS) as EmpleadoContratista[],
   contratos: clone(seed.CONTRATOS) as Contrato[],
@@ -1593,6 +1593,33 @@ const handlers: Record<string, Handler> = {
     const nuevo = { ...requerimiento, id: nuevoId("req") };
     db.requerimientos.push(nuevo);
     return nuevo;
+  },
+  save_revision_ia: ({ requerimiento_id, criterios, prompt_ia }) =>
+    Object.assign(buscar(db.requerimientos, requerimiento_id, "Requerimiento"), { criterios, prompt_ia }),
+  // El nombre del archivo elige el caso: "rechazo", "duda", "borrosa" u otro (aprobado).
+  probar_revision_ia: ({ archivo, criterios, prompt_ia, requerimiento_id, nombre }) => {
+    const n = String(archivo?.name ?? "").toLowerCase();
+    const legible = !n.includes("borros");
+    const cumple = n.includes("rechazo") ? false : n.includes("duda") ? null : true;
+    const lista = (criterios as string[]).map((texto, i) =>
+      i === 0 && cumple !== true
+        ? { texto, cumple, motivo: cumple === false ? "El documento dice otra cosa." : "Ese dato no aparece en el documento." }
+        : { texto, cumple: true, motivo: "Aparece en la primera página." });
+    const fallo = lista.find((c) => c.cumple !== true);
+    const id = requerimiento_id ?? "nuevo";
+    return {
+      analisis: {
+        legible, tipo: nombre, tipo_documento: "Otro", confianza: legible ? 95 : 0, nombre_sugerido: nombre,
+        mapeo: { id: legible ? id : null, confianza: legible ? 97 : 0 }, propietario: { id: null, confianza: 0 },
+        criterios: legible ? lista : [], ...(prompt_ia && legible ? { indicaciones: { cumple: n.includes("duda") ? false : null, motivo: n.includes("duda") ? "No trae el sello que se pide." : "" } } : {}),
+        campos: legible ? { vigencia_inicio: "2026-12-01", vigencia_fin: "2099-12-31", rfc: "EJE010101AB1", razon_social: "Empresa de Ejemplo SA de CV" } : {},
+        alertas: [], extraccion: legible ? { folio: "26NA0000001", actividades: ["Limpieza", "Vigilancia"] } : {},
+      },
+      decision: !legible || cumple === false ? "Rechazado" : fallo || n.includes("duda") ? "Pendiente" : "Aprobado",
+      motivo: !legible ? "No se pudo leer el documento. Sube un archivo más nítido y completo."
+        : fallo ? (cumple === false ? `No cumple: ${fallo.texto} (${fallo.motivo})` : `No se pudo confirmar: ${fallo.texto}.`) : "",
+      umbral: umbralIaMock ?? 85, umbral_guardado: umbralIaMock != null,
+    };
   },
   // 2612-1867: umbral de la IA para aprobar documentos de contratistas.
   get_umbral_ia: () => ({ umbral: umbralIaMock }),

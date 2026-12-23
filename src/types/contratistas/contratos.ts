@@ -67,6 +67,8 @@ export interface Requerimiento {
   requiere_acuse: boolean;
   limitante: boolean;
   criterios: string[];
+  /** Indicaciones del cliente para la IA. Solo llega a la empresa de la cuenta. */
+  prompt_ia?: string;
   documento_ejemplo?: Archivo;
   examen?: {
     modalidad: "fisico" | "digital";
