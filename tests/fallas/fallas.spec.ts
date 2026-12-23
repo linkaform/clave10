@@ -306,6 +306,24 @@ test.describe("fallas", () => {
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(antes);
   });
 
+  // TF-474
+  test("una foto de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/falla-qa.jpg";
+    back.simular(CREAR, CREADA);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: "falla-qa.jpg" }) }),
+    );
+    const modal = await llenarAlta(page, back);
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "falla-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("img", { name: "Imagen" }).first()).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure.falla_evidencia).toMatchObject([{ file_url: URL_ARCHIVO }]);
+  });
+
   // TF-281
   test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
