@@ -230,6 +230,39 @@ test.describe("areas", () => {
     await expect(panel.getByText("disponible", { exact: true }).first()).toBeVisible();
   });
 
+  // TF-442
+  test("rondines del área pide los rondines con el área y los muestra", async ({ page, back }) => {
+    const RONDINES = "rondines_sdk.py:get_rondines_by_area";
+    back.simular(RONDINES, {
+      success: true,
+      response: {
+        data: {
+          records: [{
+            record_id: "rec-rondin-qa-1",
+            recorrido_id: "rec-recorrido-qa-1",
+            folio: "RON-QA-1",
+            nombre_recorrido: "Recorrido nocturno QA",
+            ubicacion: UBICACION,
+            asignado_a: "Guardia QA",
+            estatus_rondin: "realizado",
+            fecha_programacion: "2026-12-10 22:00:00",
+            fecha_inicio: "2026-12-10 22:05:00",
+            fecha_fin: "2026-12-10 22:40:00",
+          }],
+          total_records: 1,
+          total_pages: 1,
+          actual_page: 1,
+          records_on_page: 1,
+        },
+      },
+    });
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Rondines", exact: true }).click();
+    await expect(panel.getByText("Recorrido nocturno QA")).toBeVisible({ timeout: 20_000 });
+    expect(back.llamadas(RONDINES)[0]).toMatchObject({ area_id: "rec-area-qa-1" });
+  });
+
   // TF-109
   test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
