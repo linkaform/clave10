@@ -110,6 +110,25 @@ async function capturarDocumentoDeCarga(page: Page) {
   await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled({ timeout: 10_000 });
 }
 
+const INE_SUBIDA = { file: "https://f001.backblazeb2.com/file/qa/ine-qa.png", file_name: "ine-qa.png" };
+
+/**
+ * Abre el selector de la identificación del conductor (`boton` es IDENTIFICACIÓN
+ * o, si ya tiene imagen, Licencia) y sube una imagen nueva; con `falla` la subida
+ * a cloud_upload responde con error.
+ */
+async function subirIdentificacion(page: Page, boton: string, falla = false) {
+  await page.route("**/cloud_upload/", (route) =>
+    falla
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(INE_SUBIDA) }),
+  );
+  await page.getByRole("button", { name: boton, exact: true }).click();
+  const selector = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /Subir nueva imagen/ }).click();
+  await (await selector).setFiles({ name: "ine-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
+}
+
 test.describe("accesos/transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -257,6 +276,81 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(page.getByText("No se pudo guardar la bitácora.")).toBeVisible({ timeout: 10_000 });
     // La foto sigue pendiente: se puede volver a guardar.
     await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled();
+  });
+
+  // TF-467
+  test("subir una identificación nueva la manda como identificación del chofer", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back);
+
+    await subirIdentificacion(page, "IDENTIFICACIÓN");
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.record_id).toBe(ID);
+    expect(body.seccion).toBe("documentos");
+    // Sin identificación en el registro va como documento nuevo.
+    expect(body.payload).toEqual({
+      documentos_adicionales: { file_url: INE_SUBIDA.file, file_name: INE_SUBIDA.file_name, tipo: "identificacion_chofer", index: null },
+    });
+    await expect(page.getByText("Imagen actualizada")).toBeVisible();
+  });
+
+  // TF-468
+  test("subir otra identificación reemplaza la que ya tenía el registro", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => {
+      visita.documentos = [
+        structuredClone(DOCUMENTOS[0]),
+        { tipo: "identificacion_chofer", documento: [{ file_name: "ine-anterior-qa.png", file_url: "https://f001.backblazeb2.com/file/qa/ine-anterior-qa.png" }] },
+      ];
+    });
+
+    // Con imagen, el botón de la identificación se nombra por su foto.
+    await subirIdentificacion(page, "Licencia");
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    // Va al índice de la identificación anterior en lugar de agregar otra.
+    expect(body.payload).toEqual({
+      documentos_adicionales: { file_url: INE_SUBIDA.file, file_name: INE_SUBIDA.file_name, tipo: "identificacion_chofer", index: 1 },
+    });
+  });
+
+  // TF-469
+  test("elegir un documento del registro como identificación manda ese documento con su índice", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "IDENTIFICACIÓN", exact: true }).click();
+    // El selector va en un portal encima de la página, que también lista los documentos.
+    const selector = page.locator("div.fixed.inset-0").filter({ hasText: "Del registro" });
+    await selector.getByRole("button", { name: /remision-qa\.pdf/ }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.seccion).toBe("documentos");
+    // Reusa el documento en su mismo índice y le pone el tipo de identificación.
+    expect(body.payload).toEqual({
+      documentos_adicionales: {
+        file_url: "https://f001.backblazeb2.com/file/qa/remision-qa.pdf",
+        file_name: "remision-qa.pdf",
+        tipo: "identificacion_chofer",
+        index: 1,
+      },
+    });
+  });
+
+  // TF-470
+  test("si falla la subida de la identificación avisa y no guarda nada", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back);
+
+    await subirIdentificacion(page, "IDENTIFICACIÓN", true);
+
+    await expect(page.getByText("Error al subir la imagen")).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(GUARDAR)).toHaveLength(0);
   });
 
   // TF-162
