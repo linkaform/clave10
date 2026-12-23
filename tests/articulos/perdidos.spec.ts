@@ -36,8 +36,36 @@ async function abrirPerdidos(page: Page, back: Back, ruta = "articulos?tab=perdi
 }
 
 const LISTA = "articulos_perdidos.py:get_articles";
+const CAMPOS = "articulos_perdidos.py:get_search_fields";
+/** Campos del buscador como los arma el back (perdidos_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "articulo_perdido", label: "Nombre", type: "text" },
+      { key: "articulo", label: "Artículo", type: "text" },
+      { key: "categoria", label: "Categoría", type: "text" },
+      { key: "estatus_p", label: "Estatus", type: "enum", options: [{ value: "pendiente", label: "Pendiente" }, { value: "entregado", label: "Entregado" }] },
+      { key: "color", label: "Color", type: "text" },
+      { key: "area_paqueteria", label: "Área", type: "text" },
+      { key: "descripcion", label: "Descripción", type: "text" },
+    ],
+  },
+};
 const FOTO = { name: "articulo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 const FOTO_URL = "https://f001.backblazeb2.com/file/qa/articulo-qa.jpg";
+
+/** Panel de filtros como lo arma filters.py (get_filters_perdidos). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_p", label: "Estatus", type: "multiple", options: [{ label: "Pendiente", value: "pendiente" }, { label: "Entregado", value: "entregado" }] },
+  { defaultDisplayOpen: false, key: "categoria", label: "Categoría", type: "multiselect", options: [{ label: "Electrónicos QA", value: "Electrónicos QA" }] },
+];
+const conPanel = { filters__perdidos: (data: any[]) => data.push(...FILTROS_PANEL) };
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Simula la subida de fotos (cloud_upload, fuera de scripts/run) y cuenta las subidas. */
 async function simularSubidas(page: Page) {
@@ -380,5 +408,57 @@ test.describe("articulos · perdidos", () => {
 
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(CREAR)[0].data_article.foto_perdido).toEqual([{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }]);
+  });
+
+  // TF-327
+  test("elegir Artículo en el buscador filtra por el artículo", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirPerdidos(page, back);
+    await page.getByPlaceholder("Buscar por folio, artículo, categoría...").fill("Celular");
+    await sugerencia(page, /^Buscar Celular en\s*Artículo$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "articulo", values: ["Celular"], exact: false });
+  });
+
+  // TF-328
+  test("las sugerencias del buscador muestran cuántos artículos darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("articulos_perdidos.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "articulo" ? 4 : 0)) },
+    }));
+    await abrirPerdidos(page, back);
+    await page.getByPlaceholder("Buscar por folio, artículo, categoría...").fill("Celular");
+
+    await expect(sugerencia(page, /^Buscar Celular en\s*Artículo$/)).toContainText("4 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Celular en\s*Categoría$/)).toContainText("Sin resultados");
+  });
+
+  // TF-329
+  test("el filtro Estatus Entregado del panel pide solo los entregados", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Entregado", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus_p", values: ["entregado"], exact: true });
+  });
+
+  // TF-330
+  test("el filtro Categoría del panel pide solo los artículos de esa categoría", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Categoría" });
+    // Categoría arranca cerrado.
+    await panel.getByRole("button", { name: "Categoría" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar categoría..." }).click();
+    await page.getByRole("option", { name: "Electrónicos QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "categoria", values: ["Electrónicos QA"], exact: true });
   });
 });

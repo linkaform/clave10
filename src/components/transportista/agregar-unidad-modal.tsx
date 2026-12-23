@@ -268,7 +268,7 @@ export const serializeUnidades = (list: UnidadItem[], sueltos: ContenedorData[] 
 
   const remolques: object[] = [];
   const contenedores: object[] = [];
-  const materiales: object[] = [];
+  const materiales: ({ index: number | null; ref: string } & ReturnType<typeof serializeMaterial>)[] = [];
 
   list.forEach((u) => {
     if (u.config === "solo_vehiculo") {
