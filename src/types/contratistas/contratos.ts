@@ -222,6 +222,17 @@ export interface Contrato {
     cantidad: number;
     requerimientos_excluidos: Id[];
   }[];
+  /** Activos reales con los que el contratista cubre cada tipo de `equipos` (copia con foto). */
+  activos?: {
+    activo: Ref;
+    /** El tipo de activo del contrato que cubre. */
+    equipo: Ref;
+    marca: string | null;
+    modelo: string | null;
+    serie: string | null;
+    foto_url: string | null;
+    fecha_alta: string;
+  }[];
   ubicaciones: { ubicacion: Ref; estatus: EstatusUbicacionContrato }[];
   empleados: { empleado: Ref; perfil: Ref; ubicacion?: Ref; fecha_alta: string }[];
   recurrencia?: Recurrencia;
@@ -233,7 +244,7 @@ export interface Contrato {
 /** Lo que se captura al crear o editar; el back calcula folio, estatus y cumplimiento. */
 export type ContratoInput = Omit<
   Contrato,
-  "id" | "folio" | "cliente" | "contratista" | "estatus" | "motivo_estatus" | "cumplimiento"
+  "id" | "folio" | "cliente" | "contratista" | "estatus" | "motivo_estatus" | "cumplimiento" | "activos"
 >;
 
 /** Cambio manual de estatus: Pausado, Cancelado o reanudar (null). */

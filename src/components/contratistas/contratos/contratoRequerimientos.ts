@@ -93,7 +93,11 @@ export function armarFilas({
   const nss = new Map(empleados.map((e) => [e.id, e.nss]));
   const homologado = new Map(mapeo.filter((m) => m.requerimiento).map((m) => [m.requerimiento!.id, m]));
   const perfiles = (id: Id) => c.empleados.filter((x) => x.empleado.id === id).map((x) => x.perfil.nombre).join(", ");
-  const clase = (id: Id) => c.equipos.find((q) => q.equipo.id === id)?.clase;
+  // El sujeto es el activo ligado o, si aún no hay ninguno, el tipo de activo.
+  const clase = (id: Id) => {
+    const tipo = c.activos?.find((x) => x.activo.id === id)?.equipo.id ?? id;
+    return c.equipos.find((q) => q.equipo.id === tipo)?.clase;
+  };
 
   const out: FilaRequerimiento[] = [];
   for (const f of filas) {

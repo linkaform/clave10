@@ -32,6 +32,8 @@ export interface ModalSeleccionProps {
   /** Sin filas visibles: mensaje centrado en lugar de la lista. */
   vacio?: string | false;
   seleccionados: number;
+  /** Deja guardar sin nada marcado (quitar todo lo que estaba ligado). */
+  permiteVacio?: boolean;
   /** Botón principal según cuántos van: "Ligar 3 empleados". */
   etiqueta: (n: number) => string;
   /** Toast al terminar: "Se ligaron 3 empleados al contrato". */
@@ -46,7 +48,7 @@ export interface ModalSeleccionProps {
 
 export function ModalSeleccion({
   abierto, onCerrar, titulo, descripcion, aviso, busqueda, onBusqueda, placeholder = "Buscar", filtros, junto, barra,
-  children, vacio, seleccionados: n, etiqueta, exito, onLigar, ancho = 640, alto = 680, claseCuerpo = "gap-1 px-4 pb-4 pt-3",
+  children, vacio, seleccionados: n, permiteVacio, etiqueta, exito, onLigar, ancho = 640, alto = 680, claseCuerpo = "gap-1 px-4 pb-4 pt-3",
 }: ModalSeleccionProps) {
   const g = useGuardar(onCerrar);
 
@@ -71,7 +73,7 @@ export function ModalSeleccion({
           <Boton variante="cancelar" flex onClick={g.cerrar} disabled={g.guardando}>
             Cancelar
           </Boton>
-          <Boton flex onClick={() => n && g.guardar(onLigar, exito(n))} disabled={!n || g.guardando}>
+          <Boton flex onClick={() => (n || permiteVacio) && g.guardar(onLigar, exito(n))} disabled={(!n && !permiteVacio) || g.guardando}>
             {g.guardando && <Loader2 className="animate-spin" />}
             {etiqueta(n)}
           </Boton>

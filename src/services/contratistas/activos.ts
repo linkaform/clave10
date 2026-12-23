@@ -6,6 +6,7 @@ import type {
   AnalisisFotoActivo,
   Archivo,
   ConcesionActivo,
+  Contrato,
   EstatusMantenimiento,
   Id,
   Mantenimiento,
@@ -41,6 +42,10 @@ export const deleteActivo = (activo_id: Id) =>
 
 export const listConcesionesActivo = (activo_id: Id) =>
   callContratistas<ConcesionActivo[]>("list_concesiones_activo", { activo_id }, SCRIPT);
+
+/** Deja exactamente esos activos cubriendo el tipo `equipo_id` del contrato (solo el contratista). */
+export const ligarActivosContrato = (contrato_id: Id, equipo_id: Id, activo_ids: Id[]) =>
+  callContratistas<Contrato>("ligar_activos_contrato", { contrato_id, equipo_id, activo_ids }, SCRIPT);
 
 /** Foto JPG o PNG (≤ 10 MB) ya subida: identifica nombre, tipo, marca y modelo. */
 export const analizarFotoActivo = (archivo: Archivo) =>

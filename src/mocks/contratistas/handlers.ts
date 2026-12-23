@@ -206,12 +206,14 @@ const filasDeContrato = (c: Contrato, anio: number): CumplimientoFila[] => {
     });
   });
 
-  // Ámbito Equipo: un sujeto por renglón (los activos reales los define ME-08).
+  // Ámbito Equipo: cada activo ligado al tipo o, si no hay ninguno, el tipo mismo.
   c.equipos.forEach((q) => {
     recurso(q.equipo.id)?.requerimientos.forEach(({ id }) => {
       const r = reqById(id);
       if (r?.ambito === "Equipo" && !q.requerimientos_excluidos.includes(id)) {
-        agregar(r, { tipo: "Equipo", empresa, equipo: q.equipo }, q.equipo.id);
+        const ligados = (c.activos ?? []).filter((x) => x.equipo.id === q.equipo.id);
+        if (!ligados.length) agregar(r, { tipo: "Equipo", empresa, equipo: q.equipo }, q.equipo.id);
+        ligados.forEach((x) => agregar(r, { tipo: "Equipo", empresa, equipo: x.activo }, x.activo.id, x.fecha_alta));
       }
     });
   });
@@ -1208,7 +1210,8 @@ const handlers: Record<string, Handler> = {
       es_empleado: true, tipo_movimiento: "Entrada", es_contratista: Boolean(e.empresa), permitido: !motivos.length,
       autorizable: false, motivos, motivos_bloqueantes: motivos, motivos_documentos: [],
       contratos: [{ id: "c-mock", folio: "C-0014", pendientes: [], fin: "2027-01-31",
-        equipos: [{ id: "eq-mock", nombre: "Taladro Bosch", clase: "Herramienta", cantidad: 1 }] }],
+        equipos: [{ id: "eq-mock", nombre: "Taladro Bosch", clase: "Herramienta", cantidad: 1,
+          activos: [{ id: "act-2", nombre: "Taladro percutor", marca: "Bosch", modelo: null, serie: null, foto_url: null, pendientes: ["Bitácora de mantenimiento"] }] }] }],
       ultimos_accesos: [{ folio: "B-0101", entrada: "2026-12-15 08:02:00", salida: "2026-12-15 17:40:00",
         duracion: "9 h 38 min", estatus: "salida" }],
       documentos: [{ id: "d-mock", nombre: "INE", estatus: "Aceptado", vigencia_fin: "2030-01-31" }],
@@ -1991,6 +1994,29 @@ const handlers: Record<string, Handler> = {
         ),
       p,
     ),
+  ligar_activos_contrato: ({ contrato_id, equipo_id, activo_ids }) => {
+    const c = buscar(db.contratos, contrato_id, "Contrato");
+    if (c.contratista.id !== EMPRESA_ACTIVA) throw new MockError("Solo la empresa contratista liga sus activos al contrato.");
+    if (NO_VIGENTE.includes(c.estatus)) throw new MockError("Solo se liga a contratos vigentes.");
+    const tipo = c.equipos.find((x) => x.equipo.id === equipo_id);
+    if (!tipo) throw new MockError("El contrato no pide ese tipo de activo.");
+    const previos = c.activos ?? [];
+    const otros = previos.filter((x) => x.equipo.id !== equipo_id);
+    const nuevos = [...new Set<string>(activo_ids ?? [])].map((id) => {
+      const a = activoMio(id);
+      const previo = previos.find((x) => x.activo.id === id && x.equipo.id === equipo_id);
+      if (otros.some((x) => x.activo.id === id)) throw new MockError(`${a.nombre} ya cubre otro tipo de activo en este contrato.`);
+      if (!previo && a.clase !== tipo.clase) throw new MockError(`${a.nombre} es ${a.clase} y el contrato pide ${tipo.clase}.`);
+      if (!previo && a.estado !== "Activo") throw new MockError(`${a.nombre} está inactivo.`);
+      return {
+        activo: { id: a.id, nombre: a.nombre }, equipo: tipo.equipo, marca: a.marca, modelo: a.modelo,
+        serie: a.vehiculo?.serie_chasis ?? null, foto_url: a.foto?.file_url ?? null, fecha_alta: previo?.fecha_alta ?? hoyISO(),
+      };
+    });
+    c.activos = [...otros, ...nuevos];
+    recalcular();
+    return c;
+  },
   get_activo: ({ activo_id }) => ({ ...activoMio(activo_id), mantenimientos_abiertos: abiertos(activo_id) }),
   create_activo: ({ activo }) => {
     const a: Activo = {
