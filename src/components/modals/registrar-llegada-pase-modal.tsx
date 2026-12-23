@@ -750,7 +750,7 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
         contenedor: { ...u.contenedor, materiales: u.contenedor.materiales.length ? u.contenedor.materiales : [emptyMaterial()] },
       })));
 
-      setNumDePase(id);
+      setNumDePase(result.response.data._id);
       setPaseInfo({ folio: d.folio ?? null });
       setModo("fotos");
     } catch (err) {
@@ -865,8 +865,8 @@ export function RegistrarLlegadaPaseModal({ open, onClose, initialPaseId, onLleg
       onClose();
       if (bitacoraId && onLlegadaConfirmada) onLlegadaConfirmada(bitacoraId);
       else if (bitacoraId) router.push(`/dashboard/accesos/transportista/${bitacoraId}`);
-    } catch {
-      toast.error("No se pudo registrar la llegada.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "No se pudo registrar la llegada.");
     } finally {
       setConfirmando(false);
     }

@@ -31,10 +31,29 @@ const entregado = (data: any) => {
     firma_entrega_paqueteria: [{ file_url: "https://f001.backblazeb2.com/file/qa/firma-qa.png", file_name: "firma-qa.png" }],
   });
 };
+/** Campos del buscador como los arma el back (paqueteria_search_fields). */
+const CAMPOS_BUSCADOR = [
+  { key: "folio", label: "Folio", type: "text" },
+  { key: "quien_recibe_paqueteria", label: "Destinatario", type: "text" },
+  { key: "proveedor", label: "Proveedor", type: "text" },
+  { key: "estatus_paqueteria", label: "Estatus", type: "enum", options: [{ value: "guardado", label: "Guardado" }, { value: "entregado", label: "Entregado" }] },
+  { key: "locker", label: "Locker", type: "text" },
+  { key: "area_paqueteria", label: "Área", type: "text" },
+  { key: "descripcion_paqueteria", label: "Descripción", type: "text" },
+];
+/** Panel de filtros como lo arma filters.py (get_filters_paqueteria). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus_paqueteria", label: "Estatus", type: "multiple", options: [{ label: "Guardado", value: "guardado" }, { label: "Entregado", value: "entregado" }] },
+  { defaultDisplayOpen: false, key: "proveedor", label: "Proveedor", type: "multiselect", options: [{ label: "Paquetería QA", value: "Paquetería QA" }] },
+];
+const conPanel = { filters__paqueteria: (data: any[]) => data.push(...FILTROS_PANEL) };
 const FOTO = { name: "paquete.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") };
 
-/** Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña Paquetería. */
-async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`, cambios: Record<string, (data: any) => void> = {}) {
+/**
+ * Simula lecturas, OCR y subida de fotos; fija la caseta; abre la pestaña
+ * Paquetería. `campos` son los del buscador (vacío: sin sugerencias).
+ */
+async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paqueteria`, cambios: Record<string, (data: any) => void> = {}, campos: any[] = []) {
   back.simularDesde(RUTA, [
     "paqueteria__get_paquetes",
     "paqueteria__catalogo_destinatarios",
@@ -47,7 +66,7 @@ async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paque
     "incidencias_sdk__catalogo_area_empleado",
   ], cambios);
   back.simular("paqueteria.py:get_catalogo_paquetes", { success: true, response: { data: [] } });
-  back.simular("paqueteria.py:get_search_fields", { success: true, response: { data: [] } });
+  back.simular("paqueteria.py:get_search_fields", { success: true, response: { data: campos } });
   for (const ocr of ["ocr_truck", "ocr_paquete"]) back.simular(`ocr_docs.py:${ocr}`, { success: true, response: { data: {} } });
   await page.route("**/cloud_upload/**", (route) =>
     route.fulfill({
@@ -61,6 +80,10 @@ async function abrirPaqueteria(page: Page, back: Back, ruta = `${RUTA}?tab=paque
   });
   await abrir(page, ruta);
 }
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 /** Alta hasta el paso 2: foto del paquete, destinatario "Empleado QA" y Siguiente. */
 async function llenarAlta(page: Page, back: Back) {
@@ -188,6 +211,98 @@ test.describe("articulos · paqueteria", () => {
     await page.getByTitle("Editar Paquete").first().click();
     // Hoy reset() usa los defaultValues de la primera apertura y muestra la descripción vieja.
     await expect(modal.getByPlaceholder("Escribe una descripción...")).toHaveValue("Caja QA editada", { timeout: 10_000 });
+  });
+
+  // TF-451
+  test("el ocr de la foto llena el destinatario, la descripción y la paquetería", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    // Lo que lee el OCR de la foto: un destinatario que no es empleado.
+    back.simular("ocr_docs.py:ocr_truck", {
+      success: true,
+      response: { data: { receptor: "Visitante QA Externo", descripcion: "Caja de tóner QA", paqueteria: "DHL QA" } },
+    });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+
+    await expect(modal.getByPlaceholder("Nombre del destinatario")).toHaveValue("Visitante QA Externo", { timeout: 45_000 });
+    await expect(modal.getByPlaceholder("Descripción del contenido...")).toHaveValue("Caja de tóner QA");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_paquete).toMatchObject({
+      quien_recibe_otro: "Visitante QA Externo",
+      descripcion_paqueteria: "Caja de tóner QA",
+      proveedor: "DHL QA",
+    });
+  });
+
+  // TF-452
+  test("un destinatario otro se manda como destinatario externo", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+    await modal.getByPlaceholder("Nombre del destinatario").fill("Destinatario QA Externo");
+    await modal.getByPlaceholder("Descripción del contenido...").fill("Sobre con documentos QA");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    const { data_paquete } = back.llamadas(CREAR)[0];
+    expect(data_paquete).toMatchObject({
+      quien_recibe_otro: "Destinatario QA Externo",
+      descripcion_paqueteria: "Sobre con documentos QA",
+    });
+    // Un externo no va en el catálogo de empleados.
+    expect(data_paquete).not.toHaveProperty("quien_recibe_paqueteria");
+  });
+
+  // TF-453
+  test("el aviso por sms manda el teléfono del empleado destinatario", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    await modal.getByRole("button", { name: "SMS", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Empleado QA tiene 8110000000 en catalogo_destinatarios: se manda con +52.
+    expect(back.llamadas(CREAR)[0].notificacion).toMatchObject({ canales: ["sms"], telefono: "+528110000000", destinatario: "Empleado QA" });
+  });
+
+  // TF-454
+  test("guardado en manda el locker elegido", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    // Locker QA 1 sale de get_lockers.
+    await modal.getByText("Guardado en", { exact: true }).locator("xpath=following::button[@role='combobox'][1]").click();
+    await page.getByRole("option", { name: "Locker QA 1", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_paquete.guardado_en_paqueteria).toBe("Locker QA 1");
+  });
+
+  // TF-455
+  test("aviso por sms sin teléfono pide el teléfono y no guarda", { tag: "@bug-1936" }, async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    // Un destinatario externo sin teléfono.
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+    await modal.getByPlaceholder("Nombre del destinatario").fill("Destinatario QA Externo");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "SMS", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    // Hoy el aviso se pinta en el campo del paso 1, que no se ve desde el paso 2.
+    await expect(modal.getByText("Captura el teléfono para enviar el aviso por SMS.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(CREAR)).toHaveLength(0);
   });
 
   // TF-226
@@ -359,5 +474,55 @@ test.describe("articulos · paqueteria", () => {
     await modal.getByRole("button", { name: "Entregar artículo" }).click();
     await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(ACTUALIZAR)[0].data_paquete_actualizar.fecha_entregado_paqueteria).toMatch(/^2026-12-08 /);
+  });
+
+  // TF-323
+  test("elegir Destinatario en el buscador filtra por quien recibe", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, {}, CAMPOS_BUSCADOR);
+    await page.getByPlaceholder("Buscar por folio, destinatario, proveedor...").fill("Empleado", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Empleado en\s*Destinatario$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "quien_recibe_paqueteria", values: ["Empleado"], exact: false });
+  });
+
+  // TF-324
+  test("las sugerencias del buscador muestran cuántos paquetes darían", async ({ page, back }) => {
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("paqueteria.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "quien_recibe_paqueteria" ? 2 : 0)) },
+    }));
+    await abrirPaqueteria(page, back, undefined, {}, CAMPOS_BUSCADOR);
+    await page.getByPlaceholder("Buscar por folio, destinatario, proveedor...").fill("Empleado", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Empleado en\s*Destinatario$/)).toContainText("2 registros", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Empleado en\s*Proveedor$/)).toContainText("Sin resultados");
+  });
+
+  // TF-325
+  test("el filtro Estatus Entregado del panel pide solo los entregados", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, conPanel);
+    await page.locator("aside").getByRole("button", { name: "Entregado", exact: true }).click({ timeout: 45_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus_paqueteria", values: ["entregado"], exact: true });
+  });
+
+  // TF-326
+  test("el filtro Proveedor del panel pide solo los paquetes de ese proveedor", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, undefined, conPanel);
+    const panel = page.locator("aside").filter({ hasText: "Proveedor" });
+    // Proveedor arranca cerrado.
+    await panel.getByRole("button", { name: "Proveedor" }).click({ timeout: 45_000 });
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar proveedor..." }).click();
+    await page.getByRole("option", { name: "Paquetería QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "proveedor", values: ["Paquetería QA"], exact: true });
   });
 });

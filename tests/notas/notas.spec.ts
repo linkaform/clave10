@@ -15,15 +15,49 @@ const ACTUALIZAR = "notes.py:update_note";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
 
 const LISTA = "notes.py:get_notes";
+const CAMPOS = "notes.py:get_search_fields";
+/** Campos del buscador como los arma el back (notas_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "note", label: "Nota", type: "text" },
+      { key: "estatus", label: "Estatus", type: "enum", options: [{ value: "abierto", label: "Abierto" }, { value: "cerrado", label: "Cerrado" }] },
+      { key: "creador_por", label: "Creado por", type: "text" },
+      { key: "note_guard", label: "Guardia", type: "text" },
+      { key: "note_booth", label: "Caseta", type: "text" },
+    ],
+  },
+};
+/** Panel de filtros como lo arma filters.py (get_filters_notas). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estatus", label: "Estatus", type: "multiple", options: [{ label: "Abierto", value: "abierto" }, { label: "Cerrado", value: "cerrado" }] },
+  { defaultDisplayOpen: false, key: "creador_por", label: "Creado por", type: "multiselect", options: [{ label: "Guardia QA", value: "Guardia QA" }] },
+];
 
 /**
  * Abre la lista con las notas guardadas. `ruta` permite entrar con ?status= y
- * `lista` cambia la copia de get_notes (p. ej. para tener dos páginas).
+ * `lista` cambia la copia de get_notes (p. ej. para tener dos páginas) y
+ * `filtros` llena el panel de filtros.
  */
-async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: any) => void) {
-  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"], { notes__get_notes: lista ?? (() => {}) });
+async function abrirNotas(page: Page, back: Back, ruta = RUTA, lista?: (data: any) => void, filtros: any[] = []) {
+  back.simularDesde(RUTA, ["notes__get_notes", "filters__notas"], {
+    notes__get_notes: lista ?? (() => {}),
+    filters__notas: (data) => data.push(...filtros),
+  });
   await abrir(page, ruta);
   await expect(page.getByRole("row").filter({ hasText: "900-10" })).toBeVisible({ timeout: 45_000 });
+}
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
+/** Abre el panel de filtros (en la vista de tabla es un cajón lateral). */
+async function abrirPanel(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
 }
 
 /** Fila de la nota con ese folio. */
@@ -300,5 +334,71 @@ test.describe("notas", () => {
     await expect(modal).toBeHidden({ timeout: 10_000 });
     await page.waitForTimeout(1_000);
     expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
+
+  // TF-313
+  test("elegir Nota en el buscador filtra por el texto de la nota", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirNotas(page, back);
+    await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("Ronda");
+    await sugerencia(page, /^Buscar Ronda en\s*Nota$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "note", values: ["Ronda"], exact: false });
+  });
+
+  // TF-314
+  test("las sugerencias del buscador muestran cuántas notas darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("notes.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "note" ? 1 : 0)) },
+    }));
+    await abrirNotas(page, back);
+    await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("Ronda");
+
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Nota$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
+  });
+
+  // TF-315
+  test("elegir Cerrado en el buscador filtra por estatus exacto", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirNotas(page, back);
+    // El estatus es un enum: con "cerr" sale su opción Cerrado debajo de "Buscar cerr en Estatus".
+    await page.getByPlaceholder("Buscar por nota, folio, guardia...").fill("cerr");
+    await sugerencia(page, /^Cerrado$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["cerrado"], exact: true });
+  });
+
+  // TF-316
+  test("el filtro Estatus Cerrado del panel pide solo las cerradas", async ({ page, back }) => {
+    await abrirNotas(page, back, RUTA, undefined, FILTROS_PANEL);
+    const panel = await abrirPanel(page);
+    await panel.getByRole("button", { name: "Cerrado", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estatus", values: ["cerrado"], exact: true });
+  });
+
+  // TF-317
+  test("el filtro Creado por del panel pide solo las notas de ese guardia", async ({ page, back }) => {
+    await abrirNotas(page, back, RUTA, undefined, FILTROS_PANEL);
+    const panel = await abrirPanel(page);
+    // Creado por arranca cerrado.
+    await panel.getByRole("button", { name: "Creado por" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar creado por..." }).click();
+    await page.getByRole("option", { name: "Guardia QA", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "creador_por", values: ["Guardia QA"], exact: true });
   });
 });
