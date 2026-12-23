@@ -260,6 +260,42 @@ test.describe("areas", () => {
     await expect(modal.getByRole("button", { name: "Imprimir plantilla" })).toBeDisabled();
   });
 
+  // TF-444
+  test("fallas del área pide las fallas con la ubicación y el área y las muestra", async ({ page, back }) => {
+    const FALLAS = "fallas_sdk.py:get_fallas";
+    const panel = await abrirDetalle(page, back);
+    // Una falla de hoy: la pestaña pide los últimos 360 días.
+    const hoy = new Date().toISOString().slice(0, 10);
+    back.simular(FALLAS, {
+      success: true,
+      response: {
+        data: [{
+          folio: "FAL-QA-1",
+          created_at: `${hoy} 08:00:00`,
+          falla_estatus: "abierto",
+          falla_fecha_hora: `${hoy} 08:00:00`,
+          falla_reporta_nombre: "Guardia QA",
+          falla_reporta_departamento: "Seguridad",
+          falla_ubicacion: UBICACION,
+          falla_caseta: "Bodega QA",
+          falla: "Luminaria fundida QA",
+          falla_objeto_afectado: "Lámpara",
+          falla_comentarios: "",
+          falla_evidencia: [],
+          falla_documento: [],
+          falla_responsable_solucionar_nombre: "",
+          falla_comentario_solucion: "",
+          falla_folio_accion_correctiva: "",
+          falla_grupo_seguimiento_formated: [],
+        }],
+      },
+    });
+
+    await panel.getByRole("button", { name: "Fallas", exact: true }).click();
+    await expect(panel.getByText("Luminaria fundida QA").first()).toBeVisible({ timeout: 20_000 });
+    expect(back.llamadas(FALLAS).at(-1)).toMatchObject({ location: UBICACION, area: "Bodega QA", filterDate: "range" });
+  });
+
   // TF-293
   test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
     await prepararAreas(page, back);
