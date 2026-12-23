@@ -265,7 +265,7 @@ test.describe("articulos · paqueteria", () => {
   });
 
   // TF-455
-  test("aviso por sms sin teléfono pide el teléfono y no guarda", async ({ page, back }) => {
+  test("aviso por sms sin teléfono pide el teléfono y no guarda", { tag: "@bug-1936" }, async ({ page, back }) => {
     back.simular(CREAR, CREADO);
     await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
     const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
