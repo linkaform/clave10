@@ -279,6 +279,21 @@ test.describe("configuracion · menús", () => {
     await expect(page.getByRole("row").filter({ hasText: "usuario.qa" })).toContainText("1 faltante(s)");
   });
 
+  // TF-487
+  test("reaplicar a un usuario manda su id y vuelve a analizar", async ({ page, back }) => {
+    back.simular(REAPLICAR, { success: true, response: { data: [{ user_id: 101, ok: true, error: null }] } });
+    await analizarPermisos(page, back);
+
+    await page.getByRole("row").filter({ hasText: "usuario.qa" }).getByRole("button", { name: "Reaplicar" }).click({ timeout: 10_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Reaplicar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(REAPLICAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(REAPLICAR)[0]).toMatchObject({ user_ids: [101] });
+    await expect(page.getByText("Permisos enviados a 1 usuario(s).")).toBeVisible({ timeout: 10_000 });
+    // Al terminar vuelve a pedir el análisis para mostrar lo que quedó.
+    await expect.poll(() => back.llamadas(ANALIZAR).length, { timeout: 10_000 }).toBe(2);
+  });
+
   // TF-300
   test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
     back.simularDesde(RUTA, RESPUESTAS);
