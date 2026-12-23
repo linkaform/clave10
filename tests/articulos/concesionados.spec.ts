@@ -305,6 +305,21 @@ test.describe("articulos · concesionados", () => {
     await expect(page).toHaveURL(/tab=articulos_concesionados/);
   });
 
+  // TF-438
+  test("el detalle de la concesión muestra ubicación, caseta, fecha, solicitante y equipos", async ({ page, back }) => {
+    await abrirConcesionados(page, back, `${RUTA}?tab=articulos_concesionados&folio=CON-QA-1`);
+    const detalle = page.getByRole("dialog", { name: "Detalle de la Concesión" });
+    const dato = (etiqueta: string) => detalle.getByText(etiqueta, { exact: true }).locator("xpath=following-sibling::p[1]");
+    await expect(dato("Ubicación")).toHaveText("Planta Monterrey", { timeout: 45_000 });
+    await expect(dato("Área")).toHaveText("Recepción QA");
+    await expect(dato("Fecha y hora del préstamo")).toHaveText("2026-12-07 09:00:00");
+    await expect(dato("Empleado que solicita el préstamo")).toHaveText("Empleado QA");
+
+    await detalle.getByRole("tab", { name: "Seguimientos" }).click();
+    await expect(detalle.getByText("Radio QA A").first()).toBeVisible();
+    await expect(detalle.getByText("Radio QA B").first()).toBeVisible();
+  });
+
   // TF-287
   test("pendientes, parciales, devueltos y todos piden las concesiones con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
