@@ -264,6 +264,24 @@ test.describe("articulos · paqueteria", () => {
     expect(back.llamadas(CREAR)[0].data_paquete.guardado_en_paqueteria).toBe("Locker QA 1");
   });
 
+  // TF-455
+  test("aviso por sms sin teléfono pide el teléfono y no guarda", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+    // Un destinatario externo sin teléfono.
+    await modal.getByRole("button", { name: "Otro", exact: true }).click({ timeout: 45_000 });
+    await modal.getByPlaceholder("Nombre del destinatario").fill("Destinatario QA Externo");
+    await modal.getByRole("button", { name: "Siguiente" }).click();
+    await modal.getByRole("button", { name: "SMS", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    // Hoy el aviso se pinta en el campo del paso 1, que no se ve desde el paso 2.
+    await expect(modal.getByText("Captura el teléfono para enviar el aviso por SMS.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
+
   // TF-226
   test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
