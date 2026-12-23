@@ -39,6 +39,34 @@ async function borrarSalidasYGuardar(page: Page) {
   await page.getByRole("button", { name: "Guardar cambios" }).click();
 }
 
+const ANALIZAR = "menus_admin.py:get_menu_permission_gaps";
+const REAPLICAR = "menus_admin.py:reapply_menu_permissions";
+
+/** Usuario QA (101) con una forma de sus menús sin compartir; se revisaron 3 usuarios. */
+const PERMISOS_INCOMPLETOS = {
+  success: true,
+  response: {
+    data: {
+      usuarios: [{ user_id: 101, username: "usuario.qa", faltan: { form: [{ id: 5001, nombre: "Bitácora QA" }] }, sobran: {}, total: 1, total_sobran: 0 }],
+      revisados: 3,
+      borrados: 0,
+      errores: [],
+    },
+  },
+};
+
+/** Abre la pestaña Diagnóstico con los demás bloques vacíos y presiona Analizar. */
+async function analizarPermisos(page: Page, back: Back) {
+  back.simular(ANALIZAR, PERMISOS_INCOMPLETOS);
+  await abrirMenus(page, back, () => {
+    back.simular("menus_admin.py:list_users_missing_menu_config", { success: true, response: { data: [] } });
+    back.simular("menus_admin.py:list_users_only_in_legacy_accesos", { success: true, response: { data: [] } });
+    back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+  });
+  await page.getByRole("tab", { name: "Diagnóstico" }).click();
+  await page.getByRole("button", { name: "Analizar", exact: true }).click();
+}
+
 test.describe("configuracion · menús", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -240,6 +268,15 @@ test.describe("configuracion · menús", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy solo revisa status_code 400/401: con errores avisa "Catálogo importado correctamente.".
     expect(await page.getByText("Catálogo importado correctamente.").count()).toBe(0);
+  });
+
+  // TF-486
+  test("analizar muestra los usuarios con permisos incompletos", async ({ page, back }) => {
+    await analizarPermisos(page, back);
+
+    await expect.poll(() => back.llamadas(ANALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Análisis listo: 1 de 3 usuario(s) con permisos incompletos.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("row").filter({ hasText: "usuario.qa" })).toContainText("1 faltante(s)");
   });
 
   // TF-300
