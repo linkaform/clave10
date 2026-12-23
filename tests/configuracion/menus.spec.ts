@@ -324,6 +324,32 @@ test.describe("configuracion · menús", () => {
     expect(back.llamadas(GUARDAR_USUARIO)[0]).toMatchObject({ user_id: 101, item_keys: [] });
   });
 
+  // TF-490
+  test("asignar un módulo a todos los visibles guarda los menús de cada usuario", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back, () => {
+      // Un segundo usuario sin menús.
+      back.simular("menus_admin.py:list_users", {
+        success: true,
+        response: {
+          data: [
+            { user_id: 101, nombre: "Usuario QA", username: "usuario.qa", email: "usuario.qa@ejemplo.com" },
+            { user_id: 102, nombre: "Otro QA", username: "otro.qa", email: "otro.qa@ejemplo.com" },
+          ],
+        },
+      });
+    });
+
+    await page.getByRole("tab", { name: "Asignación" }).click();
+    await page.getByRole("checkbox", { name: "Asignar o quitar Accesos QA a todos los visibles" }).click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_USUARIO).length, { timeout: 10_000 }).toBe(2);
+    const porUsuario = Object.fromEntries(back.llamadas(GUARDAR_USUARIO).map((b) => [b.user_id, [...b.item_keys].sort()]));
+    expect(porUsuario).toEqual({ 101: ["qa_entradas", "qa_salidas"], 102: ["qa_entradas", "qa_salidas"] });
+  });
+
   // TF-300
   test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
     back.simularDesde(RUTA, RESPUESTAS);
