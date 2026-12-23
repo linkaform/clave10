@@ -21,6 +21,7 @@ export type AccesoRaw = {
   equipo: { tipo: string; color: string; serie: string } | null;
   gafete: string; pase: string; pase_id: string; vigencia_desde: string | null; vigencia_hasta: string | null;
   programada: boolean | null; operacion: "E" | "R" | null; remolque: string;
+  etapas?: { etapa: string; minutos: number }[]; // solo transportistas
 };
 // Intento de entrada rechazado en caseta. La plataforma todavía no los guarda: la lista llega vacía.
 export type RechazoRaw = Pick<AccesoRaw, "id" | "tipo" | "persona" | "perfil" | "empresa" | "departamento" | "ubicacion" | "caseta" | "area_visitada" | "persona_visitada"> & { fecha: string; motivo: string };
@@ -36,6 +37,7 @@ export type Acceso = {
   desdeT: string; hastaT: string;
   veh: AccesoRaw["vehiculo"]; eq: AccesoRaw["equipo"]; host: string; hp: string;
   f: string; gafete: string; prog: boolean | null; op: "E" | "R" | null; rem: string;
+  et: { etapa: string; minutos: number }[];
 };
 export type Rechazo = { id: string; t: Tipo; per: string; n: string; perf: string; emp: string; dep: string; loc: string; cas: string; host: string; hp: string; d: number; inM: number; mot: string };
 
@@ -94,7 +96,7 @@ export const enriquecer = (filas: AccesoRaw[], ahora: number): Acceso[] => {
       id: r.id, origen: r.origen, t: r.tipo, per: llave(r), n: r.persona || "Sin nombre", perf: r.perfil || TL[r.tipo], emp: r.empresa || NADA, dep,
       loc: r.ubicacion || NADA, cas: r.caseta || NADA, d, inM, outM, s: outM !== null ? "OK" as const : d === hoy ? "AD" as const : "SS" as const, lim, hasta,
       desdeT: r.vigencia_desde ?? "", hastaT: r.vigencia_hasta ?? "", veh: r.vehiculo, eq: r.equipo, host: r.area_visitada, hp: r.persona_visitada,
-      f: r.pase, gafete: r.gafete, prog: r.tipo === "V" ? r.programada : null, op: r.tipo === "T" ? r.operacion : null, rem: r.remolque,
+      f: r.pase, gafete: r.gafete, prog: r.tipo === "V" ? r.programada : null, op: r.tipo === "T" ? r.operacion : null, rem: r.remolque, et: r.etapas ?? [],
     }];
   });
 };
@@ -166,6 +168,10 @@ export const trabajado = (x: Ctx, r: Acceso) => { const e = finDe(x, r); return 
 // Entró o siguió adentro con su pase ya vencido
 export const vencido = (x: Ctx, r: Acceso) => r.t !== "E" && r.hasta !== null && r.hasta < (r.outM !== null ? r.d + r.outM * 6e4 : x.ahora);
 export const promedio = (l: Acceso[]) => { const o = l.filter(r => r.outM !== null); return o.length ? Math.round(o.reduce((a, r) => a + r.outM! - r.inM, 0) / o.length) : 0; };
+// Etapas de un transportista: minutos que estuvo en una (null si no pasó por ella) y promedio de varios
+export const ETAPAS: [string, string][] = [["arribo", "Arribo"], ["inspeccion_entrada", "Inspección de entrada"], ["carga_/_descarga", "Carga / Descarga"], ["inspeccion_salida", "Inspección de salida"]];
+export const enEtapa = (r: Acceso, k: string) => { const l = r.et.filter(e => e.etapa === k); return l.length ? l.reduce((a, e) => a + e.minutos, 0) : null; };
+export const promEtapa = (l: Acceso[], k: string) => { const m = l.flatMap(r => enEtapa(r, k) ?? []); return m.length ? Math.round(m.reduce((a, v) => a + v, 0) / m.length) : null; };
 export const deEst = (l: Acceso[], s: Estatus) => l.filter(r => r.s === s).length;
 export const reciente = (a: Acceso, b: Acceso) => b.d - a.d || b.inM - a.inM;
 export const ultimo = (l: Acceso[]) => l.reduce((m, r) => (reciente(m, r) > 0 ? r : m), l[0]);

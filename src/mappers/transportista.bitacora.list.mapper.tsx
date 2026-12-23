@@ -54,13 +54,9 @@ export function mapTransportistaBitacoraList(raw: any, base: any) {
       },
       ...(raw?.num_de_pase ? [{
         label: "",
-        value: raw.num_de_pase,
+        value: "Con pase",
         customClass: "bg-blue-50 text-blue-600 px-3 py-0.5 text-xs font-semibold rounded-full border-0 shadow-none",
-      }] : [{
-        label: "",
-        value: "SIN PASE",
-        customClass: "bg-amber-50 text-amber-600 px-3 py-0.5 text-xs font-semibold rounded-full border-0 shadow-none",
-      }]),
+      }] : []),
     ],
     detailsList: [
       { icon: <Truck className="h-3 w-3" />,       label: "Transportista", value: raw?.proveedor_cliente },

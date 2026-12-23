@@ -4,7 +4,7 @@
 import type * as T from "../../components/shared/drawer/tipos";
 import type { Dato, Item as ItemBase, Pildora } from "../../components/shared/drawer/tipos";
 import { plural } from "../../components/shared/formato";
-import { Acceso, Ctx, EST, GRIS, NADA, OP, ST, TIPOS, TL, Tipo, accesosT, agrupar, colorDe, cuantos, deEst, dur, eqT, excede, fechaA, fechaL, finDe, folioT, hm, juntar, lugar, n, palabras, personasT, porNombre, promedio, quienL, reciente, salidaT, uniq, vehRem, vehT, vencido, ymd } from "./core";
+import { Acceso, Ctx, EST, ETAPAS, GRIS, NADA, OP, ST, TIPOS, TL, Tipo, accesosT, agrupar, colorDe, cuantos, deEst, dur, enEtapa, eqT, excede, fechaA, fechaL, finDe, folioT, hm, juntar, lugar, n, palabras, personasT, porNombre, promedio, quienL, reciente, salidaT, uniq, vehRem, vehT, vencido, ymd } from "./core";
 import { CL, Clave, cumple, grupoDe, porGrupos } from "./tablero";
 
 type Dim = "t" | "emp" | "dep" | "perf" | "vr";
@@ -187,6 +187,7 @@ const registro = (x: Ctx, id: string): PanelSpec | null => {
         ...(E ? [] : [dato("Persona visitada", r.hp)]), ...(r.t === "V" ? [dato("Visita", r.prog === null ? "" : r.prog ? "Programada" : "Sin programar")] : []),
         ...(r.t === "T" ? [dato("Operación", r.op && OP[r.op].l), dato("Tipo de remolque", r.rem)] : []),
       ]),
+      ...(r.et.length ? [{ k: "etapas", title: "Tiempo por etapa", tres: true, stats: ETAPAS.map(([k, t]) => { const m = enEtapa(r, k); return dato(t, m === null ? "" : dur(m)); }) }] : []),
       SEC_PASE(r), ...(ed.length ? [SEC_CORREGIR] : []),
     ],
   };

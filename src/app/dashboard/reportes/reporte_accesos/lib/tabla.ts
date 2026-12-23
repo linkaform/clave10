@@ -2,7 +2,7 @@
 // personas. Los demás perfiles: en un día, una fila por acceso; en periodos más largos, una por
 // persona o por empresa.
 import type { Cell, TableSpec } from "../../components/shared/tabla/tipos";
-import { Acceso, Ctx, GRIS, NADA, ST, TL, agrupar, cuantos, deEst, dur, hf, hm, juntar, n, palabras, porNombre, promedio, trabajado, ultimo, uniq, ymd } from "./core";
+import { Acceso, Ctx, ETAPAS, GRIS, NADA, ST, TL, agrupar, cuantos, deEst, dur, hf, hm, juntar, n, palabras, porNombre, promEtapa, promedio, trabajado, ultimo, uniq, ymd } from "./core";
 
 const c = (t: string, o: Partial<Cell> = {}): Cell => ({ t, ...o });
 const raya: Cell = { t: NADA, col: GRIS };
@@ -50,6 +50,7 @@ export const tabla = (x: Ctx): TableSpec => {
       [!T, "Accesos rechazados", true, o => num(o.rj, "#9F1239")],
       [!T, "Horas trabajadas", true, o => { const m = o.l.reduce((a, r) => a + trabajado(x, r), 0); return c(hf(m), { v: Math.round(m / 6) / 10, col: TITULO, fw: 700 }); }],
       [T, "Estancia promedio", true, o => txt(promedio(o.l) ? dur(promedio(o.l)) : "")],
+      ...ETAPAS.map(([k, t]): Col<F> => [T, `${t} (promedio)`, true, o => { const m = promEtapa(o.l, k); return txt(m === null ? "" : dur(m)); }]),
       [true, "Último acceso", true, o => fechaH(ultimo(o.l))],
     ];
     const filas = [...agrupar(R, r => (r.emp === NADA ? `Sin ${w.e}` : r.emp))].sort((a, b) => porNombre(a[0], b[0])).flatMap(([e, l]) => [

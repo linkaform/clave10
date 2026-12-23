@@ -84,6 +84,9 @@ import {
   ORIGEN_SELLO_LABEL,
   origenAlTeclear,
 } from "@/components/transportista/agregar-unidad-modal";
+import { LineaDeTiempo } from "@/components/Operaciones/TareaHistorial";
+import { formatPausa } from "@/components/Operaciones/tareas-columns";
+import { ESTATUS_LABELS } from "@/mappers/transportista.bitacora.list.mapper";
 import { SeleccionAndenModal } from "@/components/modals/SeleccionAndenModal";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { InspeccionRecordModal, InspeccionRecordContent, tipoLabelCorto } from "@/components/transportista/InspeccionRecordModal";
@@ -144,6 +147,8 @@ const esSeccionSalida = (i: { tipo: string }) => /^salida_(tractor|(contenedor|r
 function mismosCampos<T extends Record<string, string>>(a: T, b: T): boolean {
   return (Object.keys(a) as (keyof T)[]).every((k) => a[k] === b[k]);
 }
+
+const tiempoEtapa = (minutos: number) => (minutos ? formatPausa(minutos * 60) : "menos de 1 min");
 
 function formatTimestamp(ts: string | number): string {
   const d = typeof ts === "number" ? new Date(ts * 1000) : new Date(ts);
@@ -2652,7 +2657,29 @@ export default function DetalleTransportistaPage() {
     () => (data?.estatus === "terminado" ? buildRegistrosFotografias(id, data.inspecciones ?? []) : []),
     [id, data?.estatus, data?.inspecciones],
   );
-  const { fotos: galeriaFotos, isLoading: isLoadingGaleria } = useGetFotografiasTransportista(registrosFotografias);
+  const { fotos, isLoading: isLoadingGaleria } = useGetFotografiasTransportista(registrosFotografias);
+  // Mismo visor que rondines: la foto con sus datos a la izquierda.
+  const galeriaFotos = useMemo(
+    () => fotos.map(({ punto, comentario, ...foto }) => ({
+      ...foto,
+      grupo: foto.tipo,
+      info: {
+        titulo: "Datos de la foto",
+        campos: [
+          { label: "Sección", value: foto.tipo },
+          { label: "Punto de inspección", value: capitalizeOnlyFirstLetter(punto ?? "") },
+          { label: "Folio", value: data?.folio },
+          { label: "Placas", value: data?.vehiculo?.placa },
+          { label: "Tipo de vehículo", value: data?.vehiculo?.tipo_vehiculo },
+          { label: "Transportista", value: data?.vehiculo?.transportista },
+          { label: "Conductor", value: data?.conductor?.nombre },
+          { label: "Andén", value: data?.embarque?.anden_asignado },
+        ],
+        comentarios: comentario,
+      },
+    })),
+    [fotos, data],
+  );
 
   const unidadesInitialized = useRef(false);
   // Unidades tal como están en el servidor; "Descartar" regresa a esto.
@@ -2786,13 +2813,6 @@ export default function DetalleTransportistaPage() {
   const [showGaleria, setShowGaleria] = useState(false);
   const [showAndenModal, setShowAndenModal] = useState(false);
   const [showRegistrarLlegada, setShowRegistrarLlegada] = useState(false);
-  const [showCierreAnimacion, setShowCierreAnimacion] = useState(false);
-
-  useEffect(() => {
-    if (!showCierreAnimacion) return;
-    const timer = setTimeout(() => router.back(), 2400);
-    return () => clearTimeout(timer);
-  }, [showCierreAnimacion]);
   const [vehicleExpanded, setVehicleExpanded] = useState(true);
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(new Set());
 
@@ -3588,7 +3608,8 @@ export default function DetalleTransportistaPage() {
       if (anden !== undefined) payload.anden = anden ?? "";
       await saveBitacoraTransportistaRecord(id, "estatus", payload);
       refetch();
-      toast.success("Estatus actualizado");
+      queryClient.invalidateQueries({ queryKey: ["bitacoraTransportistaRecords"] });
+      toast.success(nuevoEstatus === "terminado" ? "Proceso cerrado" : "Estatus actualizado");
     } catch {
       queryClient.setQueryData<import("@/hooks/useGetVisitTransportista").VisitaTransportista>(
         ["visitaTransportista", id],
@@ -4832,23 +4853,19 @@ export default function DetalleTransportistaPage() {
 
         {/* ── RIGHT SIDEBAR ────────────────────────────────────────────────── */}
         <div className="space-y-3">
-          {/* Terminado — visible una vez que el proceso está completo; misma
-              acción que "Volver al control", solo que aquí da la sensación
-              explícita de cierre del proceso. */}
+          {/* Terminado: el cierre ya quedó guardado con "Cerrar proceso · Dar salida". */}
           {estatus === "terminado" && (
             <div className="rounded-xl overflow-hidden shadow-md bg-emerald-50 border border-emerald-100">
               <div className="px-4 py-3 flex items-center gap-2 border-b border-emerald-100">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span className="text-sm font-bold text-emerald-800">Transporte verificado</span>
+                <span className="text-sm font-bold text-emerald-800">Proceso cerrado</span>
               </div>
               <div className="p-4">
-                <button
-                  type="button"
-                  onClick={() => setShowCierreAnimacion(true)}
-                  className="w-full h-11 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center justify-center gap-2 shadow-sm">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Cerrar proceso
-                </button>
+                <Field
+                  label="Fecha y Hora de Salida"
+                  value={data?.fecha_hora_terminado ? formatTimestamp(data.fecha_hora_terminado) : null}
+                  icon={Clock}
+                />
               </div>
             </div>
           )}
@@ -4883,7 +4900,7 @@ export default function DetalleTransportistaPage() {
                     {savingEstatus
                       ? <span className="w-3.5 h-3.5 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
                       : <ArrowRight className="w-3.5 h-3.5" style={{ animation: "slide-right 0.7s ease-in-out infinite alternate" }} />}
-                    Terminar proceso · Dar salida
+                    Cerrar proceso · Dar salida
                   </button>
                 </div>
               </div>
@@ -4951,7 +4968,7 @@ export default function DetalleTransportistaPage() {
                     {savingEstatus
                       ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       : <ArrowRight className="w-3.5 h-3.5" style={{ animation: materialesRegistrados ? "slide-right 0.7s ease-in-out infinite alternate" : undefined }} />}
-                    {cargaDescargaActiva ? "Pasar a Carga / Descarga" : "Terminar proceso · Dar salida"}
+                    {cargaDescargaActiva ? "Pasar a Carga / Descarga" : "Cerrar proceso · Dar salida"}
                   </button>
                   {!materialesRegistrados && (
                     <p className="text-[10px] text-red-500 leading-relaxed px-1">
@@ -5001,7 +5018,7 @@ export default function DetalleTransportistaPage() {
                     {savingEstatus
                       ? <span className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
                       : <ArrowRight className="w-3.5 h-3.5" style={{ animation: inspeccionCargaDone ? "slide-right 0.7s ease-in-out infinite alternate" : undefined }} />}
-                    {vaATerminado ? "Terminar proceso · Dar salida" : "Finalizar · Pasar a Inspección de salida"}
+                    {vaATerminado ? "Cerrar proceso · Dar salida" : "Finalizar · Pasar a Inspección de salida"}
                   </button>
                 </div>
               </div>
@@ -5403,6 +5420,20 @@ export default function DetalleTransportistaPage() {
 
             return <>{ordered}</>;
           })()}
+
+          {!!data?.etapas?.length && (
+            <LineaDeTiempo
+              titulo="Tiempo por etapa"
+              descripcion={`Total: ${tiempoEtapa(data.etapas.reduce((total, e) => total + e.minutos, 0))}`}
+              eventos={data.etapas.map((e) => ({
+                clave: e.fin ? "completada" : "iniciada",
+                titulo: ESTATUS_LABELS[e.etapa] ?? e.etapa,
+                detalle: [`${e.fin ? "Estuvo" : "Lleva"} ${tiempoEtapa(e.minutos)}`],
+                usuario: "",
+                fecha: e.fin ? `${e.inicio} → ${e.fin.slice(e.fin.startsWith(e.inicio.slice(0, 10)) ? 11 : 0)}` : e.inicio,
+              }))}
+            />
+          )}
         </div>
       </div>
 
@@ -5554,17 +5585,6 @@ export default function DetalleTransportistaPage() {
           initialPaseId={data?.num_de_pase ?? undefined}
           onLlegadaConfirmada={() => refetch()}
         />
-      )}
-      {showCierreAnimacion && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-emerald-600 animate-in fade-in duration-300">
-          <div className="flex flex-col items-center gap-4 animate-in zoom-in-50 fade-in duration-500">
-            <div className="w-24 h-24 rounded-full bg-white/15 flex items-center justify-center">
-              <CheckCircle2 className="w-14 h-14 text-white" />
-            </div>
-            <p className="text-white text-lg font-bold">Transporte verificado</p>
-          </div>
-        </div>,
-        document.body
       )}
       {editingUnit && (
         <AgregarUnidadModal

@@ -12,6 +12,7 @@ export interface BitacoraTransportistaRecord {
   tipo_de_vehiculo: string | null;
   estatus: string;
   fecha_hora_ingreso: string | null;
+  fecha_hora_terminado: string | null;
   material: string | null;
   anden_asignado: string | null;
 }
@@ -66,7 +67,6 @@ function extractResponse(res: unknown): ExtractedResponse {
 }
 
 export const useGetBitacoraTransportistaRecords = (
-  fecha?: string,
   params: BitacoraTransportistaRecordsParams = {},
   enabled = true,
 ) => {
@@ -78,7 +78,6 @@ export const useGetBitacoraTransportistaRecords = (
   const { data, isLoading, error, refetch } = useQuery<ExtractedResponse>({
     queryKey: [
       "bitacoraTransportistaRecords",
-      fecha ?? "all",
       date_from ?? "",
       date_to ?? "",
       [...(tipo_de_vehiculo ?? [])].sort().join(","),
@@ -96,7 +95,7 @@ export const useGetBitacoraTransportistaRecords = (
       [...(locations ?? [])].sort().join(","),
     ],
     queryFn: async () => {
-      const res = await getBitacoraTransportistaRecords({ fecha, ...params });
+      const res = await getBitacoraTransportistaRecords(params);
       return extractResponse(res);
     },
     enabled,

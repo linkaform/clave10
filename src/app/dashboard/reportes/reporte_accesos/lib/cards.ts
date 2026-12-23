@@ -2,7 +2,7 @@
 // ChartCard. `sel` guarda qué panel abre cada renglón (ver PanelRef en paneles.ts).
 import { DIAS_3 } from "../../components/shared/periodo/period";
 import type { Card, HCard, HRow, TipLine } from "../../components/shared/graficas/tipos";
-import { Acceso, Ctx, EST, EXM, OP, ST, TIPOS, TL, accesosT, agrupar, colDe, colSalida, columnas, cuantos, deEst, dur, excede, finDe, hm, lineasEst, n, palabras, personasT, porNombre } from "./core";
+import { Acceso, Ctx, EST, ETAPAS, EXM, OP, ST, TIPOS, TL, accesosT, agrupar, colDe, colSalida, columnas, cuantos, deEst, dur, excede, finDe, hm, lineasEst, n, palabras, personasT, porNombre, promEtapa } from "./core";
 import type { PanelRef } from "./paneles";
 
 const AZUL = "#2F80ED", VERDE = "#16A34A", VINO = "#9F1239", GRIS = "#CBD5E1";
@@ -46,6 +46,8 @@ export const graficas = (x: Ctx): Card[] => {
       dona("Operaciones por tipo de vehículo", `${Txt} de cada tipo de vehículo en el periodo.`, r => r.veh?.tipo, "vt"),
       dona("Operaciones por tipo de remolque", `${Txt} con remolque, que solo jalan los tractocamiones.`, r => r.rem, "rm"),
     );
+    const E = ETAPAS.flatMap(([k, t]) => { const m = promEtapa(R, k); return m === null ? [] : [{ l: t, vals: [m] }]; });
+    out.push({ kind: "h", amplia: true, title: "Tiempo promedio por etapa", cap: "Cuánto tardan las unidades en cada etapa, para ver dónde se atoran.", series: [{ k: "m", t: "Tiempo promedio", col: AZUL }], fmt: v => dur(Math.round(v)), rows: E, empty: !E.length, emptyT: SIN });
     const L = ordenar(agrupar(O, r => (porPersona ? r.per : r.emp))), cu = (l: Acceso[], k: "E" | "R") => l.filter(r => r.op === k).length;
     out.push({
       kind: "h", amplia: true, title: `Las 10 ${porPersona ? "personas" : "líneas"} con más ${txt}`, cap: porPersona ? "Entradas de cada persona según si viene a entregar o a recolectar." : "Entradas de cada transportista según si vienen a entregar o a recolectar.", series: SER_OP,

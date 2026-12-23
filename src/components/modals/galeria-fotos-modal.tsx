@@ -19,6 +19,8 @@ export interface FotoGaleria {
 }
 
 export interface InfoCheckFoto {
+  /** Encabezado de los datos; por defecto "Datos del check". */
+  titulo?: string;
   campos: { label: string; value?: string | number | null }[];
   comentarios?: string;
   incidencias?: number;
@@ -260,7 +262,7 @@ export function GaleriaFotosModal({
             {infoActual && (
               <aside className="hidden lg:flex flex-col gap-3 w-72 xl:w-80 shrink-0 overflow-y-auto p-4 bg-gray-50 border-r border-gray-100">
                 <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Datos del check</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">{infoActual.titulo ?? "Datos del check"}</p>
                   <dl className="space-y-2.5">
                     {infoActual.campos
                       .filter((c) => c.value !== undefined && c.value !== null && c.value !== "")

@@ -119,14 +119,10 @@ export const getTransportistasColumns = (): ColumnDef<BitacoraTransportistaRecor
   {
     accessorKey: "num_de_pase",
     header: "Pase",
-    cell: ({ row }) => {
-      const pase = row.getValue("num_de_pase") as string | null;
-      return pase ? (
-        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 text-[10px] font-semibold rounded-full whitespace-nowrap">{pase}</span>
-      ) : (
-        <span className="bg-amber-50 text-amber-600 px-2 py-0.5 text-[10px] font-semibold rounded-full whitespace-nowrap">SIN PASE</span>
-      );
-    },
+    cell: ({ row }) =>
+      row.getValue("num_de_pase") ? (
+        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 text-[10px] font-semibold rounded-full whitespace-nowrap">Con pase</span>
+      ) : "---",
     enableSorting: true,
   },
 ];

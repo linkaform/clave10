@@ -254,12 +254,21 @@ export function Historial({ tarea }: { tarea: TareaDetail }) {
     tarea,
   });
   return (
+    <LineaDeTiempo
+      titulo="Historial de cambios"
+      descripcion="Cada acción de la tarea: estatus, pausas, responsable y cambios."
+      eventos={eventos}
+    />
+  );
+}
+
+/** Línea de tiempo sin datos propios: también la usa el detalle de transportistas. */
+export function LineaDeTiempo({ titulo, descripcion, eventos }: { titulo: string; descripcion: string; eventos: Evento[] }) {
+  return (
     <section className="rounded-md border border-slate-200 bg-white p-4">
       <div className="mb-4 flex items-baseline gap-2">
-        <h3 className="text-sm font-semibold text-slate-700">Historial de cambios</h3>
-        <span className="text-xs text-slate-500">
-          Cada acción de la tarea: estatus, pausas, responsable y cambios.
-        </span>
+        <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>
+        <span className="text-xs text-slate-500">{descripcion}</span>
       </div>
       <ol>
         {eventos.map((e, i) => {

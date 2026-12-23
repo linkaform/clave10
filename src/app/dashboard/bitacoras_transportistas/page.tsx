@@ -79,11 +79,9 @@ function avatarColor(str: string | null): string {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
-function minutosTranscurridos(dt: string | null, now: number): number {
-  if (!dt) return 0;
-  const ms = new Date(dt.replace(" ", "T")).getTime();
-  return Math.floor((now - ms) / 60000);
-}
+const fechaMs = (dt: string | null) => (dt ? new Date(dt.replace(" ", "T")).getTime() : 0);
+
+const minutosTranscurridos = (dt: string | null, fin: number) => (dt ? Math.floor((fin - fechaMs(dt)) / 60000) : 0);
 
 function tiempoLabel(mins: number): { label: string; color: string; dot: string } {
   if (mins < 30) return { label: `${mins} min`, color: "text-green-600 bg-green-50", dot: "bg-green-500" };
@@ -98,9 +96,9 @@ function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function isHoy(fechaHoraIngreso: string | null): boolean {
-  if (!fechaHoraIngreso) return false;
-  return fechaHoraIngreso.slice(0, 10) === todayIso();
+function isHoy(fechaHora: string | null): boolean {
+  if (!fechaHora) return false;
+  return fechaHora.slice(0, 10) === todayIso();
 }
 
 function formatFechaDisplay(iso: string): string {
@@ -163,9 +161,9 @@ function BotonOrden({
 
 function KanbanCard({ record, now }: { record: BitacoraTransportistaRecord; now: number }) {
   const isEntrega = record.tipo_de_operacion === "entrega";
-  const sinPase = !record.num_de_pase;
-  const mins = minutosTranscurridos(record.fecha_hora_ingreso, now);
-  const tiempo = record.fecha_hora_ingreso ? tiempoLabel(mins) : null;
+  // Al terminar, el cronómetro se queda en la hora de salida.
+  const fin = record.estatus === "terminado" ? fechaMs(record.fecha_hora_terminado) : now;
+  const tiempo = record.fecha_hora_ingreso && fin ? tiempoLabel(minutosTranscurridos(record.fecha_hora_ingreso, fin)) : null;
   const queryClient = useQueryClient();
 
   const LOCKED_ESTATUS = ["inspeccion_salida", "terminado"];
@@ -223,10 +221,10 @@ function KanbanCard({ record, now }: { record: BitacoraTransportistaRecord; now:
           </button>
         )}
         <div className="flex items-start justify-between gap-2 pr-5">
-          {sinPase
-            ? <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-md">SIN PASE</span>
-            : <span className="text-[10px] font-bold text-gray-400 tracking-wide">{record.folio}</span>
-          }
+          <span className="flex items-center gap-1 text-[10px] font-bold text-gray-400 tracking-wide">
+            {record.folio}
+            {record.num_de_pase && <QrCode className="w-3 h-3 text-blue-500" aria-label="Con pase" />}
+          </span>
           {tiempo && (
             <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1", tiempo.color)}>
               <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", tiempo.dot)} />
@@ -235,7 +233,6 @@ function KanbanCard({ record, now }: { record: BitacoraTransportistaRecord; now:
           )}
         </div>
         <p className="text-sm font-bold text-gray-800 leading-tight">{record.placas ?? "—"}</p>
-        {sinPase && <p className="text-[10px] text-gray-400 -mt-1">{record.folio}</p>}
         {record.proveedor_cliente && (
           <div className="flex items-center gap-1.5">
             <div className={cn("w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-bold text-white shrink-0", avatarColor(record.proveedor_cliente))}>
@@ -527,7 +524,7 @@ export default function BitacorasTransportistasPage() {
 
   const isKanban = viewMode === "kanban";
 
-  const { data: records, pagination, isLoading } = useGetBitacoraTransportistaRecords(fecha, {
+  const { data: records, pagination, isLoading } = useGetBitacoraTransportistaRecords({
     date_from: dateRange.date_from,
     date_to: dateRange.date_to,
     facets: section.facets,
@@ -579,6 +576,9 @@ export default function BitacorasTransportistasPage() {
   const filtered = records;
 
   const byEstatus = (key: string) => filtered.filter((r) => r.estatus === key);
+  // El día elegido solo aplica a Programados; las demás columnas incluyen los camiones
+  // atorados de días anteriores.
+  const programadosDelDia = byEstatus("programado").filter((r) => !r.fecha_hora_ingreso || r.fecha_hora_ingreso.startsWith(fecha));
 
   const gridRecords = filtered.map((r) => formatPhotoRecord(r, "bitacora_transportista"));
   const listRecords = filtered.map((r) => formatListRecord(r, "bitacora_transportista"));
@@ -704,7 +704,7 @@ export default function BitacorasTransportistasPage() {
           <div className="flex gap-3 p-4 h-full w-full">
             {mostrarProgramados && (
               <ProgramadosColumn
-                records={byEstatus("programado")}
+                records={programadosDelDia}
                 fecha={fecha}
                 now={now}
                 onChangeDay={changeDay}
@@ -716,7 +716,7 @@ export default function BitacorasTransportistasPage() {
               <KanbanColumn
                 key={col.key}
                 col={col}
-                records={col.key === "terminado" ? byEstatus(col.key).filter((r) => isHoy(r.fecha_hora_ingreso)) : byEstatus(col.key)}
+                records={col.key === "terminado" ? byEstatus(col.key).filter((r) => isHoy(r.fecha_hora_terminado || r.fecha_hora_ingreso)) : byEstatus(col.key)}
                 now={now}
                 orden={ordenColumnas[col.key]}
                 onToggleOrden={() => toggleOrden(col.key)}

@@ -75,6 +75,8 @@ interface RawRecord {
   materiales: RawMaterial[];
   desglose_empaque: RawDesgloseRenglon[];
   inspecciones: { tipo: string; unidad?: number; url?: string }[];
+  fecha_hora_terminado?: string | null;
+  etapas?: EtapaVisita[];
 }
 
 // Los campos de cantidad son "texto" en la forma, pero Linkaform/Mongo
@@ -99,6 +101,8 @@ function mapRecord(raw: RawRecord): VisitaTransportista {
     created_at: raw.created_at,
     fecha_hora_ingreso: raw.fecha_hora_ingreso,
     fecha_hora_descarga: raw.fecha_hora_descarga ?? null,
+    fecha_hora_terminado: raw.fecha_hora_terminado ?? null,
+    etapas: raw.etapas ?? [],
     estatus: raw.estatus,
     ubicacion: raw.ubicacion,
     area: raw.area,
@@ -175,6 +179,14 @@ function mapRecord(raw: RawRecord): VisitaTransportista {
   };
 }
 
+/** Tiempo en una etapa. La etapa en curso va sin `fin` y con los minutos que lleva. */
+export interface EtapaVisita {
+  etapa: string;
+  inicio: string;
+  fin: string | null;
+  minutos: number;
+}
+
 export interface RemolqueVisita {
   tipo_remolque:          string | null;
   no_sello:               string | null;
@@ -218,6 +230,8 @@ export interface VisitaTransportista {
   created_at: string | null;
   fecha_hora_ingreso: string | null;
   fecha_hora_descarga?: string | null;
+  fecha_hora_terminado?: string | null;
+  etapas?: EtapaVisita[];
   estatus: string | null;
   ubicacion: string | null;
   area: string | null;

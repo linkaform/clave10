@@ -263,7 +263,6 @@ export const saveBitacoraTransportistaRecord = (record_id: string, seccion: stri
   });
 
 export interface BitacoraTransportistaRecordsParams {
-  fecha?: string;
   date_from?: string;
   date_to?: string;
   tipo_de_vehiculo?: string[];
@@ -293,7 +292,6 @@ export const getBitacoraTransportistaRecords = (
     // Va a lkf-sanic-apps (accesos/get_bitac_transportista_records).
     script_name: "transportistas_sdk.py",
     option: "get_bitac_transportista_records",
-    ...(params.fecha && { fecha: params.fecha }),
     ...(params.date_from && { date_from: params.date_from }),
     ...(params.date_to && { date_to: params.date_to }),
     ...(params.tipo_de_vehiculo?.length && { tipo_de_vehiculo: params.tipo_de_vehiculo }),

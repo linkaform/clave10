@@ -48,14 +48,14 @@ export function buildRegistrosFotografias(
 const isImagen = (fileName: string): boolean => /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(fileName);
 
 export const useGetFotografiasTransportista = (registros: RegistroFotografias[]) => {
-  const { data, isLoading, error } = useQuery<FotoGaleria[]>({
+  const { data, isLoading, error } = useQuery<(FotoGaleria & { punto?: string })[]>({
     queryKey: ["fotografiasTransportista", registros],
     queryFn: async () => {
       const res = await getFotografiasTransportista(registros);
       const items = (res?.response?.data ?? []) as {
         record_id: string;
         tipo_de_registro: string;
-        fotografias: { file_name: string; file_url: string; comentario?: string }[];
+        fotografias: { file_name: string; file_url: string; comentario?: string; punto?: string }[];
       }[];
       return items.flatMap((item) =>
         (item.fotografias ?? [])
