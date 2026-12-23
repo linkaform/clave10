@@ -395,6 +395,20 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(lugar_recoleccion.transporte.telefono).toContain("8112345678");
   });
 
+  // TF-458
+  test("el área de entrega elegida viaja en el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    // Recepción QA es el área de Planta Monterrey en get_location_data.
+    await page.getByPlaceholder("Buscar área...").click();
+    await page.getByRole("button", { name: "Recepción QA", exact: true }).click();
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].payload.lugar_entrega_recepcion).toMatchObject({ ubicacion: UBICACION, area: "Recepción QA" });
+  });
+
   // TF-262
   test("el andén de entrega elegido viaja en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
