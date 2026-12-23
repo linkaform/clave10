@@ -338,7 +338,7 @@ test.describe("areas", () => {
   });
 
   // TF-448
-  test("si los tipos de área no cargan el alta avisa el error", async ({ page, back }) => {
+  test("si los tipos de área no cargan el alta avisa el error", { tag: "@bug-1934" }, async ({ page, back }) => {
     await prepararAreas(page, back);
     back.simular("rondines_sdk.py:filters_areas", { success: false, error: "Error QA" });
     await abrir(page, RUTA);
