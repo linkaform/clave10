@@ -324,6 +324,25 @@ test.describe("fallas", () => {
     expect(back.llamadas(CREAR)[0].data_failure.falla_evidencia).toMatchObject([{ file_url: URL_ARCHIVO }]);
   });
 
+  // TF-475
+  test("un documento en el alta se manda con su liga y su nombre", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/falla-qa.pdf";
+    const NOMBRE = "falla-qa.pdf";
+    back.simular(CREAR, CREADA);
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back);
+    // El de documentos es el único input de archivos que no es de imagen.
+    await modal.locator('input[type="file"]:not([accept^="image"])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") });
+    await expect(modal.getByTitle(NOMBRE)).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure.falla_documento).toMatchObject([{ file_url: URL_ARCHIVO, file_name: NOMBRE }]);
+  });
+
   // TF-281
   test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
