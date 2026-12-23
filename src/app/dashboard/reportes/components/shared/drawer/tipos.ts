@@ -16,17 +16,29 @@ export type Item<R = string> = {
 };
 export type Barra = { l: string; v: string; p: string; w: number };
 export type Foto = { src: string; cap?: string };
-export type Comentario = { ti?: string; t: string; who: string };
+// cuando: con fecha aparte los comentarios van en lista (autor y fecha al pie), no en globos
+export type Comentario = { ti?: string; t: string; who: string; cuando?: string };
+export type Archivo = { nombre: string; url: string };
+// Un paso del seguimiento. lapso: tiempo que pasó y desde qué ("el reporte"). estado: el paso cambió
+// el estatus; antes = texto que va antes de la pastilla.
+export type Avance = {
+  tit: string; cuando: string; lapso?: { t: string; desde: string }; involucrados?: string[]; t?: string;
+  estado?: Pildora & { antes: string }; fotos?: Foto[]; archivos?: Archivo[];
+};
+export type IconoTitulo = "detalle" | "evidencia" | "inspeccion" | "seguimiento";
 
 // tab: nombre en las pestañas internas si no es el título. tag: pastilla a la derecha del título.
 // fija: no se pliega. tres: los datos de stats en tres columnas. aparte: el cuerpo lo pone quien
-// usa el panel (prop `aparte` de PanelCuerpo).
+// usa el panel (prop `aparte` de PanelCuerpo). ic: ícono azul antes del título. nota: texto largo al
+// pie de los datos. partes: subsecciones dentro de la misma tarjeta; se pliegan junto con ella.
 export type Seccion<R = string, V = true> = {
   k: string; title?: string; cnt?: number; desc?: string; txt?: string; ver?: V;
   stats?: Dato[]; rows?: Renglon<R>[]; bars?: Barra[]; items?: Item<R>[]; fotos?: Foto[]; coms?: Comentario[];
   donut?: { ctr: string; ctrSub: string; partes: Parte[]; fmt?: (v: number) => string };
   tab?: string; tag?: Pildora; fija?: boolean; tres?: boolean; aparte?: string;
+  ic?: IconoTitulo; nota?: { t: string; v: string }; archivos?: Archivo[]; avances?: Avance[]; partes?: Seccion<R, V>[];
 };
+// desdeTabs: con cuántas secciones salen las pestañas internas, si no es lo normal del panel
 export type PanelSpec<R = string, V = true> = {
-  id: string; tit: string; sub: string[]; desc?: string; avatar?: string; avatarCol?: string; chips: Pildora[]; secs: Seccion<R, V>[];
+  id: string; tit: string; sub: string[]; desc?: string; avatar?: string; avatarCol?: string; chips: Pildora[]; secs: Seccion<R, V>[]; desdeTabs?: number;
 };

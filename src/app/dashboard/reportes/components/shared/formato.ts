@@ -6,6 +6,12 @@ export const money = (v: number) => "$" + Math.round(v || 0).toLocaleString("es-
 export const f1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const pct = (v: number | null | undefined) => (v == null ? "—" : f1(v) + "%");
 export const dur = (h: number) => (h >= 48 ? f1(h / 24) + " días" : f1(h) + " h"); // h = horas
+// Tiempo entre dos momentos, en ms: "10 min", "8 h 17 min", "2 d 3 h"
+export const lapso = (ms: number) => {
+  const m = Math.round(ms / 6e4), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  const [a, b] = d ? [`${n(d)} d`, h % 24 && `${h % 24} h`] : h ? [`${h} h`, m % 60 && `${m % 60} min`] : [`${m} min`, 0];
+  return b ? `${a} ${b}` : a;
+};
 export const hh = (h: number) => String(h).padStart(2, "0") + ":00";
 export const plural = (k: number, uno: string, varios: string) => `${n(k)} ${k === 1 ? uno : varios}`;
 

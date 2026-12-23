@@ -257,8 +257,8 @@ const ReporteFallasPage = () => {
         </main>
 
         {graficas && hayDatos && eco && (resumenOn
-          ? <PanelResumen key={tab} spec={eco} top={top} wide={ancha !== false} onGo={r => setPaneles([r])} onClose={cerrarResumen} />
-          : <div className="sticky flex-none" style={{ top: `calc${top}` }}><RailResumen titulo={eco.tit} onOpen={abrirResumen} /></div>)}
+          ? <PanelResumen ocultar key={tab} spec={eco} top={top} wide={ancha !== false} onGo={r => setPaneles([r])} onClose={cerrarResumen} />
+          : <div className="sticky flex-none" style={{ top: `calc${top}` }}><RailResumen gris titulo={eco.tit} onOpen={abrirResumen} /></div>)}
       </div>
 
       {specs.length > 0 && <PanelesDetalle specs={specs} onGo={irDesde} onVer={verTodos} onClose={cerrarPanel} />}

@@ -14,7 +14,7 @@ const ext = (t?: string) => {
   const limpio = (t || "").split("?")[0];
   return limpio.includes(".") ? limpio.split(".").pop()!.toLowerCase() : "";
 };
-const kind = (f: TareaEvidence) => {
+export const kind = (f: TareaEvidence) => {
   const e = [ext(f.url), ext(f.name)];
   if (e.some((x) => EXT_VIDEO.includes(x))) return "video";
   if (e.some((x) => EXT_AUDIO.includes(x))) return "audio";

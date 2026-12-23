@@ -1,10 +1,10 @@
 // Contenido de los paneles del reporte de fallas: el resumen de la pestaña y el detalle que se
 // abre al hacer clic. Datos puros; los pinta components/shared/drawer/Panel.tsx.
 import type * as T from "../../components/shared/drawer/tipos";
-import type { Barra, Dato } from "../../components/shared/drawer/tipos";
-import { HORA, dur, f1, money, n, pct, plural, suma } from "../../components/shared/formato";
+import type { Avance, Barra, Dato } from "../../components/shared/drawer/tipos";
+import { HORA, dur, f1, lapso, money, n, pct, plural, suma } from "../../components/shared/formato";
 import { C, EC, NADA, TX, calDe, costoTxt, fallas, porArea, tonoCal } from "./cards";
-import { Corte, Ctx, F0, Falla, FKey, Filtros, Inspeccion, PREV_TXT, Tab, anterior, conEst, corte, estatus, grupoS, inspeccionesDe, ymdh } from "./core";
+import { Corte, Ctx, F0, Falla, FKey, Filtros, Inspeccion, PREV_TXT, Tab, anterior, conEst, corte, estatus, fecha, grupoS, inspeccionesDe, ymdh } from "./core";
 import { RANGOS, areasConocidas, inspeccionadas, perfil } from "./tabs";
 
 // Qué detalle se abre. lista: arg = "alcance|dimensión|valor" (el `sel` de las gráficas)
@@ -118,7 +118,7 @@ const lista = (x: Ctx, arg: string): PanelSpec => {
 
   if (x.tab === "inspecciones" && ["area", "area_ubicacion", "ubicacion"].includes(dim)) {
     const I = inspeccionesDe(x, p).filter(i => (Object.keys(fd!) as ("area" | "ubicacion")[]).every(k => fd![k]!.includes(i[k]))).sort((a, b) => b.t - a.t);
-    if (I.length) secs.push({ k: "ins", title: "Inspecciones", cnt: I.length, desc: "Las 5 más recientes. Abre una para ver sus fallas, fotografías y comentarios.", items: I.slice(0, 5).map(i => ({ a: ymdh(i.t) + (dim === "ubicacion" ? ` · ${i.area}` : ""), pill: { ...tonoCal(i.cal), t: pct(i.cal) }, go: { tipo: "insp", arg: i.id }, lines: [`Inspector: ${i.inspector} · ${n(i.puntos)} puntos · ${fallas(i.fallas)}`] })) });
+    if (I.length) secs.push({ k: "ins", title: "Inspecciones", cnt: I.length, desc: "Las 5 más recientes.", items: I.slice(0, 5).map(i => ({ a: ymdh(i.t) + (dim === "ubicacion" ? ` · ${i.area}` : ""), pill: { ...tonoCal(i.cal), t: pct(i.cal) }, go: { tipo: "insp", arg: i.id }, lines: [`Inspector: ${i.inspector} · ${n(i.puntos)} puntos · ${fallas(i.fallas)}`] })) });
   }
   const base = fd ? { ...F0.f, ...fd } : F.f;
   ([["abi", ab], ["cer", ce]] as const).forEach(([k, q]) => {
@@ -149,28 +149,51 @@ const deInspeccion = (x: Ctx, i: Inspeccion): PanelSpec => {
         ? { k: "fal", title: "Fallas", desc: l.length > 5 ? `Las 5 más recientes de ${n(l.length)}.` : "Las fallas de esta inspección.", items: l.slice(0, 5).map(r => { const e = EC[estatus(r, c)]; return { a: r.objeto, pill: e, go: { tipo: "falla" as const, arg: r.id }, lines: [[r.folio, r.categoria].filter(Boolean).join(" · "), [`Responsable: ${r.responsable}`, r.costo && money(r.costo)].filter(Boolean).join(" · ")] }; }) }
         : { k: "fal", title: "Fallas", txt: i.fallas ? "No se encontraron registros" : "Todos los puntos revisados salieron bien." },
       ...(fotos.length ? [{ k: "evi", title: "Fotografías", cnt: fotos.length, fotos }] : []),
-      ...(coms.length ? [{ k: "com", title: "Comentarios", cnt: coms.length, coms: coms.map(r => ({ ti: r.objeto, t: r.comentarios, who: `${i.inspector} · ${ymdh(r.t)}` })) }] : []),
+      ...(coms.length ? [{ k: "com", title: "Comentarios", cnt: coms.length, coms: coms.map(r => ({ ti: r.objeto, t: r.comentarios, who: i.inspector, cuando: ymdh(r.t) })) }] : []),
     ],
   };
 };
 
+// Avances de la falla y su cierre, del más reciente al más antiguo; los que no traen fecha van al final
+const seguimiento = (r: Falla): Avance[] => {
+  const pasos: { t: number | null; a: Avance }[] = (r.seguimientos ?? []).map(s => ({
+    t: fecha(s.fecha),
+    a: { tit: "Avance", cuando: "Sin fecha", t: s.accion, involucrados: s.involucrados.split(/[,;\n]/).map(q => q.trim()).filter(Boolean), fotos: s.evidencia.map(src => ({ src })), archivos: s.documentos },
+  }));
+  if (r.fin !== null) pasos.push({ t: r.fin, a: { tit: "Cierre", cuando: "", estado: { ...EC.cer, antes: "Se marcó la falla como" } } });
+  pasos.sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+  let previo = r.t, desde = "el reporte";
+  return pasos.map(({ t, a }) => {
+    if (t === null) return a;
+    const aprox = !!a.estado && r.fecha_solucion_aproximada, ms = t - previo;
+    const paso: Avance = { ...a, cuando: ymdh(t) + (aprox ? " (fecha aproximada)" : ""), lapso: ms >= 6e4 && !aprox ? { t: `+${lapso(ms)}`, desde } : undefined };
+    previo = t; desde = "el avance anterior";
+    return paso;
+  }).reverse();
+};
+
 const deFalla = (x: Ctx, r: Falla): PanelSpec => {
   // Aquí se enseña cómo está hoy, no al final del periodo
-  const k = r.fin !== null ? "cer" : "abi", e = EC[k], i = x.insp.find(q => q.folios.includes(r.folio));
-  return {
-    id: `falla|${r.id}`, tit: r.objeto, sub: [r.categoria ?? "", ymdh(r.t)].filter(Boolean), chips: [{ t: r.folio }, e],
-    secs: [
-      {
-        k: "res", title: "Generales", stats: [
-          { t: "Tipo de falla", v: r.tipo }, ...(x.multi ? [{ t: "Ubicación", v: r.ubicacion }] : []), { t: "Área", v: r.area }, { t: "Reportó", v: r.reporta }, { t: "Responsable", v: r.responsable },
-          ...(r.fin !== null ? [{ t: r.fecha_solucion_aproximada ? "Resuelta (fecha aproximada)" : "Resuelta", v: ymdh(r.fin) }, { t: "Tiempo de resolución", v: dur(r.hrs) }] : []), ...(r.costo ? [{ t: "Costo de reparación", v: money(r.costo) }] : []),
-        ],
-      },
-      { k: "com", title: "Comentarios", ...(r.comentarios ? { coms: [{ t: r.comentarios, who: `${r.reporta} · ${ymdh(r.t)}` }] } : { txt: "Sin comentarios" }) },
-      { k: "evi", title: "Evidencia", ...(r.evidencia.length ? { cnt: r.evidencia.length, fotos: r.evidencia.map(src => ({ src })) } : { txt: "Sin fotografías" }) },
-      ...(i ? [{ k: "insp", title: "Inspección", rows: [{ t: "Calificación", v: pct(i.cal), col: tonoCal(i.cal).fg, s: ymdh(i.t) }, { t: "Inspector", v: i.inspector }, { t: "Inspección completa", v: "", s: "Ver fallas, fotografías y comentarios", go: { tipo: "insp" as const, arg: i.id } }] }] : []),
-    ],
-  };
+  const e = EC[r.fin !== null ? "cer" : "abi"], i = x.insp.find(q => q.folios.includes(r.folio)), docs = r.documentos ?? [], nEvi = r.evidencia.length + docs.length;
+  const partes: Seccion[] = [
+    {
+      k: "det", title: "Detalle de la falla", ic: "detalle", stats: [
+        ...(r.categoria ? [{ t: "Categoría", v: r.categoria }] : []), { t: "Tipo de falla", v: r.tipo }, { t: "Elemento afectado", v: r.objeto }, { t: "Atiende", v: r.responsable },
+        ...(r.fin !== null ? [{ t: r.fecha_solucion_aproximada ? "Resuelta (fecha aproximada)" : "Resuelta", v: ymdh(r.fin) }, { t: "Tiempo de resolución", v: dur(r.hrs) }] : []), ...(r.costo ? [{ t: "Costo de reparación", v: money(r.costo) }] : []),
+      ],
+    },
+    { k: "evi", title: "Evidencia", ic: "evidencia", ...(nEvi ? { cnt: nEvi, fotos: r.evidencia.map(src => ({ src })), archivos: docs } : { txt: "Sin evidencia" }) },
+    ...(i ? [{ k: "insp", title: "Inspección", ic: "inspeccion" as const, rows: [{ t: "Calificación", v: pct(i.cal), col: tonoCal(i.cal).fg, s: ymdh(i.t) }, { t: "Inspector", v: i.inspector }, { t: "Inspección completa", v: "", s: "Ver fallas, fotografías y comentarios", go: { tipo: "insp" as const, arg: i.id } }] }] : []),
+  ];
+  const secs: Seccion[] = [{
+    k: "res", title: "Generales", partes, nota: { t: "Descripción", v: r.comentarios || "Sin descripción" },
+    stats: [{ t: "Ubicación", v: r.ubicacion }, { t: "Área", v: r.area }, { t: "Reportó", v: r.reporta }, { t: "Fecha de reporte", v: ymdh(r.t) }],
+  }];
+  if (r.seguimientos) {
+    const avances = seguimiento(r);
+    secs.push({ k: "seg", title: "Seguimiento", ic: "seguimiento", cnt: avances.length, ...(avances.length ? { avances } : { txt: "Aquí se verá lo que se va haciendo para resolver la falla." }) });
+  }
+  return { id: `falla|${r.id}`, tit: r.objeto, sub: [r.categoria ?? "", ymdh(r.t)].filter(Boolean), chips: [{ t: r.folio }, e], desdeTabs: 2, secs };
 };
 
 export const panelSpec = (x: Ctx, { tipo, arg }: PanelRef): PanelSpec | null => {

@@ -1,8 +1,13 @@
 // Núcleo del reporte de fallas: tipos, periodos, filtros y "corte".
 // Port de la lógica del diseño "Reporte de fallas.dc.html".
 import { DIA, HORA, MES, MESL, addDias, grupo, hh, lunes, sod } from "../../components/shared/formato";
+import type { Archivo } from "../../components/shared/drawer/tipos";
 import { DIAS } from "../../components/shared/periodo/period";
 import { matches } from "../../components/shared/ui";
+
+// Avance capturado en el grupo Seguimiento. La forma no guarda quién lo registró;
+// involucrados = texto libre.
+export type SeguimientoRaw = { fecha: string | null; accion: string; involucrados: string; evidencia: string[]; documentos: Archivo[] };
 
 // Falla tal como la manda el back (get_reporte_fallas). Los tres últimos no existen hoy en la
 // forma de fallas: el back no los manda y el reporte enseña esas partes sin datos.
@@ -23,6 +28,9 @@ export type FallaRaw = {
   responsable_departamento: string;
   comentarios: string;
   evidencia: string[];
+  // Faltan si el back de la cuenta todavía no se actualiza
+  documentos?: Archivo[];
+  seguimientos?: SeguimientoRaw[];
   categoria?: string;
   costo?: number | null;
   empresa?: string;
@@ -48,7 +56,7 @@ export type ReporteRaw = { fallas: FallaRaw[]; inspecciones: InspeccionRaw[] };
 export type Falla = FallaRaw & { t: number; fin: number | null; hrs: number };
 export type Inspeccion = InspeccionRaw & { t: number; cal: number };
 
-const fecha = (s: string | null) => (s ? new Date(`${s.slice(0, 16).replace(" ", "T")}:00`).getTime() : null);
+export const fecha = (s: string | null) => (s ? new Date(`${s.slice(0, 16).replace(" ", "T")}:00`).getTime() : null);
 
 export const enriquecer = (raw: FallaRaw[]): Falla[] =>
   raw.flatMap(r => {

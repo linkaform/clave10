@@ -49,8 +49,10 @@ reportes/
 | `graficas/imprimir.tsx` | `EstiloImpresion`, `AREA_IMPRESION`, `imprimirGrafica`, `imprimirTodas` | PDF de una gráfica (`onPdf` de `ChartCard`) o de todas, con la impresión del navegador |
 | `graficas/Dona.tsx` | `Dona` | Dona con leyenda y total al centro |
 | `drawer/tipos.ts` | `PanelSpec`, `Seccion`, `Item`, `Dato`… | Datos de un panel de resumen o de detalle |
-| `drawer/PanelResumen.tsx`, `drawer/PanelesDetalle.tsx` | `PanelResumen`, `PanelesDetalle` | Resumen a la derecha de las gráficas y paneles de detalle (hasta dos, uno al lado del otro) a partir de un `PanelSpec`. `aparte`: contenido propio del reporte dentro de una sección |
-| `drawer/RailResumen.tsx` | `RailResumen` | Riel para volver a abrir un panel de resumen minimizado |
+| `drawer/PanelResumen.tsx`, `drawer/PanelesDetalle.tsx` | `PanelResumen`, `PanelesDetalle` | Resumen a la derecha de las gráficas y paneles de detalle (hasta dos, uno al lado del otro) a partir de un `PanelSpec`. `aparte`: contenido propio del reporte dentro de una sección. `PanelResumen ocultar`: se cierra con flecha y todas sus secciones se pliegan (fallas) |
+| `drawer/Avances.tsx` | `Avances` | Línea de tiempo del seguimiento de un registro. Se usa con `avances` en una `Seccion`, no directo |
+| `drawer/piezas.tsx` | `Chip`, `Fotos`, `Adjuntos` | Piezas del panel. `Adjuntos`: fotos, notas de voz y documentos juntos (`archivos` en una `Seccion`) |
+| `drawer/RailResumen.tsx` | `RailResumen` | Riel para volver a abrir un panel de resumen minimizado. `gris`: flecha en círculo gris (fallas) |
 | `graficas/tipos.ts` | `Card`, `HCard`, `VCard`, `LCard`, `HeatCard`, `Tip`, `Serie`… | Datos de una gráfica |
 | `drawer/drawerParts.tsx` | `DrawerShell`, `Field`, `Fields`, `Card`, `Warn`, `CloseButton`, `EvidencePhotos` | Panel lateral de detalle. `DrawerShell` acepta `lead` (opcional) para un avatar a la izquierda del título y `velo` para cambiar el fondo de atrás (asistencias usa `VELO_MODAL` de `components/asistencia/estilos.ts`) |
 | `excel.ts` | `descargarExcel(tablas, nombre)` | Una hoja por `TableSpec`; los números se guardan como números |
@@ -87,6 +89,12 @@ El diseño trae cosas que la plataforma todavía no guarda. Salen vacías o no s
 accesos rechazados (el back regresa la lista vacía), personas esperadas, suplentes, faltas y tarifas
 de contratistas, documentos vencidos y el cierre de quincena. El tiempo permitido solo existe si el
 pase trae hora de salida. "Corregir" solo se enseña si el back dice `puede_corregir`.
+
+## Reporte de fallas: qué no tiene dato
+
+La forma no guarda categoría, costo, empresa, fecha límite ni quién registró cada avance: no se
+muestran (los avances dicen "Avance" y sus involucrados). Si el back de la cuenta todavía no manda
+`seguimientos`, la sección Seguimiento no sale.
 
 ## Patrones del diseño
 
