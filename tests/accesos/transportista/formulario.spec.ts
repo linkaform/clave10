@@ -110,6 +110,25 @@ async function capturarDocumentoDeCarga(page: Page) {
   await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled({ timeout: 10_000 });
 }
 
+const INE_SUBIDA = { file: "https://f001.backblazeb2.com/file/qa/ine-qa.png", file_name: "ine-qa.png" };
+
+/**
+ * Abre el selector de la identificación del conductor (`boton` es IDENTIFICACIÓN
+ * o, si ya tiene imagen, Licencia) y sube una imagen nueva; con `falla` la subida
+ * a cloud_upload responde con error.
+ */
+async function subirIdentificacion(page: Page, boton: string, falla = false) {
+  await page.route("**/cloud_upload/", (route) =>
+    falla
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(INE_SUBIDA) }),
+  );
+  await page.getByRole("button", { name: boton, exact: true }).click();
+  const selector = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /Subir nueva imagen/ }).click();
+  await (await selector).setFiles({ name: "ine-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
+}
+
 test.describe("accesos/transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -257,6 +276,24 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(page.getByText("No se pudo guardar la bitácora.")).toBeVisible({ timeout: 10_000 });
     // La foto sigue pendiente: se puede volver a guardar.
     await expect(page.getByRole("button", { name: /Guardar documentos \(1\)/ })).toBeEnabled();
+  });
+
+  // TF-467
+  test("subir una identificación nueva la manda como identificación del chofer", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back);
+
+    await subirIdentificacion(page, "IDENTIFICACIÓN");
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.record_id).toBe(ID);
+    expect(body.seccion).toBe("documentos");
+    // Sin identificación en el registro va como documento nuevo.
+    expect(body.payload).toEqual({
+      documentos_adicionales: { file_url: INE_SUBIDA.file, file_name: INE_SUBIDA.file_name, tipo: "identificacion_chofer", index: null },
+    });
+    await expect(page.getByText("Imagen actualizada")).toBeVisible();
   });
 
   // TF-162
