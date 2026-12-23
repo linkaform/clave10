@@ -177,6 +177,20 @@ test.describe("users · formulario", () => {
     await expect(modal).toHaveCount(0);
   });
 
+  // TF-478
+  test("buscar por nombre pide los usuarios con ese nombre", async ({ page, back }) => {
+    await abrirUsuarios(page, back);
+    await expect(page.getByText("ana.qa").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByPlaceholder("Buscar por nombre, email, username o estatus...").fill("Ana");
+    await page
+      .locator("div.cursor-pointer")
+      .filter({ has: page.locator("span").filter({ hasText: /^Buscar Ana en\s*Nombre$/ }) })
+      .click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.name, { timeout: 10_000 }).toEqual(["Ana"]);
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
