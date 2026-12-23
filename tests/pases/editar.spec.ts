@@ -33,6 +33,14 @@ async function editarPase(page: Page, back: Back, cambios?: (pase: any) => void)
   await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
 }
 
+/** Pase de rango de fechas a futuro (los días y el límite solo se editan con rango). */
+const conRango = (pase: any) =>
+  Object.assign(pase, {
+    tipo_fechas_pase: "rango_de_fechas",
+    fecha_desde_visita: "2027-01-05 00:00:00",
+    fecha_desde_hasta: "2027-01-31 23:59:00",
+  });
+
 /** Guardar cambios → Editar pase, y regresa el body de update_full_pass. */
 async function guardar(page: Page, back: Back) {
   await page.getByRole("button", { name: "Guardar cambios" }).click();
@@ -112,5 +120,87 @@ test.describe("pases · editar", () => {
 
     // Hoy el aviso dice "Cannot read properties of undefined (reading 'status_code')".
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-384
+  test("corregir motivo, nombre y empresa manda los datos nuevos", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+    // Motivo no tiene placeholder: el campo que sigue a su etiqueta.
+    await page.getByText("Motivo de visita", { exact: true }).locator("xpath=following::input[1]").fill("Auditoría QA");
+    await page.getByPlaceholder("Nombre Completo", { exact: true }).fill("Visitante QA Corregido");
+    await page.getByPlaceholder("Empresa", { exact: true }).fill("Empresa QA Nueva");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass).toMatchObject({
+      tema_cita: "Auditoría QA",
+      nombre_pase: "Visitante QA Corregido",
+      empresa_pase: "Empresa QA Nueva",
+    });
+  });
+
+  // TF-390
+  test("limitar días en la edición manda solo los días elegidos", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, conRango);
+    await page.getByRole("button", { name: "Limitar días", exact: true }).click();
+    await page.getByRole("button", { name: "Martes", exact: true }).click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.config_dia_de_acceso).toBe("limitar_días_de_acceso");
+    expect(body.access_pass.config_dias_acceso).toEqual(["martes"]);
+  });
+
+  // TF-391
+  test("volver a Cualquier día en la edición quita los días que tenía", { tag: "@bug-1929" }, async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, (pase) => {
+      conRango(pase);
+      Object.assign(pase, { config_dia_de_acceso: "limitar_días_de_acceso", limitado_a_dias: ["lunes", "miércoles"] });
+    });
+    await page.getByRole("button", { name: "Cualquier día", exact: true }).click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.config_dia_de_acceso).toBe("cualquier_día");
+    // Hoy los días anteriores se siguen mandando.
+    expect(body.access_pass.config_dias_acceso).toEqual([]);
+  });
+
+  // TF-392
+  test("cambiar el número máximo de accesos en la edición lo manda", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, conRango);
+    // Con un límite guardado, abre en "Limitar accesos".
+    await page.getByText("Número máximo de accesos", { exact: true }).locator("xpath=following::input[1]").fill("4");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.config_limitar_acceso).toBe(4);
+  });
+
+  // TF-393
+  test("encender Todas las áreas en la edición manda todas las áreas de la ubicación", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+    const todas = page.getByText("Todas las áreas:", { exact: true }).locator("xpath=following::button[@role='switch'][1]");
+    // El pase guardado no tiene "Todas las áreas".
+    await expect(todas).not.toBeChecked();
+    await todas.click();
+
+    const body = await guardar(page, back);
+    // Recepción QA es el área de Planta QA en catalogos_pase_area.
+    expect(body.access_pass.grupo_areas_acceso).toContainEqual({ nombre_area: "Recepción QA", commentario_area: "" });
+  });
+
+  // TF-394
+  test("encender Vehículo en la edición manda el pase con acceso con vehículo", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    // El pase guardado no permite vehículo (habilitar_vehiculo "no").
+    await editarPase(page, back);
+    const vehiculo = page.getByText("Permitir acceso con vehículo", { exact: true }).locator("xpath=following::button[@role='switch'][1]");
+    await expect(vehiculo).not.toBeChecked();
+    await vehiculo.click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.habilitar_vehiculo).toBe("sí");
   });
 });

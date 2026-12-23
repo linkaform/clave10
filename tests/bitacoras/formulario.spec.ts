@@ -1,5 +1,6 @@
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
+import type { Back } from "../support/mock-back";
 
 /**
  * bitacoras · formulario: lo que manda cada acción de Entradas & Salidas al
@@ -13,6 +14,32 @@ const SALIDA_MASIVA = "script_turnos.py:force_quit_all_persons";
 const GAFETE = "script_turnos.py:assing_gafete";
 const AGREGAR = "script_turnos.py:update_bitacora_entrada";
 const OK = { success: true, response: { data: { status_code: 202, json: {} } } };
+
+const LISTA = "script_turnos.py:list_bitacora2";
+const CAMPOS = "script_turnos.py:get_search_fields";
+/** Campos del buscador como los arma el back (bitacora_search_fields, pestaña Personal). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "nombre_visitante", label: "Visitante", type: "text" },
+      { key: "contratista", label: "Empresa", type: "text" },
+      { key: "status", label: "Estatus", type: "enum", options: [{ value: "entrada", label: "Entrada" }, { value: "salida", label: "Salida" }] },
+      { key: "perfil_visita", label: "Perfil", type: "text" },
+      { key: "visita_a", label: "Visita a", type: "text" },
+      { key: "caseta", label: "Caseta", type: "text" },
+    ],
+  },
+};
+
+/** ¿La última lista pidió el filtro del panel `key` con `valor`? Viajan en dynamic_filters como [{ key, value }]. */
+const pidioFiltro = (back: Back, key: string, valor: string) =>
+  (back.llamadas(LISTA).at(-1)?.dynamic_filters ?? []).some((f: any) => f.key === key && f.value?.includes(valor));
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto` (h-9: las tarjetas también son cursor-pointer). */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer.h-9").filter({ has: page.locator("span").filter({ hasText: texto }) });
 
 const UNO = "Visitante QA Uno";
 const DOS = "Visitante QA Dos";
@@ -326,5 +353,84 @@ test.describe("bitacoras · formulario", () => {
     await expect(page.getByRole("row").filter({ hasText: UNO })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("row").filter({ hasText: DOS })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: UNO })).toContainText("101-1");
+  });
+
+  // TF-344
+  test("elegir Visitante en el buscador filtra por el nombre del visitante", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrir(page, "bitacoras");
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("Uno", { timeout: 45_000 });
+    await sugerencia(page, /^Buscar Uno en\s*Visitante$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(LISTA).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "nombre_visitante", values: ["Uno"], exact: false });
+  });
+
+  // TF-345
+  test("las sugerencias del buscador muestran cuántas visitas darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("script_turnos.py:get_search_counts", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "nombre_visitante" ? 1 : 0)) },
+    }));
+    await abrir(page, "bitacoras");
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("Uno", { timeout: 45_000 });
+
+    await expect(sugerencia(page, /^Buscar Uno en\s*Visitante$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Uno en\s*Empresa$/)).toContainText("Sin resultados");
+  });
+
+  // TF-346
+  test("elegir Entrada en el buscador la manda como filtro del panel", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrir(page, "bitacoras");
+    // El estatus es un enum: con "entr" sale su opción Entrada.
+    await page.getByPlaceholder("Buscar por visitante, empresa, folio...").fill("entr", { timeout: 45_000 });
+    await sugerencia(page, /^Entrada$/).click({ timeout: 10_000 });
+
+    // Los filtros exactos viven en el panel: viajan en dynamic_filters, no en facets.
+    await expect.poll(() => pidioFiltro(back, "status", "entrada"), { timeout: 10_000 }).toBe(true);
+    expect((back.llamadas(LISTA).at(-1)?.facets ?? []).some((f: any) => f.key === "status")).toBe(false);
+  });
+
+  // TF-347
+  test("el filtro Perfil del panel pide solo las visitas de ese perfil", async ({ page, back }) => {
+    const panel = page.locator("aside").filter({ hasText: "Perfil" });
+    // Perfil arranca cerrado.
+    await panel.getByRole("button", { name: "Perfil" }).click();
+    await panel.getByRole("button", { name: "Visita General", exact: true }).click();
+
+    await expect.poll(() => pidioFiltro(back, "perfil_visita", "Visita General"), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-348
+  test("el filtro Visita a del panel pide solo las visitas a ese empleado", async ({ page, back }) => {
+    const panel = page.locator("aside").filter({ hasText: "Visita a" });
+    // Visita a arranca cerrado.
+    await panel.getByRole("button", { name: "Visita a" }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar visita a..." }).click();
+    await page.getByRole("option", { name: "Empleado QA", exact: true }).click();
+
+    await expect.poll(() => pidioFiltro(back, "visita_a", "Empleado QA"), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-375
+  test("las pestañas Vehículos, Equipos y Personal piden la bitácora con su desglose", async ({ page, back }) => {
+    const LISTA = "script_turnos.py:list_bitacora2";
+    const desglose = () => back.llamadas(LISTA).at(-1)?.desglose;
+
+    await page.getByRole("tab", { name: "Vehículos" }).click();
+    await expect.poll(desglose, { timeout: 10_000 }).toBe("vehiculos");
+
+    await page.getByRole("tab", { name: "Equipos" }).click();
+    await expect.poll(desglose, { timeout: 10_000 }).toBe("equipos");
+
+    // Personal ya se pidió al entrar (sin desglose): al regresar vuelven a salir las visitas.
+    expect(back.llamadas(LISTA)[0]?.desglose).toBe("");
+    await page.getByRole("tab", { name: "Personal" }).click();
+    await expect(page.getByText(UNO, { exact: true })).toBeVisible({ timeout: 10_000 });
   });
 });

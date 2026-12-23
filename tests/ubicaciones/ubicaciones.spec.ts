@@ -22,6 +22,43 @@ const EDITAR = "location_sdk.py:update_ubicacion";
 const CONTACTOS = "rondines_sdk.py:catalog_direcciones";
 const GUARDAR_AVANZADAS = "location_sdk.py:update_config_seguridad_ubicacion";
 
+const CAMPOS = "location_sdk.py:get_search_fields_ubicaciones";
+/** Campos del buscador como los arma Sanic (ubicaciones_search_fields). */
+const CAMPOS_BUSCADOR = {
+  success: true,
+  response: {
+    data: [
+      { key: "folio", label: "Folio", type: "text" },
+      { key: "location", label: "Nombre", type: "text" },
+      { key: "address", label: "Dirección", type: "text" },
+      { key: "estado", label: "Estado", type: "enum", options: [{ value: "Nuevo León", label: "Nuevo León" }] },
+      { key: "ciudad", label: "Ciudad", type: "enum", options: [{ value: "Monterrey", label: "Monterrey" }] },
+      { key: "pais", label: "País", type: "text" },
+      { key: "area", label: "Área", type: "enum", options: [{ value: "Recepción QA", label: "Recepción QA" }] },
+      { key: "areas", label: "¿Contiene áreas?", type: "enum", options: [{ value: "con", label: "Con áreas" }, { value: "sin", label: "Sin áreas" }] },
+    ],
+  },
+};
+
+/** Panel de filtros como lo arma Sanic (get_filters_ubicaciones). */
+const FILTROS_PANEL = [
+  { defaultDisplayOpen: true, key: "estado", label: "Estado", type: "multiselect", options: [{ label: "Nuevo León", value: "Nuevo León" }] },
+  { defaultDisplayOpen: false, key: "ciudad", label: "Ciudad", type: "multiselect", options: [{ label: "Monterrey", value: "Monterrey" }] },
+  { defaultDisplayOpen: false, key: "area", label: "Área", type: "multiselect", options: [{ label: "Recepción QA", value: "Recepción QA" }] },
+  { defaultDisplayOpen: false, key: "areas", label: "¿Contiene áreas?", type: "multiple", options: [{ label: "Con áreas", value: "con" }, { label: "Sin áreas", value: "sin" }] },
+];
+const conPanel = { filters_sdk__ubicaciones: (data: any[]) => data.push(...FILTROS_PANEL) };
+
+/** Abre el panel de filtros (en la vista de tabla es un cajón lateral). */
+async function abrirFiltros(page: Page) {
+  await page.locator("div.fixed > button:has(svg.lucide-sliders-horizontal)").click();
+  return page.locator("aside.translate-x-0");
+}
+
+/** Sugerencia del buscador cuyo texto es exactamente `texto`. */
+const sugerencia = (page: Page, texto: RegExp) =>
+  page.locator("div.cursor-pointer").filter({ has: page.locator("span").filter({ hasText: texto }) });
+
 /** Un contacto más del catálogo, con la misma forma que "Contacto QA". */
 const contacto = (nombre: string) => ({
   nombre_direccion: nombre,
@@ -54,8 +91,11 @@ const AVANZADAS = {
   logo_por_ubicacion: [],
 };
 
-/** Simula las lecturas de la sección: listado, detalle, contactos y áreas. */
-function simularLecturas(back: Back) {
+/**
+ * Simula las lecturas de la sección: listado, detalle, contactos y áreas.
+ * `cambios` modifica las respuestas guardadas (p. ej. el panel de filtros).
+ */
+function simularLecturas(back: Back, cambios: Record<string, (data: any) => void> = {}) {
   back.simularDesde(RUTA, [
     "location_sdk__get_catalog_ubicaciones_formatted",
     "location_sdk__get_ubicacion_by_id",
@@ -64,12 +104,12 @@ function simularLecturas(back: Back) {
     "rondines_sdk__catalog_direcciones",
     "rondines_sdk__get_catalog_areas_formatted",
     "rondines_sdk__filters_areas",
-  ]);
+  ], cambios);
 }
 
 /** Abre el listado. */
-async function abrirUbicaciones(page: Page, back: Back) {
-  simularLecturas(back);
+async function abrirUbicaciones(page: Page, back: Back, cambios: Record<string, (data: any) => void> = {}) {
+  simularLecturas(back, cambios);
   await abrir(page, RUTA);
   await expect(page.getByRole("button", { name: "Nueva ubicación" })).toBeVisible({ timeout: 45_000 });
 }
@@ -306,6 +346,117 @@ test.describe("ubicaciones", () => {
     await expect(page.getByText(/La tolerancia de entrada previa debe ser un entero positivo/)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-420
+  test("descartar cambios en configuración regresa al contacto original sin guardar", async ({ page, back }) => {
+    back.simular(EDITAR, OK);
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(CONTACTOS, { success: true, response: { data: [contacto("Contacto QA"), contacto("Contacto QA Dos")] } }),
+    );
+
+    await panel.getByRole("button", { name: "Configuración", exact: true }).click();
+    await panel.getByRole("combobox").click();
+    await page.getByRole("option", { name: /Contacto QA Dos/ }).click();
+    await panel.getByRole("button", { name: "Descartar cambios" }).click();
+
+    await expect(panel.getByRole("combobox")).not.toContainText("Contacto QA Dos");
+    await expect(panel.getByRole("combobox")).toContainText("Contacto QA");
+    // Sin cambios, Guardar se apaga y no se manda nada.
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    expect(back.llamadas(EDITAR)).toHaveLength(0);
+  });
+
+  // TF-421
+  test("descartar cambios en opciones avanzadas regresa a lo guardado sin guardar", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-tolerancia_de_entrada_previa").fill("20");
+    await panel.getByRole("button", { name: "Descartar cambios" }).click();
+
+    // Regresa a los 15 minutos guardados.
+    await expect(panel.locator("#avanzadas-tolerancia_de_entrada_previa")).toHaveValue("15");
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    expect(back.llamadas(GUARDAR_AVANZADAS)).toHaveLength(0);
+  });
+
+  // TF-422
+  test("tolerancia posterior y prefijo telefónico se mandan en las opciones avanzadas", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.locator("#avanzadas-tolerancia_de_entrada_posterior").fill("30");
+    await panel.locator("#avanzadas-prefijo_telefonico").fill("1");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0]).toEqual({
+      ubicacion: "Planta QA",
+      config: { tolerancia_de_entrada_posterior: 30, prefijo_telefonico: 1 },
+      option: "update_config_seguridad_ubicacion",
+      script_name: "location_sdk.py",
+    });
+  });
+
+  // TF-423
+  test("áreas de la ubicación no muestra las inactivas y el buscador filtra", async ({ page, back }) => {
+    const panel = await abrirPanel(page, back, () => {
+      const archivo = path.resolve(process.cwd(), "tests", RUTA, "respuestas", "rondines_sdk__get_catalog_areas_formatted.json");
+      const copia = JSON.parse(fs.readFileSync(archivo, "utf8"));
+      copia.response.data.records.push({
+        record_id: "rec-area-qa-3",
+        folio: "910-3",
+        rondin_area: "Almacén QA viejo",
+        ubicacion: "Planta QA",
+        tipo_de_area: ["bodega"],
+        area_state: ["inactiva"],
+        area_status: ["disponible"],
+      });
+      back.simular("rondines_sdk.py:get_catalog_areas_formatted", copia);
+    });
+
+    await panel.getByRole("button", { name: "Áreas", exact: true }).click();
+    await expect(panel.getByText("Recepción QA")).toBeVisible();
+    await expect(panel.getByText("Bodega QA")).toBeVisible();
+    await expect(panel.getByText("Almacén QA viejo")).toHaveCount(0);
+
+    await panel.getByPlaceholder("Buscar área...").fill("recep");
+    await expect(panel.getByText("Recepción QA")).toBeVisible();
+    await expect(panel.getByText("Bodega QA")).toHaveCount(0);
+  });
+
+  // TF-424
+  test("empleados de la ubicación muestra a quien tiene acceso y el buscador filtra", async ({ page, back }) => {
+    const EMPLEADOS = "location_sdk.py:get_empleados_by_ubicacion";
+    const panel = await abrirPanel(page, back, () =>
+      back.simular(EMPLEADOS, {
+        success: true,
+        response: {
+          data: [
+            { nombre: "Guardia QA", puesto: "Guardia", departamento: "Seguridad" },
+            { nombre: "Supervisor QA", puesto: "Supervisor", departamento: "Operaciones" },
+          ],
+        },
+      }),
+    );
+
+    await panel.getByRole("button", { name: "Empleados", exact: true }).click();
+    await expect(panel.getByText("Guardia QA")).toBeVisible({ timeout: 10_000 });
+    await expect(panel.getByText("Supervisor QA")).toBeVisible();
+    expect(back.llamadas(EMPLEADOS)[0].ubicacion).toBe("Planta QA");
+
+    await panel.getByPlaceholder("Buscar empleado...").fill("super");
+    await expect(panel.getByText("Supervisor QA")).toBeVisible();
+    await expect(panel.getByText("Guardia QA")).toHaveCount(0);
+  });
+
   // TF-425
   test("condiciones de servicio con descripción mandan la opción y el texto", async ({ page, back }) => {
     back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
@@ -458,5 +609,58 @@ test.describe("ubicaciones", () => {
     await expect(modal).toBeHidden({ timeout: 10_000 });
     await expect(page).not.toHaveURL(/action=nueva_ubicacion/);
     expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
+
+  // TF-336
+  test("elegir Nombre en el buscador filtra por el nombre de la ubicación", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    await abrirUbicaciones(page, back);
+    await page.getByPlaceholder("Buscar por nombre, dirección, ciudad...").fill("Planta");
+    await sugerencia(page, /^Buscar Planta en\s*Nombre$/).click({ timeout: 10_000 });
+
+    await expect
+      .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "location", values: ["Planta"], exact: false });
+  });
+
+  // TF-337
+  test("las sugerencias del buscador muestran cuántas ubicaciones darían", async ({ page, back }) => {
+    back.simular(CAMPOS, CAMPOS_BUSCADOR);
+    // Un número por candidato, en el orden en que los manda el front.
+    back.simular("location_sdk.py:get_search_counts_ubicaciones", (body: any) => ({
+      success: true,
+      response: { data: body.candidates.map((c: any) => (c.key === "location" ? 1 : 0)) },
+    }));
+    await abrirUbicaciones(page, back);
+    await page.getByPlaceholder("Buscar por nombre, dirección, ciudad...").fill("Planta");
+
+    await expect(sugerencia(page, /^Buscar Planta en\s*Nombre$/)).toContainText("1 registro", { timeout: 10_000 });
+    await expect(sugerencia(page, /^Buscar Planta en\s*Dirección$/)).toContainText("Sin resultados");
+  });
+
+  // TF-338
+  test("el filtro ¿Contiene áreas? Sin áreas del panel pide solo las ubicaciones sin áreas", async ({ page, back }) => {
+    await abrirUbicaciones(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // ¿Contiene áreas? arranca cerrado.
+    await panel.getByRole("button", { name: "¿Contiene áreas?" }).click();
+    await panel.getByRole("button", { name: "Sin áreas", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "areas", values: ["sin"], exact: true });
+  });
+
+  // TF-339
+  test("el filtro Estado del panel pide solo las ubicaciones de ese estado", async ({ page, back }) => {
+    await abrirUbicaciones(page, back, conPanel);
+    const panel = await abrirFiltros(page);
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar estado..." }).click();
+    await page.getByRole("option", { name: "Nuevo León", exact: true }).click();
+
+    await expect
+      .poll(() => back.llamadas(CATALOGO).at(-1)?.facets, { timeout: 10_000 })
+      .toContainEqual({ key: "estado", values: ["Nuevo León"], exact: true });
   });
 });
