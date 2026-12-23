@@ -317,6 +317,30 @@ test.describe("accesos/transportista · formulario", () => {
     });
   });
 
+  // TF-469
+  test("elegir un documento del registro como identificación manda ese documento con su índice", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "IDENTIFICACIÓN", exact: true }).click();
+    // El selector va en un portal encima de la página, que también lista los documentos.
+    const selector = page.locator("div.fixed.inset-0").filter({ hasText: "Del registro" });
+    await selector.getByRole("button", { name: /remision-qa\.pdf/ }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    const [body] = back.llamadas(GUARDAR);
+    expect(body.seccion).toBe("documentos");
+    // Reusa el documento en su mismo índice y le pone el tipo de identificación.
+    expect(body.payload).toEqual({
+      documentos_adicionales: {
+        file_url: "https://f001.backblazeb2.com/file/qa/remision-qa.pdf",
+        file_name: "remision-qa.pdf",
+        tipo: "identificacion_chofer",
+        index: 1,
+      },
+    });
+  });
+
   // TF-162
   test("editar el sello esperado conserva la inspección de materiales", { tag: "@bug-1781" }, async ({ page, back }) => {
     back.simular(GUARDAR, OK);
