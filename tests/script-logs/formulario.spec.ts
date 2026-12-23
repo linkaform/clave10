@@ -129,6 +129,19 @@ test.describe("script-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.script_ids, { timeout: 10_000 }).toEqual(["101"]);
   });
 
+  // TF-482
+  test("el filtro duración manda el rango en segundos", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const panel = page.locator("aside");
+    await panel.getByRole("button", { name: "Duración", exact: true }).click();
+    await panel.getByRole("button", { name: "10 s – 1 min", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ min_duration: "10", max_duration: "60" });
+  });
+
   // TF-296
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     await abrirScriptLogs(page, back, {
