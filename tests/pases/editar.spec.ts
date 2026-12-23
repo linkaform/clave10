@@ -232,4 +232,20 @@ test.describe("pases · editar", () => {
     const body = await guardar(page, back);
     expect(body.access_pass.descripcion).toBe("Llega con dos acompañantes QA");
   });
+
+  // TF-465
+  test("agregar una instrucción en la edición la manda con las del pase", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back, (pase) => {
+      pase.comentarios = [{ tipo_comentario: "pase", comentario_pase: "Traer identificación QA" }];
+    });
+    await page.getByPlaceholder("Comentario", { exact: true }).fill("Usar casco en planta QA");
+    await page.getByRole("button", { name: "Agregar Comentario" }).click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.grupo_instrucciones_pase).toEqual([
+      { tipo_comentario: "pase", comentario_pase: "Traer identificación QA" },
+      { tipo_comentario: "pase", comentario_pase: "Usar casco en planta QA" },
+    ]);
+  });
 });
