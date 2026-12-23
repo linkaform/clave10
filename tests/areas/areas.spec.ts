@@ -218,6 +218,18 @@ test.describe("areas", () => {
     expect(back.llamadas(CREAR)[0].foto_area).toMatchObject([{ file_url: FOTO_QA }]);
   });
 
+  // TF-441
+  test("general del detalle muestra ubicación, tipo, tag y disponibilidad del área", async ({ page, back }) => {
+    const panel = await abrirDetalle(page, back);
+
+    expect(back.llamadas(DETALLE)[0]).toMatchObject({ record_id: "rec-area-qa-1" });
+    // Bodega QA: Planta QA, bodega, sin tag y disponible (get_area_by_id guardado).
+    await expect(panel.getByText(UBICACION, { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText("bodega", { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText("Sin tag", { exact: true })).toBeVisible();
+    await expect(panel.getByText("disponible", { exact: true }).first()).toBeVisible();
+  });
+
   // TF-109
   test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
