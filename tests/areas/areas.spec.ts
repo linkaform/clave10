@@ -296,6 +296,19 @@ test.describe("areas", () => {
     expect(back.llamadas(FALLAS).at(-1)).toMatchObject({ location: UBICACION, area: "Bodega QA", filterDate: "range" });
   });
 
+  // TF-445
+  test("ver área desde la fila abre su detalle en general", async ({ page, back }) => {
+    await abrirAreas(page, back);
+    // Los botones de la fila salen en la vista de tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByTitle("Ver Área").first().click();
+
+    const panel = page.getByRole("dialog", { name: "Detalle del área" });
+    await expect(panel.getByRole("heading", { name: "Bodega QA" })).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(/id=rec-area-qa-1/);
+    await expect(panel.getByText("Sin tag", { exact: true })).toBeVisible();
+  });
+
   // TF-293
   test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
     await prepararAreas(page, back);
