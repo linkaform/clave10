@@ -83,6 +83,8 @@ const config: Config = {
   				'meta': 'var(--c10-meta)',
   				'faint': 'var(--c10-faint)',
   				'grip': 'var(--c10-grip)',
+  				'navy': 'var(--c10-navy)',
+  				'navy-fill': 'var(--c10-navy-fill)',
   			},
   			card: {
   				DEFAULT: 'hsl(var(--card))',

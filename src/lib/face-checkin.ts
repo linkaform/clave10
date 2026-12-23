@@ -19,8 +19,9 @@ export type FaceIdentify = {
 export type FaceTurno = {
   /** pendiente: reconocido, falta registrar con `token` (faceTurno) · inicio/cierre: se movió el turno ·
    *  espera: ya se movió hace poco · otra_caseta / error: no se movió ·
-   *  cancelado (solo front): no eligió roles y no se inició */
-  accion: "pendiente" | "inicio" | "cierre" | "espera" | "otra_caseta" | "error" | "cancelado";
+   *  cancelado (solo front): no eligió roles y no se inició ·
+   *  sin_conexion (solo front): la petición no llegó o no hubo respuesta */
+  accion: "pendiente" | "inicio" | "cierre" | "espera" | "otra_caseta" | "error" | "cancelado" | "sin_conexion";
   token?: string;
   /** Con `pendiente`: qué le toca (iniciar o cerrar) y, si es iniciar, sus roles para elegir. */
   prevista?: "inicio" | "cierre";

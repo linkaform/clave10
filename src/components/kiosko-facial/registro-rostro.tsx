@@ -6,22 +6,24 @@
 // guiadas; quien registra presiona "Capturar" (o la barra espaciadora) cuando
 // el empleado ya está en la posición que pide la indicación.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronsLeft, ChevronsRight, ChevronsUp, Glasses, HardHat, Loader2, ScanFace, Search, Sun, Trash2, UserRound, VenetianMask } from "lucide-react";
+import { Camera, Check, CheckCircle2, ChevronsLeft, ChevronsRight, ChevronsUp, CircleAlert, Info, Loader2, Search, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { faceEmployees, faceEnroll, faceForget, type FaceEmployee } from "@/lib/face-checkin";
 import { useCamera } from "./use-camera";
 import { activarSonido, sonar } from "./kiosko-sonido";
 import { useFillHeight } from "./use-fill-height";
+import { BTN_CANCELAR, BTN_PELIGRO, BTN_PRIMARIO, Chip, TARJETA } from "./piezas";
 
 // Lo que tiene que quitarse o acomodar el empleado antes de las capturas.
 // Se muestra en lugar de la cámara hasta que empieza el registro.
 const PREP = [
-  { icon: Glasses, text: "Quítate los lentes (de sol o graduados)" },
-  { icon: HardHat, text: "Quítate gorra, sombrero o casco" },
-  { icon: VenetianMask, text: "Quítate cubrebocas, bufanda o lo que tape la cara" },
-  { icon: ScanFace, text: "Que el cabello no tape los ojos ni la frente" },
-  { icon: Sun, text: "Con luz de frente, sin una ventana o lámpara fuerte detrás" },
+  "Quítate los lentes",
+  "Quítate gorra, sombrero o casco",
+  "Quítate cubrebocas o bufanda",
+  "Cabello sin tapar ojos ni frente",
+  "Luz de frente",
 ];
 
 // Indicación para el empleado (se ve grande sobre la cámara).
@@ -39,6 +41,11 @@ const STEPS: { text: string; turn: Turn }[] = [
 
 type Phase = "idle" | "running" | "done";
 
+type Filtro = "todos" | "sin" | "incompleto" | "registrado";
+const FILTROS: [Filtro, string][] = [["todos", "Todos"], ["sin", "Sin rostro"], ["incompleto", "Incompleto"], ["registrado", "Registrado"]];
+const estadoDe = (e: FaceEmployee): Exclude<Filtro, "todos"> =>
+  e.captures >= STEPS.length ? "registrado" : e.captures > 0 ? "incompleto" : "sin";
+
 function fecha(iso: string | null) {
   if (!iso) return "";
   return new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
@@ -53,9 +60,7 @@ function GuiaGiro({ turn }: { turn: Turn }) {
   return (
     <div className="pointer-events-none absolute inset-0">
       <div
-        className={`absolute left-1/2 top-1/2 h-[70%] aspect-[3/4] rounded-[50%] border-4 transition-transform duration-300 ${
-          turn === "frente" ? "border-white" : "border-sky-300"
-        }`}
+        className="absolute left-1/2 top-1/2 h-[70%] aspect-[3/4] rounded-[50%] border-4 border-white transition-transform duration-300"
         style={{ transform: `${skew} ${lift}` }}
       />
       {turn === "izquierda" && (
@@ -82,7 +87,12 @@ export function RegistroRostro() {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [query, setQuery] = useState("");
+  const [filtro, setFiltro] = useState<Filtro>("todos");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Ya tenía rostro y se va a registrar otra vez: pasa a la preparación.
+  const [reemplazar, setReemplazar] = useState(false);
+  const [confirmarBorrar, setConfirmarBorrar] = useState(false);
+  const [borrando, setBorrando] = useState(false);
 
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -108,14 +118,22 @@ export function RegistroRostro() {
   }, [load]);
 
   const selected = employees.find((e) => e.employee_id === selectedId) ?? null;
-  const filtered = useMemo(() => {
+  const encontrados = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? employees.filter((e) => e.name.toLowerCase().includes(q)) : employees;
   }, [employees, query]);
-  const enrolledCount = employees.filter((e) => e.captures >= STEPS.length).length;
+  const filtered = filtro === "todos" ? encontrados : encontrados.filter((e) => estadoDe(e) === filtro);
+  // Con homónimos se muestra el puesto, para no registrar el rostro en otra persona.
+  const repetidos = useMemo(() => {
+    const n = new Map<string, number>();
+    employees.forEach((e) => n.set(e.name, (n.get(e.name) ?? 0) + 1));
+    return n;
+  }, [employees]);
+  const cuantos = (f: Filtro) => (f === "todos" ? employees.length : employees.filter((e) => estadoDe(e) === f).length);
 
   const reset = () => {
     setPhase("idle");
+    setReemplazar(false);
     setStep(0);
     setBusy(false);
     setMsg("");
@@ -179,6 +197,7 @@ export function RegistroRostro() {
 
   const forget = async () => {
     if (!selected) return;
+    setBorrando(true);
     try {
       await faceForget(selected.employee_id);
       reset();
@@ -186,210 +205,268 @@ export function RegistroRostro() {
       setMsgIsError(false);
       setMsg("Se borró el registro facial.");
     } catch (e) {
+      setMsgIsError(true);
       setMsg((e as Error).message);
+    } finally {
+      setBorrando(false);
+      setConfirmarBorrar(false);
     }
   };
 
-  // Lo que se ve sobre la cámara
-  const overlay = (() => {
-    if (!selected) return { title: "Elige a un empleado de la lista", sub: "" };
-    if (phase === "running") return { title: STEPS[step].text, sub: `Captura ${step + 1} de ${STEPS.length}` };
-    if (phase === "done") return { title: `${selected.name} quedó registrado`, sub: "" };
-    return { title: `Registrar a ${selected.name}`, sub: "Coloca su cara dentro del óvalo" };
-  })();
+  const mensaje = msg && (
+    <div
+      role="status"
+      className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-semibold ${
+        msgIsError ? "border-red-200 bg-red-100 text-red-700" : "border-c10-line bg-c10-sunken text-c10-secondary"
+      }`}
+    >
+      {msgIsError ? <CircleAlert className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}
+      {msg}
+    </div>
+  );
+  const vista = phase !== "idle" ? "camara" : !selected ? "vacio" : selected.captures > 0 && !reemplazar ? "con_rostro" : "preparacion";
 
   return (
     <div
       ref={fillRef}
       style={{ height: fillHeight }}
-      className="grid gap-4 md:grid-cols-[260px_1fr] md:grid-rows-1 lg:grid-cols-[320px_1fr]"
+      className="grid gap-6 md:grid-cols-[300px_1fr] md:grid-rows-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[460px_1fr]"
     >
       {/* Empleados */}
-      <div className="rounded-lg border flex flex-col max-h-72 md:max-h-none md:h-full min-h-0">
-        <div className="p-3 border-b space-y-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-medium">Empleados</h2>
-            <span className="text-xs text-muted-foreground">
-              {enrolledCount} de {employees.length} con rostro
-            </span>
+      <div className={`flex max-h-96 min-h-0 flex-col overflow-hidden md:h-full md:max-h-none ${TARJETA}`}>
+        <div className="px-5 pb-3 pt-5">
+          <div className="mb-3.5 flex items-center gap-2.5">
+            <h2 className="text-xl font-semibold tracking-[-0.02em] text-c10-title">Empleados</h2>
+            <Chip tono="azul" punto={false}>
+              {filtered.length} {filtered.length === 1 ? "registro" : "registros"}
+            </Chip>
           </div>
           <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input className="pl-8" placeholder="Buscar por nombre" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Search className="absolute left-3 top-3 h-4 w-4 text-c10-faint" />
+            <Input
+              className="h-10 rounded-lg border-c10-line bg-c10-surface pl-9 text-sm text-c10-title placeholder:text-c10-faint"
+              placeholder="Buscar por nombre"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {FILTROS.map(([f, texto]) => {
+              const on = filtro === f;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFiltro(f)}
+                  className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full pl-[11px] pr-1.5 text-[13px] ${
+                    on ? "bg-c10-blue-light font-semibold text-blue-600" : "bg-c10-sunken font-medium text-c10-label"
+                  }`}
+                >
+                  {texto}
+                  <span
+                    className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-[5px] text-xs font-bold ${
+                      on ? "bg-button-primary text-white" : "bg-c10-blue-light text-blue-600"
+                    }`}
+                  >
+                    {cuantos(f)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
-        <div className="overflow-y-auto flex-1">
-          {loading && <p className="p-3 text-sm text-muted-foreground">Cargando…</p>}
-          {listError && <p className="p-3 text-sm text-red-600">{listError}</p>}
+        <div className="flex-1 overflow-y-auto">
+          {loading && <p className="p-4 text-sm text-c10-meta">Cargando…</p>}
+          {listError && <p className="p-4 text-sm text-red-600">{listError}</p>}
           {filtered.map((e) => {
             const active = e.employee_id === selectedId;
+            const estado = estadoDe(e);
             return (
               <button
                 key={e.employee_id}
+                type="button"
                 onClick={() => choose(e.employee_id)}
                 disabled={busy}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-left border-b last:border-b-0 transition-colors ${
-                  active ? "bg-primary/10" : "hover:bg-muted"
-                } disabled:opacity-60`}
+                title={e.position ?? undefined}
+                className={`flex h-12 w-full items-center justify-between gap-2.5 border-t border-c10-sunken px-4 text-left transition-colors disabled:opacity-60 ${
+                  active ? "bg-c10-blue-subtle shadow-[inset_3px_0_0_var(--button-primary)]" : "hover:bg-c10-panel"
+                }`}
               >
-                <div className="h-9 w-9 shrink-0 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-                  {e.pic_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.pic_url} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <UserRound className="h-5 w-5 text-muted-foreground" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{e.name}</div>
-                  {e.position && <div className="truncate text-xs text-muted-foreground">{e.position}</div>}
-                </div>
-                {e.captures >= STEPS.length ? (
-                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 px-2 py-0.5 text-xs">
-                    <Check className="h-3 w-3" /> Registrado
-                  </span>
-                ) : e.captures > 0 ? (
-                  <span className="shrink-0 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 text-xs">
+                <span className={`min-w-0 truncate text-sm text-c10-title ${active ? "font-semibold" : "font-medium"}`}>
+                  {e.name}
+                  {(repetidos.get(e.name) ?? 0) > 1 && e.position && <span className="block truncate text-xs font-normal text-c10-meta">{e.position}</span>}
+                </span>
+                {active && phase === "running" ? (
+                  <Chip tono="azul">Registrando</Chip>
+                ) : estado === "registrado" ? (
+                  <Chip tono="verde">Registrado</Chip>
+                ) : estado === "incompleto" ? (
+                  <Chip tono="ambar">
                     Incompleto {e.captures}/{STEPS.length}
-                  </span>
+                  </Chip>
                 ) : (
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Sin rostro</span>
+                  <Chip tono="gris">Sin rostro</Chip>
                 )}
               </button>
             );
           })}
           {!loading && filtered.length === 0 && !listError && (
-            <p className="p-3 text-sm text-muted-foreground">Sin resultados.</p>
+            <p className="border-t border-c10-sunken px-4 py-9 text-center text-sm text-c10-meta">
+              {query.trim() ? "No encontramos a nadie con ese nombre." : "No hay empleados en este estado."}
+            </p>
           )}
         </div>
       </div>
 
-      {/* Cámara y flujo */}
-      <div className="flex flex-col gap-3 min-w-0 min-h-0 md:h-full">
-        {/* La cámara toma todo el alto que no use el panel de abajo */}
-        <div className="relative overflow-hidden rounded-lg bg-black aspect-[4/3] md:aspect-auto md:flex-1 md:min-h-[260px]">
-          <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
-          {/* Óvalo guía */}
-          {phase === "running" && <GuiaGiro turn={STEPS[step].turn} />}
-          {phase === "done" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-              <div className="h-24 w-24 rounded-full bg-green-600 flex items-center justify-center">
-                <Check className="h-14 w-14 text-white" />
-              </div>
+      {vista === "vacio" && (
+        <div className={`flex min-h-[260px] items-center justify-center p-6 text-center ${TARJETA}`}>
+          <div className="max-w-[360px]">
+            <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-c10-blue-subtle text-button-primary">
+              <UserRound className="h-8 w-8" />
             </div>
-          )}
-          {flash && <div className="pointer-events-none absolute inset-0 bg-white/70" />}
-          {phase !== "idle" && (
-            <div className="absolute inset-x-0 top-0 bg-black/60 px-4 py-3 text-white">
-              <div className="text-lg font-semibold">{overlay.title}</div>
-              {overlay.sub && <div className="text-sm opacity-80">{overlay.sub}</div>}
-            </div>
-          )}
-          {/* Antes de empezar, en lugar de la cámara: preparación del empleado */}
-          {phase === "idle" && (
-            <div className="absolute inset-0 overflow-y-auto bg-neutral-900 text-white p-5 sm:p-8 flex flex-col justify-center">
-              {!selected ? (
-                <div className="text-center space-y-2">
-                  <UserRound className="mx-auto h-12 w-12 opacity-60" />
-                  <p className="text-lg font-semibold">Elige a un empleado de la lista</p>
-                  <p className="text-sm opacity-70">La cámara se activa al iniciar el registro.</p>
-                </div>
-              ) : (
-                <div className="mx-auto w-full max-w-lg space-y-4">
-                  <div>
-                    <p className="text-sm opacity-70">Antes de empezar</p>
-                    <p className="text-xl md:text-2xl font-semibold">{selected.name}, prepárate para la foto</p>
-                  </div>
-                  <ul className="space-y-2.5">
-                    {PREP.map(({ icon: Icon, text }) => (
-                      <li key={text} className="flex items-center gap-3">
-                        <span className="h-9 w-9 shrink-0 rounded-full bg-white/10 flex items-center justify-center">
-                          <Icon className="h-5 w-5" />
-                        </span>
-                        <span className="text-base md:text-lg">{text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-          {phase === "running" && (
-            <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-black/60 py-3">
-              {STEPS.map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-3 w-3 rounded-full ${i < step ? "bg-green-500" : i === step ? "bg-white" : "bg-white/30"}`}
-                />
-              ))}
-            </div>
-          )}
+            <h2 className="mb-1.5 text-xl font-semibold tracking-[-0.02em] text-c10-title">Elige a un empleado de la lista</h2>
+            <p className="text-sm text-c10-meta">La cámara se activa al iniciar el registro.</p>
+          </div>
         </div>
-        {camError && <p className="text-sm text-red-600">{camError}</p>}
+      )}
 
-        {selected && (
-          <div className="shrink-0 rounded-lg border p-4 space-y-3">
-            {phase === "idle" ? (
+      {vista === "preparacion" && selected && (
+        <div className={`flex min-w-0 flex-col overflow-y-auto p-6 ${TARJETA}`}>
+          <h2 className="mb-5 text-xl font-semibold tracking-[-0.02em] text-c10-title">{selected.name}, prepárate para la foto</h2>
+          <ul className="flex flex-col gap-3.5">
+            {PREP.map((text) => (
+              <li key={text} className="flex items-center gap-3 text-base text-c10-title">
+                <CheckCircle2 className="h-[22px] w-[22px] shrink-0 text-button-primary" />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex items-center gap-2.5 rounded-lg bg-c10-sunken px-4 py-3 text-sm text-c10-secondary">
+            <Info className="h-4 w-4 shrink-0 text-c10-meta" />
+            Al registrar se guarda la fecha como aceptación del uso de su rostro para registrar su asistencia (dato biométrico).
+          </div>
+          <div className="mt-auto flex flex-col gap-3 pt-6">
+            {mensaje}
+            <div className="flex flex-wrap gap-3">
+              <Button className={BTN_PRIMARIO} onClick={start}>
+                <Camera /> Iniciar Registro
+              </Button>
+              <Button className={BTN_CANCELAR} onClick={() => { reset(); setSelectedId(null); }}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {vista === "con_rostro" && selected && (
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <div className="flex min-h-[260px] flex-1 items-center justify-center rounded-2xl bg-c10-line-strong p-6 text-center">
+            <div>
+              <div
+                className={`mb-3.5 inline-flex h-14 w-14 items-center justify-center rounded-full ${
+                  estadoDe(selected) === "registrado" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
+                }`}
+              >
+                {estadoDe(selected) === "registrado" ? <Check className="h-7 w-7" strokeWidth={2.6} /> : <CircleAlert className="h-7 w-7" />}
+              </div>
+              <h2 className="mb-1.5 text-xl font-semibold tracking-[-0.02em] text-c10-title">
+                {selected.name} {estadoDe(selected) === "registrado" ? "ya tiene rostro registrado" : "tiene el registro incompleto"}
+              </h2>
+              <p className="text-sm text-c10-secondary">
+                Volver a registrar reemplaza {selected.captures === 1 ? "la captura anterior" : `las ${selected.captures} capturas anteriores`}
+                {selected.enrolled_at ? ` (${fecha(selected.enrolled_at)})` : ""}.
+              </p>
+            </div>
+          </div>
+          <div className={`flex shrink-0 flex-col gap-3 px-5 py-4 ${TARJETA}`}>
+            {mensaje}
+            <div className="flex flex-wrap items-center gap-3">
+              <Button className={BTN_PRIMARIO} onClick={() => { setMsg(""); setReemplazar(true); }}>
+                <Camera /> Volver a Registrar
+              </Button>
+              <Button className={BTN_PELIGRO} onClick={() => setConfirmarBorrar(true)}>
+                Borrar Registro
+              </Button>
+            </div>
+          </div>
+          <ConfirmModal
+            open={confirmarBorrar}
+            onClose={() => !borrando && setConfirmarBorrar(false)}
+            onConfirm={forget}
+            isLoading={borrando}
+            title={`¿Borrar el registro de ${selected.name}?`}
+            description="Se eliminarán sus capturas y no podrá usar el kiosco hasta que se registre de nuevo."
+            confirmText="Borrar Registro"
+          />
+        </div>
+      )}
+
+      {vista === "camara" && selected && (
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-c10-line-strong md:aspect-auto md:min-h-[260px] md:flex-1">
+            <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover -scale-x-100" />
+            {phase === "running" ? (
               <>
-                <div className="text-sm">
-                  {selected.captures > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
-                      <Check className="h-4 w-4" />
-                      Ya tiene rostro registrado ({selected.captures} capturas
-                      {selected.enrolled_at ? `, ${fecha(selected.enrolled_at)}` : ""}). Si lo registras otra vez, se reemplaza.
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">Todavía no tiene rostro registrado.</span>
-                  )}
+                <GuiaGiro turn={STEPS[step].turn} />
+                <div className="absolute inset-x-0 top-0 bg-slate-900/70 px-5 py-3.5 text-white">
+                  <div className="text-xl font-semibold leading-tight">{STEPS[step].text}</div>
+                  <div className="mt-0.5 text-[13px] opacity-85">
+                    Captura {step + 1} de {STEPS.length}
+                  </div>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  Al registrar se guarda la fecha como aceptación de {selected.name} del uso de su rostro para registrar su asistencia (dato biométrico).
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="lg" onClick={start}>
-                    {selected.captures > 0 ? "Volver a registrar" : "Iniciar registro"}
-                  </Button>
-                  {selected.captures > 0 && (
-                    <Button variant="outline" onClick={forget}>
-                      <Trash2 className="h-4 w-4 mr-1" /> Borrar registro
-                    </Button>
-                  )}
+                <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-slate-900/45 p-3.5">
+                  {STEPS.map((_, i) => (
+                    <span
+                      key={i}
+                      className={`h-3 w-3 rounded-full ${i < step ? "bg-green-600" : `bg-[rgb(255,255,255)] ${i === step ? "" : "opacity-50"}`}`}
+                    />
+                  ))}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Revisa con el empleado lo de la pantalla. Al iniciar se activa la cámara y son {STEPS.length} capturas:
-                  en cada una, pídele lo que dice la indicación y presiona Capturar cuando esté en posición.
-                </p>
               </>
-            ) : phase === "running" ? (
-              <div className="space-y-3">
-                <p className="text-sm">
-                  Pídele a {selected.name.split(" ")[0]}: <strong>{STEPS[step].text.toLowerCase()}</strong>.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button size="lg" onClick={capture} disabled={busy || !ready}>
-                    {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null}
-                    Capturar ({step + 1}/{STEPS.length})
-                  </Button>
-                  <Button variant="outline" onClick={reset} disabled={busy}>
-                    Cancelar
-                  </Button>
-                  <span className="text-xs text-muted-foreground">También con la barra espaciadora.</span>
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-900/45 p-6 text-center">
+                <div className="flex h-[88px] w-[88px] items-center justify-center rounded-full bg-green-600 text-white">
+                  <Check className="h-12 w-12" strokeWidth={2.6} />
                 </div>
+                <div className="text-[26px] font-semibold leading-tight text-white">El registro de {selected.name} quedó listo</div>
+              </div>
+            )}
+            {flash && <div className="pointer-events-none absolute inset-0 bg-[rgb(255,255,255)] opacity-70" />}
+          </div>
+          <div className={`flex shrink-0 flex-col gap-3 px-5 py-4 ${TARJETA}`}>
+            {camError && <p className="text-sm font-semibold text-red-600">{camError}</p>}
+            {mensaje}
+            {phase === "running" ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button className={BTN_PRIMARIO} onClick={capture} disabled={busy || !ready}>
+                  {busy ? <Loader2 className="animate-spin" /> : <Camera />} Capturar Foto ({step + 1}/{STEPS.length})
+                </Button>
+                <Button
+                  className={BTN_CANCELAR}
+                  onClick={() => {
+                    // Con una captura ya guardada, el registro anterior se borró: se refresca la lista.
+                    if (!firstRef.current) load();
+                    reset();
+                  }}
+                  disabled={busy}
+                >
+                  Cancelar
+                </Button>
+                <span className="ml-auto text-xs text-c10-meta">También con la barra espaciadora</span>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm text-green-700 dark:text-green-400 inline-flex items-center gap-1">
-                  <Check className="h-4 w-4" /> Registro completo: {STEPS.length} capturas.
-                </span>
-                <Button variant="outline" onClick={() => { reset(); setSelectedId(null); }}>
-                  Registrar a otra persona
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Chip tono="verde">Registro completo: {STEPS.length} capturas</Chip>
+                <Button className={BTN_PRIMARIO} onClick={() => { reset(); setSelectedId(null); }}>
+                  Registrar a Otra Persona
                 </Button>
               </div>
             )}
-            {msg && <p className={`text-sm ${msgIsError ? "text-red-600" : "text-muted-foreground"}`}>{msg}</p>}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

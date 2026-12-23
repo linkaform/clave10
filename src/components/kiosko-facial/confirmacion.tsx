@@ -1,34 +1,50 @@
 "use client";
 
-// Resultado del kiosko a pantalla completa: con fila de gente, un letrero arriba no
-// alcanza para saber si ya te marcó. Color + ícono + texto grande, y una barra (arriba) que se
+// Resultado del kiosco a pantalla completa: con fila de gente, un letrero arriba no
+// alcanza para saber si ya te marcó. Color + ícono + texto grande, y una barra que se
 // vacía mientras el resultado sigue en pantalla.
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, LogIn, LogOut, UserX, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Clock, LogIn, LogOut, ScanFace, WifiOff, type LucideIcon } from "lucide-react";
 
-export type Resultado = "inicio" | "cierre" | "espera" | "aviso" | "error" | "desconocido";
+export type Resultado =
+  | "inicio"
+  | "cierre"
+  | "espera"
+  | "otra_caseta"
+  | "sin_caseta"
+  | "sin_perfil"
+  | "error"
+  | "desconocido"
+  | "sin_conexion";
 
-const ESTILO: Record<Resultado, { bg: string; icon: LucideIcon; titulo: string }> = {
-  inicio: { bg: "bg-green-600", icon: LogIn, titulo: "Turno iniciado" },
-  cierre: { bg: "bg-blue-700", icon: LogOut, titulo: "Turno cerrado" },
-  espera: { bg: "bg-slate-700", icon: Clock, titulo: "Ya quedó registrado" },
-  aviso: { bg: "bg-amber-600", icon: AlertTriangle, titulo: "No se movió tu turno" },
-  error: { bg: "bg-red-700", icon: AlertTriangle, titulo: "No se pudo registrar" },
-  desconocido: { bg: "bg-red-700", icon: UserX, titulo: "No te reconocimos" },
+const ROJO = { fondo: "bg-red-100", franja: "bg-red-600", chip: "bg-c10-sunken text-[var(--c10-navy)]" };
+const ESTILO: Record<Resultado, { fondo: string; franja: string; chip: string; icon: LucideIcon; titulo: string }> = {
+  inicio: { fondo: "bg-green-100", franja: "bg-green-700", chip: "bg-green-100 text-green-700", icon: LogIn, titulo: "Se registró tu entrada" },
+  cierre: { fondo: "bg-c10-sunken", franja: "bg-[var(--c10-navy-fill)]", chip: "bg-c10-sunken text-[var(--c10-navy)]", icon: LogOut, titulo: "Se registró tu salida" },
+  espera: { fondo: "bg-c10-sunken", franja: "bg-slate-700", chip: "bg-c10-sunken text-[var(--c10-navy)]", icon: Clock, titulo: "Ya quedó registrado" },
+  otra_caseta: { ...ROJO, icon: AlertTriangle, titulo: "Turno abierto en otra caseta" },
+  sin_caseta: { ...ROJO, icon: AlertTriangle, titulo: "No se registró tu entrada" },
+  sin_perfil: { ...ROJO, icon: AlertTriangle, titulo: "No elegiste un perfil" },
+  error: { ...ROJO, icon: AlertTriangle, titulo: "No se pudo registrar" },
+  desconocido: { ...ROJO, icon: ScanFace, titulo: "No te reconocimos" },
+  sin_conexion: { ...ROJO, icon: WifiOff, titulo: "Falló la conexión" },
 };
 
-type Props = {
+export type DatosResultado = {
   tipo: Resultado;
+  /** Quién es, o un subtítulo si no se sabe. */
   nombre?: string;
+  /** Etiqueta junto al nombre (p. ej. "Empleado"). */
+  etiqueta?: string;
   detalle?: string;
-  hora?: string;
-  duracionMs: number;
-  full: boolean;
+  /** Qué tiene que hacer la persona (recuadro de abajo). */
+  accion?: string;
 };
 
-export function Confirmacion({ tipo, nombre, detalle, hora, duracionMs, full }: Props) {
-  const { bg, icon: Icono, titulo } = ESTILO[tipo];
-  const ok = tipo === "inicio" || tipo === "cierre";
+type Props = DatosResultado & { hora?: string; duracionMs: number };
+
+export function Confirmacion({ tipo, nombre, etiqueta, detalle, accion, hora, duracionMs }: Props) {
+  const { fondo, franja, chip, icon: Icono, titulo } = ESTILO[tipo];
   // La barra arranca llena y se vacía en `duracionMs`
   const [lleno, setLleno] = useState(true);
   useEffect(() => {
@@ -40,25 +56,39 @@ export function Confirmacion({ tipo, nombre, detalle, hora, duracionMs, full }: 
     <div
       role="status"
       aria-live="assertive"
-      className={`absolute inset-0 z-10 flex flex-col items-center justify-center text-center text-white ${bg} animate-in fade-in zoom-in-95 duration-200 ${full ? "px-8 pb-16" : "px-4"}`}
+      className={`flex min-h-0 flex-1 p-4 md:px-14 md:py-7 ${fondo} animate-in fade-in duration-200`}
     >
-      <div className={`relative ${full ? "mb-6" : "mb-3"}`}>
-        <Icono className={full ? "h-28 w-28 md:h-40 md:w-40" : "h-16 w-16"} strokeWidth={1.75} />
-        {ok && (
-          <CheckCircle2
-            className={`absolute -right-2 -bottom-2 rounded-full bg-white text-green-600 ${full ? "h-12 w-12 md:h-16 md:w-16" : "h-7 w-7"}`}
-          />
-        )}
-      </div>
-      <div className={`font-bold uppercase tracking-wide leading-none ${full ? "text-5xl md:text-7xl" : "text-3xl"}`}>{titulo}</div>
-      {nombre && <div className={`font-semibold ${full ? "mt-5 text-3xl md:text-5xl" : "mt-2 text-xl"}`}>{nombre}</div>}
-      {hora && <div className={`tabular-nums opacity-90 ${full ? "mt-3 text-2xl md:text-4xl" : "mt-1 text-lg"}`}>{hora}</div>}
-      {detalle && <div className={`max-w-3xl opacity-90 ${full ? "mt-6 text-xl md:text-2xl" : "mt-2 text-sm"}`}>{detalle}</div>}
-      <div className="absolute inset-x-0 top-0 h-2 bg-black/20">
-        <div
-          className="h-full bg-white/80"
-          style={{ width: lleno ? "100%" : "0%", transition: `width ${duracionMs}ms linear` }}
-        />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-c10-surface text-c10-title shadow-[0_6px_20px_rgba(15,23,42,.08)]">
+        <div className={`relative flex shrink-0 items-center justify-center gap-4 px-6 py-7 text-center text-white md:gap-6 md:px-8 md:py-9 ${franja}`}>
+          <Icono className="h-10 w-10 shrink-0 md:h-16 md:w-16" strokeWidth={2} />
+          <h1 className="text-3xl font-bold leading-[1.1] md:text-[58px]">{titulo}</h1>
+          <div className="absolute inset-x-0 bottom-0 h-1.5 bg-black/20">
+            <div
+              className="h-full bg-[rgb(255,255,255)] opacity-80"
+              style={{ width: lleno ? "100%" : "0%", transition: `width ${duracionMs}ms linear` }}
+            />
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[18px] overflow-y-auto px-6 py-4 text-center md:px-12">
+          {nombre && (
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <span className="text-2xl font-bold md:text-4xl">{nombre}</span>
+              {etiqueta && <span className={`rounded-full px-[18px] py-1.5 text-base font-bold md:text-[19px] ${chip}`}>{etiqueta}</span>}
+            </div>
+          )}
+          {hora && (
+            <div className="flex min-w-[220px] flex-col gap-1.5 rounded-xl border border-c10-line-card bg-c10-panel px-8 py-3.5">
+              <span className="text-base text-c10-secondary md:text-[19px]">{tipo === "inicio" ? "Hora de entrada" : "Hora de salida"}</span>
+              <span className="text-2xl font-bold tabular-nums md:text-[34px] md:leading-tight">{hora}</span>
+            </div>
+          )}
+          {detalle && <div className="max-w-[880px] text-lg leading-[1.4] text-c10-secondary md:text-[26px]">{detalle}</div>}
+          {accion && (
+            <div className="rounded-xl bg-c10-sunken px-6 py-4 text-lg font-bold text-[var(--c10-navy)] md:px-9 md:text-[26px] md:leading-tight">
+              {accion}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
