@@ -1,22 +1,8 @@
 // F0-13 · Formatos compartidos del documento: fechas, peso, iniciales y reglas de revisión.
 import type { Documento, DocumentoBase } from "@/types/contratistas";
 
-const FECHA = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
-const FECHA_HORA = new Intl.DateTimeFormat("es-MX", {
-  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
-});
-
 /** El back manda "AAAA-MM-DD HH:MM:SS" (hora local) o "AAAA-MM-DD". */
 const leer = (s: string) => new Date(s.length <= 10 ? `${s}T00:00:00` : s.replace(" ", "T"));
-
-const formatear = (s: string | null | undefined, f: Intl.DateTimeFormat) => {
-  if (!s) return "";
-  const d = leer(s);
-  return Number.isNaN(d.getTime()) ? s : f.format(d).replace(/\./g, "");
-};
-
-export const fmtFecha = (s?: string | null) => formatear(s, FECHA);
-export const fmtFechaHora = (s?: string | null) => formatear(s, FECHA_HORA);
 
 const dos = (n: number) => String(n).padStart(2, "0");
 
@@ -34,6 +20,10 @@ export const fmtFechaHoraCorta = (s?: string | null) => {
   if (Number.isNaN(d.getTime())) return s;
   return `${fmtFechaCorta(s)} · ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 };
+
+/** Un solo formato en toda la sección (aa-mm-dd). */
+export const fmtFecha = fmtFechaCorta;
+export const fmtFechaHora = fmtFechaHoraCorta;
 
 /** Peso en KB o MB, como en el diseño (sin peso: ""). */
 export const fmtPeso = (bytes?: number) => {

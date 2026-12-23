@@ -13,14 +13,14 @@ export type AccionEstatus = "pausar" | "reanudar" | "cancelar" | "aceptar";
 const TEXTOS: Record<AccionEstatus, { titulo: string; descripcion: string; etiqueta: string; exito: string; error: string }> = {
   pausar: {
     titulo: "¿Pausar contrato?",
-    descripcion: "Se suspenderán los accesos del personal y las obligaciones periódicas hasta que lo reanudes.",
+    descripcion: "Se suspenderán los accesos del personal y los requerimientos periódicos hasta que lo reanudes.",
     etiqueta: "Pausar Contrato",
     exito: "Se pausó el contrato",
     error: "No se pudo pausar el contrato",
   },
   reanudar: {
     titulo: "¿Reanudar contrato?",
-    descripcion: "El personal recuperará sus accesos y se reactivarán las obligaciones periódicas.",
+    descripcion: "El personal recuperará sus accesos y se reactivarán los requerimientos periódicos.",
     etiqueta: "Reanudar Contrato",
     exito: "Se reanudó el contrato",
     error: "No se pudo reanudar el contrato",

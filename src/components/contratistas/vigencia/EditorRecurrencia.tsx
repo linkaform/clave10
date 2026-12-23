@@ -14,8 +14,8 @@ const OPC_DIAS = SEMANA_DOMINGO.map((i) => ({ valor: i, etiqueta: DIAS[i] }));
 const OPC_SEMANAS = SEMANAS_MES.map((s, i) => ({ valor: i, etiqueta: s }));
 export const OPC_MESES = MESES.map((m, i) => ({ valor: i, etiqueta: m }));
 const MODOS_MESES = [
-  { valor: "cada" as const, etiqueta: "Repetir Cada X Meses", icono: <Repeat /> },
-  { valor: "sel" as const, etiqueta: "Seleccionar Meses", icono: <CalendarCheck /> },
+  { valor: "cada" as const, etiqueta: "Cada cierto número de meses", icono: <Repeat /> },
+  { valor: "sel" as const, etiqueta: "Seleccionar meses", icono: <CalendarCheck /> },
 ];
 
 export function EditorRecurrencia({

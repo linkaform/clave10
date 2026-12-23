@@ -144,7 +144,7 @@ export function PestanasCarpeta<K extends string>({
             {!lateral && p.conteo != null && (
               <span
                 className={cn(
-                  "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
+                  "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[5px] text-[11px] font-semibold tabular-nums",
                   on ? "bg-c10-surface text-c10-label" : "bg-c10-sunken text-c10-meta",
                 )}
               >

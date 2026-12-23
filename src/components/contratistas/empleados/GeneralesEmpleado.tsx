@@ -241,7 +241,7 @@ function ElegirPerfiles({ catalogo, cargando, valor, onCambio }: { catalogo: Ref
             aria-checked={on}
             onClick={() => onCambio(on ? valor.filter((x) => x.id !== p.id) : [...valor, p])}
             className={cn(
-              "inline-flex h-7 items-center rounded-full px-3 text-[13px] transition-colors duration-150",
+              "inline-flex h-[30px] items-center rounded-full px-3 text-[13px] transition-colors duration-150",
               on ? "bg-c10-acc-l font-semibold text-c10-acc-h" : "bg-c10-sunken text-c10-label hover:bg-c10-line",
             )}
           >

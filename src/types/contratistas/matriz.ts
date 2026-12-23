@@ -55,6 +55,15 @@ export interface MatrizCelda {
   estados?: EstadoCelda[];
   /** Número en la esquina: periodos con inconsistencias cuando agrupa. */
   contador?: number;
+  /**
+   * Obligaciones que representa la celda para el %: cuando agrupa periodos cuenta cada
+   * uno, como la lista y la dona. Si no viene, la celda vale 1.
+   */
+  cuenta?: { cumplidas: number; aplican: number };
+  /** Se ve en la matriz pero no entra al %: aún está en plazo y el back tampoco la cuenta. */
+  fueraDelPct?: boolean;
+  /** La misma obligación pintada en varias columnas (una vigencia que cubre 12 meses) cuenta una vez. */
+  clave?: string;
   /** Tooltip de la celda. Por defecto: "<columna>: <estado>". */
   titulo?: string;
 }

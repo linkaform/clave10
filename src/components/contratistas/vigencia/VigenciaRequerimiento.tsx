@@ -19,19 +19,19 @@ const OPC_DIAS = SEMANA_LUNES.map((i) => ({ valor: i, etiqueta: DIAS[i] }));
 const OPC_ORDINALES = ORDINALES.map((o, i) => ({ valor: i, etiqueta: o }));
 const OPC_PERIODICIDAD = PERIODICIDADES.map((p) => ({ valor: p, etiqueta: p }));
 const MODOS_DOC = [
-  { valor: "vigencia" as const, etiqueta: "Por Vigencia", icono: <CalendarCheck /> },
+  { valor: "vigencia" as const, etiqueta: "Por vigencia", icono: <CalendarCheck /> },
   { valor: "periodico" as const, etiqueta: "Periódico", icono: <Repeat /> },
 ];
 const MODOS_MESES = [
-  { valor: "todos" as const, etiqueta: "Todos Los Meses", icono: <CalendarRange /> },
-  { valor: "sel" as const, etiqueta: "Seleccionar Meses", icono: <CalendarCheck /> },
+  { valor: "todos" as const, etiqueta: "Todos los meses", icono: <CalendarRange /> },
+  { valor: "sel" as const, etiqueta: "Seleccionar meses", icono: <CalendarCheck /> },
 ];
 const ICONO_FRECUENCIA: Record<Frecuencia, JSX.Element> = {
   Diaria: <Sun />, Semanal: <CalendarDays />, Mensual: <Calendar />, Anual: <CalendarCheck />,
 };
 const MODOS_DIA_MES = [
-  { valor: "dia" as const, etiqueta: "Un Día Del Mes", icono: <Calendar /> },
-  { valor: "semana" as const, etiqueta: "Una Semana Del Mes", icono: <CalendarDays /> },
+  { valor: "dia" as const, etiqueta: "Un día del mes", icono: <Calendar /> },
+  { valor: "semana" as const, etiqueta: "Una semana del mes", icono: <CalendarDays /> },
 ];
 
 export interface VigenciaRequerimientoProps {

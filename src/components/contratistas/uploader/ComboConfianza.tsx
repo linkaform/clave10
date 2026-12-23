@@ -16,7 +16,7 @@ export function ChipConfianza({ confianza, titulo = "Confianza de la IA" }: { co
     <span
       title={manual ? "Elegido manualmente" : titulo}
       className={cn(
-        "inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-full pl-1 pr-1.5 text-[10px] font-bold normal-case tracking-[.02em] tabular-nums",
+        "inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-full pl-1 pr-1.5 text-[11px] font-bold normal-case tracking-[.02em] tabular-nums",
         manual ? "bg-c10-sunken pl-1.5 text-c10-secondary" : baja ? "bg-amber-100 text-amber-800" : "bg-c10-acc-l text-c10-acc-h",
       )}
     >

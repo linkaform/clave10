@@ -13,7 +13,7 @@ import { saveRecurso } from "@/services/contratistas";
 import type { ClaseEquipo, RecursoContrato, Requerimiento, TipoRecurso } from "@/types/contratistas";
 import { iconoCategoria, iconoClase } from "./piezas";
 import {
-  CATEGORIAS_EQUIPO, CATEGORIAS_SERVICIO, CLASES_EQUIPO, CONFIG_RECURSO, erroresRecurso, recursoEditor, recursoInput,
+  CLASES_EQUIPO, CONFIG_RECURSO, categoriasDe, erroresRecurso, recursoEditor, recursoInput,
   requerimientosPermitidos, type RecursoEd,
 } from "./recursos";
 
@@ -33,8 +33,10 @@ export function EditorRecurso({
   const [guardando, setGuardando] = useState(false);
   const poner = (p: Partial<RecursoEd>) => setE((x) => ({ ...x, ...p }));
 
-  // Perfil solo Persona; Equipo solo Equipo; Servicio todos.
-  const permitidos = useMemo(() => requerimientosPermitidos(tipo, requerimientos), [tipo, requerimientos]);
+  const permitidos = useMemo(
+    () => requerimientosPermitidos(tipo, requerimientos, recurso?.requerimientos.map((x) => x.id)),
+    [tipo, requerimientos, recurso],
+  );
   const opciones = useMemo<RequerimientoLigar[]>(
     () => permitidos.map((r) => ({ id: r.id, nombre: r.nombre, vigencia: textoVigencia(r), ambito: r.ambito, tipo: r.tipo })),
     [permitidos],
@@ -43,9 +45,7 @@ export function EditorRecurso({
   const validos = e.requerimientos.filter((id) => permitidos.some((r) => r.id === id));
   const errores = intento ? erroresRecurso(tipo, { ...e, requerimientos: validos }) : {};
 
-  const categorias = tipo === "Equipo" ? (e.clase ? CATEGORIAS_EQUIPO[e.clase] ?? [] : []) : CATEGORIAS_SERVICIO;
-  // Una categoría que no está en el catálogo del diseño (dato viejo) se conserva como opción.
-  const opcionesCat = [...categorias, ...(e.categoria && !categorias.includes(e.categoria) ? [e.categoria] : [])].map((x) => {
+  const opcionesCat = categoriasDe(tipo, e.clase, e.categoria).map((x) => {
     const Icono = iconoCategoria(x);
     return { valor: x, etiqueta: x, icono: <Icono /> };
   });
@@ -109,9 +109,9 @@ export function EditorRecurso({
         valor={validos}
         onCambio={(requerimientos) => poner({ requerimientos })}
         error={errores.requerimientos}
-        // En perfiles y equipos todos son del mismo ámbito: se agrupan por tipo.
-        conAmbito={!c.ambito}
-        agruparPor={c.ambito ? "tipo" : "ambito"}
+        // Todos son del mismo ámbito: se agrupan por tipo. La columna solo sale en un servicio viejo con otros.
+        conAmbito={permitidos.some((r) => r.ambito !== c.ambito)}
+        agruparPor="tipo"
       />
     </Modal>
   );

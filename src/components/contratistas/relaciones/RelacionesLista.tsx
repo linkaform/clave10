@@ -101,7 +101,7 @@ export function RelacionesLista() {
               type="button"
               title={`Ver contratos del ${kSgL}`}
               onClick={() => router.push(conBusqueda(pathname, "contratos", r.contraparte.rfc))}
-              className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-c10-acc-l px-2.5 text-xs font-semibold tabular-nums text-c10-acc-h transition-colors hover:bg-c10-acc-border [&_svg]:size-3.5"
+              className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full bg-c10-acc-l px-[9px] text-[11px] font-semibold tabular-nums text-c10-acc-h transition-colors hover:bg-c10-acc-border [&_svg]:size-3"
             >
               <FileSignature aria-hidden />
               {plural(r.num_contratos, "contrato", "contratos")}
@@ -134,6 +134,7 @@ export function RelacionesLista() {
           const detalle = `Cumplimiento documental del ${kSgL}: ${pct}%${puede ? " · Ver en Cumplimiento" : ""}`;
           return (
             <BarraCumplimiento
+              sinEtiqueta
               pct={pct} detalle={detalle}
               onClick={puede ? () => router.push(conBusqueda(pathname, "cumplimiento", r.contraparte.rfc)) : undefined}
             />

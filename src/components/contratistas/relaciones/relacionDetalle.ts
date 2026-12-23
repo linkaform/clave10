@@ -26,7 +26,7 @@ export function tramosCumplimiento(filas: CumplimientoFila[]): TramoCumplimiento
     return { k, pct, ok, total: aplica.length, color, titulo: `${k}: ${ok} de ${aplica.length} ${frase}` };
   };
   return [
-    grupo("Periódicos", "var(--c10-acc)", "obligaciones periódicas al corriente", filas.filter((f) => f.periodo.clave !== "unico")),
+    grupo("Periódicos", "var(--c10-acc)", "requerimientos periódicos al corriente", filas.filter((f) => f.periodo.clave !== "unico")),
     grupo("Por vigencia y sin vencimiento", "var(--c10-acc-m)", "documentos vigentes", filas.filter((f) => f.periodo.clave === "unico")),
   ].filter((t) => t.total > 0);
 }
@@ -37,5 +37,12 @@ export function estadoPendiente(i: IncumplimientoRequerimiento): string {
   return i.periodos.length > 1 ? `${i.periodos.length} periodos · ${estados}` : estados;
 }
 
-/** Total de incumplimientos (periodos) de una lista de requerimientos. */
-export const totalIncumplimientos = (l: IncumplimientoRequerimiento[]) => l.reduce((n, i) => n + i.periodos.length, 0);
+/** Lo que baja el % sin ser incumplimiento: en revisión o todavía dentro de plazo. */
+export function faltanPara100(filas: CumplimientoFila[]): string[] {
+  const n = (e: CumplimientoFila["estado"]) => filas.filter((f) => f.estado === e).length;
+  const rev = n("Por revisar"), plazo = n("En plazo");
+  return [
+    ...(rev ? [`${rev} ${rev === 1 ? "documento por revisar" : "documentos por revisar"}`] : []),
+    ...(plazo ? [`${plazo} ${plazo === 1 ? "documento dentro de plazo" : "documentos dentro de plazo"}`] : []),
+  ];
+}

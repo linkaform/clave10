@@ -79,7 +79,7 @@ export function RelacionCumplimiento() {
   );
   const celda = useCallback((f: MatrizFila, c: MatrizColumna): MatrizCelda => {
     const x = filaDe(f.id, c.id);
-    return x ? { estado: estadoCelda(x, hoy) } : { estado: "na", titulo: "No aplica" };
+    return x ? { estado: estadoCelda(x, hoy), clave: x.id } : { estado: "na", titulo: "No aplica" };
   }, [filaDe, hoy]);
 
   const notificar = useCallback((reqIds: string[]) => {
@@ -143,7 +143,7 @@ export function RelacionCumplimiento() {
         etiquetaFila="Requerimiento" etiquetaPie="Cumplimiento por mes" unidadPie="requerimientos"
         nombreCsv={`cumplimiento_${(contraparte?.rfc || relacion.id).toLowerCase()}_${anio}`}
         onNotificar={activa ? notificar : undefined}
-        textosCampana={{ activa: "Notificar incumplimiento", inactiva: "Sin incumplimientos" }}
+        textosCampana={{ activa: "Notificar Incumplimientos", inactiva: "Sin incumplimientos" }}
       />
       <PanelDocumento
         abierto={!!docId} documento={docQ.data ?? null} cargando={docQ.isLoading} variante="cumplimiento" soloLectura={false}

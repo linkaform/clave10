@@ -3,6 +3,7 @@
 // (~7640–7767), SV_CATS / EQ_CATS (~4820–4822). Back: CF-02-B (configuracion_sdk.py →
 // contratistas_recursos.py).
 import type { Ambito, ClaseEquipo, RecursoContrato, RecursoInput, Requerimiento, TipoRecurso } from "@/types/contratistas";
+import { compararNombre } from "@/lib/contratistas/matriz";
 import { CLAVE_REQUERIMIENTOS } from "@/components/contratistas/requerimientos/requerimientos";
 
 /** Prefijo de las consultas de recursos; al guardar también se invalidan los requerimientos (Aplicación de CF-01). */
@@ -13,10 +14,14 @@ export { CLAVE_REQUERIMIENTOS };
 export const AMBITOS: Ambito[] = ["Empresa", "Persona", "Equipo"];
 export const TIPOS_REQ = ["Documento", "Examen", "Inspección"] as const;
 
+/** Para lo que no cabe en las demás; siempre al final de la lista. */
+const OTROS = "Otros";
+const alfabetico = (xs: string[]) => [...new Set(xs)].sort((a, b) => Number(a === OTROS) - Number(b === OTROS) || compararNombre(a, b));
+
 /** Categorías de servicio (SV_CATS). */
 export const CATEGORIAS_SERVICIO = [
   "Mantenimiento", "Construcción", "Limpieza y sanitización", "Instalaciones técnicas", "Logística y transporte", "Seguridad",
-  "Tecnología y TI", "Jardinería y paisajismo", "Fumigación y control de plagas",
+  "Tecnología y TI", "Jardinería y paisajismo", "Fumigación y control de plagas", OTROS,
 ];
 
 /** Tipos de equipo del diseño (EQ_TI) y sus categorías (EQ_CATS). */
@@ -25,12 +30,12 @@ export const CATEGORIAS_EQUIPO: Record<string, string[]> = {
   Equipo: [
     "Herramientas manuales", "Herramientas eléctricas portátiles", "Herramientas neumáticas e hidráulicas", "Equipos de soldadura y corte",
     "Equipos de generación y energía", "Equipos de izaje menor y accesorios", "Equipos para trabajo en altura", "Equipos de medición y prueba",
-    "Equipos de limpieza y bombeo", "Equipo menor de construcción",
+    "Equipos de limpieza y bombeo", "Equipo menor de construcción", OTROS,
   ],
   "Vehículo": [
     "Vehículos ligeros", "Vehículos de carga (transporte)", "Maquinaria de movimiento de tierras", "Equipos de izaje",
     "Equipos para trabajos en altura", "Equipos de manejo de materiales", "Maquinaria de compactación y pavimentación",
-    "Vehículos especiales o de servicio", "Equipo menor o portátil",
+    "Vehículos especiales o de servicio", "Equipo menor o portátil", OTROS,
   ],
 };
 
@@ -44,8 +49,8 @@ export interface ConfigRecurso {
   etiquetaDesc: string;
   conTipo: boolean;
   conCategoria: boolean;
-  /** Ámbito al que se limitan los requerimientos (Perfil: Persona; Equipo: Equipo). */
-  ambito: Ambito | null;
+  /** Ámbito al que se limitan los requerimientos (Servicio: Empresa; Perfil: Persona; Equipo: Equipo; junta 2026-12-11). */
+  ambito: Ambito;
   phNombre: string;
   phDesc: string;
   /** Mensaje del modal de ligar cuando ya no queda nada por ligar. */
@@ -55,9 +60,9 @@ export interface ConfigRecurso {
 export const CONFIG_RECURSO: Record<TipoRecurso, ConfigRecurso> = {
   Servicio: {
     tipo: "Servicio", sustantivo: "servicio", plural: "Servicios", etiqueta: "Servicio", etiquetaDesc: "Descripción de la actividad",
-    conTipo: false, conCategoria: true, ambito: null,
+    conTipo: false, conCategoria: true, ambito: "Empresa",
     phNombre: "Ej. Mantenimiento de aires acondicionados", phDesc: "Qué incluye el servicio y dónde se realiza",
-    todoLigado: "Todos los requerimientos ya están ligados a este servicio",
+    todoLigado: "Todos los requerimientos de empresa ya están ligados a este servicio",
   },
   Perfil: {
     tipo: "Perfil", sustantivo: "perfil", plural: "Perfiles", etiqueta: "Perfil", etiquetaDesc: "Descripción",
@@ -69,18 +74,20 @@ export const CONFIG_RECURSO: Record<TipoRecurso, ConfigRecurso> = {
     tipo: "Equipo", sustantivo: "tipo de activo", plural: "Tipos de activos", etiqueta: "Tipo de Activo", etiquetaDesc: "Descripción",
     conTipo: true, conCategoria: true, ambito: "Equipo",
     phNombre: "Ej. Retroexcavadora", phDesc: "Uso, capacidad o características del activo",
-    todoLigado: "Todos los requerimientos de equipo ya están ligados a este tipo de activo",
+    todoLigado: "Todos los requerimientos de activo ya están ligados a este tipo de activo",
   },
 };
 
 /** Pestaña de Configuraciones → tipo de recurso. */
 export const TIPO_DE_PESTANA: Record<string, TipoRecurso> = { servicios: "Servicio", perfiles: "Perfil", equipos: "Equipo" };
 
-/** Requerimientos que acepta un tipo: Perfil solo Persona, Equipo solo Equipo, Servicio todos. */
-export const requerimientosPermitidos = (tipo: TipoRecurso, reqs: Requerimiento[]) => {
-  const a = CONFIG_RECURSO[tipo].ambito;
-  return a ? reqs.filter((r) => r.ambito === a) : reqs;
-};
+/**
+ * Requerimientos que acepta un tipo: Servicio solo Empresa, Perfil solo Persona, Equipo solo Equipo.
+ * Un servicio de antes puede tener ligados de otro ámbito (`ligados`): se conservan, para que
+ * editarlo no los quite sin avisar.
+ */
+export const requerimientosPermitidos = (tipo: TipoRecurso, reqs: Requerimiento[], ligados: string[] = []) =>
+  reqs.filter((r) => r.ambito === CONFIG_RECURSO[tipo].ambito || (tipo === "Servicio" && ligados.includes(r.id)));
 
 /* ---------- Requerimientos ligados, completos ---------- */
 
@@ -127,16 +134,18 @@ export function filtrosDe(tipo: TipoRecurso, lista: RecursoContrato[], mapa: Map
     };
   }
   return {
-    categoria: { titulo: "Categoría", opciones: [...new Set([...CATEGORIAS_SERVICIO, ...categoriasEn(lista)])], de: (rec) => (rec.categoria ? [rec.categoria] : []) },
-    ambito: {
-      titulo: "Ámbito de requerimientos", opciones: AMBITOS,
-      de: (rec) => [...new Set(reqs(rec).map((r) => r.ambito).filter((a): a is Ambito => !!a))],
-    },
+    categoria: { titulo: "Categoría", opciones: alfabetico([...CATEGORIAS_SERVICIO, ...categoriasEn(lista)]), de: (rec) => (rec.categoria ? [rec.categoria] : []) },
+    tiporeq: tiposReq,
+    limitante: limitantes,
   };
 }
 
 const categoriasEn = (lista: RecursoContrato[]) =>
-  [...new Set(lista.map((r) => r.categoria).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, "es"));
+  alfabetico(lista.map((r) => r.categoria).filter((c): c is string => !!c));
+
+/** Categorías que ofrece el editor; una que ya no está en el catálogo (dato viejo) se conserva. */
+export const categoriasDe = (tipo: TipoRecurso, clase: ClaseEquipo | null, actual: string) =>
+  alfabetico([...(tipo === "Equipo" ? (clase ? CATEGORIAS_EQUIPO[clase] ?? [] : []) : CATEGORIAS_SERVICIO), ...(actual ? [actual] : [])]);
 
 /* ---------- Editor ---------- */
 

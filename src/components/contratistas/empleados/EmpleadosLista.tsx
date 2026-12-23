@@ -25,6 +25,7 @@ import { BASE, hrefPestana } from "@/lib/contratistas/contexto";
 import { getEmpleado } from "@/services/contratistas";
 import type { Contrato, EmpleadoContratista } from "@/types/contratistas";
 import { DetalleEmpleado, type EmpleadoAbierto } from "./DetalleEmpleado";
+import { compararNombre } from "@/lib/contratistas/matriz";
 import {
   CUMPLIMIENTO, LIBRE, contratistaDe, contratosFiltro, cumplimientoDe, descargarEmpleados, nombreContrato, type ContratistasDe,
 } from "./empleados";
@@ -160,7 +161,7 @@ export function EmpleadosLista({
           (!v.perfil.length || perfilesDe(e).some((p) => v.perfil.includes(p))) &&
           (!contratistas || enLista(v.contratista, nombreContratista(e))) &&
           (!conContratos || !v.contrato.length || contratosFiltro(e).some((k) => v.contrato.includes(k))),
-      ),
+      ).sort((a, b) => compararNombre(a.nombre, b.nombre)),
     [base, q, v], // eslint-disable-line react-hooks/exhaustive-deps
   );
 

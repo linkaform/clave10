@@ -293,7 +293,7 @@ export function erroresContrato(v: RecurrenciaContratoValor): ErroresContrato {
 export function resumenContrato(v: RecurrenciaContratoValor, inicio: string): string {
   if (!v.restringir) return "Sin restricción de días u horarios";
   const t = textoRecurrencia(v.recurrencia, fechaLocal(inicio) ?? new Date()) || "Sin tipo";
-  return `${t} · ${v.desde || "—"} a ${v.hasta || "—"}`;
+  return `${t} · ${v.desde || "---"} a ${v.hasta || "---"}`;
 }
 
 // ---------- Requerimientos ----------

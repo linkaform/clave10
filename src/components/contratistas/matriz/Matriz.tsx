@@ -108,7 +108,7 @@ export function Matriz(p: MatrizProps) {
   const botones = (conCampana ? 1 : 0) + (p.onVer ? 1 : 0);
   const anchoAcc = conSeleccion ? 52 + 40 * botones : Math.max(52, 24 + 36 * botones - 4);
   const notificable = p.notificable ?? ((cs: (MatrizCelda | undefined)[]) => cs.some((c) => estadosDe(c).some(esIncumplimiento)));
-  const campana = p.textosCampana ?? { activa: "Notificar incumplimiento", inactiva: "Sin incumplimientos" };
+  const campana = p.textosCampana ?? { activa: "Notificar Incumplimientos", inactiva: "Sin incumplimientos" };
   const nCols = Math.max(1, m.columnasVisibles.length);
   const grid = `${anchoAcc}px ${m.ancho}px 128px repeat(${nCols}, minmax(120px, 1fr))`;
   const minW = anchoAcc + m.ancho + 128 + nCols * 120;
@@ -268,7 +268,7 @@ export function Matriz(p: MatrizProps) {
                     </span>
                   </div>
                   <span className="flex min-w-0 flex-col gap-1 px-3 py-2"
-                    title={cp.pct == null ? "Nada aplica" : `${cp.cumplidas} de ${cp.aplican} cumplidas${x.incumplimientos ? ` · ${x.incumplimientos} sin cumplir` : ""}`}>
+                    title={cp.pct == null ? "Nada que contar todavía" : `${cp.cumplidas} de ${cp.aplican} cumplidas${x.incumplimientos ? ` · ${x.incumplimientos} sin cumplir` : ""}`}>
                     <span className="flex items-baseline justify-between gap-1.5">
                       <span className="text-[13px] font-semibold leading-none tabular-nums" style={{ color: colorPct(cp.pct) }}>{fmtPct(cp.pct)}</span>
                       <span className="whitespace-nowrap text-xs tabular-nums text-c10-faint">{cp.cumplidas} de {cp.aplican}</span>
@@ -305,14 +305,14 @@ export function Matriz(p: MatrizProps) {
                   {p.etiquetaPie}
                 </span>
                 <span className="p-3 text-[13px] font-semibold tabular-nums" style={{ color: colorPct(m.pie.total.pct) }}
-                  title={m.pie.total.pct == null ? "Nada aplica" : `${m.pie.total.cumplidas} de ${m.pie.total.aplican} cumplidas`}>
+                  title={m.pie.total.pct == null ? "Nada que contar todavía" : `${m.pie.total.cumplidas} de ${m.pie.total.aplican} cumplidas`}>
                   {fmtPct(m.pie.total.pct)}
                 </span>
                 {m.columnasVisibles.map(({ columna: c }, k) => {
                   const cp = m.pie.porColumna[k];
                   return (
                     <span key={c.id} className="px-1.5 py-3 text-center text-[13px] font-semibold tabular-nums" style={{ color: colorPct(cp.pct) }}
-                      title={cp.pct == null ? `${c.etiqueta}: no aplica en este periodo` : `${c.etiqueta}: ${cp.cumplidas} de ${cp.aplican} ${p.unidadPie} cumplieron`}>
+                      title={cp.pct == null ? `${c.etiqueta}: nada que contar en este periodo` : `${c.etiqueta}: ${cp.cumplidas} de ${cp.aplican} ${cp.porPeriodos ? "periodos" : p.unidadPie} cumplieron`}>
                       {fmtPct(cp.pct)}
                     </span>
                   );

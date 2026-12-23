@@ -268,7 +268,7 @@ export function ModalActivo({
 function MarcaIA({ conf }: { conf: number }) {
   return (
     <span title={`Leído con IA (${conf}% de confianza)`}
-      className="ml-1 inline-flex h-5 items-center gap-1 rounded-full bg-c10-acc-l px-2 align-middle text-[11px] font-semibold normal-case text-c10-acc-h">
+      className="ml-1 inline-flex h-[18px] items-center gap-1 rounded-full bg-c10-acc-l px-2 align-middle text-[11px] font-semibold normal-case text-c10-acc-h">
       <Sparkles className="size-3" aria-hidden />IA
     </span>
   );

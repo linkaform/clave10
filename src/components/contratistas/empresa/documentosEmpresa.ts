@@ -6,7 +6,7 @@ import { versionActual } from "@/components/contratistas/documento";
 
 export const ESTATUS: EstatusDocumento[] = ["Aceptado", "Por revisar", "Rechazado", "Vencido"];
 export const SIN_CONTRATO = "Sin contrato";
-export const TIPO_DUENO: Record<string, string> = { Empresa: "Empresa", Persona: "Empleado", Equipo: "Equipo" };
+export const TIPO_DUENO: Record<string, string> = { Empresa: "Empresa", Persona: "Empleado", Equipo: "Activo" };
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 

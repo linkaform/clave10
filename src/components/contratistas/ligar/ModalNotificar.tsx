@@ -5,8 +5,9 @@
 // Con varios destinatarios (Inicio.dc.html, ccNm ~3180): buscador "Buscar contratista" y
 // "Quitar destinatario" por renglón; se envía solo a los que quedan.
 import { useMemo, useState } from "react";
-import { Loader2, Send, Trash2 } from "lucide-react";
+import { Loader2, Send, X } from "lucide-react";
 import { AreaTexto, Boton, BotonIcono, Buscador, Campo, CLASE_CHIP, ChipEstado, Consejo, Etiqueta, Modal } from "../ui";
+import { useGlobo } from "../ui/Globo";
 import { coincide } from "../filtros";
 import { Avatar } from "./piezas";
 import { cuantos, useAlAbrir, useGuardar } from "./seleccion";
@@ -18,6 +19,8 @@ export interface DestinatarioNotificar {
   correo: string;
   /** Cuántas obligaciones no cumplió. */
   incumplimientos: number;
+  /** Requerimientos que no cumplió: se ven al pasar el cursor por el contador. */
+  detalle?: string[];
 }
 
 export interface ModalNotificarProps {
@@ -66,7 +69,7 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
     <Modal
       abierto={abierto}
       onCerrar={g.cerrar}
-      titulo="Notificar incumplimiento"
+      titulo="Notificar Incumplimientos"
       descripcion={descripcion}
       pie={
         <>
@@ -100,10 +103,10 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
                   {d.representante} · {d.correo}
                 </span>
               </span>
-              <ChipEstado texto={cuantos(d.incumplimientos, "incumplimiento")} tono="danger" className="tabular-nums" />
+              <Incumplidos d={d} />
               {varios && (
                 <BotonIcono
-                  titulo="Quitar destinatario" icono={<Trash2 />} sinFondo peligro disabled={n <= 1}
+                  titulo="Quitar destinatario" icono={<X />} sinFondo disabled={n <= 1}
                   onClick={() => setQuitados((s) => new Set([...s, d.id]))}
                 />
               )}
@@ -124,10 +127,31 @@ export function ModalNotificar({ abierto, onCerrar, descripcion, destinatarios, 
   );
 }
 
+/** Contador del destinatario; en el globo, los requerimientos que se le van a avisar. */
+function Incumplidos({ d }: { d: DestinatarioNotificar }) {
+  const chip = <ChipEstado texto={cuantos(d.incumplimientos, "incumplimiento")} tono="danger" className="tabular-nums" />;
+  const { props, globo } = useGlobo(
+    <>
+      <span className="text-sm font-semibold text-c10-title">Requerimientos incumplidos</span>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {d.detalle?.slice(0, 8).map((x, i) => <li key={i} className="text-[13px] leading-[1.35] text-c10-label">{x}</li>)}
+        {(d.detalle?.length ?? 0) > 8 && <li className="text-xs text-c10-meta">y {d.detalle!.length - 8} más</li>}
+      </ul>
+    </>,
+  );
+  if (!d.detalle?.length) return chip;
+  return (
+    <>
+      <span {...props} aria-label={`Requerimientos incumplidos: ${d.detalle.join(", ")}`} className="shrink-0 cursor-default rounded-full">{chip}</span>
+      {globo}
+    </>
+  );
+}
+
 /**
  * Descripción del modal según cuántos son:
- *   uno:    "Avisa al contratista qué obligaciones no cumplió en octubre 2026."
- *   varios: "Se enviará una alerta a 3 contratistas por sus obligaciones incumplidas en octubre 2026."
+ *   uno:    "Avisa al contratista qué requerimientos no cumplió en octubre 2026."
+ *   varios: "Se enviará una alerta a los contratistas seleccionados por sus requerimientos incumplidos en octubre 2026."
  * Desde el detalle de un contratista (documento pendiente), pasa `documento`:
  *   "Avisa al contratista qué le falta cumplir en Opinión de cumplimiento IMSS."
  */
@@ -136,8 +160,8 @@ export function descripcionNotificar({
 }: { cuantos: number; periodo?: string; documento?: string; sujeto?: string; plural?: string }) {
   if (documento) return `Avisa al ${sujeto} qué le falta cumplir en ${documento}.`;
   return n === 1
-    ? `Avisa al ${sujeto} qué obligaciones no cumplió en ${periodo}.`
-    : `Se enviará una alerta a ${n} ${plural} por sus obligaciones incumplidas en ${periodo}.`;
+    ? `Avisa al ${sujeto} qué requerimientos no cumplió en ${periodo}.`
+    : `Se enviará una alerta a los ${plural} seleccionados por sus requerimientos incumplidos en ${periodo}.`;
 }
 
 /**
@@ -148,8 +172,8 @@ export function motivoIncumplimiento({
   periodo, representante, obligaciones,
 }: { periodo: string; representante?: string; obligaciones?: { nombre: string; causa: string }[] }) {
   if (!representante || !obligaciones?.length) {
-    return `Detectamos obligaciones incumplidas en el ejercicio ${periodo}.\n\nRevisa el detalle de cada una en tu portal y carga o corrige los documentos a la brevedad para mantener vigente tu cumplimiento.`;
+    return `Detectamos requerimientos incumplidos en el ejercicio ${periodo}.\n\nRevisa el detalle de cada uno en tu portal y carga o corrige los documentos a la brevedad para mantener vigente tu cumplimiento.`;
   }
   const lista = obligaciones.map((o) => `• ${o.nombre}: ${o.causa}`).join("\n");
-  return `Hola, ${representante.split(" ")[0]}:\n\nDetectamos obligaciones incumplidas en el ejercicio ${periodo}:\n${lista}\n\nPor favor, carga o corrige los documentos a la brevedad.`;
+  return `Hola, ${representante.split(" ")[0]}:\n\nDetectamos requerimientos incumplidos en el ejercicio ${periodo}:\n${lista}\n\nPor favor, carga o corrige los documentos a la brevedad.`;
 }

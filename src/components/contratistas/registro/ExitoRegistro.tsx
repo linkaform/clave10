@@ -13,7 +13,7 @@ const COMPLETITUD = 25;
 function nombreRegistrado(d: DatosRegistro) {
   const r = d.repse.datos;
   const desdeRepse = d.persona === "moral" ? r?.razon : r && [r.nombres, r.apellido1, r.apellido2].filter(Boolean).join(" ");
-  return d.cuenta.razon || d.csf.datos?.razon || desdeRepse || "—";
+  return d.cuenta.razon || d.csf.datos?.razon || desdeRepse || "---";
 }
 
 export function ExitoRegistro({ datos }: { datos: DatosRegistro }) {
@@ -21,7 +21,7 @@ export function ExitoRegistro({ datos }: { datos: DatosRegistro }) {
   const resumen = [
     { k: datos.persona === "moral" ? "Razón social" : "Nombre", v: nombreRegistrado(datos) },
     { k: "Número REPSE", v: folio || <ChipEstado tono="warning" texto="Pendiente" /> },
-    { k: "Correo registrado", v: datos.cuenta.correo || "—" },
+    { k: "Correo registrado", v: datos.cuenta.correo || "---" },
   ];
 
   return (

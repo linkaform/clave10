@@ -185,7 +185,7 @@ function Aplicacion({ r }: { r: Requerimiento }) {
             <button
               key={t.k} type="button" role="tab" aria-selected={on} onClick={() => setSub(t.k)}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors duration-150",
+                "inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors duration-150",
                 on ? "bg-c10-acc font-semibold text-white" : "bg-c10-surface font-medium text-c10-label shadow-[0_0_0_1px_var(--c10-line)] hover:text-c10-acc",
               )}
             >
@@ -253,12 +253,14 @@ const CLASE: Record<FilaExigencia["clase"], { chip: string; Icono: typeof Briefc
   Contratista: { chip: "bg-green-100 text-green-700", Icono: Building2 },
 };
 
+const etiquetaClase = (c: FilaExigencia["clase"]) => (c === "Contratista" ? "Asignado al contratista" : c === "Equipo" ? "Tipo de activo" : c);
+
 function ChipClase({ clase }: { clase: FilaExigencia["clase"] }) {
   const { chip, Icono } = CLASE[clase];
   return (
     <span className={cn(CLASE_CHIP, chip)}>
       <Icono className="size-3" aria-hidden />
-      {clase === "Contratista" ? "Asignado al contratista" : clase}
+      {etiquetaClase(clase)}
     </span>
   );
 }
@@ -301,7 +303,7 @@ function Exigencia({ a, cargando, vacio }: SubProps) {
         clases.length > 1 ? (
           <FiltroChips
             titulo="Tipo" valor={f.valores.clase} onCambio={(v) => f.poner("clase", v)}
-            opciones={clases.map((c) => ({ valor: c, etiqueta: c === "Contratista" ? "Asignado al contratista" : c, cuenta: base.filter((x) => x.clase === c).length }))}
+            opciones={clases.map((c) => ({ valor: c, etiqueta: etiquetaClase(c), cuenta: base.filter((x) => x.clase === c).length }))}
           />
         ) : undefined
       }
