@@ -409,6 +409,22 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(back.llamadas(CREAR)[0].payload.lugar_entrega_recepcion).toMatchObject({ ubicacion: UBICACION, area: "Recepción QA" });
   });
 
+  // TF-459
+  test("listo después de crear el pase deja el formulario limpio", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Folio 999-1")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Listo" }).click();
+
+    // Hoy el formulario conserva lo capturado y es fácil reenviar el mismo pase.
+    await expect(page.getByPlaceholder("Nombre completo")).toHaveValue("");
+    await expect(page.getByPlaceholder("Mín. 4 caracteres")).toHaveValue("");
+  });
+
   // TF-262
   test("el andén de entrega elegido viaja en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
