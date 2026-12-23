@@ -191,6 +191,18 @@ test.describe("users · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.name, { timeout: 10_000 }).toEqual(["Ana"]);
   });
 
+  // TF-479
+  test("la página siguiente pide los usuarios que siguen", async ({ page, back }) => {
+    // 45 usuarios en páginas de 20: el back solo regresa la fila de Ana.
+    await abrirUsuarios(page, back, { success: true, response: { data: { records: [ANA], total_records: 45, total_pages: 3, actual_page: 1, records_on_page: 1 } } });
+    await expect(page.getByText("ana.qa").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(20);
+    expect(back.llamadas(LISTA).at(-1)?.limit).toBe(20);
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
