@@ -114,9 +114,6 @@ const TAREA_DETALLE: Record<string, string> = { generales: "R-05", documentos: "
 /** Junta 12-18: requerimientos generales del contratista (los asignados a la relación, sin contrato). */
 const REQUERIMIENTOS: Pestana = { key: "requerimientos", label: "Requerimientos", tarea: "R-05" };
 
-/** R-08: solo un contratista puede tener subcontratistas debajo. */
-const SUBCONTRATISTAS: Pestana = { key: "subcontratistas", label: "Subcontratistas", tarea: "R-08" };
-
 export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   if (modo === "propio") return EMP;
   if (modo === "contrato") return CTO;
@@ -125,7 +122,7 @@ export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   // cumplimiento"), en solo lectura (R-05). Empleados y Activos siguen a cargo de su
   // tarea de Mi empresa; Contratos es ME-09.
   const detalle = EMP.filter((p) => p.key !== "ubicaciones" && p.key !== CUMPLIMIENTO).map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
-  return lado === "ctr" ? [...detalle, REQUERIMIENTOS, SUBCONTRATISTAS] : detalle;
+  return lado === "ctr" ? [...detalle, REQUERIMIENTOS] : detalle;
 };
 
 export const etiquetasEspejo = (lado: Lado | null, modo: Modo): Etiquetas => {
@@ -200,8 +197,8 @@ export const banderasDe = (modo: Modo, lado: Lado | null, resaltada: string) => 
   editable: modo !== "detalle" && !(modo === "lista" && resaltada === "empleados"),
   /** Selector Lista / Cumplimiento / Asignación (solo lado contratista). */
   selectorCumplimiento: modo === "lista" && lado === "ctr" && resaltada === "contratistas",
-  /** Botón flotante de invitar (solo lado contratista). */
-  invitar: modo === "lista" && lado === "ctr",
+  /** Invitar por correo (R-02): solo en la lista de Clientes o de Contratistas. */
+  invitar: modo === "lista" && (resaltada === "contratistas" || resaltada === "clientes"),
   /** Botón "Ver cumplimiento" y panel lateral del detalle (R-05): solo de un contratista. */
   verCumplimiento: modo === "detalle" && lado === "ctr",
   /** Acciones de cumplimiento en tablas: en Clientes no hay. */

@@ -39,9 +39,6 @@ const TONO_PILL: Record<Tono, string> = {
   neutral: "bg-slate-100 text-slate-600",
 };
 
-/** Pestaña Subcontratistas: el diseño (Inicio.dc.html) no la tiene; decisión de Paco: se quita. */
-const SIN_PESTANA = new Set(["subcontratistas"]);
-
 /** Cumplimiento como última pestaña (diseño: empTabs agrega ["ctrCm", "Cumplimiento"] y en el detalle ["cumplimiento", "Cumplimiento"]). */
 const PESTANA_CUMPLIMIENTO: PestanaBarra = { key: "cumplimiento", label: "Cumplimiento", tarea: "MX-01" };
 
@@ -77,14 +74,14 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
   // eran íconos). Asignación de requerimientos se abre desde Cumplimiento y la resalta.
   const conCumplimiento = (modo === "lista" || modo === "detalle") && lado === "ctr";
   const pestanasBarra = useMemo(
-    () => [...pestanas.filter((p) => !SIN_PESTANA.has(p.key)), ...(conCumplimiento ? [PESTANA_CUMPLIMIENTO] : [])],
+    () => [...pestanas, ...(conCumplimiento ? [PESTANA_CUMPLIMIENTO] : [])],
     [pestanas, conCumplimiento],
   );
   const activa = pestana.activa.key;
   const resaltada =
     conCumplimiento && (activa === "cumplimiento" || activa === "asignacion")
       ? "cumplimiento"
-      : SIN_PESTANA.has(activa) ? pestanasBarra[0]?.key : pestana.resaltada;
+      : pestana.resaltada;
   // Todas las pantallas usan la cabecera de una fila del diseño: KPI y Actualizar junto al
   // título, filtros y buscador a la izquierda de las tabs y vista a la derecha (CabeceraLista).
   // Huecos de la cabecera de una sola fila (CabeceraLista).
@@ -279,8 +276,7 @@ function Pestana() {
   if (key === "contratos" && modo !== "contrato") return <ContratosLista />;
   // R-05: detalle de un cliente/contratista, en solo lectura.
   if (modo === "detalle") {
-    // Subcontratistas ya no es pestaña (el diseño no la tiene): una liga vieja cae en Generales.
-    if (key === "generales" || key === "subcontratistas") return <RelacionGenerales />;
+    if (key === "generales") return <RelacionGenerales />;
     if (key === "documentos") return <RelacionDocumentos />;
     // Cumplimiento del contratista: la matriz de MX-01 acotada a esta relación.
     if (key === "cumplimiento" && lado === "ctr") return <RelacionCumplimiento />;

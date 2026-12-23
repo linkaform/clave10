@@ -140,9 +140,9 @@ const CLIENTES: MenuModule = {
   label: "Clientes",
   order: 899,
   sections: [
-    // El alta de clientes y de sus contratos la hace el cliente (ME-12): aquí van deshabilitados.
+    // Los contratos los da de alta el cliente (ME-12): aquí van deshabilitados.
     seccion(M_CLI, "Clientes", 1, 1, `${CLI}?tab=clientes`, {
-      acciones: [{ etiqueta: "Invitar Cliente", deshabilitado: true }],
+      acciones: ["Invitar Cliente"],
       opciones: ACTIVOS_INACTIVOS,
     }),
     seccion(M_CLI, "Activos", 1, 2, undefined, { clave: "Equipos", opciones: ["Equipos", "Vehículos", "Herramientas"], deshabilitado: true }),

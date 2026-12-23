@@ -44,6 +44,26 @@ export const USE_CONTRATISTAS_MOCKS =
 export class ContratistasError extends Error {}
 
 /**
+ * Opción pública de OTRA cuenta (la protege el token de la liga). Va sin JWT: con
+ * sesión, el script correría en la cuenta del usuario y no en `cuenta`.
+ */
+export async function callContratistasPublico<T>(
+  cuenta: string, option: string, params: Record<string, unknown>, script: string,
+): Promise<T> {
+  if (USE_CONTRATISTAS_MOCKS) return handleMock<T>(option, params);
+  const res = await fetch(API_ENDPOINTS.runScript, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ script_name: script, account_id: Number(cuenta), option, ...params }),
+  });
+  const data = (await res.json().catch(() => null)) as ApiResponse | null;
+  if (!res.ok || !data?.success || data.error) {
+    throw new ContratistasError(mensajeDelBack(data) || "No se pudo abrir la invitación. Intenta de nuevo.");
+  }
+  return data.response?.data as T;
+}
+
+/**
  * Llama una opción del back de contratistas y regresa `response.data` ya
  * tipado. Lanza `ContratistasError` si el back responde con error, para que
  * React Query lo trate como fallo.

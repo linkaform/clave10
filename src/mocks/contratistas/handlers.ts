@@ -1048,7 +1048,15 @@ const mapeoOut = (contratoId: string) => {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockConexiones: any[] = [];
+const enDias = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 19).replace("T", " ");
+const PENDIENTES = new Set(["Invitada", "Solicitud pendiente"]);
+const mockConexiones: any[] = [
+  { id: "cnx-sol", relacion_id: "rel-inv-sol", relacion: "", cuenta_remota: "", rol: "Cliente", estado: "Solicitud pendiente",
+    email_invitado: "ana@montajes.mx", token_vence: enDias(50), vencida: false, invitado: "Montajes del Bajío", invitada_fecha: enDias(-3),
+    solicitud: { razon_social: "Montajes del Bajío", rfc: "MBA010203AB1", contacto: "Ana Pérez", email: "ana@montajes.mx", telefono: "8112345678" } },
+  { id: "cnx-ven", relacion_id: "rel-inv-ven", relacion: "", cuenta_remota: "", rol: "Cliente", estado: "Invitada",
+    email_invitado: "ventas@gruasnorte.mx", token_vence: enDias(-2), vencida: true, invitado: "Grúas del Norte", invitada_fecha: enDias(-9), solicitud: null },
+];
 
 const handlers: Record<string, Handler> = {
   /* Empresa y empleados */
@@ -1325,13 +1333,43 @@ const handlers: Record<string, Handler> = {
     if (c && c.estado !== "Invitada") throw new MockError("Esta relación ya tiene una conexión con la cuenta del contratista.");
     if (!c) {
       c = { id: `cnx-${mockConexiones.length + 1}`, relacion_id, relacion: "", cuenta_remota: "", rol: "Cliente",
-            estado: "Invitada", email_invitado: email ?? "", token_vence: "" };
+            estado: "Invitada", email_invitado: email ?? "", token_vence: "", vencida: false, invitado: "", invitada_fecha: "", solicitud: null };
       mockConexiones.push(c);
     }
     c.token_vence = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 19).replace("T", " ");
-    return { conexion: c, cuenta: "126", token: "token-de-prueba" };
+    return { conexion: c, cuenta: "126", token: "token-de-prueba", correo_enviado: !!email };
   },
-  revisar_invitacion: ({ cuenta }) => ({
+  invitar_empresa: ({ direccion, invitacion }) => {
+    const rol = direccion === "contratistas" ? "Cliente" : "Contratista";
+    if (mockConexiones.some((x) => x.email_invitado === invitacion.email && x.rol === rol && PENDIENTES.has(x.estado)))
+      throw new MockError("Ya hay una invitación pendiente para ese correo. Reenvíala desde la lista.");
+    const c = { id: `cnx-${mockConexiones.length + 1}`, relacion_id: `rel-inv-${mockConexiones.length + 1}`, relacion: "",
+      cuenta_remota: "", rol, estado: "Invitada", email_invitado: invitacion.email, token_vence: enDias(7), vencida: false,
+      invitado: invitacion.razon_social, invitada_fecha: enDias(0), solicitud: null };
+    mockConexiones.push(c);
+    return { conexion: c, cuenta: "126", token: "token-de-prueba", correo_enviado: true };
+  },
+  reenviar_invitacion: ({ conexion_id }) => {
+    const c = buscar(mockConexiones, conexion_id, "Invitación");
+    Object.assign(c, { token_vence: enDias(7), vencida: false, invitada_fecha: enDias(0) });
+    return { conexion: c, cuenta: "126", token: "token-de-prueba", correo_enviado: true };
+  },
+  cancelar_invitacion: ({ conexion_id }) => {
+    buscar(mockConexiones, conexion_id, "Invitación").estado = "Cancelada";
+    return { cancelada: conexion_id };
+  },
+  list_invitaciones: ({ direccion }) =>
+    mockConexiones
+      .filter((c) => c.rol === (direccion === "contratistas" ? "Cliente" : "Contratista") && PENDIENTES.has(c.estado))
+      .map((c) => ({ ...c, con_relacion: !String(c.relacion_id).startsWith("rel-inv-") })),
+  ver_invitacion: ({ conexion_id }) => ({
+    cuenta: "126", relacion_id: "rel-mock", relacion_folio: "", cliente: "Cliente de prueba", contratista: "Mi empresa",
+    ya_conectada: false, invita: conexion_id === "cnx-cli" ? "Contratista" : "Cliente",
+    invitado: { razon_social: "Mi empresa", email: "contacto@empresa.mx" }, solicitud: false,
+  }),
+  solicitar_cuenta: () => ({ solicitud: true }),
+  revisar_invitacion: ({ cuenta, conexion_id }) => ({
+    invita: conexion_id === "cnx-cli" ? "Contratista" : "Cliente", invitado: { razon_social: "", email: "" }, solicitud: false,
     cuenta, relacion_id: "rel-mock", relacion_folio: "R-0001", cliente: "Cliente de prueba", contratista: "Mi empresa",
     ya_conectada: false,
   }),

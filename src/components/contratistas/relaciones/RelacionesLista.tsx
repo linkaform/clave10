@@ -20,6 +20,7 @@ import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasCon
 import { BASE } from "@/lib/contratistas/contexto";
 import { changeStatusRelacion, listRelaciones } from "@/services/contratistas";
 import type { RelacionFila } from "@/types/contratistas";
+import { Invitaciones } from "./Invitaciones";
 import { BANDAS, ESTATUS_RELACION, bandaDe, direccionDe, enBusqueda, pctDe, vigenciaRepse } from "./relacionesLista";
 
 /** Liga a una pestaña de esta misma lista con la búsqueda puesta (el diseño filtra por RFC). */
@@ -181,6 +182,8 @@ export function RelacionesLista() {
         <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
         <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${kSgL}`} className="w-[260px]" />
       </CabeceraLista>
+
+      <Invitaciones direccion={direccion} busqueda={q} />
 
       <ConFiltros conCabecera cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} vista="tabla" tope="96px">
         <div className="flex flex-col gap-4">
