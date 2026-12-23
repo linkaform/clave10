@@ -142,6 +142,19 @@ test.describe("script-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ min_duration: "10", max_duration: "60" });
   });
 
+  // TF-483
+  test("ver log muestra el contenido que regresa el back", async ({ page, back }) => {
+    back.simular(CONTENIDO, { success: true, response: { data: { content: "INICIO reporte_qa.py\nRegistros procesados: 12\nFIN OK" } } });
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+
+    await expect.poll(() => back.llamadas(CONTENIDO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CONTENIDO)[0]).toMatchObject({ log_url: FILA.log_url });
+    await expect(panel.getByText(/Registros procesados: 12/)).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-296
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     await abrirScriptLogs(page, back, {
