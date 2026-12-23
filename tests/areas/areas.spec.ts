@@ -323,6 +323,20 @@ test.describe("areas", () => {
     await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
   });
 
+  // TF-447
+  test("imprimir qr desde la fila pide el pdf del área", async ({ page, back }) => {
+    back.simular(PDF, { success: true, response: { data: { status_code: 200, json: { download_url: PDF_QA } } } });
+    await page.route(PDF_QA, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4\n%QA\n" }));
+    await abrirAreas(page, back);
+    // Los botones de la fila salen en la vista de tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByTitle("Imprimir QR").first().click();
+
+    await expect.poll(() => back.llamadas(PDF).length, { timeout: 10_000 }).toBe(1);
+    // El QR físico del área es su record_id.
+    expect(back.llamadas(PDF)[0]).toMatchObject({ qr_code: "rec-area-qa-1" });
+  });
+
   // TF-293
   test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
     await prepararAreas(page, back);
