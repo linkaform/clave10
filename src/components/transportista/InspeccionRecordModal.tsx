@@ -20,10 +20,10 @@ function tipoLabel(tipo: string): string {
   return tipo;
 }
 
-// Etiqueta corta para las pestañas cuando se ven varias secciones a la vez
+// Etiqueta corta de una sección: pestañas del visor y tarjetas del detalle
 // (ej. "Tractor / Cabezal", "Contenedor · Unidad 2") — sin el prefijo
 // "Inspección de entrada/salida" que sí lleva el título del modal.
-function tipoLabelCorto(tipo: string): string {
+export function tipoLabelCorto(tipo: string): string {
   const base = tipo.replace(/^salida_/, "").replace(/_\d+$/, "");
   const unit = tipo.match(/_(\d+)$/)?.[1];
   const suffix = unit ? ` · Unidad ${unit}` : "";

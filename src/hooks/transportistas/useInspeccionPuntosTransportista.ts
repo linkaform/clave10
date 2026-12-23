@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getFormFieldsTransportista, getFormasInspeccionTransportista } from "@/services/endpoints";
+import type { InspeccionesConfiguradas } from "@/components/transportista/agregar-unidad-modal";
 
 // field_id de los 3 campos de medida interior — estables aunque se renombre el label.
 const CONTENEDOR_MEDIDA_FIELD_IDS = {
@@ -173,7 +174,7 @@ interface InspeccionPuntos {
   // cada subtipo): basc, ctpat o mixta. Una forma default cuenta como CTPAT.
   normaResumen: NormaInspeccion | "mixta";
   // Norma por forma efectiva; null si el back aún no la regresa.
-  normaPorTipo: Record<"tractor" | "caja_seca" | "refrigerado" | "sello", NormaInspeccion> | null;
+  normaPorTipo: (Record<"tractor" | "caja_seca" | "refrigerado" | "sello", NormaInspeccion> & { remolque?: NormaInspeccion }) | null;
   // Problemas de la configuración de la ubicación (ej. filas duplicadas).
   avisos: string[];
   selloFormId: string;
@@ -198,9 +199,9 @@ interface InspeccionPuntos {
   // los presentes en la visita actual (el costo extra es nulo cuando ambos
   // caen al mismo form_id catch-all, vía el Map de fetch deduplicado).
   contenedorPorSubtipo: Record<"caja_seca" | "refrigerado", ContenedorFormResuelta>;
-  // La ubicación tiene su propia forma de refrigerado (no el catch-all): solo
-  // entonces el remolque "Caja refrigerada" cuenta como refrigerado (2612-1905).
-  refrigeradoConfigurado: boolean;
+  // Forma de remolque de la ubicación; null si no la tiene configurada.
+  remolque: ContenedorFormResuelta | null;
+  configuradas: InspeccionesConfiguradas;
 }
 
 // Puntos de inspección (radio) con sus campos de comentario/evidencia propios,
@@ -445,12 +446,14 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
         tractor?: string;
         contenedor?: string;
         sello?: string;
+        remolque?: string;
         contenedor_por_subtipo?: Record<string, string>;
         norma?: NormaInspeccion;
         norma_por_tipo?: {
           tractor?: NormaInspeccion;
           contenedor?: NormaInspeccion;
           sello?: NormaInspeccion;
+          remolque?: NormaInspeccion;
           contenedor_por_subtipo?: Record<string, NormaInspeccion>;
         };
         norma_resumen?: NormaInspeccion | "mixta";
@@ -470,6 +473,7 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
             caja_seca: npt.contenedor_por_subtipo?.["caja_seca"] || npt.contenedor || "ctpat",
             refrigerado: npt.contenedor_por_subtipo?.["refrigerado"] || npt.contenedor || "ctpat",
             sello: npt.sello || "ctpat",
+            ...(npt.remolque && { remolque: npt.remolque }),
           }
         : null;
       // Con un back anterior (sin norma_resumen) se usa el indicador de siempre.
@@ -490,6 +494,7 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
         tractorFormId,
         selloFormId,
         ...SUBTIPOS_CONTENEDOR.map((s) => contenedorFormIdPorSubtipo[s]),
+        ...(formas.remolque ? [formas.remolque] : []),
       ]));
       const res = await getFormFieldsTransportista(formIdsUnicos);
       const raw = ((res as Record<string, unknown>)?.response as Record<string, unknown>)?.data
@@ -567,7 +572,11 @@ export function useInspeccionPuntosTransportista(ubicacion?: string | null) {
           caja_seca: resolverContenedor(contenedorFormIdPorSubtipo.caja_seca),
           refrigerado: resolverContenedor(contenedorFormIdPorSubtipo.refrigerado),
         },
-        refrigeradoConfigurado: !!formas.contenedor_por_subtipo?.["refrigerado"],
+        remolque: formas.remolque ? resolverContenedor(formas.remolque) : null,
+        configuradas: {
+          refrigerado: !!formas.contenedor_por_subtipo?.["refrigerado"],
+          remolque: !!formas.remolque,
+        },
       };
     },
     staleTime: 1000 * 60 * 30,

@@ -429,28 +429,37 @@ export function inferSubtipoContenedor(tipo: string): "caja_seca" | "refrigerado
   return /reefer|rf|\dhr\b|refriger|frigor/i.test(tipo) ? "refrigerado" : "caja_seca";
 }
 
-// Remolque "Caja refrigerada" (2612-1905). Solo cuenta si la ubicación tiene
-// configurada una forma de refrigerado (`refrigeradoConfigurado`); sin ella
-// todo sigue como antes: solo el contenedor Reefer decide.
-const esCajaRefrigerada = (u: UnidadItem, refrigeradoConfigurado: boolean): boolean =>
-  refrigeradoConfigurado && inferSubtipoContenedor(u.remolque.tipo) === "refrigerado";
+// Inspecciones opcionales que la ubicación tiene configuradas. Sin ellas todo
+// sigue como siempre: solo se inspeccionan el tractor y los contenedores.
+export interface InspeccionesConfiguradas {
+  refrigerado: boolean; // forma propia de refrigerado (2612-1905)
+  remolque: boolean;    // forma de remolque (2612-1927)
+}
 
-// Unidades con pestaña de inspección de contenedor: remolque + contenedor, y
-// la caja refrigerada sola. Se guarda igual (tipo "contenedor" + unidad).
-export const llevaInspeccionContenedor = (u: UnidadItem, refrigeradoConfigurado: boolean): boolean =>
-  u.config === "remolque_contenedor"
-  || (u.config === "solo_remolque" && esCajaRefrigerada(u, refrigeradoConfigurado));
+const esCajaRefrigerada = (u: UnidadItem, conf: InspeccionesConfiguradas): boolean =>
+  conf.refrigerado && inferSubtipoContenedor(u.remolque.tipo) === "refrigerado";
+
+// Qué se inspecciona de la unidad además del tractor; es el `tipo` con el que
+// se guarda. La caja refrigerada sola usa la forma de contenedor refrigerado;
+// los demás remolques sin contenedor, la de remolque. null = no lleva pestaña.
+export const seccionInspeccionUnidad = (u: UnidadItem, conf: InspeccionesConfiguradas): "contenedor" | "remolque" | null => {
+  if (u.config === "remolque_contenedor") return "contenedor";
+  if (u.config !== "solo_remolque") return null;
+  if (esCajaRefrigerada(u, conf)) return "contenedor";
+  return conf.remolque ? "remolque" : null;
+};
 
 // Subtipo de la forma de contenedor de la unidad: refrigerado si lo es el
 // contenedor (Reefer) o el remolque (Caja refrigerada), lleve o no contenedor.
-export const subtipoInspeccionUnidad = (u: UnidadItem, refrigeradoConfigurado: boolean): "caja_seca" | "refrigerado" =>
-  inferSubtipoContenedor(u.contenedor.tipo) === "refrigerado" || esCajaRefrigerada(u, refrigeradoConfigurado)
+export const subtipoInspeccionUnidad = (u: UnidadItem, conf: InspeccionesConfiguradas): "caja_seca" | "refrigerado" =>
+  inferSubtipoContenedor(u.contenedor.tipo) === "refrigerado" || esCajaRefrigerada(u, conf)
     ? "refrigerado" : "caja_seca";
 
-// Nombre de lo que se inspecciona en la pestaña (solo existe con contenedor o
-// con caja refrigerada sola).
-export const nombreInspeccionUnidad = (u: UnidadItem): string =>
-  u.config === "remolque_contenedor" ? "Contenedor" : "Caja refrigerada";
+// Nombre de lo que se inspecciona en la pestaña de la unidad.
+export const nombreInspeccionUnidad = (u: UnidadItem, conf: InspeccionesConfiguradas): string => {
+  if (u.config === "remolque_contenedor") return "Contenedor";
+  return esCajaRefrigerada(u, conf) ? "Caja refrigerada" : "Remolque";
+};
 
 // ─── Agregar Unidad Modal ─────────────────────────────────────────────────────
 

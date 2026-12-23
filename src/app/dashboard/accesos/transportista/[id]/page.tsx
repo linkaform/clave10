@@ -76,7 +76,8 @@ import {
   SelectorColorVehiculo,
   AgregarUnidadModal,
   serializeUnidades,
-  llevaInspeccionContenedor,
+  seccionInspeccionUnidad,
+  type InspeccionesConfiguradas,
   subtipoInspeccionUnidad,
   nombreInspeccionUnidad,
   type OrigenSello,
@@ -85,7 +86,7 @@ import {
 } from "@/components/transportista/agregar-unidad-modal";
 import { SeleccionAndenModal } from "@/components/modals/SeleccionAndenModal";
 import { ConfirmModal } from "@/components/confirm-modal";
-import { InspeccionRecordModal, InspeccionRecordContent } from "@/components/transportista/InspeccionRecordModal";
+import { InspeccionRecordModal, InspeccionRecordContent, tipoLabelCorto } from "@/components/transportista/InspeccionRecordModal";
 import { DesgloseMaterialesModal } from "@/components/transportista/desglose-materiales-modal";
 import {
   IDENTIFICACION_CHOFER_LABEL,
@@ -133,6 +134,11 @@ function numeroDeUnidad(tipo: string): number {
 function ordenarPorUnidad<T extends { tipo: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => numeroDeUnidad(a.tipo) - numeroDeUnidad(b.tipo));
 }
+
+// Secciones de la inspección de entrada o de salida: tractor, y contenedor o
+// remolque de cada unidad (los sellos van aparte).
+const esSeccionEntrada = (i: { tipo: string }) => /^(tractor|(contenedor|remolque)_\d+)$/.test(i.tipo);
+const esSeccionSalida = (i: { tipo: string }) => /^salida_(tractor|(contenedor|remolque)_\d+)$/.test(i.tipo);
 
 /** Compara dos objetos planos de strings campo por campo. */
 function mismosCampos<T extends Record<string, string>>(a: T, b: T): boolean {
@@ -280,7 +286,7 @@ interface UnitInspData {
 }
 type InspTabDef =
   | { kind: "tractor" }
-  | { kind: "contenedor"; unitIdx: number; label: string };
+  | { kind: "unidad"; seccion: "contenedor" | "remolque"; unitIdx: number; label: string };
 
 interface InspeccionEntradaModalProps {
   recordId: string;
@@ -335,7 +341,8 @@ function InspeccionEntradaModal(props: InspeccionEntradaModalProps) {
       tractorEvidenciaFieldId={puntos.tractorEvidenciaFieldId}
       tractorAdmiteEvidenciaGeneral={puntos.tractorAdmiteEvidenciaGeneral}
       contenedorPorSubtipo={puntos.contenedorPorSubtipo}
-      refrigeradoConfigurado={puntos.refrigeradoConfigurado}
+      remolque={puntos.remolque}
+      configuradas={puntos.configuradas}
       avisosConfig={puntos.avisos}
     />
   );
@@ -386,7 +393,8 @@ function InspeccionEntradaModalContent({
   tractorEvidenciaFieldId,
   tractorAdmiteEvidenciaGeneral,
   contenedorPorSubtipo,
-  refrigeradoConfigurado,
+  remolque,
+  configuradas,
   avisosConfig,
 }: InspeccionEntradaModalProps & {
   puntosTractor: PuntoConId[];
@@ -395,15 +403,20 @@ function InspeccionEntradaModalContent({
   tractorEvidenciaFieldId: string | null;
   tractorAdmiteEvidenciaGeneral: boolean;
   contenedorPorSubtipo: Record<"caja_seca" | "refrigerado", ContenedorFormResuelta>;
-  refrigeradoConfigurado: boolean;
+  remolque: ContenedorFormResuelta | null;
+  configuradas: InspeccionesConfiguradas;
   avisosConfig: string[];
 }) {
   const queryClient = useQueryClient();
-  // Forma resuelta para el contenedor de una unidad, según su subtipo real
-  // (ver subtipoInspeccionUnidad) — cada unidad puede usar una forma distinta.
+  const seccionDe = (u: UnidadItem) => seccionInspeccionUnidad(u, configuradas);
+  const nombreDe = (u: UnidadItem) => nombreInspeccionUnidad(u, configuradas);
+  // Forma resuelta para la unidad: la de remolque o la de contenedor según su
+  // subtipo real (ver subtipoInspeccionUnidad) — cada unidad puede usar una
+  // distinta. El remolque se captura en la misma sección que el contenedor.
   const contenedorCfg = (u: UnidadItem): ContenedorFormResuelta =>
-    contenedorPorSubtipo[subtipoInspeccionUnidad(u, refrigeradoConfigurado)];
-  const llevaInspeccion = (u: UnidadItem) => llevaInspeccionContenedor(u, refrigeradoConfigurado);
+    seccionDe(u) === "remolque" && remolque
+      ? remolque
+      : contenedorPorSubtipo[subtipoInspeccionUnidad(u, configuradas)];
   useBodyScrollLock(true);
   const withPrefix = (tipo: string) => tipoPrefix ? `${tipoPrefix}_${tipo}` : tipo;
   const buildTipoKey = (tipo: string, unidad?: number) =>
@@ -471,20 +484,18 @@ function InspeccionEntradaModalContent({
   const [comentarioGeneralTractor, setComentarioGeneralTractor] = useState("");
   const [unitsData, setUnitsData] = useState<UnitInspData[]>(() =>
     unidades.map((u) => ({
-      contenedor: llevaInspeccion(u) ? emptyContenedorSection(contenedorCfg(u)) : null,
+      contenedor: seccionDe(u) ? emptyContenedorSection(contenedorCfg(u)) : null,
     }))
   );
 
-  // Tab list: Tractor siempre primero; solo las unidades con contenedor o caja
-  // refrigerada agregan pestaña (ver llevaInspeccionContenedor) — el resto del
-  // remolque ya no se inspecciona.
+  // Tab list: Tractor siempre primero; cada unidad agrega pestaña solo si lleva
+  // inspección (ver seccionInspeccionUnidad).
   const inspTabs: InspTabDef[] = [
     { kind: "tractor" },
-    ...unidades.flatMap((u, i) =>
-      llevaInspeccion(u)
-        ? [{ kind: "contenedor", unitIdx: i, label: `Unidad ${i + 1} · ${nombreInspeccionUnidad(u)}` } as InspTabDef]
-        : []
-    ),
+    ...unidades.flatMap((u, i): InspTabDef[] => {
+      const seccion = seccionDe(u);
+      return seccion ? [{ kind: "unidad", seccion, unitIdx: i, label: `Unidad ${i + 1} · ${nombreDe(u)}` }] : [];
+    }),
   ];
   useEffect(() => { checkTabsScroll(); }, [inspTabs.length]);
 
@@ -625,12 +636,13 @@ function InspeccionEntradaModalContent({
       const d = unitsData[i];
       if (!d) return;
 
-      // Contenedor (solo si aplica)
-      if (llevaInspeccion(u) && d.contenedor) {
+      // Contenedor o remolque (solo si aplica)
+      const seccion = seccionDe(u);
+      if (seccion && d.contenedor) {
         const sec = d.contenedor;
         const cfg = contenedorCfg(u);
         inspecciones.push({
-          tipo: withPrefix("contenedor"),
+          tipo: withPrefix(seccion),
           unidad: i + 1,
           form_id: cfg.formId,
           ...(cfg.modo === "puntos"
@@ -675,10 +687,10 @@ function InspeccionEntradaModalContent({
       ...validarPuntosRequeridos(puntosTractor, tractorPuntos, "Tractor / Cabezal"),
       ...unidades.flatMap((u, i) => {
         const d = unitsData[i];
-        if (!llevaInspeccion(u) || !d?.contenedor) return [];
+        if (!d?.contenedor) return [];
         const cfg = contenedorCfg(u);
         if (cfg.modo !== "puntos") return [];
-        return validarPuntosRequeridos(cfg.puntos, d.contenedor.puntos, `Unidad ${i + 1} · ${nombreInspeccionUnidad(u)}`);
+        return validarPuntosRequeridos(cfg.puntos, d.contenedor.puntos, `Unidad ${i + 1} · ${nombreDe(u)}`);
       }),
     ];
     if (faltantes.length > 0) {
@@ -1093,13 +1105,13 @@ function InspeccionEntradaModalContent({
     </div>
   );
 
-  const renderContenedorTab = (unitIdx: number) => {
+  const renderUnidadTab = (seccion: "contenedor" | "remolque", unitIdx: number) => {
     const u = unidades[unitIdx];
     const d = unitsData[unitIdx];
     const sec = d?.contenedor;
     if (!sec || !u) return null;
     const cfg = contenedorCfg(u);
-    const done = isDone("contenedor", unitIdx + 1);
+    const done = isDone(seccion, unitIdx + 1);
     const eval_ = contenedorEval(d, cfg);
 
     // Modo "puntos" (ej. BASC, custom): mismo render que Tractor — radio
@@ -1107,12 +1119,12 @@ function InspeccionEntradaModalContent({
     if (cfg.modo === "puntos") {
       return (
         <div className="p-5 space-y-4">
-          {renderDoneBanner("contenedor", unitIdx + 1)}
+          {renderDoneBanner(seccion, unitIdx + 1)}
           {!done && <>
-          {cfg.admiteEvidenciaGeneral && renderEvidence(`EVIDENCIA · ${nombreInspeccionUnidad(u).toUpperCase()} · ENTRADA`, `ev:contenedor:${unitIdx}`, sec.evidencia)}
+          {cfg.admiteEvidenciaGeneral && renderEvidence(`EVIDENCIA · ${nombreDe(u).toUpperCase()} · ENTRADA`, `ev:contenedor:${unitIdx}`, sec.evidencia)}
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
-              Unidad {unitIdx + 1} · {nombreInspeccionUnidad(u)} · Inspección de {cfg.puntos.length} puntos
+              Unidad {unitIdx + 1} · {nombreDe(u)} · Inspección de {cfg.puntos.length} puntos
               <HelpCircle className="w-3.5 h-3.5 text-gray-300" />
             </span>
             <span className="text-[11px] font-bold text-orange-500 bg-orange-50 px-2.5 py-0.5 rounded-full">
@@ -1151,18 +1163,18 @@ function InspeccionEntradaModalContent({
     // checkbox de la forma (en la default: suciedad / plagas / fauna).
     return (
       <div className="p-5 space-y-4">
-        {renderDoneBanner("contenedor", unitIdx + 1)}
+        {renderDoneBanner(seccion, unitIdx + 1)}
         {!done && <>
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
-            Unidad {unitIdx + 1} · {nombreInspeccionUnidad(u)}
+            Unidad {unitIdx + 1} · {nombreDe(u)}
             <HelpCircle className="w-3.5 h-3.5 text-gray-300" />
           </span>
           <span className="text-[11px] font-bold text-orange-500 bg-orange-50 px-2.5 py-0.5 rounded-full">
             {eval_} / {cfg.filas.length} evaluados
           </span>
         </div>
-        {cfg.admiteEvidenciaGeneral && renderEvidence(`EVIDENCIA · ${nombreInspeccionUnidad(u).toUpperCase()} · ENTRADA`, `ev:contenedor:${unitIdx}`, sec.evidencia)}
+        {cfg.admiteEvidenciaGeneral && renderEvidence(`EVIDENCIA · ${nombreDe(u).toUpperCase()} · ENTRADA`, `ev:contenedor:${unitIdx}`, sec.evidencia)}
         {renderMeasures(sec, (field, val) => setContenedorMeasure(unitIdx, field, val), cfg.medidasLabelsContenedor)}
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
@@ -1293,7 +1305,7 @@ function InspeccionEntradaModalContent({
               const label = tab.kind === "tractor" ? "Tractor / Cabezal" : tab.label;
               const done = tab.kind === "tractor"
                 ? isDone("tractor")
-                : isDone("contenedor", tab.unitIdx + 1);
+                : isDone(tab.seccion, tab.unitIdx + 1);
               return (
                 <button
                   key={i}
@@ -1321,7 +1333,7 @@ function InspeccionEntradaModalContent({
             const tab = inspTabs[activeTab];
             if (!tab) return null;
             if (tab.kind === "tractor") return renderTractorTab();
-            return renderContenedorTab(tab.unitIdx);
+            return renderUnidadTab(tab.seccion, tab.unitIdx);
           })()}
         </div>
 
@@ -2632,8 +2644,7 @@ export default function DetalleTransportistaPage() {
   // con el registro, para que el modal de inspección abra sin spinner propio.
   // Espera a que cargue la ubicación del registro; las formas (custom o default
   // de la cuenta) las resuelve el back.
-  const { data: inspeccionPuntos } = useInspeccionPuntosTransportista(data?.ubicacion);
-  const refrigeradoConfigurado = !!inspeccionPuntos?.refrigeradoConfigurado;
+  const { data: inspeccionPuntos, isLoading: cargandoPuntos } = useInspeccionPuntosTransportista(data?.ubicacion);
   const { data: configFlujo } = useConfigFlujoTransportista();
 
   // La galería de fotos solo aplica una vez terminado el acceso.
@@ -3661,6 +3672,10 @@ export default function DetalleTransportistaPage() {
   const sinInspecciones =
     resolverTipoVehiculo(data?.vehiculo?.tipo_vehiculo ?? "")?.value === "Pickup" &&
     !unidades.some((u) => u.config !== "solo_vehiculo");
+  // Secciones a inspeccionar: tractor más las unidades que lleven inspección.
+  const configuradas = inspeccionPuntos?.configuradas ?? { refrigerado: false, remolque: false };
+  // Mientras carga (cargandoPuntos) se queda corto: no usarlo para dejar avanzar.
+  const totalSecciones = 1 + unidades.filter((u) => seccionInspeccionUnidad(u, configuradas)).length;
   // Etapas efectivas del registro: las de la cuenta, menos las inspecciones
   // cuando no aplican. Si el registro ya está en una de ellas (el tipo cambió
   // a Pickup a mitad del flujo) se conserva, para no perder su posición.
@@ -3942,7 +3957,7 @@ export default function DetalleTransportistaPage() {
                   ? Array.from(new Set(Object.values(normaPorTipo))).map(nombreNorma).join(" + ")
                   : "CTPAT + BASC";
                 const detalle = normaPorTipo
-                  ? `Tractor: ${nombreNorma(normaPorTipo.tractor)} · Contenedor caja seca: ${nombreNorma(normaPorTipo.caja_seca)} · Contenedor refrigerado: ${nombreNorma(normaPorTipo.refrigerado)} · Sello: ${nombreNorma(normaPorTipo.sello)}`
+                  ? `Tractor: ${nombreNorma(normaPorTipo.tractor)} · Contenedor caja seca: ${nombreNorma(normaPorTipo.caja_seca)} · Contenedor refrigerado: ${nombreNorma(normaPorTipo.refrigerado)} · Sello: ${nombreNorma(normaPorTipo.sello)}${normaPorTipo.remolque ? ` · Remolque: ${nombreNorma(normaPorTipo.remolque)}` : ""}`
                   : "Norma de inspección de la ubicación de esta visita";
                 return (
                   <>
@@ -4843,13 +4858,10 @@ export default function DetalleTransportistaPage() {
 
           {/* Terminar proceso — visible cuando inspección de salida está completa */}
           {estatus === "inspeccion_salida" && (() => {
-            const inspecsSalida = (data?.inspecciones ?? []).filter((i) =>
-              i.tipo === "salida_tractor" || i.tipo.startsWith("salida_contenedor_")
-            );
-            const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
+            const inspecsSalida = (data?.inspecciones ?? []).filter(esSeccionSalida);
             const selloSalidaCompleto = sinInspecciones || !esRecoleccion || (inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total);
             // Pickup sin remolque: ya no se exige lo que falta de la inspección.
-            if ((!sinInspecciones && inspecsSalida.length < totalSecciones) || !selloSalidaCompleto) return null;
+            if ((!sinInspecciones && (cargandoPuntos || inspecsSalida.length < totalSecciones)) || !selloSalidaCompleto) return null;
             return (
               <div className="rounded-xl overflow-hidden shadow-md" style={{ background: "linear-gradient(135deg, #16a34a 0%, #15803d 100%)" }}>
                 <div className="px-4 py-3 flex items-center justify-between">
@@ -4880,13 +4892,10 @@ export default function DetalleTransportistaPage() {
 
           {/* Pasar a Carga / Descarga — visible solo cuando ambas inspecciones están completas */}
           {estatus === "inspeccion_entrada" && (() => {
-            const inspecsDone = (data?.inspecciones ?? []).filter((i) =>
-              i.tipo === "tractor" || i.tipo.startsWith("contenedor_")
-            );
-            const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
+            const inspecsDone = (data?.inspecciones ?? []).filter(esSeccionEntrada);
             // Pickup sin remolque (el tipo cambió a mitad del flujo): no se exige
             // terminar la inspección ni el sello para avanzar.
-            const entradaCompleta = sinInspecciones || inspecsDone.length >= totalSecciones;
+            const entradaCompleta = sinInspecciones || (!cargandoPuntos && inspecsDone.length >= totalSecciones);
             // Solo Recolección: el sello no se pide en entrada (ver cardSello), así
             // que no debe bloquear el avance a la siguiente etapa. Tampoco se exige
             // sin remolques registrados — no hay nada que sellar todavía.
@@ -5023,10 +5032,7 @@ export default function DetalleTransportistaPage() {
             ) : null;
 
             const cardEntrada = (() => {
-              const inspecsDone = (data?.inspecciones ?? []).filter((i) =>
-                i.tipo === "tractor" || i.tipo.startsWith("contenedor_")
-              );
-              const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
+              const inspecsDone = (data?.inspecciones ?? []).filter(esSeccionEntrada);
               const seccionesDone = inspecsDone.length;
               const hayAlguna = seccionesDone > 0;
               const todasDone = seccionesDone >= totalSecciones;
@@ -5057,9 +5063,7 @@ export default function DetalleTransportistaPage() {
                           <div key={i} className="flex items-center gap-2">
                             <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
                             <span className="text-xs text-gray-600 capitalize flex-1">
-                              {ins.tipo === "tractor"
-                                ? "Tractor / Cabezal"
-                                : `Contenedor · Unidad ${ins.tipo.split("_")[1] ?? ""}`}
+                              {tipoLabelCorto(ins.tipo)}
                             </span>
                           </div>
                         ))}
@@ -5215,10 +5219,7 @@ export default function DetalleTransportistaPage() {
 
             const cardSalida = (() => {
               const salidaHabilitada = etapasActivas.includes("inspeccion_salida") && estatusIdx >= ORDEN_ESTATUS.indexOf("inspeccion_salida");
-              const inspecsDone = (data?.inspecciones ?? []).filter((i) =>
-                i.tipo === "salida_tractor" || i.tipo.startsWith("salida_contenedor_")
-              );
-              const totalSecciones = 1 + unidades.filter((u) => llevaInspeccionContenedor(u, refrigeradoConfigurado)).length;
+              const inspecsDone = (data?.inspecciones ?? []).filter(esSeccionSalida);
               const seccionesDone = inspecsDone.length;
               const hayAlguna = seccionesDone > 0;
               const todasDone = seccionesDone >= totalSecciones;
@@ -5248,9 +5249,7 @@ export default function DetalleTransportistaPage() {
                           <div key={i} className="flex items-center gap-2">
                             <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
                             <span className="text-xs text-gray-600 capitalize flex-1">
-                              {ins.tipo === "salida_tractor"
-                                ? "Tractor / Cabezal"
-                                : `Contenedor · Unidad ${ins.tipo.replace("salida_contenedor_", "")}`}
+                              {tipoLabelCorto(ins.tipo)}
                             </span>
                           </div>
                         ))}
