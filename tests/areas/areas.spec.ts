@@ -176,6 +176,26 @@ test.describe("areas", () => {
     await expect(panel.getByText("Revisión de Recepción QA sin novedad")).toHaveCount(0);
   });
 
+  // TF-439
+  test("la dirección elegida en el alta del área se manda", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await prepararAreas(page, back);
+    back.simular("rondines_sdk.py:catalog_direcciones", {
+      success: true,
+      response: { data: [{ nombre_direccion: "Dirección QA", tipo: "Direccion", ciudad: "Monterrey", estado: "Nuevo León" }] },
+    });
+    await abrir(page, RUTA);
+    await expect(page.getByRole("button", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+
+    const modal = await llenarAlta(page, "Andén QA");
+    await modal.getByRole("combobox").filter({ hasText: "Selecciona una dirección" }).click();
+    await page.getByRole("option", { name: /Dirección QA/ }).click();
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({ nombre: "Andén QA", direccion: "Dirección QA" });
+  });
+
   // TF-109
   test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
