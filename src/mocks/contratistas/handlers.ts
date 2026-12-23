@@ -206,12 +206,14 @@ const filasDeContrato = (c: Contrato, anio: number): CumplimientoFila[] => {
     });
   });
 
-  // Ámbito Equipo: un sujeto por renglón (los activos reales los define ME-08).
+  // Ámbito Equipo: cada activo ligado al tipo o, si no hay ninguno, el tipo mismo.
   c.equipos.forEach((q) => {
     recurso(q.equipo.id)?.requerimientos.forEach(({ id }) => {
       const r = reqById(id);
       if (r?.ambito === "Equipo" && !q.requerimientos_excluidos.includes(id)) {
-        agregar(r, { tipo: "Equipo", empresa, equipo: q.equipo }, q.equipo.id);
+        const ligados = (c.activos ?? []).filter((x) => x.equipo.id === q.equipo.id);
+        if (!ligados.length) agregar(r, { tipo: "Equipo", empresa, equipo: q.equipo }, q.equipo.id);
+        ligados.forEach((x) => agregar(r, { tipo: "Equipo", empresa, equipo: x.activo }, x.activo.id, x.fecha_alta));
       }
     });
   });
@@ -1046,7 +1048,15 @@ const mapeoOut = (contratoId: string) => {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockConexiones: any[] = [];
+const enDias = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 19).replace("T", " ");
+const PENDIENTES = new Set(["Invitada", "Solicitud pendiente"]);
+const mockConexiones: any[] = [
+  { id: "cnx-sol", relacion_id: "rel-inv-sol", relacion: "", cuenta_remota: "", rol: "Cliente", estado: "Solicitud pendiente",
+    email_invitado: "ana@montajes.mx", token_vence: enDias(50), vencida: false, invitado: "Montajes del Bajío", invitada_fecha: enDias(-3),
+    solicitud: { razon_social: "Montajes del Bajío", rfc: "MBA010203AB1", contacto: "Ana Pérez", email: "ana@montajes.mx", telefono: "8112345678" } },
+  { id: "cnx-ven", relacion_id: "rel-inv-ven", relacion: "", cuenta_remota: "", rol: "Cliente", estado: "Invitada",
+    email_invitado: "ventas@gruasnorte.mx", token_vence: enDias(-2), vencida: true, invitado: "Grúas del Norte", invitada_fecha: enDias(-9), solicitud: null },
+];
 
 const handlers: Record<string, Handler> = {
   /* Empresa y empleados */
@@ -1208,7 +1218,8 @@ const handlers: Record<string, Handler> = {
       es_empleado: true, tipo_movimiento: "Entrada", es_contratista: Boolean(e.empresa), permitido: !motivos.length,
       autorizable: false, motivos, motivos_bloqueantes: motivos, motivos_documentos: [],
       contratos: [{ id: "c-mock", folio: "C-0014", pendientes: [], fin: "2027-01-31",
-        equipos: [{ id: "eq-mock", nombre: "Taladro Bosch", clase: "Herramienta", cantidad: 1 }] }],
+        equipos: [{ id: "eq-mock", nombre: "Taladro Bosch", clase: "Herramienta", cantidad: 1,
+          activos: [{ id: "act-2", nombre: "Taladro percutor", marca: "Bosch", modelo: null, serie: null, foto_url: null, pendientes: ["Bitácora de mantenimiento"] }] }] }],
       ultimos_accesos: [{ folio: "B-0101", entrada: "2026-12-15 08:02:00", salida: "2026-12-15 17:40:00",
         duracion: "9 h 38 min", estatus: "salida" }],
       documentos: [{ id: "d-mock", nombre: "INE", estatus: "Aceptado", vigencia_fin: "2030-01-31" }],
@@ -1322,13 +1333,43 @@ const handlers: Record<string, Handler> = {
     if (c && c.estado !== "Invitada") throw new MockError("Esta relación ya tiene una conexión con la cuenta del contratista.");
     if (!c) {
       c = { id: `cnx-${mockConexiones.length + 1}`, relacion_id, relacion: "", cuenta_remota: "", rol: "Cliente",
-            estado: "Invitada", email_invitado: email ?? "", token_vence: "" };
+            estado: "Invitada", email_invitado: email ?? "", token_vence: "", vencida: false, invitado: "", invitada_fecha: "", solicitud: null };
       mockConexiones.push(c);
     }
     c.token_vence = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 19).replace("T", " ");
-    return { conexion: c, cuenta: "126", token: "token-de-prueba" };
+    return { conexion: c, cuenta: "126", token: "token-de-prueba", correo_enviado: !!email };
   },
-  revisar_invitacion: ({ cuenta }) => ({
+  invitar_empresa: ({ direccion, invitacion }) => {
+    const rol = direccion === "contratistas" ? "Cliente" : "Contratista";
+    if (mockConexiones.some((x) => x.email_invitado === invitacion.email && x.rol === rol && PENDIENTES.has(x.estado)))
+      throw new MockError("Ya hay una invitación pendiente para ese correo. Reenvíala desde la lista.");
+    const c = { id: `cnx-${mockConexiones.length + 1}`, relacion_id: `rel-inv-${mockConexiones.length + 1}`, relacion: "",
+      cuenta_remota: "", rol, estado: "Invitada", email_invitado: invitacion.email, token_vence: enDias(7), vencida: false,
+      invitado: invitacion.razon_social, invitada_fecha: enDias(0), solicitud: null };
+    mockConexiones.push(c);
+    return { conexion: c, cuenta: "126", token: "token-de-prueba", correo_enviado: true };
+  },
+  reenviar_invitacion: ({ conexion_id }) => {
+    const c = buscar(mockConexiones, conexion_id, "Invitación");
+    Object.assign(c, { token_vence: enDias(7), vencida: false, invitada_fecha: enDias(0) });
+    return { conexion: c, cuenta: "126", token: "token-de-prueba", correo_enviado: true };
+  },
+  cancelar_invitacion: ({ conexion_id }) => {
+    buscar(mockConexiones, conexion_id, "Invitación").estado = "Cancelada";
+    return { cancelada: conexion_id };
+  },
+  list_invitaciones: ({ direccion }) =>
+    mockConexiones
+      .filter((c) => c.rol === (direccion === "contratistas" ? "Cliente" : "Contratista") && PENDIENTES.has(c.estado))
+      .map((c) => ({ ...c, con_relacion: !String(c.relacion_id).startsWith("rel-inv-") })),
+  ver_invitacion: ({ conexion_id }) => ({
+    cuenta: "126", relacion_id: "rel-mock", relacion_folio: "", cliente: "Cliente de prueba", contratista: "Mi empresa",
+    ya_conectada: false, invita: conexion_id === "cnx-cli" ? "Contratista" : "Cliente",
+    invitado: { razon_social: "Mi empresa", email: "contacto@empresa.mx" }, solicitud: false,
+  }),
+  solicitar_cuenta: () => ({ solicitud: true }),
+  revisar_invitacion: ({ cuenta, conexion_id }) => ({
+    invita: conexion_id === "cnx-cli" ? "Contratista" : "Cliente", invitado: { razon_social: "", email: "" }, solicitud: false,
     cuenta, relacion_id: "rel-mock", relacion_folio: "R-0001", cliente: "Cliente de prueba", contratista: "Mi empresa",
     ya_conectada: false,
   }),
@@ -1991,6 +2032,29 @@ const handlers: Record<string, Handler> = {
         ),
       p,
     ),
+  ligar_activos_contrato: ({ contrato_id, equipo_id, activo_ids }) => {
+    const c = buscar(db.contratos, contrato_id, "Contrato");
+    if (c.contratista.id !== EMPRESA_ACTIVA) throw new MockError("Solo la empresa contratista liga sus activos al contrato.");
+    if (NO_VIGENTE.includes(c.estatus)) throw new MockError("Solo se liga a contratos vigentes.");
+    const tipo = c.equipos.find((x) => x.equipo.id === equipo_id);
+    if (!tipo) throw new MockError("El contrato no pide ese tipo de activo.");
+    const previos = c.activos ?? [];
+    const otros = previos.filter((x) => x.equipo.id !== equipo_id);
+    const nuevos = [...new Set<string>(activo_ids ?? [])].map((id) => {
+      const a = activoMio(id);
+      const previo = previos.find((x) => x.activo.id === id && x.equipo.id === equipo_id);
+      if (otros.some((x) => x.activo.id === id)) throw new MockError(`${a.nombre} ya cubre otro tipo de activo en este contrato.`);
+      if (!previo && a.clase !== tipo.clase) throw new MockError(`${a.nombre} es ${a.clase} y el contrato pide ${tipo.clase}.`);
+      if (!previo && a.estado !== "Activo") throw new MockError(`${a.nombre} está inactivo.`);
+      return {
+        activo: { id: a.id, nombre: a.nombre }, equipo: tipo.equipo, marca: a.marca, modelo: a.modelo,
+        serie: a.vehiculo?.serie_chasis ?? null, foto_url: a.foto?.file_url ?? null, fecha_alta: previo?.fecha_alta ?? hoyISO(),
+      };
+    });
+    c.activos = [...otros, ...nuevos];
+    recalcular();
+    return c;
+  },
   get_activo: ({ activo_id }) => ({ ...activoMio(activo_id), mantenimientos_abiertos: abiertos(activo_id) }),
   create_activo: ({ activo }) => {
     const a: Activo = {

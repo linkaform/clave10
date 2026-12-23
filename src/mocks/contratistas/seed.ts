@@ -378,7 +378,7 @@ export const CONTRATOS: Contrato[] = [
     permite_subcontratacion: false,
     servicios: [{ id: "srv-limpieza", nombre: "Limpieza de oficinas" }],
     perfiles: [{ perfil: { id: "prf-afanador", nombre: "Afanador" }, cantidad: 3, requerimientos_excluidos: [] }],
-    equipos: [],
+    equipos: [{ equipo: { id: "eq-camioneta", nombre: "Camioneta de patrullaje" }, clase: "Vehículo", cantidad: 2, requerimientos_excluidos: [] }],
     ubicaciones: [{ ubicacion: { id: "ubi-mty", nombre: "Planta Monterrey" }, estatus: "Activa" }],
     empleados: [
       { empleado: { id: "empl-p3", nombre: "Ana Torres Villarreal" }, perfil: { id: "prf-afanador", nombre: "Afanador" }, fecha_alta: "2026-04-01" },

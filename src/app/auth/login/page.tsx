@@ -27,6 +27,7 @@ import { getShift } from "@/lib/get-shift";
 import { useBoothStore } from "@/store/useBoothStore";
 import { errorMsj } from "@/lib/utils";
 import { toast } from "sonner";
+import { tomarDestinoInvitacion } from "@/components/contratistas/relaciones/tokenInvitacion";
 
 const formSchema = z.object({
   username: z
@@ -93,7 +94,8 @@ export default function LoginPage() {
           queryClient.setQueryData(["getShift"], shiftData?.response?.data);
         }
 
-        router.push("/");
+        // Si venía de una invitación de contratistas, regresa a aceptarla.
+        router.push(tomarDestinoInvitacion() ?? "/");
       } else {
         form.setError("password", {
           type: "manual",

@@ -234,6 +234,25 @@ export function ContratistaAcceso({ data, onAutorizar, loading }: ContratistaAcc
 									<span className="text-gray-700">
 										{e.nombre}
 										<span className="block text-xs text-gray-400">{e.clase} · {e.contrato}</span>
+										{(e.activos ?? []).map((a) => (
+											<span key={a.id} className="mt-1.5 flex items-center gap-2">
+												{a.foto_url ? (
+													// eslint-disable-next-line @next/next/no-img-element
+													<img src={a.foto_url} alt={`Foto de ${a.nombre}`} className="size-10 shrink-0 rounded-md border border-gray-200 object-cover" />
+												) : (
+													<span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-400"><Wrench className="w-4 h-4" /></span>
+												)}
+												<span className="min-w-0">
+													<span className="block text-sm">{a.nombre}</span>
+													<span className="block text-xs text-gray-400">{[a.marca, a.modelo, a.serie].filter(Boolean).join(" · ")}</span>
+													{a.pendientes.length > 0 && (
+														<span className="block text-xs text-amber-700" title={a.pendientes.join(", ")}>
+															Le falta: {a.pendientes.slice(0, 2).join(", ")}{a.pendientes.length > 2 ? ` y ${a.pendientes.length - 2} más` : ""}
+														</span>
+													)}
+												</span>
+											</span>
+										))}
 									</span>
 									<span className="text-gray-500">x{e.cantidad}</span>
 								</li>

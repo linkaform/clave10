@@ -276,7 +276,17 @@ export type QrCaseta =
         pendientes: LimitantePendiente[];
         /** 2612-1869: vigencia y equipos autorizados del contrato. */
         fin?: string | null;
-        equipos?: { id: Id; nombre: string; clase: string; cantidad: number }[];
+        equipos?: {
+          id: Id;
+          nombre: string;
+          clase: string;
+          cantidad: number;
+          /** Activos reales ligados. Lo que les falte es informativo: no detiene a la persona. */
+          activos?: {
+            id: Id; nombre: string; marca: string | null; modelo: string | null; serie: string | null;
+            foto_url: string | null; pendientes: string[];
+          }[];
+        }[];
       }[];
       /** 2612-1869: últimas entradas y salidas del QR (bitácora). */
       ultimos_accesos?: {

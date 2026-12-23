@@ -1,8 +1,8 @@
 "use client";
 // Conexión con la cuenta de Clave10 del contratista (sync entre cuentas, paso 2).
 // El cliente invita: el back crea la Conexión Invitada y regresa un token que solo
-// se ve aquí; la liga se copia y se manda por fuera (correo, WhatsApp). El
-// contratista la abre con sesión en SU cuenta (/dashboard/contratistas/conectar).
+// se ve aquí; la liga va por correo o se copia y se manda por fuera (WhatsApp). El
+// contratista la abre (/auth/invitacion) y acepta con sesión en SU cuenta.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
@@ -16,8 +16,12 @@ const TONO: Record<Conexion["estado"], string> = {
   Invitada: "bg-amber-50 text-amber-700 ring-amber-200",
   Aceptada: "bg-green-50 text-green-700 ring-green-200",
   Suspendida: "bg-slate-100 text-slate-600 ring-slate-200",
+  "Solicitud pendiente": "bg-amber-50 text-amber-700 ring-amber-200",
+  Cancelada: "bg-slate-100 text-slate-600 ring-slate-200",
 };
-const TEXTO: Record<Conexion["estado"], string> = { Invitada: "Invitada", Aceptada: "Conectada", Suspendida: "Suspendida" };
+const TEXTO: Record<Conexion["estado"], string> = {
+  Invitada: "Invitada", Aceptada: "Conectada", Suspendida: "Suspendida", "Solicitud pendiente": "Solicitud pendiente", Cancelada: "Cancelada",
+};
 
 /** `deCliente`: la ve el contratista en el detalle de su cliente (sin invitar). */
 export function ConexionCuenta({ relacion, deCliente = false }: { relacion: Relacion; deCliente?: boolean }) {
@@ -36,6 +40,8 @@ export function ConexionCuenta({ relacion, deCliente = false }: { relacion: Rela
     try {
       const inv = await invitarConexion(relacion.id, email.trim() || undefined);
       setLiga(ligaInvitacion(window.location.origin, inv));
+      if (inv.correo_enviado) avisar(`Se envió la invitación a ${inv.conexion.email_invitado}`);
+      else if (inv.error_correo) avisar("No se pudo enviar el correo. Copia la liga y mándala tú.", "error");
       qc.invalidateQueries({ queryKey: clave });
     } catch (e) {
       avisar((e as Error).message || "No se pudo generar la invitación");
@@ -78,11 +84,12 @@ export function ConexionCuenta({ relacion, deCliente = false }: { relacion: Rela
             : "Sin conectar. Al conectarse, sus contratos y documentos se sincronizan entre las dos cuentas.")}
           {con?.estado === "Invitada" &&
             `Esperando a que acepte${con.email_invitado ? ` (${con.email_invitado})` : ""}. La liga vence el ${con.token_vence.slice(0, 10)}.`}
+          {con?.estado === "Solicitud pendiente" && "Pidió su cuenta de Clave10. Cuando soporte la cree, se conecta con la misma liga."}
           {con?.estado === "Aceptada" && `Conectada con la cuenta ${con.cuenta_remota}: contratos y documentos se sincronizan.`}
           {con?.estado === "Suspendida" && `La sincronización con la cuenta ${con.cuenta_remota} está en pausa.`}
         </p>
       </div>
-      {!deCliente && (!con || con.estado === "Invitada") && (
+      {!deCliente && (!con || con.estado === "Invitada" || con.estado === "Solicitud pendiente") && (
         <Boton variante={con ? "contorno" : "primario"} tam="sm" onClick={() => setInvitando(true)}>
           {con ? "Generar Liga Nueva" : "Invitar a Conectar"}
         </Boton>
@@ -103,9 +110,7 @@ export function ConexionCuenta({ relacion, deCliente = false }: { relacion: Rela
         etiquetaGuardar="Generar Liga"
         guardando={guardando}
         pie={liga ? (
-          <div className="flex justify-end border-t border-c10-sunken px-6 py-4">
-            <Boton variante="primario" onClick={cerrar}>Listo</Boton>
-          </div>
+          <Boton variante="primario" onClick={cerrar}>Listo</Boton>
         ) : undefined}
       >
         {liga ? (
@@ -116,7 +121,7 @@ export function ConexionCuenta({ relacion, deCliente = false }: { relacion: Rela
             </div>
           </Campo>
         ) : (
-          <Campo etiqueta="Correo del contratista" ayuda="Opcional: solo para saber a quién se mandó.">
+          <Campo etiqueta="Correo del contratista" ayuda="Opcional: si lo pones, le mandamos la liga por correo.">
             <Entrada type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contacto@empresa.com" />
           </Campo>
         )}

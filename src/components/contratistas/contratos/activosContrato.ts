@@ -1,17 +1,33 @@
-// Activos del contrato (junta 12-18, punto 8): los renglones de `contrato.equipos` con el
-// avance de sus requerimientos según el motor (ME-15). El contrato guarda el tipo de activo
-// y la cantidad, no los activos concretos.
+// Activos del contrato (junta 12-18, punto 8): el contrato pide tipos con cantidad
+// (`contrato.equipos`) y el contratista los cubre con activos reales (`contrato.activos`).
+// Una fila por activo ligado; el tipo que aún no tiene ninguno sale como una fila propia,
+// igual que lo calcula el motor (ME-15).
 import type { Tono } from "@/components/contratistas/ui";
 import type { ClaseEquipo, Contrato, CumplimientoFila, Id } from "@/types/contratistas";
 import { ESTATUS_DE, TONO_ESTATUS, type EstatusRequerimiento } from "./contratoRequerimientos";
 
 export const CLASES_ACTIVO: ClaseEquipo[] = ["Vehículo", "Equipo", "Herramienta"];
 
-export interface FilaActivo {
+export interface TipoContrato {
   id: Id;
   nombre: string;
   clase: ClaseEquipo;
   cantidad: number;
+}
+
+export interface FilaActivo {
+  id: Id;
+  nombre: string;
+  clase: ClaseEquipo;
+  /** Tipo de activo que cubre (el mismo activo si aún no hay ninguno ligado). */
+  tipo: TipoContrato;
+  /** Cuántos activos hay ligados a ese tipo. */
+  ligados: number;
+  /** false = la fila es el tipo, sin activo ligado. */
+  real: boolean;
+  foto_url?: string | null;
+  /** "Nissan · NP300 · serie" */
+  detalle?: string;
   /** Requerimientos que aplican hoy, uno por periodo. */
   total: number;
   aceptados: number;
@@ -34,29 +50,39 @@ export function filasActivos(c: Contrato, filas: CumplimientoFila[]): FilaActivo
     if (!estatus) continue;
     porActivo.set(id, [...(porActivo.get(id) ?? []), estatus]);
   }
-  // Contratos con el mismo activo en dos renglones: uno solo con la cantidad sumada, porque
-  // el motor calcula los requerimientos por activo.
-  const equipos = new Map<Id, Contrato["equipos"][number]>();
-  for (const e of c.equipos) {
-    const llave = e.equipo.id || e.equipo.nombre;
-    const previo = equipos.get(llave);
-    equipos.set(llave, previo ? { ...previo, cantidad: (previo.cantidad || 0) + (e.cantidad || 0) } : e);
-  }
-  return [...equipos.values()].map((e) => {
-    const estatus = porActivo.get(e.equipo.id) ?? [];
+  const fila = (id: Id, nombre: string, tipo: TipoContrato, ligados: number): FilaActivo => {
+    const estatus = porActivo.get(id) ?? [];
     const cuantos = (x: EstatusRequerimiento) => estatus.filter((y) => y === x).length;
     return {
-      id: e.equipo.id || e.equipo.nombre,
-      nombre: e.equipo.nombre,
-      clase: e.clase || "Equipo",
-      cantidad: e.cantidad || 0,
+      id, nombre, tipo, ligados, real: false, clase: tipo.clase,
       total: estatus.length,
-      porTranscurrir: futuros.has(e.equipo.id),
+      porTranscurrir: futuros.has(id),
       aceptados: cuantos("Aceptado"),
       faltan: GRAVEDAD.map((x) => ({ estatus: x, n: cuantos(x) })).filter((x) => x.n > 0),
     };
+  };
+  return tiposDelContrato(c).flatMap((t) => {
+    const suyos = ligadosDe(c, t.id);
+    if (!suyos.length) return [fila(t.id, t.nombre, t, 0)];
+    return suyos.map((x) => ({
+      ...fila(x.activo.id, x.activo.nombre, t, suyos.length),
+      real: true, foto_url: x.foto_url, detalle: [x.marca, x.modelo, x.serie].filter(Boolean).join(" · "),
+    }));
   });
 }
+
+/** Tipos que pide el contrato. El mismo tipo en dos renglones es uno solo con la cantidad sumada. */
+export function tiposDelContrato(c: Contrato): TipoContrato[] {
+  const out = new Map<Id, TipoContrato>();
+  for (const e of c.equipos) {
+    const id = e.equipo.id || e.equipo.nombre;
+    const cantidad = (out.get(id)?.cantidad ?? 0) + (e.cantidad || 0);
+    out.set(id, { id, nombre: e.equipo.nombre, clase: e.clase || "Equipo", cantidad });
+  }
+  return [...out.values()];
+}
+
+export const ligadosDe = (c: Contrato, tipoId: Id) => (c.activos ?? []).filter((x) => x.equipo.id === tipoId);
 
 /** "2 de 3 · 1 rechazado"; con todo aceptado, "3 de 3". */
 export function textoAvance(f: FilaActivo): string {
