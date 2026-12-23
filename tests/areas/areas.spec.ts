@@ -215,6 +215,131 @@ test.describe("areas", () => {
     await expect(panel.getByText("Revisión de Recepción QA sin novedad")).toHaveCount(0);
   });
 
+  // TF-439
+  test("la dirección elegida en el alta del área se manda", async ({ page, back }) => {
+    back.simular(CREAR, OK);
+    await prepararAreas(page, back);
+    back.simular("rondines_sdk.py:catalog_direcciones", {
+      success: true,
+      response: { data: [{ nombre_direccion: "Dirección QA", tipo: "Direccion", ciudad: "Monterrey", estado: "Nuevo León" }] },
+    });
+    await abrir(page, RUTA);
+    await expect(page.getByRole("button", { name: "Nueva área" })).toBeVisible({ timeout: 45_000 });
+
+    const modal = await llenarAlta(page, "Andén QA");
+    await modal.getByRole("combobox").filter({ hasText: "Selecciona una dirección" }).click();
+    await page.getByRole("option", { name: /Dirección QA/ }).click();
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({ nombre: "Andén QA", direccion: "Dirección QA" });
+  });
+
+  // TF-440
+  test("la foto del área se manda con su liga en el alta", async ({ page, back }) => {
+    const FOTO_QA = "https://f001.backblazeb2.com/file/qa/area-qa.jpg";
+    back.simular(CREAR, OK);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: FOTO_QA, file_name: "area-qa.jpg" }) }),
+    );
+    await abrirAreas(page, back);
+
+    const modal = await llenarAlta(page, "Andén QA");
+    const subida = page.waitForResponse("**/cloud_upload/**");
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "area-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await subida;
+    await expect(modal.getByRole("button", { name: "Crear área" })).toBeEnabled({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].foto_area).toMatchObject([{ file_url: FOTO_QA }]);
+  });
+
+  // TF-441
+  test("general del detalle muestra ubicación, tipo, tag y disponibilidad del área", async ({ page, back }) => {
+    const panel = await abrirDetalle(page, back);
+
+    expect(back.llamadas(DETALLE)[0]).toMatchObject({ record_id: "rec-area-qa-1" });
+    // Bodega QA: Planta QA, bodega, sin tag y disponible (get_area_by_id guardado).
+    await expect(panel.getByText(UBICACION, { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText("bodega", { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText("Sin tag", { exact: true })).toBeVisible();
+    await expect(panel.getByText("disponible", { exact: true }).first()).toBeVisible();
+  });
+
+  // TF-442
+  test("rondines del área pide los rondines con el área y los muestra", async ({ page, back }) => {
+    const RONDINES = "rondines_sdk.py:get_rondines_by_area";
+    back.simular(RONDINES, {
+      success: true,
+      response: {
+        data: {
+          records: [{
+            record_id: "rec-rondin-qa-1",
+            recorrido_id: "rec-recorrido-qa-1",
+            folio: "RON-QA-1",
+            nombre_recorrido: "Recorrido nocturno QA",
+            ubicacion: UBICACION,
+            asignado_a: "Guardia QA",
+            estatus_rondin: "realizado",
+            fecha_programacion: "2026-12-10 22:00:00",
+            fecha_inicio: "2026-12-10 22:05:00",
+            fecha_fin: "2026-12-10 22:40:00",
+          }],
+          total_records: 1,
+          total_pages: 1,
+          actual_page: 1,
+          records_on_page: 1,
+        },
+      },
+    });
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Rondines", exact: true }).click();
+    await expect(panel.getByText("Recorrido nocturno QA")).toBeVisible({ timeout: 20_000 });
+    expect(back.llamadas(RONDINES)[0]).toMatchObject({ area_id: "rec-area-qa-1" });
+  });
+
+  // TF-443
+  test("incidencias del área pide las incidencias con el área y las muestra", async ({ page, back }) => {
+    const INCIDENCIAS = "rondines_sdk.py:get_incidencias_by_area";
+    back.simular(INCIDENCIAS, {
+      success: true,
+      response: {
+        data: {
+          records: [{
+            id: "rec-rondin-qa-1",
+            folio: "RON-QA-1",
+            ref_number: 1,
+            ubicacion_incidente: UBICACION,
+            area_incidente: "Bodega QA",
+            nombre_del_recorrido: "Recorrido nocturno QA",
+            fecha_hora_incidente: "2026-12-10 22:20:00",
+            categoria: "Seguridad",
+            subcategoria: "Intrusión",
+            incidente: "Puerta forzada QA",
+            accion_tomada: "Se cerró la puerta",
+            comentarios: "",
+            evidencias: [],
+            documentos: [],
+            link: "",
+          }],
+          total_records: 1,
+          total_pages: 1,
+          actual_page: 1,
+          records_on_page: 1,
+        },
+      },
+    });
+    const panel = await abrirDetalle(page, back);
+
+    await panel.getByRole("button", { name: "Incidencias", exact: true }).click();
+    await expect(panel.getByText("Puerta forzada QA")).toBeVisible({ timeout: 20_000 });
+    expect(back.llamadas(INCIDENCIAS)[0]).toMatchObject({ area_id: "rec-area-qa-1" });
+  });
+
   // TF-109
   test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
