@@ -419,6 +419,98 @@ test.describe("incidencias", () => {
     expect(await page.getByText("Incidencia eliminada correctamente.").count()).toBe(0);
   });
 
+  // TF-415
+  test("una foto de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/incidencia-qa.jpg";
+    const NOMBRE = "incidencia-qa.jpg";
+    back.simular(CREAR, CREADA);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Foto", exact: true }).click();
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("button", { name: "Foto (1)" })).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.evidencia_incidencia).toMatchObject([{ file_url: URL_ARCHIVO }]);
+  });
+
+  // TF-416
+  test("un documento de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/incidencia-qa.pdf";
+    const NOMBRE = "incidencia-qa.pdf";
+    back.simular(CREAR, CREADA);
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Documento", exact: true }).click();
+    // El de documentos es el único input de archivos que no es de imagen ni de video.
+    await modal.locator('input[type="file"]:not([accept^="image"]):not([accept^="video"])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") });
+    await expect(modal.getByRole("button", { name: "Documento (1)" })).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.documento_incidencia).toMatchObject([{ file_url: URL_ARCHIVO, file_name: NOMBRE }]);
+  });
+
+  // TF-417
+  test("si sanic falla al guardar una afectación desde el detalle no avisa que se guardó", { tag: "@bug-1757" }, async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy usa el mismo guardado que Editar: con { error } dice que se editó.
+    expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
+  });
+
+  // TF-418
+  test("si el back rechaza la afectación desde el detalle se quita de la lista", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: false, error: "Error QA" });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Al fallar se regresa la lista anterior: la afectación nueva ya no se ve.
+    await expect(page.getByText("Se detuvo la línea QA mientras se revisaba la caseta")).toHaveCount(0);
+  });
+
+  // TF-419
+  test("si el historial no carga avisa el error", { tag: "@bug-1931" }, async ({ page, back }) => {
+    const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
+    back.simular(HISTORIAL, { success: false, error: "Error QA" });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await expect.poll(() => back.llamadas(HISTORIAL).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Hoy getHistorialIncidencia regresa [] sin revisar success: el historial sale vacío sin aviso.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-277
   test("abiertas, cerradas y todos piden las incidencias con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
