@@ -134,6 +134,90 @@ test.describe("users · formulario", () => {
     await expect(modal).toBeVisible();
   });
 
+  // TF-476
+  test("crear usuario ligado a un empleado existente manda el nombre del empleado", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { record_id: "0000000000000000000000e6" } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByRole("button", { name: "Nuevo usuario" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Nuevo usuario" }) });
+    await modal.getByLabel("* Nombre", { exact: true }).fill("Luis QA");
+    await modal.getByLabel("* Username").fill("luis.qa");
+    await modal.getByLabel("* Email").fill("luis.qa@example.com");
+    await modal.getByLabel("* Teléfono").fill("8100001111");
+    await modal.getByLabel("* Puesto").fill("Recepción");
+    await modal.getByLabel("Empleado", { exact: true }).click();
+    await page.getByRole("option", { name: "Ligar a empleado existente" }).click();
+    await modal.getByLabel("* Nombre del empleado a ligar").fill("Luis Pérez QA");
+    await modal.getByRole("button", { name: "Crear usuario" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({ empleado: "ligar_empleado", empleado_nombre: "Luis Pérez QA" });
+  });
+
+  // TF-477
+  test("crear usuario con contraseña la manda y avisa que queda activo", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { record_id: "0000000000000000000000e6" } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByRole("button", { name: "Nuevo usuario" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Nuevo usuario" }) });
+    await modal.getByLabel("* Nombre", { exact: true }).fill("Luis QA");
+    await modal.getByLabel("* Username").fill("luis.qa");
+    await modal.getByLabel("* Email").fill("luis.qa@example.com");
+    await modal.getByLabel("* Teléfono").fill("8100001111");
+    await modal.getByLabel("* Puesto").fill("Recepción");
+    // Contraseña de prueba: el alta se simula.
+    await modal.getByLabel("Contraseña").fill("ClaveQaPrueba1");
+    await modal.getByRole("button", { name: "Crear usuario" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({ username: "luis.qa", password: "ClaveQaPrueba1" });
+    await expect(page.getByText("Usuario creado y activo con la contraseña capturada")).toBeVisible({ timeout: 10_000 });
+    await expect(modal).toHaveCount(0);
+  });
+
+  // TF-478
+  test("buscar por nombre pide los usuarios con ese nombre", async ({ page, back }) => {
+    await abrirUsuarios(page, back);
+    await expect(page.getByText("ana.qa").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByPlaceholder("Buscar por nombre, email, username o estatus...").fill("Ana");
+    await page
+      .locator("div.cursor-pointer")
+      .filter({ has: page.locator("span").filter({ hasText: /^Buscar Ana en\s*Nombre$/ }) })
+      .click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.name, { timeout: 10_000 }).toEqual(["Ana"]);
+  });
+
+  // TF-479
+  test("la página siguiente pide los usuarios que siguen", async ({ page, back }) => {
+    // 45 usuarios en páginas de 20: el back solo regresa la fila de Ana.
+    await abrirUsuarios(page, back, { success: true, response: { data: { records: [ANA], total_records: 45, total_pages: 3, actual_page: 1, records_on_page: 1 } } });
+    await expect(page.getByText("ana.qa").first()).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Go to next page" }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(20);
+    expect(back.llamadas(LISTA).at(-1)?.limit).toBe(20);
+  });
+
+  // TF-480
+  test("restaurar contraseña manda el registro y avisa a qué correo se envió", async ({ page, back }) => {
+    const RESTAURAR = "users_sdk.py:reset_password";
+    back.simular(RESTAURAR, { success: true, response: { data: { status: "restaurar" } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Restaurar contraseña" }).click();
+    await page.getByRole("button", { name: "Enviar correo" }).click();
+
+    await expect.poll(() => back.llamadas(RESTAURAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(RESTAURAR)[0]).toMatchObject({ record_id: ID });
+    await expect(page.getByText("Se envió un correo para restaurar la contraseña a ana.qa@example.com")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
