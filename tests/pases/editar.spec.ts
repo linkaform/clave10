@@ -222,4 +222,14 @@ test.describe("pases · editar", () => {
     // Editar otro dato no debe alargar el pase hasta las 23:59.
     expect(body.access_pass.fecha_desde_hasta).toBe("2027-01-05 09:15:00");
   });
+
+  // TF-464
+  test("cambiar los comentarios en la edición manda la descripción nueva", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    await editarPase(page, back);
+    await page.getByPlaceholder("Escribe un comentario").fill("Llega con dos acompañantes QA");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.descripcion).toBe("Llega con dos acompañantes QA");
+  });
 });
