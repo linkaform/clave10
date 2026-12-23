@@ -250,6 +250,20 @@ test.describe("articulos · paqueteria", () => {
     expect(back.llamadas(CREAR)[0].notificacion).toMatchObject({ canales: ["sms"], telefono: "+528110000000", destinatario: "Empleado QA" });
   });
 
+  // TF-454
+  test("guardado en manda el locker elegido", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    // Locker QA 1 sale de get_lockers.
+    await modal.getByText("Guardado en", { exact: true }).locator("xpath=following::button[@role='combobox'][1]").click();
+    await page.getByRole("option", { name: "Locker QA 1", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_paquete.guardado_en_paqueteria).toBe("Locker QA 1");
+  });
+
   // TF-226
   test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
