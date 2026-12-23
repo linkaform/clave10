@@ -83,6 +83,19 @@ async function llenarAlta(page: Page, back: Back) {
   return modal;
 }
 
+/** Abre el seguimiento de FAL-QA-1 con el icono Cerrar Falla de la fila y llena la fecha y la acción. */
+async function seguimientoDesdeFila(page: Page, back: Back) {
+  await abrirFallas(page, back);
+  await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+  await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Cerrar Falla").click();
+  const modal = page.getByRole("dialog", { name: "Seguimiento Falla" });
+  await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+  await page.getByRole("gridcell", { name: "1", exact: true }).first().click();
+  await page.keyboard.press("Escape");
+  await modal.getByPlaceholder("Acción realizada...").fill("Se cambió la lámpara QA");
+  return modal;
+}
+
 test.describe("fallas", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -266,6 +279,19 @@ test.describe("fallas", () => {
     expect(data_failure_update.falla_comentarios).toBe("Lámpara cambiada, se corrige la descripción QA");
     // Hoy manda falla_estatus "abierto" fijo: guardar la edición reabre la falla.
     expect(data_failure_update.falla_estatus).toBe("resuelto");
+  });
+
+  // TF-472
+  test("cerrar la falla desde la fila manda el seguimiento con estatus resuelto", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    const modal = await seguimientoDesdeFila(page, back);
+    await modal.locator("#cerrar_falla").check();
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(SEGUIMIENTO)[0];
+    expect(body).toMatchObject({ folio: "FAL-QA-1", status: "resuelto" });
+    expect(JSON.stringify(body.falla_grupo_seguimiento)).toContain("Se cambió la lámpara QA");
   });
 
   // TF-281
