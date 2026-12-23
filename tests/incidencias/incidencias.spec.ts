@@ -98,6 +98,109 @@ test.describe("incidencias", () => {
     expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
   });
 
+  // TF-405
+  test("reportar como falla manda la falla junto con la incidencia", async ({ page, back }) => {
+    // Con la falla creada, el back agrega falla.ok a la respuesta de la incidencia.
+    back.simular(CREAR, { success: true, response: { data: { ...CREADA.response.data, falla: { ok: true } } } });
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByText("Reportar como falla", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.reportar_falla).toEqual({});
+    await expect(page.getByText("También se generó la falla.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-406
+  test("si no se generó la falla avisa que hay que crearla desde Fallas", async ({ page, back }) => {
+    // La incidencia se crea pero la respuesta no trae falla.ok.
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByText("Reportar como falla", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("La incidencia se creó, pero no se pudo generar la falla. Créala desde Fallas.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-407
+  test("personas involucradas manda los datos de la persona agregada", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("heading", { name: "Personas involucradas" }).locator("xpath=following::button[normalize-space()='Agregar'][1]").click();
+    const persona = page.getByRole("dialog", { name: "Persona involucrada" });
+    await persona.getByPlaceholder("Nombre y apellidos").fill("Testigo QA");
+    await persona.getByRole("button", { name: "Visitante", exact: true }).click();
+    await persona.getByRole("button", { name: "Testigo", exact: true }).click();
+    await persona.getByRole("button", { name: "Hombre", exact: true }).click();
+    await persona.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(persona).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.personas_involucradas_incidencia).toMatchObject([
+      { nombre_completo: "Testigo QA", tipo_persona: "Visitante", rol: "Testigo", sexo: "Masculino" },
+    ]);
+  });
+
+  // TF-408
+  test("acciones tomadas manda la acción con la autoridad y el folio", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("heading", { name: "Acciones tomadas" }).locator("xpath=following::button[normalize-space()='Agregar'][1]").click();
+    const accion = page.getByRole("dialog", { name: "Acción tomada" });
+    await accion.getByPlaceholder("Ej. Se aseguró el área y se acordonó la puerta.").fill("Se acordonó la caseta QA");
+    await accion.getByRole("button", { name: "Sí", exact: true }).click();
+    await accion.getByPlaceholder("Nombre").fill("Guardia QA");
+    await accion.getByRole("combobox").click();
+    await page.getByRole("option", { name: "911 Emergencias", exact: true }).click();
+    await accion.getByPlaceholder("Folio que dio la autoridad").fill("FOLIO-QA-911");
+    await accion.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(accion).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.acciones_tomadas_incidencia).toEqual([
+      {
+        acciones_tomadas: "Se acordonó la caseta QA",
+        llamo_a_policia: "sí",
+        autoridad: "911 Emergencias",
+        numero_folio_referencia: "FOLIO-QA-911",
+        responsable: "Guardia QA",
+      },
+    ]);
+  });
+
+  // TF-409
+  test("afectación patrimonial manda el tipo, el estatus, el monto y la duración", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("tab", { name: /Afectación patrimonial/ }).click();
+    await modal.getByRole("tabpanel").getByRole("button", { name: "Agregar" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Daño a infraestructura", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se rompió la pluma de la caseta QA");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Perdido", exact: true }).click();
+    await afectacion.getByPlaceholder("0.00").fill("1500");
+    // La unidad de la duración viene en Horas.
+    await afectacion.getByPlaceholder("0", { exact: true }).fill("4");
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(afectacion).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.afectacion_patrimonial_incidencia).toMatchObject([
+      {
+        tipo_afectacion: "Daño a infraestructura",
+        descripcion_afectacion: "Se rompió la pluma de la caseta QA",
+        estatus_afectacion: "Perdido",
+        monto_estimado: "1500",
+        duracion_estimada: "4 Horas",
+      },
+    ]);
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
