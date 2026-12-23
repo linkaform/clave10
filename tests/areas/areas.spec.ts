@@ -196,6 +196,28 @@ test.describe("areas", () => {
     expect(back.llamadas(CREAR)[0]).toMatchObject({ nombre: "Andén QA", direccion: "Dirección QA" });
   });
 
+  // TF-440
+  test("la foto del área se manda con su liga en el alta", async ({ page, back }) => {
+    const FOTO_QA = "https://f001.backblazeb2.com/file/qa/area-qa.jpg";
+    back.simular(CREAR, OK);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: FOTO_QA, file_name: "area-qa.jpg" }) }),
+    );
+    await abrirAreas(page, back);
+
+    const modal = await llenarAlta(page, "Andén QA");
+    const subida = page.waitForResponse("**/cloud_upload/**");
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "area-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await subida;
+    await expect(modal.getByRole("button", { name: "Crear área" })).toBeEnabled({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear área" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].foto_area).toMatchObject([{ file_url: FOTO_QA }]);
+  });
+
   // TF-109
   test("pasar de todas a disponibles sin recargar filtra por disponibilidad", { tag: "@bug-1742" }, async ({ page, back }) => {
     await abrirAreas(page, back);
