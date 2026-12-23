@@ -282,6 +282,47 @@ test.describe("turnos", () => {
     await expect(valor("Caseta:")).toHaveText(CASETA);
   });
 
+  // TF-449
+  test("cambiar imagen sube la foto y la deja como foto de perfil", async ({ page, back }) => {
+    const FOTO = "https://f001.backblazeb2.com/file/qa/perfil-qa.jpg";
+    // La foto va directo a user_admin de LinkaForm, fuera de scripts/run: se intercepta para no tocar el usuario real.
+    const llamadas: { metodo: string; url: string; body: string | null }[] = [];
+    await page.route("**/user_admin/**", (route) => {
+      const req = route.request();
+      llamadas.push({ metodo: req.method(), url: req.url(), body: req.method() === "PATCH" ? req.postData() : null });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(req.method() === "POST" ? { thumb: FOTO } : {}) });
+    });
+    await abrirTurnos(page, back);
+    await expect(page.getByRole("button", { name: "Cambiar Imagen" })).toBeVisible({ timeout: 45_000 });
+
+    await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "perfil-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+
+    await expect(page.getByText("Foto de perfil cambiada correctamente")).toBeVisible({ timeout: 10_000 });
+    expect(llamadas.map((l) => l.metodo)).toEqual(["POST", "PATCH"]);
+    expect(llamadas[0].url).toMatch(/profile_picture/);
+    // El thumb que regresa la subida queda como foto del usuario.
+    expect(JSON.parse(llamadas[1].body ?? "{}")).toEqual({ thumb: FOTO });
+  });
+
+  // TF-450
+  test("si la foto de perfil no se sube avisa el error", { tag: "@bug-1935" }, async ({ page, back }) => {
+    const metodos: string[] = [];
+    await page.route("**/user_admin/**", (route) => {
+      metodos.push(route.request().method());
+      return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ detail: "Error QA" }) });
+    });
+    await abrirTurnos(page, back);
+    await expect(page.getByRole("button", { name: "Cambiar Imagen" })).toBeVisible({ timeout: 45_000 });
+
+    await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "perfil-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+
+    await expect.poll(() => metodos.length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Sin thumb no se guarda nada.
+    expect(metodos).not.toContain("PATCH");
+    // Hoy handleFileChange solo actúa si llega thumb: no avisa que falló.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-272
   test("iniciar turno con dos roles manda los dos", async ({ page, back }) => {
     back.simular(INICIAR, OK);
