@@ -237,6 +237,19 @@ test.describe("articulos · paqueteria", () => {
     expect(data_paquete).not.toHaveProperty("quien_recibe_paqueteria");
   });
 
+  // TF-453
+  test("el aviso por sms manda el teléfono del empleado destinatario", async ({ page, back }) => {
+    back.simular(CREAR, CREADO);
+    const modal = await llenarAlta(page, back);
+
+    await modal.getByRole("button", { name: "SMS", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar paquete" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Empleado QA tiene 8110000000 en catalogo_destinatarios: se manda con +52.
+    expect(back.llamadas(CREAR)[0].notificacion).toMatchObject({ canales: ["sms"], telefono: "+528110000000", destinatario: "Empleado QA" });
+  });
+
   // TF-226
   test("si la lista de paquetes no carga el aviso dice el motivo", { tag: "@bug-1899" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
