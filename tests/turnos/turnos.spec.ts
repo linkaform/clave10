@@ -275,6 +275,25 @@ test.describe("turnos", () => {
     expect(JSON.parse(llamadas[1].body ?? "{}")).toEqual({ thumb: FOTO });
   });
 
+  // TF-450
+  test("si la foto de perfil no se sube avisa el error", async ({ page, back }) => {
+    const metodos: string[] = [];
+    await page.route("**/user_admin/**", (route) => {
+      metodos.push(route.request().method());
+      return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ detail: "Error QA" }) });
+    });
+    await abrirTurnos(page, back);
+    await expect(page.getByRole("button", { name: "Cambiar Imagen" })).toBeVisible({ timeout: 45_000 });
+
+    await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "perfil-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+
+    await expect.poll(() => metodos.length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Sin thumb no se guarda nada.
+    expect(metodos).not.toContain("PATCH");
+    // Hoy handleFileChange solo actúa si llega thumb: no avisa que falló.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-272
   test("iniciar turno con dos roles manda los dos", async ({ page, back }) => {
     back.simular(INICIAR, OK);
