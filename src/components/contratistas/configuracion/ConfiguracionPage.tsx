@@ -20,7 +20,7 @@ export const PESTANAS_CONFIG = [
   { key: "perfiles", label: "Perfiles", tarea: "CF-02" },
   { key: "equipos", label: "Tipos de activos", tarea: "CF-02" },
   { key: "sesiones", label: "Sesiones", tarea: "CF-03" },
-  { key: "ia", label: "IA", tarea: "2612-1867" },
+  { key: "ia", label: "Revisión con IA", tarea: "2612-1867" },
 ] as const;
 
 export type PestanaConfig = (typeof PESTANAS_CONFIG)[number];

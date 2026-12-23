@@ -21,6 +21,7 @@ import type {
   TipoSesion,
   Estatus,
 } from "@/types/contratistas";
+import type { AnalisisIA } from "@/types/contratistas/uploader";
 import { CONTRATISTAS_SCRIPTS, callContratistas } from "./client";
 
 const CONF = CONTRATISTAS_SCRIPTS.configuracion;
@@ -128,6 +129,29 @@ export const calificarParticipante = (sesion_id: Id, empleado_id: Id, calificaci
 export interface UmbralIa {
   umbral: number | null;
 }
+
+/** Guarda solo los criterios y el prompt de un requerimiento de tipo Documento. */
+export const saveRevisionIa = (requerimiento_id: Id, criterios: string[], prompt_ia: string) =>
+  callContratistas<Requerimiento>("save_revision_ia", { requerimiento_id, criterios, prompt_ia }, CONF);
+
+export interface PruebaRevisionIa {
+  analisis: AnalisisIA;
+  decision: "Aprobado" | "Rechazado" | "Pendiente";
+  motivo: string;
+  umbral: number;
+  /** false = la aprobación automática está apagada; se probó con el umbral por defecto. */
+  umbral_guardado: boolean;
+}
+
+/** Prueba la configuración sin guardarla. Sin requerimiento_id van nombre y ámbito (alta). No crea registros. */
+export const probarRevisionIa = (p: {
+  archivo: { name: string; file_url: string };
+  criterios: string[];
+  prompt_ia: string;
+  requerimiento_id?: Id;
+  nombre: string;
+  ambito: Ambito | null;
+}) => callContratistas<PruebaRevisionIa>("probar_revision_ia", { ...p }, CONF);
 
 export const getUmbralIa = () => callContratistas<UmbralIa>("get_umbral_ia", {}, CONF);
 

@@ -60,9 +60,9 @@ export const INSPECCIONES: [string, string[]][] = [
 export const categoriaInspeccion = (nombre?: string | null) =>
   INSPECCIONES.find(([, items]) => items.includes(nombre ?? ""))?.[0] ?? null;
 
-/** Criterios de revisión con que arranca un requerimiento nuevo (rqDefCrit). */
+/** Criterios con que arranca un requerimiento nuevo (rqDefCrit). Los de un Documento salen de su nombre (revisionIa.ts). */
 export const CRITERIOS_DEFECTO: Record<TipoRequerimiento, string[]> = {
-  Documento: ["El documento es legible y está completo", "Los datos coinciden con el titular", "Está vigente a la fecha de carga"],
+  Documento: [],
   Examen: ["Lo emite un médico o laboratorio autorizado", "El resultado es apto o negativo", "Tiene fecha y firma del responsable"],
   "Inspección": ["Incluye evidencia fotográfica de cada punto", "Los puntos críticos están aprobados", "Tiene firma de quien inspeccionó"],
 };
@@ -129,6 +129,10 @@ export interface RequerimientoEd {
   requiere_acuse: boolean;
   limitante: boolean;
   criterios: CriterioEd[];
+  /** Ya se editaron a mano: no se cambian por los sugeridos. */
+  criteriosTocados?: boolean;
+  /** undefined = el back no lo mandó (no es de su cuenta): no se muestra ni se guarda. */
+  prompt_ia?: string;
   documento_ejemplo: Archivo | null;
   /** Ya se eligió el tipo a mano (o se está editando): la IA no lo cambia. */
   tipoManual?: boolean;
@@ -145,6 +149,14 @@ export interface RequerimientoEd {
 let llave = 0;
 export const criterio = (texto: string): CriterioEd => ({ key: `c${++llave}`, texto });
 
+/** Los que traía de fábrica un Documento antes de los sugeridos: hay requerimientos guardados con ellos. */
+const DOCUMENTO_ANTES = ["El documento es legible y está completo", "Los datos coinciden con el titular", "Está vigente a la fecha de carga"];
+
+/** ¿Siguen siendo los de fábrica (o los sugeridos) y nadie los editó? Al cambiar el tipo se pueden reemplazar. */
+export const criteriosDeFabrica = (e: RequerimientoEd) =>
+  !e.criteriosTocados &&
+  (!e.conservar || [CRITERIOS_DEFECTO[e.tipo], DOCUMENTO_ANTES].some((d) => d.join("|") === e.criterios.map((c) => c.texto).join("|")));
+
 export const AVISO_INICIAL: AvisoEd = { activo: false, n: 5, unidad: "días", repetir: true };
 
 export function requerimientoNuevo(): RequerimientoEd {
@@ -153,7 +165,7 @@ export function requerimientoNuevo(): RequerimientoEd {
     inspeccion: "",
     examen: { modalidad: null, intentos: 3, aleatoria: true, preguntas_aleatorias: true, respuestas_aleatorias: true, calificacion_minima: 80 },
     vigencia: VIGENCIA_REQUERIMIENTO_INICIAL, aviso: AVISO_INICIAL, requiere_acuse: false, limitante: false,
-    criterios: CRITERIOS_DEFECTO.Documento.map(criterio), documento_ejemplo: null, ia: {}, estatus: "Activo",
+    criterios: CRITERIOS_DEFECTO.Documento.map(criterio), prompt_ia: "", documento_ejemplo: null, ia: {}, estatus: "Activo",
   };
 }
 
@@ -172,7 +184,7 @@ export function requerimientoEditor(r: Requerimiento): RequerimientoEd {
     vigencia: vigenciaDe(r),
     aviso: r.aviso ? { activo: true, n: r.aviso.n, unidad: unidadAviso(r.aviso.unidad), repetir: r.aviso.repetir } : AVISO_INICIAL,
     requiere_acuse: r.requiere_acuse, limitante: r.limitante,
-    criterios: (r.criterios ?? []).map(criterio), documento_ejemplo: r.documento_ejemplo ?? null, ia: {},
+    criterios: (r.criterios ?? []).map(criterio), prompt_ia: r.prompt_ia, documento_ejemplo: r.documento_ejemplo ?? null, ia: {},
     conservar: { periodicidad: r.periodicidad, meses_periodo: r.meses_periodo, vigencia: r.vigencia },
     codigo: r.codigo, estatus: r.estatus,
   };
@@ -300,6 +312,7 @@ export function requerimientoInput(e: RequerimientoEd): RequerimientoInput {
     requiere_acuse: doc && e.requiere_acuse,
     limitante: e.limitante,
     criterios: e.criterios.map((c) => c.texto.trim()).filter(Boolean),
+    prompt_ia: e.prompt_ia === undefined ? undefined : doc ? e.prompt_ia.trim() : "",
     documento_ejemplo: e.documento_ejemplo ?? undefined,
     examen:
       e.tipo === "Examen"
