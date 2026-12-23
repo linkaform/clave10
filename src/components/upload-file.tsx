@@ -30,7 +30,8 @@ const LoadFile: React.FC<CalendarDaysProps> = ({ id, titulo, setDocs, docArray, 
           reemplazarGuionMinuscula(id + " " + file.name),
           { type: file.type }
         );
-        return uploadImageMutation.mutateAsync({ img: nuevoArchivo });
+        // El hook ya avisa del error; las demás del lote se conservan.
+        return uploadImageMutation.mutateAsync({ img: nuevoArchivo }).catch((): Imagen => ({}));
       })
     );
   

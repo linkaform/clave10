@@ -16,6 +16,11 @@ const UBICACION = "Planta QA";
 const CASETA = "Caseta QA";
 const CREAR = "incidencias_sdk.py:nueva_incidencia";
 const LISTA = "incidencias_sdk.py:get_incidences";
+const EDITAR_INCIDENCIA = "incidencias_sdk.py:update_incidence";
+const TAGS = "incidencias_sdk.py:get_tags_incidencias";
+const SEGUIMIENTO = "incidencias_sdk.py:update_incidence_seguimiento";
+const EDITADA = { success: true, response: { data: { status_code: 202, json: {} } } };
+
 const CAMPOS = "incidencias_sdk.py:get_search_fields";
 const CREADA = { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000d2" } } } };
 /** Así llega un error de Sanic (p. ej. LinkaForm sin responder) por incidencias_sdk.py. */
@@ -120,6 +125,109 @@ test.describe("incidencias", () => {
     expect(await page.getByText("Incidencia creada correctamente.").count()).toBe(0);
   });
 
+  // TF-405
+  test("reportar como falla manda la falla junto con la incidencia", async ({ page, back }) => {
+    // Con la falla creada, el back agrega falla.ok a la respuesta de la incidencia.
+    back.simular(CREAR, { success: true, response: { data: { ...CREADA.response.data, falla: { ok: true } } } });
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByText("Reportar como falla", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.reportar_falla).toEqual({});
+    await expect(page.getByText("También se generó la falla.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-406
+  test("si no se generó la falla avisa que hay que crearla desde Fallas", async ({ page, back }) => {
+    // La incidencia se crea pero la respuesta no trae falla.ok.
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByText("Reportar como falla", { exact: true }).locator("xpath=following::button[@role='switch'][1]").click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("La incidencia se creó, pero no se pudo generar la falla. Créala desde Fallas.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-407
+  test("personas involucradas manda los datos de la persona agregada", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("heading", { name: "Personas involucradas" }).locator("xpath=following::button[normalize-space()='Agregar'][1]").click();
+    const persona = page.getByRole("dialog", { name: "Persona involucrada" });
+    await persona.getByPlaceholder("Nombre y apellidos").fill("Testigo QA");
+    await persona.getByRole("button", { name: "Visitante", exact: true }).click();
+    await persona.getByRole("button", { name: "Testigo", exact: true }).click();
+    await persona.getByRole("button", { name: "Hombre", exact: true }).click();
+    await persona.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(persona).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.personas_involucradas_incidencia).toMatchObject([
+      { nombre_completo: "Testigo QA", tipo_persona: "Visitante", rol: "Testigo", sexo: "Masculino" },
+    ]);
+  });
+
+  // TF-408
+  test("acciones tomadas manda la acción con la autoridad y el folio", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("heading", { name: "Acciones tomadas" }).locator("xpath=following::button[normalize-space()='Agregar'][1]").click();
+    const accion = page.getByRole("dialog", { name: "Acción tomada" });
+    await accion.getByPlaceholder("Ej. Se aseguró el área y se acordonó la puerta.").fill("Se acordonó la caseta QA");
+    await accion.getByRole("button", { name: "Sí", exact: true }).click();
+    await accion.getByPlaceholder("Nombre").fill("Guardia QA");
+    await accion.getByRole("combobox").click();
+    await page.getByRole("option", { name: "911 Emergencias", exact: true }).click();
+    await accion.getByPlaceholder("Folio que dio la autoridad").fill("FOLIO-QA-911");
+    await accion.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(accion).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.acciones_tomadas_incidencia).toEqual([
+      {
+        acciones_tomadas: "Se acordonó la caseta QA",
+        llamo_a_policia: "sí",
+        autoridad: "911 Emergencias",
+        numero_folio_referencia: "FOLIO-QA-911",
+        responsable: "Guardia QA",
+      },
+    ]);
+  });
+
+  // TF-409
+  test("afectación patrimonial manda el tipo, el estatus, el monto y la duración", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("tab", { name: /Afectación patrimonial/ }).click();
+    await modal.getByRole("tabpanel").getByRole("button", { name: "Agregar" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Daño a infraestructura", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se rompió la pluma de la caseta QA");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Perdido", exact: true }).click();
+    await afectacion.getByPlaceholder("0.00").fill("1500");
+    // La unidad de la duración viene en Horas.
+    await afectacion.getByPlaceholder("0", { exact: true }).fill("4");
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(afectacion).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.afectacion_patrimonial_incidencia).toMatchObject([
+      {
+        tipo_afectacion: "Daño a infraestructura",
+        descripcion_afectacion: "Se rompió la pluma de la caseta QA",
+        estatus_afectacion: "Perdido",
+        monto_estimado: "1500",
+        duracion_estimada: "4 Horas",
+      },
+    ]);
+  });
+
   // TF-140
   test("borrar un seguimiento en el modal borra el que se eligió", { tag: "@bug-1758" }, async ({ page, back }) => {
     await abrirIncidencias(page, back);
@@ -154,6 +262,142 @@ test.describe("incidencias", () => {
 
     // Hoy la cantidad es texto y se concatena: "0100200" → $100,200.00.
     await expect(modal.getByText("$300.00")).toBeVisible();
+  });
+
+  // TF-410
+  test("usar otro manda el tipo escrito sin clasificar", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    await abrirIncidencias(page, back, `${RUTA}?tab=incidencia&action=nueva_incidencia`);
+    const modal = page.getByRole("dialog", { name: "Nueva incidencia" });
+    await modal.getByPlaceholder("Busca el tipo de incidencia").fill("Fuga de agua QA");
+    await modal.getByRole("button", { name: 'Usar "Otro": Fuga de agua QA' }).click();
+    await modal.getByRole("combobox").filter({ hasText: /Selecciona el .rea/ }).click();
+    await page.getByRole("option", { name: CASETA, exact: true }).click();
+    await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Se encontró agua en el piso de la caseta QA");
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Un tipo fuera del catálogo se guarda en "Sin clasificar" para que el supervisor lo clasifique.
+    expect(back.llamadas(CREAR)[0].data_incidence).toMatchObject({
+      incidencia: "Fuga de agua QA",
+      categoria: "Sin clasificar",
+      sub_categoria: "",
+    });
+  });
+
+  // TF-411
+  test("tareas en el alta manda la tarea con su tipo y responsable", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("tab", { name: /Tareas/ }).click();
+    await modal.getByRole("tabpanel").getByRole("button", { name: "Agregar" }).click();
+    const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
+    await tarea.getByRole("button", { name: "Correctiva", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Reemplazar la barra de pánico e instalar sensor de apertura.").fill("Instalar cámara en la caseta QA");
+    // Rol se escribe a mano: no depende del catálogo de empleados.
+    await tarea.getByRole("button", { name: "Rol", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Supervisor de turno").fill("Supervisor de turno QA");
+    await tarea.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(tarea).toBeHidden();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.acciones_correctivas_incidencia).toMatchObject([
+      {
+        tipo: "Correctiva",
+        accion: "Instalar cámara en la caseta QA",
+        responsable_tipo: "Rol",
+        responsable: "Supervisor de turno QA",
+        estatus: "Abierta",
+      },
+    ]);
+  });
+
+  // TF-412
+  test("nueva afectación desde el detalle guarda la incidencia con la afectación", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    // Se guarda la incidencia completa con la afectación nueva.
+    expect(body.data_incidence_update.comentario_incidencia).toBe("Persona rondando la caseta QA");
+    expect(body.data_incidence_update.afectacion_patrimonial_incidencia).toMatchObject([
+      {
+        tipo_afectacion: "Paro de producción",
+        descripcion_afectacion: "Se detuvo la línea QA mientras se revisaba la caseta",
+        estatus_afectacion: "Recuperación total",
+      },
+    ]);
+  });
+
+  // TF-413
+  test("nueva tarea desde el detalle guarda la incidencia con la tarea", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Tarea" }).click();
+    const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
+    await tarea.getByRole("button", { name: "Preventiva", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Reemplazar la barra de pánico e instalar sensor de apertura.").fill("Rondín extra por la caseta QA");
+    await tarea.getByRole("button", { name: "Rol", exact: true }).click();
+    await tarea.getByPlaceholder("Ej. Supervisor de turno").fill("Supervisor de turno QA");
+    await tarea.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update.acciones_correctivas_incidencia).toMatchObject([
+      {
+        tipo: "Preventiva",
+        accion: "Rondín extra por la caseta QA",
+        responsable_tipo: "Rol",
+        responsable: "Supervisor de turno QA",
+        estatus: "Abierta",
+      },
+    ]);
+  });
+
+  // TF-414
+  test("historial muestra los cambios que manda el back", async ({ page, back }) => {
+    const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
+    back.simular(HISTORIAL, {
+      success: true,
+      response: {
+        data: [
+          {
+            fecha: "2026-12-02 11:00:00",
+            usuario: "Supervisor QA",
+            tipo_evento: "datos",
+            accion: "cambio",
+            descripcion: "Cambió la gravedad",
+            valor_anterior: "Leve",
+            valor_nuevo: "Moderada",
+          },
+        ],
+      },
+    });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await expect.poll(() => back.llamadas(HISTORIAL).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Se pide con el _id de INC-QA-1.
+    expect(back.llamadas(HISTORIAL)[0].record_id).toBe("0000000000000000000000d1");
+    const evento = page.getByRole("listitem").filter({ hasText: "Cambió la gravedad" });
+    await expect(evento).toContainText("Supervisor QA");
+    await expect(evento).toContainText("Leve");
+    await expect(evento).toContainText("Moderada");
   });
 
   // TF-142
@@ -200,6 +444,98 @@ test.describe("incidencias", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy el hook compara status_code === 400 (número): con "400" lo da por eliminado.
     expect(await page.getByText("Incidencia eliminada correctamente.").count()).toBe(0);
+  });
+
+  // TF-415
+  test("una foto de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/incidencia-qa.jpg";
+    const NOMBRE = "incidencia-qa.jpg";
+    back.simular(CREAR, CREADA);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Foto", exact: true }).click();
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("button", { name: "Foto (1)" })).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.evidencia_incidencia).toMatchObject([{ file_url: URL_ARCHIVO }]);
+  });
+
+  // TF-416
+  test("un documento de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/incidencia-qa.pdf";
+    const NOMBRE = "incidencia-qa.pdf";
+    back.simular(CREAR, CREADA);
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Documento", exact: true }).click();
+    // El de documentos es el único input de archivos que no es de imagen ni de video.
+    await modal.locator('input[type="file"]:not([accept^="image"]):not([accept^="video"])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") });
+    await expect(modal.getByRole("button", { name: "Documento (1)" })).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.documento_incidencia).toMatchObject([{ file_url: URL_ARCHIVO, file_name: NOMBRE }]);
+  });
+
+  // TF-417
+  test("si sanic falla al guardar una afectación desde el detalle no avisa que se guardó", { tag: "@bug-1757" }, async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy usa el mismo guardado que Editar: con { error } dice que se editó.
+    expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
+  });
+
+  // TF-418
+  test("si el back rechaza la afectación desde el detalle se quita de la lista", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: false, error: "Error QA" });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nueva Afectación" }).click();
+    const afectacion = page.getByRole("dialog", { name: "Afectación patrimonial" });
+    await afectacion.getByRole("button", { name: "Paro de producción", exact: true }).click();
+    await afectacion.getByPlaceholder("Describe qué se afectó y cómo.").fill("Se detuvo la línea QA mientras se revisaba la caseta");
+    await afectacion.getByRole("combobox").filter({ hasText: "Selecciona" }).click();
+    await page.getByRole("option", { name: "Recuperación total", exact: true }).click();
+    await afectacion.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Al fallar se regresa la lista anterior: la afectación nueva ya no se ve.
+    await expect(page.getByText("Se detuvo la línea QA mientras se revisaba la caseta")).toHaveCount(0);
+  });
+
+  // TF-419
+  test("si el historial no carga avisa el error", { tag: "@bug-1931" }, async ({ page, back }) => {
+    const HISTORIAL = "incidencias_sdk.py:get_historial_incidencia";
+    back.simular(HISTORIAL, { success: false, error: "Error QA" });
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await expect.poll(() => back.llamadas(HISTORIAL).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    // Hoy getHistorialIncidencia regresa [] sin revisar success: el historial sale vacío sin aviso.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
   });
 
   // TF-277
@@ -266,6 +602,196 @@ test.describe("incidencias", () => {
     await expect.poll(() => back.llamadas("incidencias.py:get_pdf_incidencia").length, { timeout: 10_000 }).toBe(1);
     expect((await descarga).suggestedFilename()).toBe("Seguimiento_de_Incidente-INC-QA-1.pdf");
     await expect(page.getByText("¡PDF descargado correctamente!")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-400
+  test("guardar cambios al editar manda la incidencia editada con su folio", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, EDITADA);
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByPlaceholder("Describe qué ocurrió, cómo lo detectaste y el estado actual.").fill("Persona rondando la caseta QA, ya se retiró");
+    await modal.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_INCIDENCIA)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.data_incidence_update).toMatchObject({
+      comentario_incidencia: "Persona rondando la caseta QA, ya se retiró",
+      incidencia: "Persona sospechosa",
+      area_incidencia: CASETA,
+      estatus: "Abierto",
+    });
+    await expect(page.getByText("Incidencia editada correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-401
+  test("si sanic falla al editar no avisa que se editó", { tag: "@bug-1757" }, async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Editar INC-QA-1" }).getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code: con { error } dice que se editó y cierra.
+    expect(await page.getByText("Incidencia editada correctamente.").count()).toBe(0);
+  });
+
+  // TF-402
+  test("editar un seguimiento conserva quién lo registró", { tag: "@bug-1930" }, async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, EDITADA);
+    // Un solo seguimiento: así el orden por fecha no cambia cuál se edita (bug 2612-1758).
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].seguimientos_incidencia.splice(1); },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("tab", { name: /Seguimiento/ }).click();
+    await modal.getByRole("row").filter({ hasText: "Revisión QA de la tarde" }).getByTitle("Editar").click();
+    const seguimiento = page.getByRole("dialog", { name: "Editar seguimiento" });
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Revisión QA de la tarde corregida");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    const [editado] = back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.seguimientos_incidencia;
+    expect(editado.accion_correctiva_incidencia).toBe("Revisión QA de la tarde corregida");
+    // Hoy el seguimiento editado se arma sin registrado_por y el back pone al usuario actual.
+    expect(editado.registrado_por).toBe("Guardia QA");
+  });
+
+  // TF-403
+  test("nuevo seguimiento manda el seguimiento, el folio y el estatus", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, EDITADA);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nuevo Seguimiento" }).click();
+    const seguimiento = page.getByRole("dialog", { name: "Nuevo seguimiento" });
+    await seguimiento.getByRole("button", { name: "Cerrado", exact: true }).click();
+    await seguimiento.getByPlaceholder("Nombre completo").fill("Supervisor QA");
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Se retiró a la persona de la caseta");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(SEGUIMIENTO)[0];
+    expect(body.folio).toBe("INC-QA-1");
+    expect(body.estatus).toBe("Cerrado");
+    expect(body.seguimientos_incidencia).toMatchObject({
+      accion_correctiva_incidencia: "Se retiró a la persona de la caseta",
+      incidencia_personas_involucradas: "Supervisor QA",
+    });
+    await expect(page.getByText("Seguimiento creado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-404
+  test("si sanic falla en nuevo seguimiento no avisa que se creó", { tag: "@bug-1757" }, async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, ERROR_SANIC);
+    await abrirIncidencias(page, back);
+
+    await verIncidencia(page);
+    await page.getByRole("button", { name: "Nuevo Seguimiento" }).click();
+    const seguimiento = page.getByRole("dialog", { name: "Nuevo seguimiento" });
+    await seguimiento.getByPlaceholder("Nombre completo").fill("Supervisor QA");
+    await seguimiento.getByPlaceholder("Ej. Se revisó la zona con mantenimiento y se cambió la cerradura.").fill("Se retiró a la persona de la caseta");
+    await seguimiento.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy solo revisa success y data.status_code 400: con { error } dice que se creó.
+    expect(await page.getByText("Seguimiento creado correctamente.").count()).toBe(0);
+  });
+
+  // 2612-1908
+  test("crear incidencia manda los tags elegidos de la lista de la cuenta", async ({ page, back }) => {
+    back.simular(TAGS, { success: true, response: { data: ["Rutina", "Comisión QA"] } });
+    back.simular(CREAR, CREADA);
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await modal.getByRole("button", { name: "Rutina", exact: true }).click();
+    await modal.getByRole("button", { name: "Comisión QA", exact: true }).click();
+    // Un segundo clic lo quita.
+    await modal.getByRole("button", { name: "Rutina", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_incidence.tags).toEqual(["Comisión QA"]);
+  });
+
+  // 2612-1908
+  test("al editar se puede quitar un tag que ya no está en la lista", async ({ page, back }) => {
+    back.simular(TAGS, { success: true, response: { data: ["Rutina"] } });
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].tags = ["Rutina", "Tag viejo"]; },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("button", { name: "Tag viejo", exact: true }).click();
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Rutina"]);
+  });
+
+  // 2612-1908: también cubre un script sin la opción (responde { error }).
+  test("sin lista de tags no se muestra la sección y se conservan los guardados", async ({ page, back }) => {
+    back.simular(TAGS, { success: true, response: { error: "Option 'get_tags_incidencias' not supported" } });
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].tags = ["Tag viejo"]; },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await expect.poll(() => back.llamadas(TAGS).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect(modal.getByText("Tags", { exact: true })).toHaveCount(0);
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Tag viejo"]);
+  });
+
+  // 2612-1908
+  test("si falla la carga de los tags se avisa y se conservan los guardados", async ({ page, back }) => {
+    back.simular(TAGS, { success: false, error: "Error QA" });
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => { data.records[0].tags = ["Rutina"]; },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    // React Query reintenta 3 veces antes de dar el error.
+    await expect(modal.getByText("No se pudieron cargar los tags.")).toBeVisible({ timeout: 20_000 });
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update.tags).toEqual(["Rutina"]);
+  });
+
+  test("editar conserva el tipo de daño y el daño que ya tenía", async ({ page, back }) => {
+    back.simular(EDITAR_INCIDENCIA, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirIncidencias(page, back, undefined, {
+      incidencias_sdk__get_incidences: (data) => {
+        data.records[0].tipo_dano_incidencia = ["personal", "material"];
+        data.records[0].dano_incidencia = "Daño QA";
+      },
+    });
+
+    await page.getByRole("button", { name: "Editar" }).first().click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog", { name: "Editar INC-QA-1" });
+    await modal.getByRole("button", { name: /Guardar|Actualizar|Editar incidencia/ }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_INCIDENCIA).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_INCIDENCIA)[0].data_incidence_update).toMatchObject({
+      tipo_dano_incidencia: ["personal", "material"],
+      dano_incidencia: "Daño QA",
+    });
   });
 
   // TF-304
