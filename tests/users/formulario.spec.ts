@@ -134,6 +134,27 @@ test.describe("users · formulario", () => {
     await expect(modal).toBeVisible();
   });
 
+  // TF-476
+  test("crear usuario ligado a un empleado existente manda el nombre del empleado", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { record_id: "0000000000000000000000e6" } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByRole("button", { name: "Nuevo usuario" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Nuevo usuario" }) });
+    await modal.getByLabel("* Nombre", { exact: true }).fill("Luis QA");
+    await modal.getByLabel("* Username").fill("luis.qa");
+    await modal.getByLabel("* Email").fill("luis.qa@example.com");
+    await modal.getByLabel("* Teléfono").fill("8100001111");
+    await modal.getByLabel("* Puesto").fill("Recepción");
+    await modal.getByLabel("Empleado", { exact: true }).click();
+    await page.getByRole("option", { name: "Ligar a empleado existente" }).click();
+    await modal.getByLabel("* Nombre del empleado a ligar").fill("Luis Pérez QA");
+    await modal.getByRole("button", { name: "Crear usuario" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({ empleado: "ligar_empleado", empleado_nombre: "Luis Pérez QA" });
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
