@@ -33,8 +33,11 @@ const remolque = (n: number) => ({
   comentarios: null,
 });
 
-/** Abre el detalle de la visita; `cambios` modifica la visita guardada antes de responder. */
-async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => void) {
+/**
+ * Abre el detalle de la visita; `cambios` modifica la visita guardada antes de
+ * responder y `formas` son las formas de inspección que regresa get_form_fields.
+ */
+async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => void, formas: any[] = []) {
   back.simularDesde(
     RUTA,
     [
@@ -51,11 +54,44 @@ async function abrirVisita(page: Page, back: Back, cambios?: (visita: any) => vo
     success: true,
     response: { data: { tractor: "forma-tractor-qa", contenedor: "forma-contenedor-qa", sello: "forma-sello-qa" } },
   });
-  back.simular("transportistas_sdk.py:get_form_fields", { success: true, response: { data: [] } });
+  back.simular("transportistas_sdk.py:get_form_fields", { success: true, response: { data: formas } });
   await abrir(page, `accesos/transportista/${ID}`);
   // Mientras llegan las lecturas reales (encabezado, puntos de inspección) la
   // página se queda en el spinner; tras un update de prod puede pasar de 30 s.
   await expect(page.getByText("BT-QA-1").first()).toBeVisible({ timeout: 45_000 });
+}
+
+const INSPECCION = "transportistas_sdk.py:save_inspecciones";
+
+/**
+ * Forma del tractor con un solo punto (radio Sí/No) seguido de su comentario y
+ * su evidencia, como la regresa get_form_fields. `evidenciaRequerida` marca la
+ * evidencia como obligatoria en Linkaform.
+ */
+const formaTractor = (evidenciaRequerida = false) => ({
+  form_id: "forma-tractor-qa",
+  pages: [{
+    page_name: "Tractor",
+    fields: [
+      { field_id: "punto-qa-1", label: "1. Parachoques QA", field_type: "radio", options: [{ label: "Sí", value: "si" }, { label: "No", value: "no" }] },
+      { field_id: "comentario-qa-1", label: "Comentario", field_type: "textarea", options: [] },
+      { field_id: "evidencia-qa-1", label: "Evidencia", field_type: "images", options: [], required: evidenciaRequerida },
+    ],
+  }],
+});
+
+/**
+ * Abre la visita sin la inspección del tractor (solo el sello hecho) y abre
+ * Realizar inspección; regresa el modal (la página tiene otro botón Guardar).
+ */
+async function abrirInspeccionEntrada(page: Page, back: Back, evidenciaRequerida = false) {
+  await abrirVisita(page, back, (visita) => {
+    visita.inspecciones = visita.inspecciones.filter((i: any) => i.tipo !== "tractor");
+  }, [formaTractor(evidenciaRequerida)]);
+  await page.getByRole("button", { name: "Realizar inspección", exact: true }).click();
+  const modal = page.locator("div.fixed.inset-0").filter({ hasText: "Parachoques QA" });
+  await expect(modal).toBeVisible({ timeout: 10_000 });
+  return modal;
 }
 
 /** Imagen mínima para la captura sin cámara; la subida a cloud_upload se simula. */
@@ -325,5 +361,94 @@ test.describe("accesos/transportista · formulario", () => {
 
     await expect(page.getByText("Escribe al menos un correo")).toBeVisible({ timeout: 10_000 });
     expect(back.llamadas(AVISO)).toHaveLength(0);
+  });
+
+  // TF-365
+  test("guardar la inspección de entrada manda cada punto del tractor con su resultado", async ({ page, back }) => {
+    back.simular(INSPECCION, OK);
+    const modal = await abrirInspeccionEntrada(page, back);
+    await modal.getByRole("button", { name: "No", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    const { record_id, inspecciones } = back.llamadas(INSPECCION)[0];
+    expect(record_id).toBe(ID);
+    expect(inspecciones[0]).toMatchObject({
+      tipo: "tractor",
+      form_id: "forma-tractor-qa",
+      puntos: [expect.objectContaining({ field_id: "punto-qa-1", resultado: "no", evidencia_field_id: "evidencia-qa-1" })],
+    });
+  });
+
+  // TF-366
+  test("con evidencia obligatoria sin foto no guarda la inspección y dice qué falta", async ({ page, back }) => {
+    back.simular(INSPECCION, OK);
+    const modal = await abrirInspeccionEntrada(page, back, true);
+    await modal.getByRole("button", { name: "No", exact: true }).click();
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect(page.getByText(/"Parachoques QA": falta subir evidencia/)).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(INSPECCION)).toHaveLength(0);
+  });
+
+  // TF-367
+  test("la tarjeta de inspección de entrada dice si falta o si ya se completó", async ({ page, back }) => {
+    // Sin la inspección del tractor: pendiente.
+    await abrirVisita(page, back, (visita) => {
+      visita.inspecciones = visita.inspecciones.filter((i: any) => i.tipo !== "tractor");
+    });
+    const tarjeta = page.locator("div.rounded-xl").filter({ has: page.getByText("Inspección de entrada", { exact: true }) }).last();
+    await expect(tarjeta).toContainText("Pendiente");
+    await expect(tarjeta).toContainText(/0\s*de 1 secciones/);
+    await expect(tarjeta.getByRole("button", { name: "Realizar inspección" })).toBeVisible();
+
+    // Con la inspección del tractor (la visita guardada): completada.
+    await abrirVisita(page, back);
+    await expect(tarjeta).toContainText("Completada");
+    await expect(tarjeta).toContainText(/1\s*de 1 secciones/);
+    await expect(tarjeta.getByRole("button", { name: "Ver inspección" })).toBeVisible();
+  });
+
+  // TF-373
+  test("en la etapa de salida guardar la inspección de salida manda el tractor como salida_tractor", async ({ page, back }) => {
+    back.simular(INSPECCION, OK);
+    await abrirVisita(page, back, (visita) => {
+      visita.estatus = "inspeccion_salida";
+    }, [formaTractor()]);
+    const tarjeta = page.locator("div.rounded-xl").filter({ has: page.getByText("Inspección de salida", { exact: true }) }).last();
+    await tarjeta.getByRole("button", { name: "Realizar inspección" }).click();
+    const modal = page.locator("div.fixed.inset-0").filter({ hasText: "Inspección De Salida" });
+    await modal.getByRole("button", { name: "Sí", exact: true }).click({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INSPECCION)[0].inspecciones[0]).toMatchObject({
+      tipo: "salida_tractor",
+      form_id: "forma-tractor-qa",
+      puntos: [expect.objectContaining({ field_id: "punto-qa-1", resultado: "si" })],
+    });
+  });
+
+  // TF-374
+  test("la tarjeta de inspección de salida solo sale en la etapa de salida y dice si ya se completó", async ({ page, back }) => {
+    const tarjeta = page.locator("div.rounded-xl").filter({ has: page.getByText("Inspección de salida", { exact: true }) }).last();
+    // En inspección de entrada (la visita guardada) todavía no aparece.
+    await abrirVisita(page, back);
+    await expect(page.getByText("Inspección de salida", { exact: true })).toHaveCount(0);
+
+    // En la etapa de salida, sin inspección: pendiente.
+    await abrirVisita(page, back, (visita) => {
+      visita.estatus = "inspeccion_salida";
+    });
+    await expect(tarjeta).toContainText("Pendiente");
+    await expect(tarjeta).toContainText(/0\s*de 1 secciones/);
+
+    // Con salida_tractor hecho: completada.
+    await abrirVisita(page, back, (visita) => {
+      visita.estatus = "inspeccion_salida";
+      visita.inspecciones.push({ tipo: "salida_tractor" });
+    });
+    await expect(tarjeta).toContainText("Completada");
+    await expect(tarjeta).toContainText(/1\s*de 1 secciones/);
   });
 });
