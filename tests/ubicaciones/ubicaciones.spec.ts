@@ -457,6 +457,105 @@ test.describe("ubicaciones", () => {
     await expect(panel.getByText("Guardia QA")).toHaveCount(0);
   });
 
+  // TF-425
+  test("condiciones de servicio con descripción mandan la opción y el texto", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("checkbox", { name: "Descripción", exact: true }).click();
+    await panel.locator("#avanzadas-desc-condiciones").fill("El visitante debe usar casco en planta QA.");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0].config).toEqual({
+      opcion_condiciones_servicio: ["descripción"],
+      desc_condiciones_servicio: "El visitante debe usar casco en planta QA.",
+    });
+  });
+
+  // TF-426
+  test("condiciones de servicio con vídeo mandan la opción y la liga", async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("checkbox", { name: "Vídeo", exact: true }).click();
+    await panel.locator("#avanzadas-url-condiciones").fill("https://example.com/condiciones-qa.mp4");
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0].config).toEqual({
+      opcion_condiciones_servicio: ["vídeo"],
+      url_condiciones_servicio: "https://example.com/condiciones-qa.mp4",
+    });
+  });
+
+  // TF-427
+  test("subir el logo de la ubicación lo manda en las opciones avanzadas", async ({ page, back }) => {
+    const LOGO = "https://f001.backblazeb2.com/file/qa/logo-qa.png";
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: LOGO, file_name: "logo-qa.png" }) }),
+    );
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    // El logo es el único cargador de imágenes de la pestaña.
+    await panel.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "logo-qa.png", mimeType: "image/png", buffer: Buffer.from("logo de prueba") });
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_AVANZADAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_AVANZADAS)[0].config).toMatchObject({
+      logo_por_ubicacion: [{ file_url: LOGO }],
+    });
+  });
+
+  // TF-428
+  test("mientras sube el documento de condiciones no se puede guardar", { tag: "@bug-1932" }, async ({ page, back }) => {
+    back.simular(GUARDAR_AVANZADAS, { success: true, response: { data: { status_code: 202 } } });
+    // La subida tarda: el documento sigue subiendo mientras se revisa el botón.
+    await page.route("**/cloud_upload/**", async (route) => {
+      await new Promise((r) => setTimeout(r, 8_000));
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/condiciones-qa.pdf", file_name: "condiciones-qa.pdf" }) });
+    });
+    const panel = await abrirPanel(page, back, () =>
+      back.simular("location_sdk.py:get_config_seguridad_ubicacion", { success: true, response: { data: AVANZADAS } }),
+    );
+
+    await panel.getByRole("button", { name: "Opciones avanzadas", exact: true }).click();
+    await expect(panel.locator("fieldset")).toBeEnabled({ timeout: 10_000 });
+    await panel.getByRole("checkbox", { name: "Documento", exact: true }).click();
+    await panel.locator('input[type="file"]:not([accept^="image"])').first()
+      .setInputFiles({ name: "condiciones-qa.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") });
+
+    // Hoy solo el logo avisa que está subiendo: con el documento a medias Guardar sigue activo.
+    await expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeDisabled({ timeout: 2_000 });
+  });
+
+  // TF-429
+  test("generales muestra la dirección y el contacto de la ubicación", async ({ page, back }) => {
+    const panel = await abrirPanel(page, back);
+
+    // El panel abre en Generales con los datos de get_ubicacion_by_id.
+    expect(back.llamadas("location_sdk.py:get_ubicacion_by_id")[0]).toMatchObject({ record_id: "rec-ubicacion-qa-1" });
+    await expect(panel.getByText("Av. Prueba 100, Centro")).toBeVisible();
+    await expect(panel.getByText("8110000000")).toBeVisible();
+    await expect(panel.getByText("planta.qa@example.com")).toBeVisible();
+  });
+
   // TF-118
   test("si el listado no carga avisa el error", { tag: "@bug-1743" }, async ({ page, back }) => {
     simularLecturas(back);
