@@ -30,6 +30,49 @@ async function abrirMenus(page: Page, back: Back, ajustar: () => void = () => {}
 const BORRAR = "menus_admin.py:delete_menu_item";
 const GUARDAR_CATALOGO = "menus_admin.py:save_menu_items_batch";
 
+const PLAN = "menus_admin.py:plan_mass_share";
+const TRABAJO = "menus_admin.py:get_mass_share";
+const MANDAR = "menus_admin.py:run_mass_share";
+
+/** Trabajo de compartir masivo job-qa-1 como lo regresa el back: plan listo con 3 shares en 2 ítems. */
+const trabajo = (cambios: Record<string, unknown> = {}) => ({
+  job_id: "job-qa-1",
+  estado: "listo",
+  usuarios: 2,
+  revisados: 2,
+  por_revisar: 0,
+  sin_lectura: [],
+  items: 2,
+  pendientes: 3,
+  enviados: 0,
+  saltados: 0,
+  llamadas: 0,
+  llamadas_fallidas: 0,
+  seg_por_llamada: null,
+  ok: 0,
+  faltan: 0,
+  estimado_min: 1,
+  llamadas_estimadas: 2,
+  items_pendientes: 2,
+  items_grandes: [],
+  ultimo_envio_at: null,
+  created_at: Math.floor(Date.now() / 1000) - 60,
+  detalle: [],
+  ...cambios,
+});
+
+const enData = (data: unknown) => ({ success: true, response: { data } });
+
+/** Abre la pestaña Diagnóstico; `abiertos` son los trabajos de compartir masivo que regresa list_mass_share. */
+async function abrirDiagnostico(page: Page, back: Back, abiertos: unknown[] = []) {
+  await abrirMenus(page, back, () => {
+    back.simular("menus_admin.py:list_users_missing_menu_config", enData([]));
+    back.simular("menus_admin.py:list_users_only_in_legacy_accesos", enData([]));
+    back.simular("menus_admin.py:list_mass_share", enData(abiertos));
+  });
+  await page.getByRole("tab", { name: "Diagnóstico" }).click();
+}
+
 /** En Catálogo, marca "Salidas QA" para borrar y presiona Guardar cambios. */
 async function borrarSalidasYGuardar(page: Page) {
   const fila = page.locator("div").filter({ hasText: "Salidas QA" }).filter({ has: page.getByRole("button", { name: "Eliminar menú" }) }).last();
@@ -266,6 +309,22 @@ test.describe("configuracion · menús", () => {
     const body = back.llamadas(GUARDAR_USUARIO)[0];
     expect(body.user_id).toBe(101);
     expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
+  });
+
+  // TF-497
+  test("armar plan pide el plan hasta que queda listo y avisa cuánto falta compartir", async ({ page, back }) => {
+    // La primera llamada arranca el plan; las siguientes, con su job_id, lo terminan.
+    back.simular(PLAN, (body: any) => enData(trabajo({ estado: body.job_id ? "listo" : "planeando" })));
+    back.simular(TRABAJO, enData(trabajo()));
+    await abrirDiagnostico(page, back);
+
+    await page.getByRole("button", { name: "Armar plan" }).click({ timeout: 10_000 });
+
+    await expect(page.getByText("Plan listo: 3 shares en 2 ítem(s).")).toBeVisible({ timeout: 10_000 });
+    const planes = back.llamadas(PLAN);
+    expect(planes[0].job_id).toBeUndefined();
+    expect(planes.at(-1)).toMatchObject({ job_id: "job-qa-1" });
+    expect(back.llamadas(TRABAJO).at(-1)).toMatchObject({ job_id: "job-qa-1" });
   });
 
   // TF-302
