@@ -68,9 +68,10 @@ function Mapeo({ relacionId }: { relacionId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <CabeceraLista titulo="Mapeo" kpi={items.length} cargando={consulta.isLoading} onRecargar={() => consulta.refetch()}>
-        {porSugerir.length > 0 && (
+        {/* Se deshabilita en vez de quitarse: que "Guardar" no se mueva bajo el cursor. */}
+        {items.some((x) => x.sugerido && !x.directo) && (
           <Boton
-            variante="contorno" tam="sm" icono={<Sparkles />}
+            variante="contorno" tam="sm" icono={<Sparkles />} disabled={!porSugerir.length}
             onClick={() => setElegidos((e) => ({ ...e, ...Object.fromEntries(porSugerir.map((x) => [x.requerimiento.id, x.sugerido!.id])) }))}
           >
             Usar sugerencias ({porSugerir.length})
