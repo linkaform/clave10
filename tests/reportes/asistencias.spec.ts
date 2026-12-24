@@ -278,6 +278,39 @@ test.describe("reportes/asistencias", () => {
     await expect.poll(() => back.llamadas(GALERIA).at(-1)?.statuses, { timeout: 10_000 }).toEqual(["retardo"]);
   });
 
+  // TF-492
+  test("el tablero muestra cuántas plazas del turno tienen entrada", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    // Turno matutino de Caseta QA con dos plazas: Ana QA entró y Beto QA no.
+    back.simular(PLANTILLA, {
+      success: true,
+      response: {
+        data: [{
+          ubicacion: "Planta QA",
+          caseta: "Caseta QA",
+          horario: "Matutino",
+          hora_entrada: "08:00:00",
+          hora_salida: "16:00:00",
+          tolerancia_retardo: 10,
+          dias: [{
+            fecha: HOY,
+            plazas: [
+              { rol: "Guardia", guardia_programado: "Ana QA", status: "A", guardia: "Ana QA", suplente: false, hora: "08:00" },
+              { rol: "Guardia", guardia_programado: "Beto QA", status: "F", guardia: "", suplente: false },
+            ],
+            extras: [],
+          }],
+        }],
+      },
+    });
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+    await page.getByRole("tab", { name: "Vista de tablero" }).click();
+
+    await expect.poll(() => back.llamadas(PLANTILLA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    await expect(page.getByRole("img", { name: "1 de 2 plazas con entrada" }).first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-274
   test("agrupar por ubicaciones pide el reporte por ubicaciones", async ({ page, back }) => {
     await abrirReporte(page, back);
