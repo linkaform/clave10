@@ -436,7 +436,13 @@ const AccesosContent = () => {
       // Pase (id hexadecimal) o QR de empleado de contratista (EMP:<id>).
       if (esHexadecimal(inputValue) || esQrEmpleado(inputValue)) {
         setInputValue("");
-        setPassCode(inputValue);
+        if (esQrEmpleado(inputValue)) {
+          // Volver a leer el mismo QR lo vuelve a comprobar (pudo rechazarse por algo pasajero).
+          setPassCode("");
+          setTimeout(() => setPassCode(inputValue), 0);
+        } else {
+          setPassCode(inputValue);
+        }
       } else {
         setOpenActivePases(true);
         setPassCode("");
