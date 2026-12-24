@@ -425,6 +425,23 @@ test.describe("rondines", () => {
     await expect(page.getByText("Rondín ejecutado")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-495
+  test("si linkaform rechaza eliminar desde la lista no dice que se eliminó", { tag: "@bug-1828" }, async ({ page, back }) => {
+    // delete_rondin regresa tal cual la respuesta de patch_multi_record de LinkaForm.
+    back.simular(ELIMINAR, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA bloqueado" } } } });
+    await conRecorrido(page);
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Eliminar Rondin").click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Eliminar rondín" }).click();
+
+    await expect.poll(() => back.llamadas(ELIMINAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ELIMINAR)[0]).toMatchObject({ folio: "REC-QA-1" });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success: dice "Rondin eliminado correctamente.".
+    expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
+  });
+
   // TF-284
   test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
     test.setTimeout(150_000);
