@@ -103,9 +103,22 @@ export const listDocumentosEmpleado = (empleado_id: Id, filtros: DocumentosEmple
     Pagina<DocumentoEmpleadoRenglon> & { conteo: Record<EstatusDocumentoEmpleado, number>; pendientes: number }
   >("list_documentos_empleado", { empleado_id, ...filtros }, EMP);
 
+/** Los correos salen uno por uno y una petición aguanta 60 s: se piden por tandas. */
+const TANDA_AVISOS = 20;
+
 /** Campana de Cumplimiento › Empleados y Sesiones: el back calcula qué le falta a cada quien. */
-export const notificarEmpleados = (empleado_ids: Id[], tipo: "documentos" | "sesiones") =>
-  callContratistas<ResultadoAvisoEmpleados>("notificar_empleados", { empleado_ids, tipo }, EMP);
+export async function notificarEmpleados(empleado_ids: Id[], tipo: "documentos" | "sesiones") {
+  const total: ResultadoAvisoEmpleados = { enviados: [], omitidos: [], sin_aviso: [] };
+  for (let n = 0; n < empleado_ids.length; n += TANDA_AVISOS) {
+    const r = await callContratistas<ResultadoAvisoEmpleados>(
+      "notificar_empleados", { empleado_ids: empleado_ids.slice(n, n + TANDA_AVISOS), tipo }, EMP,
+    );
+    total.enviados.push(...r.enviados);
+    total.omitidos.push(...r.omitidos);
+    total.sin_aviso.push(...r.sin_aviso);
+  }
+  return total;
+}
 
 export const getQrEmpleado = (empleado_id: Id) =>
   callContratistas<QrEmpleado>("get_qr_empleado", { empleado_id }, EMP);
