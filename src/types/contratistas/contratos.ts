@@ -346,6 +346,8 @@ export interface DocumentoBase {
     revisor?: string;
     fecha?: string;
     motivo?: string;
+    /** Versión que ese cliente ya había aprobado: sigue contando mientras no apruebe la nueva. */
+    previa?: { version: number; vigencia_fin: string | null };
   }[];
 }
 
