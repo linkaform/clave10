@@ -210,17 +210,15 @@ const MarcaIA = () => (
 function OpcionAmbito({ ambito, on, onClick, error }: { ambito: Ambito; on: boolean; onClick: () => void; error: boolean }) {
   const Icono = iconoAmbito(ambito);
   return (
-    <div className={cn("rounded-xl", error && !on && "shadow-[0_0_0_1px_#DC2626]")}>
-      <TarjetaOpcion tipo="radio" marcada={on} onAlternar={onClick}>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="flex items-center gap-2 text-sm font-semibold text-c10-title">
-            <Icono className={cn("size-4 shrink-0", on ? "text-c10-acc" : "text-c10-meta")} aria-hidden />
-            Cumplimiento por {etiquetaAmbito(ambito).toLowerCase()}
-          </span>
-          <span className="text-xs leading-snug text-c10-meta">{AYUDA_AMBITO[ambito]}</span>
+    <TarjetaOpcion tipo="radio" marcada={on} onAlternar={onClick} error={error}>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex items-center gap-2 text-sm font-semibold text-c10-title">
+          <Icono className={cn("size-4 shrink-0", on ? "text-c10-acc" : "text-c10-meta")} aria-hidden />
+          Cumplimiento por {etiquetaAmbito(ambito).toLowerCase()}
         </span>
-      </TarjetaOpcion>
-    </div>
+        <span className="text-xs leading-snug text-c10-meta">{AYUDA_AMBITO[ambito]}</span>
+      </span>
+    </TarjetaOpcion>
   );
 }
 

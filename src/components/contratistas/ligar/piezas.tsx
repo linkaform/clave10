@@ -183,12 +183,14 @@ export function FilaSeleccion({
  * acento al marcarse.
  */
 export function TarjetaOpcion({
-  tipo, marcada, onAlternar, fondo = "surface", children,
+  tipo, marcada, onAlternar, fondo = "surface", error, children,
 }: {
   tipo: "radio" | "checkbox";
   marcada: boolean;
   onAlternar: () => void;
   fondo?: "surface" | "panel";
+  /** Falta elegir: borde rojo mientras no esté marcada. */
+  error?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -202,7 +204,7 @@ export function TarjetaOpcion({
         ANILLO_FOCO,
         marcada
           ? "bg-c10-acc-subtle shadow-[0_0_0_2px_var(--c10-acc)]"
-          : cn(fondo === "panel" ? "bg-c10-panel" : "bg-c10-surface", "shadow-[0_0_0_1px_var(--c10-line)]"),
+          : cn(fondo === "panel" ? "bg-c10-panel" : "bg-c10-surface", error ? "shadow-[0_0_0_1px_#DC2626]" : "shadow-[0_0_0_1px_var(--c10-line)]"),
       )}
     >
       {tipo === "radio" ? (

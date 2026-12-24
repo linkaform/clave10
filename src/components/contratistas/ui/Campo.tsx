@@ -51,7 +51,7 @@ export function Campo({
       )}
       <CampoCtx.Provider value={{ id, errorId: error ? errorId : undefined, invalido: !!error }}>{children}</CampoCtx.Provider>
       {error ? (
-        <span id={errorId} className="text-xs text-red-600">{error}</span>
+        <span id={errorId} data-campo-error className="text-xs text-red-600">{error}</span>
       ) : (
         ayuda && <span className="text-xs text-c10-faint">{ayuda}</span>
       )}
