@@ -133,6 +133,15 @@ async function llenarRecorrido(page: Page, nombre: string, recurrencia: string) 
   return modal;
 }
 
+/** La lista de recorridos regresa REC-QA-1 con `estatus` (abrirRondines la deja vacía); `total` es el total del back. */
+async function conRecorrido(page: Page, estatus = "corriendo", total = 1) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== "get_recorridos") return route.fallback();
+    const records = [{ _id: ID, folio: "REC-QA-1", nombre_del_rondin: "Recorrido QA", estatus_rondin: estatus, ubicacion: UBICACION }];
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data: { records, total_records: total } } }) });
+  });
+}
+
 test.describe("rondines", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -386,6 +395,21 @@ test.describe("rondines", () => {
 
     // Hoy useFacetSection calcula las fechas, pero la página no las pasa y get_incidencias_rondines va sin date_from.
     await expect.poll(() => back.llamadas(INCIDENCIAS).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-493
+  test("si linkaform rechaza pausar desde la lista el aviso es de error", { tag: "@bug-1827" }, async ({ page, back }) => {
+    back.simular(PAUSAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { status_code: 400, json: { error: "Registro QA bloqueado" } }, data: {} } } });
+    await conRecorrido(page, "Corriendo");
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Pausar Rondín").click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(PAUSAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(PAUSAR)[0]).toMatchObject({ record_id: ID, paused: true });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError usa toast.success: el error sale en verde, como éxito.
+    expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
   });
 
   // TF-284
