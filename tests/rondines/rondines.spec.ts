@@ -442,6 +442,26 @@ test.describe("rondines", () => {
     expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
   });
 
+  // TF-496
+  test("siguiente en la lista de recorridos pide los que siguen", async ({ page, back }) => {
+    // 30 recorridos en páginas de 25.
+    await conRecorrido(page, "Corriendo", 30);
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+    await expect(page.getByRole("row").filter({ hasText: "REC-QA-1" })).toBeVisible({ timeout: 45_000 });
+    const pedidas: { limit: number; offset: number }[] = [];
+    // La lista se responde con page.route (conRecorrido): se leen las peticiones directo.
+    page.on("request", (r) => {
+      if (!r.url().includes("/scripts/run/")) return;
+      const body = r.postDataJSON();
+      if (body?.option === "get_recorridos") pedidas.push(body);
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+    await expect.poll(() => pedidas.at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(pedidas.at(-1)?.limit).toBe(25);
+  });
+
   // TF-284
   test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
     test.setTimeout(150_000);
