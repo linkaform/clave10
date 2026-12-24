@@ -30,7 +30,7 @@ import type { Contrato, Documento, Id } from "@/types/contratistas";
 import type { ResultadoUploader } from "@/types/contratistas/uploader";
 import {
   CATEGORIAS, CONSULTA_SUBIDA_MS, ESTATUS, MAPEADO, PLAZO_DECISION_MS, PLAZO_SUBIDA_MS, POR_ATENDER, SECCIONES, SIN_MAPEAR, TIPOS, TONO_ESTATUS, armarFilas, conSubidas,
-  documentoDeFila, mapeoDe, porAtender, puedeEliminar, puedeRevisarFila, puedeSubir, puedeVer, subidaPendiente, tituloFila,
+  documentoDeFila, mapeoDe, porAtender, puedeEliminar, puedeRevisarFila, puedeSubir, puedeVer, subidaPendiente, tieneEstatus, tituloFila,
   type FilaRequerimiento, type Permiso, type Seccion, type Subida,
 } from "./contratoRequerimientos";
 import { PanelMapeo } from "./PanelMapeo";
@@ -131,7 +131,7 @@ function Requerimientos({ c }: { c: Contrato }) {
       base.filter(
         (r) =>
           coincide(q, r.requerimiento.nombre, r.periodo, r.sujeto.nombre, r.sujetoSub, r.grupo, r.tipo, r.documento?.nombre) &&
-          enLista(v.estatus, r.estatus) &&
+          (!v.estatus.length || v.estatus.some((e) => tieneEstatus(r, e))) &&
           enLista(v.categoria, r.grupo) &&
           enLista(v.tipo, r.tipo) &&
           enLista(v.mapeo, mapeoDe(r)) &&
@@ -148,7 +148,7 @@ function Requerimientos({ c }: { c: Contrato }) {
     [...new Set(base.flatMap(de))].filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
   const controles = (
     <>
-      <FiltroChips titulo="Estatus" opciones={ESTATUS.map((e) => ({ valor: e, cuenta: cuenta((r) => r.estatus === e) }))} valor={v.estatus} onCambio={(x) => f.poner("estatus", x)} />
+      <FiltroChips titulo="Estatus" opciones={ESTATUS.map((e) => ({ valor: e, cuenta: cuenta((r) => tieneEstatus(r, e)) }))} valor={v.estatus} onCambio={(x) => f.poner("estatus", x)} />
       {seccion === "Equipo" && (
         <FiltroChips titulo="Categoría" opciones={CATEGORIAS.map((k) => ({ valor: k, cuenta: cuenta((r) => r.grupo === k) }))} valor={v.categoria} onCambio={(x) => f.poner("categoria", x)} />
       )}

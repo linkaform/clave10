@@ -146,7 +146,7 @@ function estadoDelNuevo(estatus: EstatusRequerimiento, d: Documento | null, clie
 export const ordenar = (filas: FilaRequerimiento[]) =>
   filas
     .map((f, i) => [f, i] as const)
-    .sort(([a, i], [b, j]) => ORDEN[a.estatus] - ORDEN[b.estatus] || i - j)
+    .sort(([a, i], [b, j]) => ORDEN[a.nuevo ?? a.estatus] - ORDEN[b.nuevo ?? b.estatus] || i - j)
     .map(([f]) => f);
 
 /* ---------- Subidas recién hechas (contrato espejo) ---------- */
@@ -182,6 +182,9 @@ export function conSubidas(filas: FilaRequerimiento[], subidas: Record<Id, Subid
   });
   return cambio ? ordenar(out) : filas;
 }
+
+/** Para el filtro: una fila Aceptada con un archivo nuevo sale también con el estatus del nuevo. */
+export const tieneEstatus = (f: FilaRequerimiento, e: string) => f.estatus === e || f.nuevo === e;
 
 export const porAtender = (filas: FilaRequerimiento[], seccion: Seccion) =>
   filas.filter((f) => f.seccion === seccion && POR_ATENDER.includes(f.estatus)).length;
