@@ -216,7 +216,9 @@ export function ConfigEmpleado({ e, editable, acciones }: { e: EmpleadoContratis
 }
 
 function CodigoQr({ e }: { e: EmpleadoContratista }) {
-  const qrQ = useQuery({ queryKey: ["contratistas", "empleados", "qr", e.id, e.estatus, !!e.vetado], queryFn: () => getQrEmpleado(e.id) });
+  const qrQ = useQuery({ queryKey: ["contratistas", "empleados", "qr", e.id, e.estatus, !!e.vetado], queryFn: () => getQrEmpleado(e.id),
+    // Cada QR lleva la hora en que se generó y el cliente puede pedir uno reciente (2612-1868).
+    staleTime: 0, refetchInterval: 10 * 60_000 });
   const lienzo = useRef<HTMLCanvasElement>(null);
   const contenido = qrQ.data?.contenido ?? `${QR_PREFIJO_EMPLEADO}${e.id}`;
   const activo = qrQ.data?.activo ?? e.qr_activo ?? (e.estatus === "Activo" && !e.vetado);
@@ -245,10 +247,16 @@ function CodigoQr({ e }: { e: EmpleadoContratista }) {
           <span className="text-[13px] leading-snug text-c10-meta">
             Úsalo para registrar su entrada en caseta y validar su identidad en los accesos de sus centros de trabajo.
           </span>
+          {qrQ.data?.generado && (
+            <span className="text-[13px] leading-snug text-c10-meta">
+              Generado el {new Date(qrQ.data.generado).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}.
+              Algunos clientes solo aceptan un código reciente: descarga uno nuevo antes de cada visita.
+            </span>
+          )}
         </div>
         <span className="inline-flex h-8 w-fit max-w-full items-center gap-1.5 rounded-lg bg-c10-sunken pl-3 pr-1.5 text-[13px] font-medium tabular-nums text-c10-label">
-          <span className="truncate">{String(contenido)}</span>
-          <Copiar valor={String(contenido)} texto="el ID del empleado" etiqueta="ID del empleado" />
+          <span className="truncate">{e.id}</span>
+          <Copiar valor={e.id} texto="el ID del empleado" etiqueta="ID del empleado" />
         </span>
         <div className="flex flex-wrap gap-2">
           <Boton tam="sm" icono={<Download />} onClick={descargar} disabled={!activo}>Descargar QR</Boton>

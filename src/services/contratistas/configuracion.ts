@@ -153,6 +153,16 @@ export const probarRevisionIa = (p: {
   ambito: Ambito | null;
 }) => callContratistas<PruebaRevisionIa>("probar_revision_ia", { ...p }, CONF);
 
+/** Horas que la caseta acepta el QR de un empleado de contratista; null = sin límite. */
+export interface VigenciaQr {
+  horas: number | null;
+}
+
+export const getVigenciaQr = () => callContratistas<VigenciaQr>("get_vigencia_qr", {}, CONF);
+
+export const setVigenciaQr = (horas: number | null) =>
+  callContratistas<VigenciaQr>("set_vigencia_qr", { horas: horas ?? "" }, CONF);
+
 export const getUmbralIa = () => callContratistas<UmbralIa>("get_umbral_ia", {}, CONF);
 
 export const setUmbralIa = (umbral: number | null) =>

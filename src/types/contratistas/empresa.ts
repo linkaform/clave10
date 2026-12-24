@@ -226,8 +226,10 @@ export interface NominaEmpleado {
 }
 
 export interface QrEmpleado {
-  /** Lo que codifica el QR: "EMP:" + id del empleado. */
-  contenido: Id;
+  /** Lo que codifica el QR: "EMP:" + id del empleado, cuándo se generó y la firma (2612-1868). */
+  contenido: string;
+  /** ISO. No viene si el back es anterior al QR temporal. */
+  generado?: string;
   activo: boolean;
   motivo_inactivo?: "Empleado vetado" | "Empleado desactivado";
   nombre: string;

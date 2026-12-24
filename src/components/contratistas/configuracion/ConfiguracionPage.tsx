@@ -1,5 +1,5 @@
 "use client";
-// Mi empresa → Configuraciones: Requerimientos, Servicios, Perfiles, Tipos de activos y Sesiones.
+// Mi empresa → Configuraciones: Requerimientos, Servicios, Perfiles, Tipos de activos, Sesiones, Revisión con IA y Acceso en caseta.
 // Diseño: plataforma.dc.html, isEcfg (~1824) y ET (~7170). La pestaña sale de `?tab=`.
 // Cada pestaña es de su tarea (CF-01, CF-02, CF-03); mientras no exista se dice cuál es.
 // Requerimientos acepta ?tipo=Documento|Examen|Inspección (sub-ítems del menú).
@@ -12,6 +12,7 @@ import { RecursosConfig } from "@/components/contratistas/recursos/RecursosConfi
 import { TIPO_DE_PESTANA } from "@/components/contratistas/recursos/recursos";
 import { SesionesConfig } from "@/components/contratistas/sesiones/SesionesConfig";
 import { CabeceraConfig } from "./CabeceraConfig";
+import { CasetaConfig } from "./CasetaConfig";
 import { IaConfig } from "./IaConfig";
 
 export const PESTANAS_CONFIG = [
@@ -21,6 +22,7 @@ export const PESTANAS_CONFIG = [
   { key: "equipos", label: "Tipos de activos", tarea: "CF-02" },
   { key: "sesiones", label: "Sesiones", tarea: "CF-03" },
   { key: "ia", label: "Revisión con IA", tarea: "2612-1867" },
+  { key: "caseta", label: "Acceso en caseta", tarea: "2612-1868" },
 ] as const;
 
 export type PestanaConfig = (typeof PESTANAS_CONFIG)[number];
@@ -49,6 +51,8 @@ function Configuracion() {
           <SesionesConfig pestanas={pestanas} />
         ) : activa.key === "ia" ? (
           <IaConfig pestanas={pestanas} />
+        ) : activa.key === "caseta" ? (
+          <CasetaConfig pestanas={pestanas} />
         ) : (
           <Pendiente p={activa} pestanas={pestanas} />
         )}

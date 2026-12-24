@@ -74,6 +74,7 @@ const db = {
 
 let consecutivo = 1000;
 let umbralIaMock: number | null = null;
+let vigenciaQrMock: number | null = null;
 const nuevoId = (prefijo: string) => `${prefijo}-${++consecutivo}`;
 const folio = (prefijo: string, n: number) => `${prefijo}-${String(n).padStart(4, "0")}`;
 const hoyISO = () => new Date().toISOString().slice(0, 10);
@@ -1197,6 +1198,7 @@ const handlers: Record<string, Handler> = {
     const e = empleadoDetalle(buscar(db.empleados, empleado_id, "Empleado"));
     return {
       contenido: `EMP:${e.id}`,
+      generado: new Date().toISOString(),
       activo: e.qr_activo,
       ...(e.qr_activo ? {} : { motivo_inactivo: e.vetado ? "Empleado vetado" : "Empleado desactivado" }),
       nombre: e.nombre,
@@ -1663,6 +1665,11 @@ const handlers: Record<string, Handler> = {
     };
   },
   // 2612-1867: umbral de la IA para aprobar documentos de contratistas.
+  get_vigencia_qr: () => ({ horas: vigenciaQrMock }),
+  set_vigencia_qr: ({ horas }) => {
+    vigenciaQrMock = horas === "" || horas == null ? null : Number(horas);
+    return { horas: vigenciaQrMock };
+  },
   get_umbral_ia: () => ({ umbral: umbralIaMock }),
   set_umbral_ia: ({ umbral }) => {
     umbralIaMock = umbral === "" || umbral == null ? null : Number(umbral);
