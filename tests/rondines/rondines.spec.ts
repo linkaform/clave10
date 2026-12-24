@@ -412,6 +412,19 @@ test.describe("rondines", () => {
     expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
   });
 
+  // TF-494
+  test("reanudar un recorrido pausado desde la lista lo manda a correr", async ({ page, back }) => {
+    back.simular(PAUSAR, { success: true, response: { data: { status_code: 202, type: "success", msg: "OK", data: {} } } });
+    await conRecorrido(page, "Pausado");
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Reanudar Rondín").click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(PAUSAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(PAUSAR)[0]).toMatchObject({ record_id: ID, paused: false });
+    await expect(page.getByText("Rondín ejecutado")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-284
   test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
     test.setTimeout(150_000);
