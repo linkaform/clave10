@@ -248,7 +248,7 @@ export interface QrEmpleado {
   /** ISO. No viene si el back es anterior al QR temporal. */
   generado?: string;
   activo: boolean;
-  motivo_inactivo?: "Empleado vetado" | "Empleado desactivado";
+  motivo_inactivo?: string;
   nombre: string;
   folio: string;
   /** data:image/png;base64,… */

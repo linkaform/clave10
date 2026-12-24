@@ -84,8 +84,9 @@ export const useSearchPass = (enable:boolean, cat?:string, assetsLocation?:strin
   } = useQuery<SearchAccessPass>({
     queryKey: ["serchPass",area, location, passCode],
     enabled:!!(area && location && passCode),
-    staleTime: Infinity, 
-    gcTime: Infinity,
+    // El QR de un empleado vence y puede rechazarse por algo pasajero: no se guarda.
+    staleTime: esQrEmpleado(passCode ?? "") ? 0 : Infinity,
+    gcTime: esQrEmpleado(passCode ?? "") ? 0 : Infinity,
     refetchOnMount: false,
     refetchOnWindowFocus: false, 
     queryFn: async () => {
