@@ -165,5 +165,16 @@ export const setVigenciaQr = (horas: number | null) =>
 
 export const getUmbralIa = () => callContratistas<UmbralIa>("get_umbral_ia", {}, CONF);
 
+/** Documentos decididos en un mes (AAAA-MM); cada versión cuenta una vez. */
+export interface ContadorIa {
+  mes: string;
+  con_ia: number;
+  sin_ia: number;
+  total: number;
+}
+
+/** Últimos 12 meses, del más reciente al más viejo. */
+export const getContadoresIa = () => callContratistas<{ meses: ContadorIa[] }>("get_contadores_ia", {}, CONF);
+
 export const setUmbralIa = (umbral: number | null) =>
   callContratistas<UmbralIa>("set_umbral_ia", { umbral: umbral ?? "" }, CONF);
