@@ -178,7 +178,7 @@ export function conSubidas(filas: FilaRequerimiento[], subidas: Record<Id, Subid
     const s = subidas[f.id];
     if (!s || !subidaPendiente(f, s, ahora)) return f;
     cambio = true;
-    return { ...f, estatus: s.antes ? (s.doc.estatus as EstatusRequerimiento) : ("Por revisar" as const), documento: s.doc, optimista: true };
+    return { ...f, estatus: s.antes ? (s.doc.estatus as EstatusRequerimiento) : ("Por revisar" as const), documento: s.doc, nuevo: undefined, optimista: true };
   });
   return cambio ? ordenar(out) : filas;
 }
