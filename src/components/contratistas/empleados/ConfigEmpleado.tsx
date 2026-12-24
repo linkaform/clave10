@@ -259,12 +259,17 @@ function CodigoQr({ e }: { e: EmpleadoContratista }) {
           <Copiar valor={e.id} texto="el ID del empleado" etiqueta="ID del empleado" />
         </span>
         <div className="flex flex-wrap gap-2">
-          <Boton tam="sm" icono={<Download />} onClick={descargar} disabled={!activo}>Descargar QR</Boton>
+          <Boton tam="sm" icono={<Download />} onClick={descargar} disabled={!activo || !qrQ.data}>Descargar QR</Boton>
           <Boton variante="contorno" tam="sm" icono={<Printer />} onClick={() => avisar("Generando gafete para imprimir", "info")} disabled={!activo}>
             Imprimir Gafete
           </Boton>
         </div>
-        {!activo && <span className="text-xs text-c10-meta">El QR está inactivo mientras el empleado esté desactivado o vetado.</span>}
+        {!activo && (
+          <span className="text-xs text-c10-meta">
+            {qrQ.data?.motivo_inactivo ? `El QR está inactivo: ${qrQ.data.motivo_inactivo}.` : "El QR está inactivo mientras el empleado esté desactivado o vetado."}
+          </span>
+        )}
+        {qrQ.isError && <span className="text-xs text-red-600">No se pudo generar el código QR. Vuelve a abrir la pantalla.</span>}
       </div>
     </section>
   );
