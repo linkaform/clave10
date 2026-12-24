@@ -59,7 +59,7 @@ export function RelacionesLista() {
       />
       <FiltroChips
         titulo="Cumplimiento" valor={v.cumplimiento} onCambio={(x) => f.poner("cumplimiento", x)}
-        opciones={BANDAS.map((b) => ({ valor: b, cuenta: base.filter((r) => bandaDe(r) === b).length }))}
+        opciones={BANDAS.map((b) => ({ valor: b, cuenta: base.filter((r) => bandaDe(r) === b && enLista(v.estatus.length ? v.estatus : ["Activo"], r.estatus)).length }))}
       />
     </>
   );
@@ -173,6 +173,7 @@ export function RelacionesLista() {
   const vacio = (
     <EstadoVacio
       tipo={tipoVacio({ error: q0.error, filtrando: !!q.trim() || f.activos })}
+      texto={!q0.error && !q.trim() && !f.activos && base.length ? `Solo hay ${kPl.toLowerCase()} inactivos. Para verlos, usa el filtro Estatus.` : undefined}
       accion={q0.error ? <Boton variante="contorno" tam="sm" icono={<RotateCw />} onClick={() => q0.refetch()}>Reintentar</Boton> : undefined}
     />
   );

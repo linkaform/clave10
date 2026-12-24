@@ -95,7 +95,8 @@ export const useSearchPass = (enable:boolean, cat?:string, assetsLocation?:strin
     queryKey: ["serchPass",area, location, passCode],
     enabled:!!(area && location && passCode),
     // El QR de un empleado vence y puede rechazarse por algo pasajero: no se guarda.
-    staleTime: esQrEmpleado(passCode ?? "") ? 0 : Infinity,
+    // Tampoco lo que no se encontró: al escanearlo otra vez tiene que buscarse de nuevo.
+    staleTime: (query) => (esQrEmpleado(passCode ?? "") || !(query.state.data as SearchAccessPass | undefined)?._id ? 0 : Infinity),
     gcTime: esQrEmpleado(passCode ?? "") ? 0 : Infinity,
     refetchOnMount: false,
     refetchOnWindowFocus: false, 
@@ -120,7 +121,8 @@ export const useSearchPass = (enable:boolean, cat?:string, assetsLocation?:strin
       const textMsj = errorMsj(data) 
       if (textMsj){
         if (await esEmpleadoSinPrefijo(passCode)) {
-          setPassCode(`${QR_PREFIJO_EMPLEADO}${passCode.trim()}`) // vuelve a buscar, ya como empleado
+          // Si mientras tanto escanearon otro código, ese es el que vale.
+          if (useAccessStore.getState().passCode === passCode) setPassCode(`${QR_PREFIJO_EMPLEADO}${passCode.trim()}`) // vuelve a buscar, ya como empleado
           return {}
         }
         toast.error(`Error al buscar pase, Error: ${textMsj.text}`);
