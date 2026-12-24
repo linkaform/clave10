@@ -45,8 +45,9 @@ export function RelacionesLista() {
   const v = f.valores;
 
   const base = useMemo(() => q0.data?.items ?? [], [q0.data]);
+  // Las inactivas solo se ven si se piden en el filtro Estatus.
   const datos = useMemo(
-    () => base.filter((r) => enBusqueda(q, r) && enLista(v.estatus, r.estatus) && enLista(v.cumplimiento, bandaDe(r))),
+    () => base.filter((r) => enBusqueda(q, r) && enLista(v.estatus.length ? v.estatus : ["Activo"], r.estatus) && enLista(v.cumplimiento, bandaDe(r))),
     [base, q, v],
   );
 
@@ -178,7 +179,7 @@ export function RelacionesLista() {
 
   return (
     <div className="flex flex-col gap-4">
-      <CabeceraLista titulo={kPl} kpi={base.length} cargando={q0.isLoading} onRecargar={() => q0.refetch()}>
+      <CabeceraLista titulo={kPl} kpi={base.filter((r) => r.estatus === "Activo").length} cargando={q0.isLoading} onRecargar={() => q0.refetch()}>
         <FiltrosCabecera angosto vista="tabla" cuenta={f.cuenta} onLimpiar={f.limpiar} filtros={controles} />
         <Buscador value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${kSgL}`} className="w-[260px]" />
       </CabeceraLista>

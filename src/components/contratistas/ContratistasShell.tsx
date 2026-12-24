@@ -24,11 +24,13 @@ import {
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionCumplimiento } from "@/components/contratistas/relaciones/RelacionCumplimiento";
+import { RelacionActivos, RelacionEmpleados } from "@/components/contratistas/relaciones/RelacionRecursos";
 import { RelacionMapeo } from "@/components/contratistas/relaciones/RelacionMapeo";
 import { RelacionRequerimientos } from "@/components/contratistas/relaciones/RelacionRequerimientos";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
 import { RelacionesLista } from "@/components/contratistas/relaciones/RelacionesLista";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
+import { USE_CONTRATISTAS_MOCKS } from "@/services/contratistas/client";
 import { BASE, CUMPLIMIENTO, CUMPLIMIENTO_EMPLEADOS, CUMPLIMIENTO_SESIONES, hrefPestana, nombreCorto, type Pestana as PestanaBarra } from "@/lib/contratistas/contexto";
 import type { Tono } from "@/mappers/contratistas.mapper";
 
@@ -120,6 +122,11 @@ export function ContratistasShell({ children }: { children?: React.ReactNode }) 
     >
       {/* UI spec §2: todo el ancho disponible, sin max-width; gutter de página 24px. */}
       <main className="flex w-full flex-col gap-6 px-4 pb-20 pt-6 min-[1080px]:px-6">
+        {USE_CONTRATISTAS_MOCKS && (
+          <p role="status" className="-mb-3 rounded-lg bg-amber-100 px-4 py-2 text-sm font-medium text-amber-800">
+            Modo demo: los datos son de ejemplo y lo que guardes no llega a la cuenta.
+          </p>
+        )}
         <div ref={setFija} className="sticky top-[var(--c10-header-h,65px)] z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-3 bg-c10-canvas px-4 py-2 min-[1080px]:mx-0 min-[1080px]:px-0">
           <div className="flex min-w-0 flex-col gap-1.5">
             <nav aria-label="Migas" className="flex min-w-0 items-center gap-1.5 text-[13px] text-c10-meta">
@@ -287,6 +294,9 @@ function Pestana() {
     if (key === "mapeo" && lado === "cli") return <RelacionMapeo />;
     // R-06: la misma lista acotada a los empleados de este contratista.
     if (key === "empleados" && lado === "ctr") return <EmpleadosRelacion />;
+    // Lo que está en los contratos con este cliente o contratista.
+    if (key === "empleados") return <RelacionEmpleados />;
+    if (key === "activos") return <RelacionActivos />;
   }
   if (modo === "contrato") {
     if (key === "generales") return <ContratoGenerales />;

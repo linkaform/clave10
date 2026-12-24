@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { useState } from "react"
 import { useBoothStore } from "@/store/useBoothStore"
 import { Miembro } from "@/components/miembros-del-pase"
-import { buscarQrCaseta, esQrEmpleado } from "@/services/contratistas/empresa"
+import { buscarQrCaseta, esQrEmpleado, QR_PREFIJO_EMPLEADO } from "@/services/contratistas/empresa"
 import type { QrCaseta } from "@/types/contratistas"
 
 
@@ -67,6 +67,16 @@ export interface QrPase {
   file: string
 }
 
+/** ¿El código que no es un pase es el id de un empleado de contratista? (QR sin "EMP:"). */
+const esEmpleadoSinPrefijo = async (codigo: string) => {
+  if (!/^[0-9a-f]{24}$/i.test(codigo.trim())) return false
+  try {
+    return (await buscarQrCaseta(`${QR_PREFIJO_EMPLEADO}${codigo.trim()}`)).es_empleado
+  } catch {
+    return false // cuenta sin Contratistas, o no se pudo preguntar: queda el error del pase
+  }
+}
+
 // assetsLocation: ubicación de los catálogos (visita a, perfiles); por default la de la caseta.
 export const useSearchPass = (enable:boolean, cat?:string, assetsLocation?:string) => {
   const { area, location } = useBoothStore();
@@ -109,6 +119,10 @@ export const useSearchPass = (enable:boolean, cat?:string, assetsLocation?:strin
       const data = await searchAccessPass(area??"", location??"", passCode)
       const textMsj = errorMsj(data) 
       if (textMsj){
+        if (await esEmpleadoSinPrefijo(passCode)) {
+          setPassCode(`${QR_PREFIJO_EMPLEADO}${passCode.trim()}`) // vuelve a buscar, ya como empleado
+          return {}
+        }
         toast.error(`Error al buscar pase, Error: ${textMsj.text}`);
         clearPassCode()
         return {}
