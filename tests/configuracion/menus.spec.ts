@@ -339,6 +339,23 @@ test.describe("configuracion · menús", () => {
     await expect(page.getByRole("button", { name: "Reanudar" })).toBeVisible();
   });
 
+  // TF-499
+  test("iniciar manda el trabajo con el intervalo y avisa cuando todo se envió", async ({ page, back }) => {
+    let lecturas = 0;
+    // Al abrir se lee el plan listo; después de mandar, el trabajo ya está enviado.
+    back.simular(TRABAJO, () =>
+      enData(++lecturas === 1 ? trabajo() : trabajo({ estado: "enviado", enviados: 3, llamadas: 2, pendientes: 0, items_pendientes: 0 })),
+    );
+    back.simular(MANDAR, enData({ ...trabajo({ estado: "corriendo", enviados: 3, llamadas: 2 }), espera_seg: 0 }));
+    await abrirDiagnostico(page, back, [trabajo()]);
+
+    await page.getByRole("button", { name: "Iniciar" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(MANDAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(MANDAR)[0]).toMatchObject({ job_id: "job-qa-1", intervalo: 30, confirmar: false });
+    await expect(page.getByText("Todo enviado. Verifica en 10 minutos.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-302
   test("exportar menús descarga el excel", async ({ page, back }) => {
     await abrirMenus(page, back);
