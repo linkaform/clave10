@@ -6,6 +6,7 @@ import type {
   ListParams,
   MatrizAsignacion,
   FilaAsignacion,
+  Equivalencias,
   Incumplimientos,
   ResultadoNotificacion,
   Pagina,
@@ -69,6 +70,16 @@ export const saveAsignacionRequerimientos = (asignaciones: AsignacionInput[]) =>
     { asignaciones },
     SCRIPT,
   );
+
+/* ---------- Mapeo de requerimientos por cliente (lado contratista) ---------- */
+
+/** Lo que pide el cliente, con qué requerimiento mío lo cubro y una sugerencia. */
+export const getEquivalencias = (relacion_id: Id) =>
+  callContratistas<Equivalencias>("get_equivalencias", { relacion_id }, SCRIPT);
+
+/** Lista completa. Comparte con el cliente los documentos que ahora lo cubren. */
+export const saveEquivalencias = (relacion_id: Id, filas: { requerimiento_id: Id; mio_id: Id }[]) =>
+  callContratistas<Equivalencias>("save_equivalencias", { relacion_id, filas }, SCRIPT);
 
 /* ---------- Notificar incumplimientos (MX-03) ---------- */
 

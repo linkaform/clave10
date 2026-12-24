@@ -136,6 +136,32 @@ export interface Incumplimientos {
   mensaje_sugerido: string;
 }
 
+/** Requerimiento como se compara en el mapeo por cliente. */
+export interface RequerimientoEquivalente {
+  id: Id;
+  nombre: string;
+  nivel: "Empresa" | "Persona" | "Equipo";
+  /** "Única" o la del periodo que se entrega ("Mensual", "Bimestral"…). */
+  periodicidad: string;
+}
+
+/** Mapeo del contratista con un cliente (get_equivalencias). */
+export interface Equivalencias {
+  relacion_id: Id;
+  cliente: string;
+  items: {
+    requerimiento: RequerimientoEquivalente;
+    mio: { id: Id; nombre: string } | null;
+    sugerido: { id: Id; nombre: string; similitud: number } | null;
+    /** El cliente ya pide con mi catálogo: no hay qué elegir. */
+    directo: boolean;
+  }[];
+  /** `origen`: "Mi catálogo" o el cliente que lo pide. */
+  opciones: (RequerimientoEquivalente & { origen: string })[];
+  mapeados: number;
+  total: number;
+}
+
 export interface ResultadoNotificacion {
   enviadas: number;
   items: {

@@ -383,6 +383,34 @@ const destinatarioDe = (empresaId: string) => {
   return c ? { nombre: c.nombre, email: c.email!, rol: c.rol } : null;
 };
 
+const equivalenciasGuardadas = new Map<string, Map<string, string>>();
+const equivalenciasMock = (relacion_id: string) => {
+  const r = buscar(db.relaciones, relacion_id, "Relación");
+  const mias = equivalenciasGuardadas.get(relacion_id) ?? new Map<string, string>();
+  const opciones = [
+    { id: "mio-ine", nombre: "INE", nivel: "Persona", periodicidad: "Única", origen: "Mi catálogo" },
+    { id: "mio-32d", nombre: "Opinión de cumplimiento SAT", nivel: "Empresa", periodicidad: "Mensual", origen: "Mi catálogo" },
+    { id: "otro-dc3", nombre: "DC-3 Trabajo en alturas", nivel: "Persona", periodicidad: "Única", origen: "Delta Manufacturas" },
+  ];
+  const pide = [
+    { id: "cli-32d", nombre: "Opinión de cumplimiento 32-D", nivel: "Empresa", periodicidad: "Mensual", sug: "mio-32d", similitud: 74 },
+    { id: "cli-repse", nombre: "Registro REPSE", nivel: "Empresa", periodicidad: "Única", sug: null, similitud: 0 },
+    { id: "cli-ine", nombre: "INE vigente", nivel: "Persona", periodicidad: "Única", sug: "mio-ine", similitud: 60 },
+  ];
+  const nombre = (id: string) => opciones.find((o) => o.id === id)?.nombre ?? "";
+  return {
+    relacion_id, cliente: r.cliente.razon_social, opciones, total: pide.length, mapeados: mias.size,
+    items: pide.map(({ sug, similitud, ...requerimiento }) => {
+      const mio = mias.get(requerimiento.id);
+      return {
+        requerimiento, directo: false,
+        mio: mio ? { id: mio, nombre: nombre(mio) } : null,
+        sugerido: sug && !mio ? { id: sug, nombre: nombre(sug), similitud } : null,
+      };
+    }),
+  };
+};
+
 const relacionDelCliente = (id: string) => {
   const r = buscar(db.relaciones, id, "Relación");
   if (r.cliente.id !== EMPRESA_ACTIVA) throw new MockError("Solo el cliente notifica incumplimientos a su contratista.");
@@ -1193,6 +1221,13 @@ const handlers: Record<string, Handler> = {
     const e = buscar(db.empleados, empleado_id, "Empleado");
     if (!e.usuario) throw new MockError("El empleado no tiene cuenta.");
     return { enviado: true, email: e.usuario.email };
+  },
+  notificar_empleados: ({ empleado_ids }) => {
+    const r = (empleado_ids as string[]).map((id) => {
+      const e = buscar(db.empleados, id, "Empleado");
+      return { id: e.id, nombre: e.nombre, pendientes: 1, correo_enviado: !!e.usuario, portal: !!e.usuario };
+    });
+    return { enviados: r.filter((x) => x.portal), omitidos: [], sin_aviso: r.filter((x) => !x.portal) };
   },
   get_qr_empleado: ({ empleado_id }) => {
     const e = empleadoDetalle(buscar(db.empleados, empleado_id, "Empleado"));
@@ -2151,6 +2186,11 @@ const handlers: Record<string, Handler> = {
   },
 
   /* Notificar incumplimientos (MX-03) */
+  get_equivalencias: ({ relacion_id }) => equivalenciasMock(relacion_id),
+  save_equivalencias: ({ relacion_id, filas }) => {
+    equivalenciasGuardadas.set(relacion_id, new Map(filas.map((x: { requerimiento_id: string; mio_id: string }) => [x.requerimiento_id, x.mio_id])));
+    return equivalenciasMock(relacion_id);
+  },
   get_incumplimientos: ({ relacion_ids, requerimiento_id }) => {
     const anio = new Date().getFullYear();
     const cliente = buscar(db.empresas, EMPRESA_ACTIVA, "Empresa").razon_social;

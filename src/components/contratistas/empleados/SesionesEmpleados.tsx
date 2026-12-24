@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, Eye, Presentation, RotateCw } from "lucide-react";
 import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import {
-  Boton, Buscador, EstadoVacio, PiePaginacion, POR_PAGINA, SelectorVista, avisar, tipoVacio,
+  Boton, Buscador, EstadoVacio, PiePaginacion, POR_PAGINA, SelectorVista, tipoVacio,
 } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroInterruptor, FiltrosCabecera, normal, useFiltros } from "@/components/contratistas/filtros";
 import {
@@ -26,10 +26,11 @@ import { CLAVE_SESIONES } from "@/components/contratistas/sesiones/sesiones";
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { listEmpleados, listRecursos, listSesiones } from "@/services/contratistas";
 import { PanelEmpleado } from "./PanelEmpleado";
+import { useAvisarEmpleados } from "./useAvisarEmpleados";
 import { CLAVE_EMPLEADOS_EMPRESA } from "./empleados";
 import type { EmpleadoAbierto } from "./DetalleEmpleado";
 import {
-  ESTADOS_SESIONES, celdaSesion, faltasDe, fechaHoraSesion, marcasDe, requeridoPor, sesionesDelAnio, textoNotificadoSesiones,
+  ESTADOS_SESIONES, celdaSesion, fechaHoraSesion, marcasDe, requeridoPor, sesionesDelAnio,
   tituloSesion,
 } from "./sesionesEmpleados";
 
@@ -62,7 +63,7 @@ export function SesionesEmpleados() {
   /** Popover del encabezado de una sesión. */
   const [colPop, setColPop] = useState<(PosPopover & { id: string }) | null>(null);
   /** "Alerta enviada" en esta sesión. */
-  const [enviadas, setEnviadas] = useState<Set<string>>(new Set());
+  const { enviadas, notificar } = useAvisarEmpleados("sesiones");
 
   const editable = editableCtx && empleadosQ.data?.editable !== false;
   const activos = useMemo(() => (empleadosQ.data?.items ?? []).filter((e) => e.estatus === "Activo"), [empleadosQ.data]);
@@ -177,22 +178,6 @@ export function SesionesEmpleados() {
     ],
     acciones: [{ etiqueta: "Ver Sesión", icono: <Eye />, onClick: () => { setColPop(null); setSesionId(sesionPop.id); } }],
   } : null;
-
-  // Sin modal, como Empleados: marca "Alerta enviada" y avisa de las sesiones con falta.
-  // TODO(MX-04): el back todavía no envía el aviso al empleado.
-  const notificar = useCallback((ids: string[]) => {
-    const avisados = ids.flatMap((id) => {
-      const e = porId.get(id);
-      const n = e ? faltasDe(sesiones, id) : 0;
-      return e && n ? [{ e, n }] : [];
-    });
-    if (!avisados.length) return;
-    setEnviadas((s) => new Set([...s, ...avisados.map((x) => x.e.id)]));
-    avisar(
-      avisados.length === 1 ? textoNotificadoSesiones(avisados[0].e.nombre, avisados[0].n) : `Se notificó a ${avisados.length} empleados`,
-      "exito",
-    );
-  }, [porId, sesiones]);
 
   const recargar = () => { empleadosQ.refetch(); sesionesQ.refetch(); perfilesQ.refetch(); };
 

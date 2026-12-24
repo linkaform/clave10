@@ -114,6 +114,9 @@ const TAREA_DETALLE: Record<string, string> = { generales: "R-05", documentos: "
 /** Junta 12-18: requerimientos generales del contratista (los asignados a la relación, sin contrato). */
 const REQUERIMIENTOS: Pestana = { key: "requerimientos", label: "Requerimientos", tarea: "R-05" };
 
+/** Qué requerimiento mío cubre cada uno que me pide ese cliente. */
+const MAPEO: Pestana = { key: "mapeo", label: "Mapeo", tarea: "R-05" };
+
 export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   if (modo === "propio") return EMP;
   if (modo === "contrato") return CTO;
@@ -122,7 +125,7 @@ export const pestanasDe = (modo: Modo, lado: Lado | null): Pestana[] => {
   // cumplimiento"), en solo lectura (R-05). Empleados y Activos siguen a cargo de su
   // tarea de Mi empresa; Contratos es ME-09.
   const detalle = EMP.filter((p) => p.key !== "ubicaciones" && p.key !== CUMPLIMIENTO).map((p) => ({ ...p, tarea: TAREA_DETALLE[p.key] ?? p.tarea }));
-  return lado === "ctr" ? [...detalle, REQUERIMIENTOS] : detalle;
+  return [...detalle, lado === "ctr" ? REQUERIMIENTOS : MAPEO];
 };
 
 export const etiquetasEspejo = (lado: Lado | null, modo: Modo): Etiquetas => {
