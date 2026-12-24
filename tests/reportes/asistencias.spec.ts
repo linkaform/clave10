@@ -249,6 +249,68 @@ test.describe("reportes/asistencias", () => {
     await expect(page.getByRole("row").filter({ hasText: "Ana QA" }).first()).toContainText("100%", { timeout: 45_000 });
   });
 
+  // TF-491
+  test("la píldora retardo de la galería pide solo los retardos", async ({ page, back }) => {
+    const registro = {
+      _id: "000000000000000000000401",
+      folio: "ASI-QA-1",
+      attendance_user_id: 1,
+      attendance_name: "Ana QA",
+      attendance_location: "Planta QA",
+      attendance_area: "Caseta QA",
+      attendance_status: "presente",
+      attendance_start_time: `${HOY} 08:00:00`,
+      attendance_start_pic: [],
+      attendance_end_pic: [],
+    };
+    // status_counts es el conteo de todo el periodo: con él se arman las píldoras.
+    back.simular(GALERIA, {
+      success: true,
+      response: { data: { records: [registro], total_records: 1, total_pages: 1, actual_page: 1, records_on_page: 1, status_counts: { presente: 1, retardo: 2 } } },
+    });
+    await abrirReporte(page, back);
+
+    await page.getByRole("tab", { name: "Vista de galería" }).click();
+    await expect(page.getByText("Ana QA", { exact: true }).first()).toBeVisible({ timeout: 45_000 });
+    // En pantalla ancha el panel de Filtros ya está abierto.
+    await page.getByRole("complementary", { name: "Filtros" }).getByRole("button", { name: /^Retardo/ }).click();
+
+    await expect.poll(() => back.llamadas(GALERIA).at(-1)?.statuses, { timeout: 10_000 }).toEqual(["retardo"]);
+  });
+
+  // TF-492
+  test("el tablero muestra cuántas plazas del turno tienen entrada", async ({ page, back }) => {
+    await abrirReporte(page, back);
+    // Turno matutino de Caseta QA con dos plazas: Ana QA entró y Beto QA no.
+    back.simular(PLANTILLA, {
+      success: true,
+      response: {
+        data: [{
+          ubicacion: "Planta QA",
+          caseta: "Caseta QA",
+          horario: "Matutino",
+          hora_entrada: "08:00:00",
+          hora_salida: "16:00:00",
+          tolerancia_retardo: 10,
+          dias: [{
+            fecha: HOY,
+            plazas: [
+              { rol: "Guardia", guardia_programado: "Ana QA", status: "A", guardia: "Ana QA", suplente: false, hora: "08:00" },
+              { rol: "Guardia", guardia_programado: "Beto QA", status: "F", guardia: "", suplente: false },
+            ],
+            extras: [],
+          }],
+        }],
+      },
+    });
+
+    await page.getByRole("tablist", { name: "Agrupar por" }).getByRole("tab", { name: "Ubicaciones" }).click();
+    await page.getByRole("tab", { name: "Vista de tablero" }).click();
+
+    await expect.poll(() => back.llamadas(PLANTILLA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    await expect(page.getByRole("img", { name: "1 de 2 plazas con entrada" }).first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-274
   test("agrupar por ubicaciones pide el reporte por ubicaciones", async ({ page, back }) => {
     await abrirReporte(page, back);
