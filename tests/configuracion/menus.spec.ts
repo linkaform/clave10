@@ -327,6 +327,18 @@ test.describe("configuracion · menús", () => {
     expect(back.llamadas(TRABAJO).at(-1)).toMatchObject({ job_id: "job-qa-1" });
   });
 
+  // TF-498
+  test("al abrir diagnóstico retoma el trabajo de compartir sin terminar", async ({ page, back }) => {
+    back.simular(TRABAJO, enData(trabajo({ estado: "pausado", enviados: 1, llamadas: 1, pendientes: 2 })));
+    await abrirDiagnostico(page, back, [trabajo({ estado: "pausado", enviados: 1, llamadas: 1, pendientes: 2 })]);
+
+    await expect.poll(() => back.llamadas(TRABAJO).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect(back.llamadas(TRABAJO)[0]).toMatchObject({ job_id: "job-qa-1" });
+    await expect(page.getByText("Pausado", { exact: true })).toBeVisible({ timeout: 10_000 });
+    // Ya mandó algo: el botón ofrece reanudar en lugar de iniciar.
+    await expect(page.getByRole("button", { name: "Reanudar" })).toBeVisible();
+  });
+
   // TF-302
   test("exportar menús descarga el excel", async ({ page, back }) => {
     await abrirMenus(page, back);
