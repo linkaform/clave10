@@ -39,6 +39,34 @@ async function borrarSalidasYGuardar(page: Page) {
   await page.getByRole("button", { name: "Guardar cambios" }).click();
 }
 
+const ANALIZAR = "menus_admin.py:get_menu_permission_gaps";
+const REAPLICAR = "menus_admin.py:reapply_menu_permissions";
+
+/** Usuario QA (101) con una forma de sus menús sin compartir; se revisaron 3 usuarios. */
+const PERMISOS_INCOMPLETOS = {
+  success: true,
+  response: {
+    data: {
+      usuarios: [{ user_id: 101, username: "usuario.qa", faltan: { form: [{ id: 5001, nombre: "Bitácora QA" }] }, sobran: {}, total: 1, total_sobran: 0 }],
+      revisados: 3,
+      borrados: 0,
+      errores: [],
+    },
+  },
+};
+
+/** Abre la pestaña Diagnóstico con los demás bloques vacíos y presiona Analizar. */
+async function analizarPermisos(page: Page, back: Back) {
+  back.simular(ANALIZAR, PERMISOS_INCOMPLETOS);
+  await abrirMenus(page, back, () => {
+    back.simular("menus_admin.py:list_users_missing_menu_config", { success: true, response: { data: [] } });
+    back.simular("menus_admin.py:list_users_only_in_legacy_accesos", { success: true, response: { data: [] } });
+    back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+  });
+  await page.getByRole("tab", { name: "Diagnóstico" }).click();
+  await page.getByRole("button", { name: "Analizar", exact: true }).click();
+}
+
 test.describe("configuracion · menús", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -240,6 +268,86 @@ test.describe("configuracion · menús", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy solo revisa status_code 400/401: con errores avisa "Catálogo importado correctamente.".
     expect(await page.getByText("Catálogo importado correctamente.").count()).toBe(0);
+  });
+
+  // TF-486
+  test("analizar muestra los usuarios con permisos incompletos", async ({ page, back }) => {
+    await analizarPermisos(page, back);
+
+    await expect.poll(() => back.llamadas(ANALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Análisis listo: 1 de 3 usuario(s) con permisos incompletos.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("row").filter({ hasText: "usuario.qa" })).toContainText("1 faltante(s)");
+  });
+
+  // TF-487
+  test("reaplicar a un usuario manda su id y vuelve a analizar", async ({ page, back }) => {
+    back.simular(REAPLICAR, { success: true, response: { data: [{ user_id: 101, ok: true, error: null }] } });
+    await analizarPermisos(page, back);
+
+    await page.getByRole("row").filter({ hasText: "usuario.qa" }).getByRole("button", { name: "Reaplicar" }).click({ timeout: 10_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Reaplicar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(REAPLICAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(REAPLICAR)[0]).toMatchObject({ user_ids: [101] });
+    await expect(page.getByText("Permisos enviados a 1 usuario(s).")).toBeVisible({ timeout: 10_000 });
+    // Al terminar vuelve a pedir el análisis para mostrar lo que quedó.
+    await expect.poll(() => back.llamadas(ANALIZAR).length, { timeout: 10_000 }).toBe(2);
+  });
+
+  // TF-488
+  test("si reaplicar falla para el usuario avisa cuántos quedaron con error", async ({ page, back }) => {
+    back.simular(REAPLICAR, { success: true, response: { data: [{ user_id: 101, ok: false, error: "No se pudo compartir Bitácora QA" }] } });
+    await analizarPermisos(page, back);
+
+    await page.getByRole("row").filter({ hasText: "usuario.qa" }).getByRole("button", { name: "Reaplicar" }).click({ timeout: 10_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Reaplicar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(REAPLICAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.getByText("Permisos enviados a 0 de 1 usuario(s); 1 con error.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Usuario 101: No se pudo compartir Bitácora QA/)).toBeVisible();
+  });
+
+  // TF-489
+  test("quitar un menú desde ver menús asignados y guardar manda los que quedan", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back);
+
+    await page.getByRole("tab", { name: "Asignación" }).click();
+    await page.getByRole("button", { name: "Ver menús asignados de Usuario QA" }).click({ timeout: 10_000 });
+    // Usuario QA solo tiene qa_salidas: quitarlo lo deja sin menús.
+    await page.getByRole("dialog").getByRole("checkbox", { name: "Asignar o quitar Salidas QA" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_USUARIO).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR_USUARIO)[0]).toMatchObject({ user_id: 101, item_keys: [] });
+  });
+
+  // TF-490
+  test("asignar un módulo a todos los visibles guarda los menús de cada usuario", async ({ page, back }) => {
+    const GUARDAR_USUARIO = "menus_admin.py:save_user_menu_items";
+    back.simular(GUARDAR_USUARIO, { success: true, response: { data: { status_code: 202 } } });
+    await abrirMenus(page, back, () => {
+      // Un segundo usuario sin menús.
+      back.simular("menus_admin.py:list_users", {
+        success: true,
+        response: {
+          data: [
+            { user_id: 101, nombre: "Usuario QA", username: "usuario.qa", email: "usuario.qa@ejemplo.com" },
+            { user_id: 102, nombre: "Otro QA", username: "otro.qa", email: "otro.qa@ejemplo.com" },
+          ],
+        },
+      });
+    });
+
+    await page.getByRole("tab", { name: "Asignación" }).click();
+    await page.getByRole("checkbox", { name: "Asignar o quitar Accesos QA a todos los visibles" }).click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR_USUARIO).length, { timeout: 10_000 }).toBe(2);
+    const porUsuario = Object.fromEntries(back.llamadas(GUARDAR_USUARIO).map((b) => [b.user_id, [...b.item_keys].sort()]));
+    expect(porUsuario).toEqual({ 101: ["qa_entradas", "qa_salidas"], 102: ["qa_entradas", "qa_salidas"] });
   });
 
   // TF-300
