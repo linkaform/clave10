@@ -142,13 +142,18 @@ export const ordenar = (filas: FilaRequerimiento[]) =>
 export interface Subida {
   doc: Documento;
   hasta: number;
+  /** No es una subida: el cliente lo acaba de aprobar o rechazar. */
+  decidido?: boolean;
 }
 export const PLAZO_SUBIDA_MS = 90_000;
 export const CONSULTA_SUBIDA_MS = 5_000;
 
-/** La subida sigue esperando: el motor aún tiene la fila por atender y no venció el plazo. */
+/** Con muchos contratos el motor tarda en alcanzar la decisión. */
+export const PLAZO_DECISION_MS = 180_000;
+
+/** Sigue esperando: el motor aún no refleja la subida o la decisión y no venció el plazo. */
 export const subidaPendiente = (f: FilaRequerimiento | undefined, s: Subida, ahora: number) =>
-  !!f && POR_ATENDER.includes(f.estatus) && ahora < s.hasta;
+  !!f && (s.decidido ? f.estatus === "Por revisar" && f.documento?.id === s.doc.id : POR_ATENDER.includes(f.estatus)) && ahora < s.hasta;
 
 export function conSubidas(filas: FilaRequerimiento[], subidas: Record<Id, Subida>, ahora: number): FilaRequerimiento[] {
   let cambio = false;
@@ -156,7 +161,7 @@ export function conSubidas(filas: FilaRequerimiento[], subidas: Record<Id, Subid
     const s = subidas[f.id];
     if (!s || !subidaPendiente(f, s, ahora)) return f;
     cambio = true;
-    return { ...f, estatus: "Por revisar" as const, documento: s.doc, optimista: true };
+    return { ...f, estatus: s.decidido ? (s.doc.estatus as FilaRequerimiento["estatus"]) : ("Por revisar" as const), documento: s.doc, optimista: true };
   });
   return cambio ? ordenar(out) : filas;
 }

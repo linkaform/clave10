@@ -29,7 +29,7 @@ import {
 import type { Contrato, Documento, Id } from "@/types/contratistas";
 import type { ResultadoUploader } from "@/types/contratistas/uploader";
 import {
-  CATEGORIAS, CONSULTA_SUBIDA_MS, ESTATUS, MAPEADO, PLAZO_SUBIDA_MS, POR_ATENDER, SECCIONES, SIN_MAPEAR, TIPOS, TONO_ESTATUS, armarFilas, conSubidas,
+  CATEGORIAS, CONSULTA_SUBIDA_MS, ESTATUS, MAPEADO, PLAZO_DECISION_MS, PLAZO_SUBIDA_MS, POR_ATENDER, SECCIONES, SIN_MAPEAR, TIPOS, TONO_ESTATUS, armarFilas, conSubidas,
   documentoDeFila, mapeoDe, porAtender, puedeEliminar, puedeRevisarFila, puedeSubir, puedeVer, subidaPendiente, tituloFila,
   type FilaRequerimiento, type Permiso, type Seccion, type Subida,
 } from "./contratoRequerimientos";
@@ -92,7 +92,7 @@ function Requerimientos({ c }: { c: Contrato }) {
     const vivas = ids.filter((id) => subidaPendiente(filasMotor.find((f) => f.id === id), subidas[id], ahora));
     if (vivas.length === ids.length) return;
     const enMotor = (id: Id) => filasMotor.find((f) => f.id === id);
-    if (ids.some((id) => !vivas.includes(id) && ahora >= subidas[id].hasta && POR_ATENDER.includes(enMotor(id)?.estatus ?? "Aceptado"))) {
+    if (ids.some((id) => !subidas[id].decidido && !vivas.includes(id) && ahora >= subidas[id].hasta && POR_ATENDER.includes(enMotor(id)?.estatus ?? "Aceptado"))) {
       avisar("El cliente todavía no registra el documento; recarga en un momento", "info");
     }
     setSubidas(Object.fromEntries(vivas.map((id) => [id, subidas[id]])));
@@ -179,9 +179,19 @@ function Requerimientos({ c }: { c: Contrato }) {
     setAbierto(d);
     getDocumento(d.id).then((doc) => setAbierto((a) => (a?.id === doc.id ? doc : a))).catch(() => {});
   };
+  /** El % y las filas los pone el motor un poco después: mientras, la decisión se ve al momento. */
+  const alRevisar = (doc: Documento) => {
+    if (doc.estatus === "Aceptado" || doc.estatus === "Rechazado") {
+      const s = { doc, hasta: Date.now() + PLAZO_DECISION_MS, decidido: true };
+      const suyas = filasMotor.filter((f) => f.estatus === "Por revisar" && f.documento?.id === doc.id).map((f) => [f.id, s]);
+      setAhora(Date.now());
+      setSubidas((x) => ({ ...x, ...Object.fromEntries(suyas) }));
+    }
+    refrescar();
+  };
   const alCambiar = (doc: Documento) => {
     setAbierto((a) => (a?.id === doc.id ? doc : a));
-    refrescar();
+    alRevisar(doc);
   };
 
   /* ---------- Columnas ---------- */
@@ -344,7 +354,7 @@ function Requerimientos({ c }: { c: Contrato }) {
       />
       {/* Las versiones nuevas se suben desde la fila, para que queden ligadas al requerimiento. */}
       <PanelDocumento abierto={!!abierto} onCerrar={() => setAbierto(null)} documento={abierto} enTabla puedeSubirVersion={false} onCambio={alCambiar} />
-      <ModalRevisarDocumento abierto={!!revisar} onCerrar={() => setRevisar(null)} documento={revisar} onRevisado={() => refrescar()} />
+      <ModalRevisarDocumento abierto={!!revisar} onCerrar={() => setRevisar(null)} documento={revisar} onRevisado={alRevisar} />
       <ModalConfirmar
         abierto={!!eliminar}
         onCancelar={() => !eliminando && setEliminar(null)}
