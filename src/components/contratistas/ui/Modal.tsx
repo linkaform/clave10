@@ -94,7 +94,10 @@ export function Modal({
   const conPie = !!(onGuardar || pie);
   const enviar = (e: FormEvent) => {
     e.preventDefault();
-    if (!guardando) onGuardar?.();
+    if (guardando) return;
+    onGuardar?.();
+    // Si faltó algo, el primer error queda a la vista aunque el campo esté fuera del scroll
+    setTimeout(() => cuerpoRef.current?.querySelector("[data-campo-error]")?.parentElement?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
   // Al abrir, el foco va al primer campo y no a la "x" de cerrar (el buscador de la cabecera va primero)
   const cuerpoRef = useRef<HTMLDivElement>(null);
