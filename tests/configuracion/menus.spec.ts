@@ -381,6 +381,23 @@ test.describe("configuracion · menús", () => {
     expect(back.llamadas(MANDAR)[1]).toMatchObject({ job_id: "job-qa-1", confirmar: true });
   });
 
+  // TF-501
+  test("reenviar faltantes los regresa a pendientes", async ({ page, back }) => {
+    const REENVIAR = "menus_admin.py:resend_mass_share";
+    // Se mandaron 3 shares y la verificación encontró 2 sin aplicar; queda uno sin verificar,
+    // así que el trabajo sigue abierto al entrar.
+    const verificado = trabajo({ estado: "enviado", enviados: 3, llamadas: 2, pendientes: 0, items_pendientes: 0, ok: 0, faltan: 2 });
+    back.simular(TRABAJO, enData(verificado));
+    back.simular(REENVIAR, enData(trabajo({ pendientes: 2, items_pendientes: 1 })));
+    await abrirDiagnostico(page, back, [verificado]);
+
+    await page.getByRole("button", { name: "Reenviar faltantes (2)" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(REENVIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(REENVIAR)[0]).toMatchObject({ job_id: "job-qa-1" });
+    await expect(page.getByText("Faltantes regresados a pendientes. Inicia de nuevo para mandarlos.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-302
   test("exportar menús descarga el excel", async ({ page, back }) => {
     await abrirMenus(page, back);
