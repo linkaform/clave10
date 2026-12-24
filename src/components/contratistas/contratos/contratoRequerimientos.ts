@@ -72,6 +72,13 @@ export interface FilaRequerimiento {
   /** Perfiles del empleado en el contrato o clase del equipo. */
   grupo?: string;
   documento: Documento | null;
+  /**
+   * La fila cumple con lo aprobado antes, pero `documento` es uno más nuevo que el
+   * cliente no ha aprobado: así va el nuevo.
+   */
+  nuevo?: "Por revisar" | "Rechazado";
+  /** Con `nuevo`, si es otra versión del mismo documento: la aprobada que sigue contando. */
+  previa?: Documento["aprobaciones"][number]["previa"];
   /** Fila homologada del mapeo (ME-13) para este requerimiento. */
   mapeo: FilaMapeo | null;
   /** Recién subido: se pinta Por revisar mientras el motor (del cliente) registra la fila. */
@@ -108,6 +115,7 @@ export function armarFilas({
     const sujeto: Ref = s.empleado ?? s.equipo ?? s.empresa;
     const grupo = seccion === "Persona" ? perfiles(sujeto.id) : seccion === "Equipo" ? clase(sujeto.id) : undefined;
     const n = seccion === "Persona" ? nss.get(sujeto.id) : undefined;
+    const documento = (f.documento && docs.get(f.documento)) || null;
     out.push({
       id: f.id,
       seccion,
@@ -119,17 +127,26 @@ export function armarFilas({
       sujeto,
       sujetoSub: n ? `NSS ${n}` : seccion === "Equipo" ? grupo : undefined,
       grupo: grupo || undefined,
-      documento: (f.documento && docs.get(f.documento)) || null,
+      documento,
+      nuevo: estadoDelNuevo(estatus, documento, c.cliente.id),
+      previa: documento?.aprobaciones.find((a) => a.cliente.id === c.cliente.id)?.previa,
       mapeo: homologado.get(f.requerimiento.id) ?? null,
     });
   }
   return ordenar(out);
 }
 
+/** Cómo va el documento nuevo de una fila que sigue cumpliendo con lo aprobado antes. */
+function estadoDelNuevo(estatus: EstatusRequerimiento, d: Documento | null, clienteId: Id): FilaRequerimiento["nuevo"] {
+  if (estatus !== "Aceptado" || !d) return undefined;
+  const decision = d.aprobaciones.find((a) => a.cliente.id === clienteId)?.decision;
+  return decision === "Pendiente" ? "Por revisar" : decision === "Rechazado" ? "Rechazado" : undefined;
+}
+
 export const ordenar = (filas: FilaRequerimiento[]) =>
   filas
     .map((f, i) => [f, i] as const)
-    .sort(([a, i], [b, j]) => ORDEN[a.estatus] - ORDEN[b.estatus] || i - j)
+    .sort(([a, i], [b, j]) => ORDEN[a.nuevo ?? a.estatus] - ORDEN[b.nuevo ?? b.estatus] || i - j)
     .map(([f]) => f);
 
 /* ---------- Subidas recién hechas (contrato espejo) ---------- */
@@ -161,10 +178,13 @@ export function conSubidas(filas: FilaRequerimiento[], subidas: Record<Id, Subid
     const s = subidas[f.id];
     if (!s || !subidaPendiente(f, s, ahora)) return f;
     cambio = true;
-    return { ...f, estatus: s.antes ? (s.doc.estatus as EstatusRequerimiento) : ("Por revisar" as const), documento: s.doc, optimista: true };
+    return { ...f, estatus: s.antes ? (s.doc.estatus as EstatusRequerimiento) : ("Por revisar" as const), documento: s.doc, nuevo: undefined, optimista: true };
   });
   return cambio ? ordenar(out) : filas;
 }
+
+/** Para el filtro: una fila Aceptada con un archivo nuevo sale también con el estatus del nuevo. */
+export const tieneEstatus = (f: FilaRequerimiento, e: string) => f.estatus === e || f.nuevo === e;
 
 export const porAtender = (filas: FilaRequerimiento[], seccion: Seccion) =>
   filas.filter((f) => f.seccion === seccion && POR_ATENDER.includes(f.estatus)).length;
@@ -181,7 +201,7 @@ export const puedeVer = (f: FilaRequerimiento): Permiso => (f.documento ? si : n
 
 export const puedeSubir = (f: FilaRequerimiento, somosContratista: boolean): Permiso => {
   if (!somosContratista) return no("Solo el contratista sube sus documentos");
-  if (!POR_ATENDER.includes(f.estatus)) return no(`El documento está ${f.estatus}: no hace falta subir otro`);
+  if (!POR_ATENDER.includes(f.estatus) && f.nuevo !== "Rechazado") return no(`El documento está ${f.estatus}: no hace falta subir otro`);
   return si;
 };
 
@@ -191,7 +211,7 @@ export const puedeSubir = (f: FilaRequerimiento, somosContratista: boolean): Per
  */
 export const puedeRevisarFila = (f: FilaRequerimiento): Permiso => {
   if (f.documento?.mi_decision !== undefined && decididoPorIA(f.documento)) return si;
-  if (f.estatus !== "Por revisar") return no("Solo se revisan documentos Por revisar");
+  if (f.estatus !== "Por revisar" && f.nuevo !== "Por revisar") return no("Solo se revisan documentos Por revisar");
   if (!f.documento || f.documento.mi_decision !== "Pendiente") return no("Solo el cliente revisa documentos Por revisar");
   return si;
 };

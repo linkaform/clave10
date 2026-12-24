@@ -30,7 +30,7 @@ import type { Contrato, Documento, Id } from "@/types/contratistas";
 import type { ResultadoUploader } from "@/types/contratistas/uploader";
 import {
   CATEGORIAS, CONSULTA_SUBIDA_MS, ESTATUS, MAPEADO, PLAZO_DECISION_MS, PLAZO_SUBIDA_MS, POR_ATENDER, SECCIONES, SIN_MAPEAR, TIPOS, TONO_ESTATUS, armarFilas, conSubidas,
-  documentoDeFila, mapeoDe, porAtender, puedeEliminar, puedeRevisarFila, puedeSubir, puedeVer, subidaPendiente, tituloFila,
+  documentoDeFila, mapeoDe, porAtender, puedeEliminar, puedeRevisarFila, puedeSubir, puedeVer, subidaPendiente, tieneEstatus, tituloFila,
   type FilaRequerimiento, type Permiso, type Seccion, type Subida,
 } from "./contratoRequerimientos";
 import { PanelMapeo } from "./PanelMapeo";
@@ -131,7 +131,7 @@ function Requerimientos({ c }: { c: Contrato }) {
       base.filter(
         (r) =>
           coincide(q, r.requerimiento.nombre, r.periodo, r.sujeto.nombre, r.sujetoSub, r.grupo, r.tipo, r.documento?.nombre) &&
-          enLista(v.estatus, r.estatus) &&
+          (!v.estatus.length || v.estatus.some((e) => tieneEstatus(r, e))) &&
           enLista(v.categoria, r.grupo) &&
           enLista(v.tipo, r.tipo) &&
           enLista(v.mapeo, mapeoDe(r)) &&
@@ -148,7 +148,7 @@ function Requerimientos({ c }: { c: Contrato }) {
     [...new Set(base.flatMap(de))].filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
   const controles = (
     <>
-      <FiltroChips titulo="Estatus" opciones={ESTATUS.map((e) => ({ valor: e, cuenta: cuenta((r) => r.estatus === e) }))} valor={v.estatus} onCambio={(x) => f.poner("estatus", x)} />
+      <FiltroChips titulo="Estatus" opciones={ESTATUS.map((e) => ({ valor: e, cuenta: cuenta((r) => tieneEstatus(r, e)) }))} valor={v.estatus} onCambio={(x) => f.poner("estatus", x)} />
       {seccion === "Equipo" && (
         <FiltroChips titulo="Categoría" opciones={CATEGORIAS.map((k) => ({ valor: k, cuenta: cuenta((r) => r.grupo === k) }))} valor={v.categoria} onCambio={(x) => f.poner("categoria", x)} />
       )}
@@ -184,9 +184,10 @@ function Requerimientos({ c }: { c: Contrato }) {
   const alRevisar = (doc: Documento) => {
     if (doc.estatus === "Aceptado" || doc.estatus === "Rechazado") {
       const hasta = Date.now() + PLAZO_DECISION_MS;
+      // Rechazar el nuevo no baja la fila que cumple con lo aprobado antes (f.nuevo).
       // También lo que decidió la IA y una persona corrige (Aceptado → Rechazado o al revés).
       const suyas = filasMotor
-        .filter((f) => f.documento?.id === doc.id && (f.estatus === "Por revisar" || f.estatus === "Aceptado" || f.estatus === "Rechazado") && f.estatus !== doc.estatus)
+        .filter((f) => f.documento?.id === doc.id && !f.nuevo && (f.estatus === "Por revisar" || f.estatus === "Aceptado" || f.estatus === "Rechazado") && f.estatus !== doc.estatus)
         .map((f) => [f.id, { doc, hasta, antes: f.estatus }]);
       setAhora(Date.now());
       setSubidas((x) => ({ ...x, ...Object.fromEntries(suyas) }));
@@ -236,7 +237,16 @@ function Requerimientos({ c }: { c: Contrato }) {
         : []),
       {
         id: "estatus", header: "Estatus", accessorFn: (r) => ESTATUS.indexOf(r.estatus),
-        cell: ({ row: { original: r } }) => <ChipEstado texto={r.estatus} tono={TONO_ESTATUS[r.estatus]} />,
+        cell: ({ row: { original: r } }) => (
+          <span className="flex flex-col items-start gap-1">
+            <ChipEstado texto={r.estatus} tono={TONO_ESTATUS[r.estatus]} />
+            {r.nuevo && (
+              <span className="text-xs text-c10-meta" title="Sigue contando lo que el cliente ya había aprobado, mientras esté vigente">
+                {r.nuevo === "Rechazado" ? "Archivo nuevo rechazado" : "Archivo nuevo por revisar"}
+              </span>
+            )}
+          </span>
+        ),
       },
       { id: "comentarios", header: "Comentarios", enableSorting: false, meta: { minimo: 220 }, cell: ({ row }) => <CeldaComentarios d={row.original.documento} onAbrir={abrir} /> },
     ];
@@ -278,7 +288,7 @@ function Requerimientos({ c }: { c: Contrato }) {
     const sub = puedeSubir(r, somosContratista);
     const rev = puedeRevisarFila(r);
     const eli = puedeEliminar(r, somosContratista);
-    const etiquetaSubir = r.estatus === "Vencido" ? "Subir nueva versión" : "Subir";
+    const etiquetaSubir = r.estatus === "Vencido" || r.nuevo ? "Subir nueva versión" : "Subir";
     return (
       <>
         <BotonIcono titulo={titulo(ver, "Visualizar")} icono={<Eye />} enTabla disabled={!ver.ok} onClick={() => r.documento && abrir(r.documento)} />
@@ -455,6 +465,14 @@ function CeldaMapeo({ r }: { r: FilaRequerimiento }) {
 function CeldaVigencia({ r }: { r: FilaRequerimiento }) {
   const d = r.documento;
   if (!d) return <span className="text-c10-faint">Sin dato</span>;
+  // La del archivo nuevo todavía no cuenta.
+  if (r.nuevo) {
+    const { previa } = r;
+    if (!previa) return <span className="text-c10-faint" title="Cuenta la vigencia del documento aprobado antes">Del aprobado antes</span>;
+    return previa.vigencia_fin
+      ? <span className="whitespace-nowrap tabular-nums" title={`Vigencia de la versión ${previa.version}, la aprobada`}>{fmtFecha(previa.vigencia_fin)}</span>
+      : <span className="text-c10-faint">Sin vencimiento</span>;
+  }
   if (!d.vigencia_fin) return <span className="text-c10-faint">Sin vencimiento</span>;
   return <span className={cn("whitespace-nowrap tabular-nums", r.estatus === "Vencido" && "font-medium text-red-600")}>{fmtFecha(d.vigencia_fin)}</span>;
 }
