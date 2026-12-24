@@ -356,6 +356,31 @@ test.describe("configuracion · menús", () => {
     await expect(page.getByText("Todo enviado. Verifica en 10 minutos.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-500
+  test("si el back pide confirmar un ítem grande lo manda solo al confirmar", async ({ page, back }) => {
+    let lecturas = 0;
+    back.simular(TRABAJO, () =>
+      enData(++lecturas === 1 ? trabajo() : trabajo({ estado: "enviado", enviados: 3, llamadas: 1, pendientes: 0, items_pendientes: 0 })),
+    );
+    // Primero pide confirmar la forma grande; ya confirmada, la manda.
+    back.simular(MANDAR, (body: any) =>
+      enData(
+        body.confirmar
+          ? { ...trabajo({ estado: "corriendo", enviados: 3, llamadas: 1 }), espera_seg: 0 }
+          : { ...trabajo(), requiere_confirmar: "form-5001", msg: "Bitácora QA tiene 40 catálogos: puede tardar ~3 min." },
+      ),
+    );
+    await abrirDiagnostico(page, back, [trabajo()]);
+
+    await page.getByRole("button", { name: "Iniciar" }).click({ timeout: 10_000 });
+    await expect(page.getByText("Bitácora QA tiene 40 catálogos: puede tardar ~3 min.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(MANDAR)).toHaveLength(1);
+    await page.getByRole("button", { name: "Confirmar y seguir" }).click();
+
+    await expect.poll(() => back.llamadas(MANDAR).length, { timeout: 10_000 }).toBe(2);
+    expect(back.llamadas(MANDAR)[1]).toMatchObject({ job_id: "job-qa-1", confirmar: true });
+  });
+
   // TF-302
   test("exportar menús descarga el excel", async ({ page, back }) => {
     await abrirMenus(page, back);
