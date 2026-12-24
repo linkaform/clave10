@@ -1194,6 +1194,13 @@ const handlers: Record<string, Handler> = {
     if (!e.usuario) throw new MockError("El empleado no tiene cuenta.");
     return { enviado: true, email: e.usuario.email };
   },
+  notificar_empleados: ({ empleado_ids }) => {
+    const r = (empleado_ids as string[]).map((id) => {
+      const e = buscar(db.empleados, id, "Empleado");
+      return { id: e.id, nombre: e.nombre, pendientes: 1, correo_enviado: !!e.usuario, portal: !!e.usuario };
+    });
+    return { enviados: r.filter((x) => x.portal), omitidos: [], sin_aviso: r.filter((x) => !x.portal) };
+  },
   get_qr_empleado: ({ empleado_id }) => {
     const e = empleadoDetalle(buscar(db.empleados, empleado_id, "Empleado"));
     return {

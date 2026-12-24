@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, RotateCw } from "lucide-react";
 import { CabeceraLista } from "@/components/contratistas/CabeceraLista";
 import {
-  Boton, Buscador, EstadoVacio, PiePaginacion, POR_PAGINA, SelectorVista, avisar, tipoVacio,
+  Boton, Buscador, EstadoVacio, PiePaginacion, POR_PAGINA, SelectorVista, tipoVacio,
 } from "@/components/contratistas/ui";
 import { ConFiltros, FiltroInterruptor, FiltrosCabecera, normal, useFiltros } from "@/components/contratistas/filtros";
 import {
@@ -25,11 +25,12 @@ import { hoyISO } from "@/components/contratistas/relaciones/matrizContratistas"
 import { useContratistasContexto } from "@/hooks/Contratistas/useContratistasContexto";
 import { getDocumento, listCumplimiento, listDocumentos, listEmpleados, listRequerimientos } from "@/services/contratistas";
 import { PanelEmpleado } from "./PanelEmpleado";
+import { useAvisarEmpleados } from "./useAvisarEmpleados";
 import { CLAVE_EMPLEADOS_EMPRESA } from "./empleados";
 import type { EmpleadoAbierto } from "./DetalleEmpleado";
 import {
   ESTADOS_EMPLEADOS, PENDIENTES, celdaEmpleado, clientesDe, documentoDe, fechaCarga, indiceCumplimiento, limiteDe,
-  motivoRechazo, subidoPor, textoNotificado, tituloColumna, vencido, vigenciaRequerimiento,
+  motivoRechazo, subidoPor, tituloColumna, vencido, vigenciaRequerimiento,
 } from "./cumplimientoEmpleados";
 
 /** La misma llave que la lista de ME-03: comparten caché. */
@@ -72,7 +73,7 @@ export function CumplimientoEmpleados() {
   const [docId, setDocId] = useState<string | null>(null);
   const docQ = useQuery({ queryKey: ["contratistas", "documento", docId], queryFn: () => getDocumento(docId!), enabled: !!docId });
   /** "Alerta enviada" en esta sesión. */
-  const [enviadas, setEnviadas] = useState<Set<string>>(new Set());
+  const { enviadas, notificar } = useAvisarEmpleados("documentos");
 
   const editable = editableCtx && empleadosQ.data?.editable !== false;
   const activos = useMemo(() => (empleadosQ.data?.items ?? []).filter((e) => e.estatus === "Activo"), [empleadosQ.data]);
@@ -181,24 +182,6 @@ export function CumplimientoEmpleados() {
       acciones: [verE, verD],
     };
   }, [reqPorId, docPorId, indice, hoy, verEmpleado]);
-
-  // Sin modal (MX-03 es el de correo y portal): marca "Alerta enviada" y avisa, por fila o
-  // a los seleccionados.
-  // TODO(MX-04): el back todavía no envía el aviso al empleado; la ficha deja fuera su contenido.
-  const notificar = useCallback((ids: string[]) => {
-    const avisados = ids.flatMap((id) => {
-      const e = porId.get(id);
-      if (!e) return [];
-      const n = pendientesDe(columnas.map((c) => celdaEmpleado(indice.filas(id, c.id), c.etiqueta, hoy)));
-      return n ? [{ e, n }] : [];
-    });
-    if (!avisados.length) return;
-    setEnviadas((s) => new Set([...s, ...avisados.map((x) => x.e.id)]));
-    avisar(
-      avisados.length === 1 ? textoNotificado(avisados[0].e.nombre, avisados[0].n) : `Se notificó a ${avisados.length} empleados`,
-      "exito",
-    );
-  }, [porId, columnas, indice, hoy]);
 
   const recargar = () => { empleadosQ.refetch(); cumQ.refetch(); reqsQ.refetch(); docsQ.refetch(); };
   const refrescarDocs = () => {

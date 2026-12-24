@@ -225,6 +225,23 @@ export interface NominaEmpleado {
   neto: number | null;
 }
 
+interface AvisoEmpleado {
+  id: Id;
+  nombre: string;
+  pendientes: number;
+  correo_enviado: boolean;
+  portal: boolean;
+}
+
+/** Aviso al empleado de lo que le falta (MX-04). */
+export interface ResultadoAvisoEmpleados {
+  enviados: AvisoEmpleado[];
+  /** Sin pendientes. */
+  omitidos: { id: Id; nombre: string }[];
+  /** Tiene pendientes pero no tiene correo ni usuario, o falló el envío. */
+  sin_aviso: AvisoEmpleado[];
+}
+
 export interface QrEmpleado {
   /** Lo que codifica el QR: "EMP:" + id del empleado, cuándo se generó y la firma (2612-1868). */
   contenido: string;

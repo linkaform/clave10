@@ -21,6 +21,7 @@ import type {
   PreferenciasEmpleado,
   QrCaseta,
   QrEmpleado,
+  ResultadoAvisoEmpleados,
   ResultadoCargaEmpleados,
   ResultadoContratoEmpleado,
   ValidacionCargaEmpleados,
@@ -101,6 +102,10 @@ export const listDocumentosEmpleado = (empleado_id: Id, filtros: DocumentosEmple
   callContratistas<
     Pagina<DocumentoEmpleadoRenglon> & { conteo: Record<EstatusDocumentoEmpleado, number>; pendientes: number }
   >("list_documentos_empleado", { empleado_id, ...filtros }, EMP);
+
+/** Campana de Cumplimiento › Empleados y Sesiones: el back calcula qué le falta a cada quien. */
+export const notificarEmpleados = (empleado_ids: Id[], tipo: "documentos" | "sesiones") =>
+  callContratistas<ResultadoAvisoEmpleados>("notificar_empleados", { empleado_ids, tipo }, EMP);
 
 export const getQrEmpleado = (empleado_id: Id) =>
   callContratistas<QrEmpleado>("get_qr_empleado", { empleado_id }, EMP);
