@@ -24,6 +24,7 @@ import {
 import { AsignacionRequerimientos } from "@/components/contratistas/relaciones/AsignacionRequerimientos";
 import { CumplimientoContratistas } from "@/components/contratistas/relaciones/CumplimientoContratistas";
 import { RelacionCumplimiento } from "@/components/contratistas/relaciones/RelacionCumplimiento";
+import { RelacionActivos, RelacionEmpleados } from "@/components/contratistas/relaciones/RelacionRecursos";
 import { RelacionMapeo } from "@/components/contratistas/relaciones/RelacionMapeo";
 import { RelacionRequerimientos } from "@/components/contratistas/relaciones/RelacionRequerimientos";
 import { RelacionDocumentos, RelacionGenerales } from "@/components/contratistas/relaciones/RelacionDetalle";
@@ -287,6 +288,9 @@ function Pestana() {
     if (key === "mapeo" && lado === "cli") return <RelacionMapeo />;
     // R-06: la misma lista acotada a los empleados de este contratista.
     if (key === "empleados" && lado === "ctr") return <EmpleadosRelacion />;
+    // Lo que está en los contratos con este cliente o contratista.
+    if (key === "empleados") return <RelacionEmpleados />;
+    if (key === "activos") return <RelacionActivos />;
   }
   if (modo === "contrato") {
     if (key === "generales") return <ContratoGenerales />;

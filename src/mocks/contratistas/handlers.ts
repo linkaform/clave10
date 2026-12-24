@@ -1705,6 +1705,16 @@ const handlers: Record<string, Handler> = {
     vigenciaQrMock = horas === "" || horas == null ? null : Number(horas);
     return { horas: vigenciaQrMock };
   },
+  get_contadores_ia: () => {
+    const hoy = new Date();
+    return {
+      meses: Array.from({ length: 12 }, (_, i) => {
+        const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+        const con_ia = Math.max(0, 42 - i * 9), sin_ia = Math.max(0, 18 - i * 2);
+        return { mes: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, con_ia, sin_ia, total: con_ia + sin_ia };
+      }),
+    };
+  },
   get_umbral_ia: () => ({ umbral: umbralIaMock }),
   set_umbral_ia: ({ umbral }) => {
     umbralIaMock = umbral === "" || umbral == null ? null : Number(umbral);

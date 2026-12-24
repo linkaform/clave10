@@ -36,7 +36,8 @@ export const filasLigar = (c: Contrato, empleados: EmpleadoContratista[]): Emple
       nombre: e.nombre,
       nss: e.nss,
       perfiles: e.perfiles.map((p) => p.nombre),
-      contratos: otros.map((k) => `#${k.folio}`),
+      // Cada cliente numera sus contratos: dos pueden ser C-0001. Si se repite, lleva el objeto.
+      contratos: otros.map((k) => [c, ...otros].filter((x) => x.folio === k.folio).length > 1 ? `#${k.folio} · ${k.objeto}` : `#${k.folio}`),
       ligado: c.empleados.some((x) => x.empleado.id === e.id),
     };
   });

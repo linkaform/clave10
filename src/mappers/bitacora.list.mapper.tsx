@@ -1,5 +1,6 @@
 import { cn, capitalizeFirstLetter } from "@/lib/utils";
-import { Briefcase, CalendarDays, Contact, IdCard, MapPin, User } from "lucide-react";
+import { Briefcase, CalendarDays, Contact, IdCard, MapPin, MessageSquare, User } from "lucide-react";
+import { comentariosDe } from "./bitacora.comentarios";
 
 const IMAGE_EXTENSION_REGEX = /\.(jpg|jpeg|png|gif|webp)$/i;
 
@@ -117,6 +118,11 @@ export function mapBitacoraList(raw: any, base: any) {
             )
           : [],
       },
+      {
+        icon: <MessageSquare className="h-3 w-3" />,
+        label: "Comentarios",
+        value: comentariosDe(raw),
+      },
     ],
     vehiculos: raw.vehiculos || [],
     equipos: raw.equipos || [],
@@ -141,15 +147,15 @@ export function mapBitacoraListEquipos(raw: any, base: any) {
       
       {
         icon: <MapPin className="h-3 w-3" />,
-        value: `Ubicación: ${raw?.ubicacion}`,
+        value: `Ubicación: ${raw?.ubicacion || "---"}`,
       },
       {
         icon: <User className="h-3 w-3" />,
-        value: `Visita a: ${raw?.visita_a?.[0]?.nombre}`,
+        value: `Visita a: ${raw?.visita_a?.[0]?.nombre || "---"}`,
       },
       {
         icon: <CalendarDays className="h-3 w-3" />,
-        value: `Entrada: ${raw?.fecha_entrada?.slice(0, -3)}`,
+        value: `Entrada: ${raw?.fecha_entrada?.slice(0, -3) || "---"}`,
       },
       {
         icon: <CalendarDays className="h-3 w-3" />,
@@ -216,15 +222,15 @@ export function mapBitacoraListVehiculos(raw: any, base: any) {
     detailsList: [
       {
         icon: <MapPin className="h-3 w-3" />,
-        value: `Ubicación: ${raw?.ubicacion}`,
+        value: `Ubicación: ${raw?.ubicacion || "---"}`,
       },
       {
         icon: <User className="h-3 w-3" />,
-        value: `Visita a: ${raw?.visita_a?.[0]?.nombre}`,
+        value: `Visita a: ${raw?.visita_a?.[0]?.nombre || "---"}`,
       },
       {
         icon: <CalendarDays className="h-3 w-3" />,
-        value: `Entrada: ${raw?.fecha_entrada?.slice(0, -3)}`,
+        value: `Entrada: ${raw?.fecha_entrada?.slice(0, -3) || "---"}`,
       },
       {
         icon: <CalendarDays className="h-3 w-3" />,
