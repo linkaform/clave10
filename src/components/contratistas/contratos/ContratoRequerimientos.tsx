@@ -92,11 +92,12 @@ function Requerimientos({ c }: { c: Contrato }) {
     const vivas = ids.filter((id) => subidaPendiente(filasMotor.find((f) => f.id === id), subidas[id], ahora));
     if (vivas.length === ids.length) return;
     const enMotor = (id: Id) => filasMotor.find((f) => f.id === id);
-    if (ids.some((id) => !subidas[id].decidido && !vivas.includes(id) && ahora >= subidas[id].hasta && POR_ATENDER.includes(enMotor(id)?.estatus ?? "Aceptado"))) {
+    if (ids.some((id) => !subidas[id].antes && !vivas.includes(id) && ahora >= subidas[id].hasta && POR_ATENDER.includes(enMotor(id)?.estatus ?? "Aceptado"))) {
       avisar("El cliente todavía no registra el documento; recarga en un momento", "info");
     }
+    if (ids.some((id) => subidas[id].antes && !vivas.includes(id))) refrescar(); // el % y el estatus del contrato
     setSubidas(Object.fromEntries(vivas.map((id) => [id, subidas[id]])));
-  }, [filasMotor, subidas, ahora]);
+  }, [filasMotor, subidas, ahora, refrescar]);
 
   // ?seccion= abre una sub-pestaña (desde Activos del contrato).
   const inicial = useSearchParams().get("seccion");
@@ -182,8 +183,11 @@ function Requerimientos({ c }: { c: Contrato }) {
   /** El % y las filas los pone el motor un poco después: mientras, la decisión se ve al momento. */
   const alRevisar = (doc: Documento) => {
     if (doc.estatus === "Aceptado" || doc.estatus === "Rechazado") {
-      const s = { doc, hasta: Date.now() + PLAZO_DECISION_MS, decidido: true };
-      const suyas = filasMotor.filter((f) => f.estatus === "Por revisar" && f.documento?.id === doc.id).map((f) => [f.id, s]);
+      const hasta = Date.now() + PLAZO_DECISION_MS;
+      // También lo que decidió la IA y una persona corrige (Aceptado → Rechazado o al revés).
+      const suyas = filasMotor
+        .filter((f) => f.documento?.id === doc.id && (f.estatus === "Por revisar" || f.estatus === "Aceptado" || f.estatus === "Rechazado") && f.estatus !== doc.estatus)
+        .map((f) => [f.id, { doc, hasta, antes: f.estatus }]);
       setAhora(Date.now());
       setSubidas((x) => ({ ...x, ...Object.fromEntries(suyas) }));
     }
