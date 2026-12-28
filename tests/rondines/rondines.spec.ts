@@ -567,7 +567,7 @@ test.describe("rondines", () => {
   });
 
   // TF-555
-  test("si el detalle del recorrido no carga avisa el error", async ({ page, back }) => {
+  test("si el detalle del recorrido no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
     const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_rondin_by_id"], "Recorrido QA no disponible");
     await abrirRondines(page, back, `ver-recorrido/${ID}`);
 
@@ -578,7 +578,7 @@ test.describe("rondines", () => {
   });
 
   // TF-556
-  test("la fecha del check de área se muestra sin microsegundos", async ({ page, back }) => {
+  test("la fecha del check de área se muestra sin microsegundos", { tag: "@bug-1961" }, async ({ page, back }) => {
     // Así llega created_at de get_all_checks: el datetime de Mongo tal cual, en UTC.
     const check = { _id: "000000000000000000000401", folio: "CHK-QA-1", rondin_area: ["Bodega QA"], foto_evidencia_area: [], created_at: "2026-12-03 16:05:12.345678" };
     back.simular(CHECKS, { success: true, response: { data: { data: [check], total_records: 1 } } });
