@@ -506,7 +506,7 @@ test.describe("rondines", () => {
   });
 
   // TF-545
-  test("si sanic falla al actualizar el recorrido no dice que se editó", async ({ page, back }) => {
+  test("si sanic falla al actualizar el recorrido no dice que se editó", { tag: "@bug-1950" }, async ({ page, back }) => {
     // Así llega cuando Sanic responde con error y rondines_sdk.py lo escribe sin revisar el status.
     back.simular(ACTUALIZAR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
     await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
@@ -521,7 +521,7 @@ test.describe("rondines", () => {
   });
 
   // TF-546
-  test("actualizar el recorrido como configurable manda el cron", async ({ page, back }) => {
+  test("actualizar el recorrido como configurable manda el cron", { tag: "@bug-1958" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
     const recurrencia = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona recurrencia" }) });
@@ -539,7 +539,7 @@ test.describe("rondines", () => {
   });
 
   // TF-547
-  test("actualizar el recorrido como mensual manda los meses elegidos", async ({ page, back }) => {
+  test("actualizar el recorrido como mensual manda los meses elegidos", { tag: "@bug-1958" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
     const recurrencia = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona recurrencia" }) });
@@ -559,7 +559,7 @@ test.describe("rondines", () => {
   });
 
   // TF-548
-  test("con rondines seleccionados siguiente se puede usar con el mouse", async ({ page, back }) => {
+  test("con rondines seleccionados siguiente se puede usar con el mouse", { tag: "@bug-1830" }, async ({ page, back }) => {
     const rondin = (n: number) => ({
       id: `0000000000000000000003${String(n).padStart(2, "0")}`,
       folio: `BIT-QA-${n}`,
