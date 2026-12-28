@@ -226,6 +226,68 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(page.getByText(mensaje)).toBeVisible();
   });
 
+  // TF-460
+  test("cambiar el andén desde la tarjeta manda el andén elegido", async ({ page, back }) => {
+    const GUARDAR = "transportistas_sdk.py:save_bitac_transportista_record";
+    back.simular(GUARDAR, { success: true, response: { data: { status_code: 200, msg: "OK" } } });
+    // La unidad ya trae andén: solo así sale el lápiz. Los andenes salen de get_andenes.
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas", "transportistas_sdk__get_andenes"]);
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_bitac_transportista_records: (data) => {
+        data.records.push({ ...UNIDAD, anden_asignado: "Andén QA 1" });
+        Object.assign(data, { total_records: 1, records_on_page: 1 });
+      },
+    });
+    const tarjeta = page.getByRole("link").filter({ hasText: UNIDAD.placas });
+    await tarjeta.getByText("Andén QA 1").locator("xpath=following::button[1]").click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Andén QA 2" }).click();
+    await page.getByRole("button", { name: "Confirmar andén" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { anden: "Andén QA 2" } });
+    await expect(page.getByText("Andén actualizado")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-461
+  test("sin andén desde la tarjeta manda el andén vacío", async ({ page, back }) => {
+    const GUARDAR = "transportistas_sdk.py:save_bitac_transportista_record";
+    back.simular(GUARDAR, { success: true, response: { data: { status_code: 200, msg: "OK" } } });
+    // La unidad ya trae andén: solo así sale el lápiz. Los andenes salen de get_andenes.
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas", "transportistas_sdk__get_andenes"]);
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_bitac_transportista_records: (data) => {
+        data.records.push({ ...UNIDAD, anden_asignado: "Andén QA 1" });
+        Object.assign(data, { total_records: 1, records_on_page: 1 });
+      },
+    });
+    const tarjeta = page.getByRole("link").filter({ hasText: UNIDAD.placas });
+    await tarjeta.getByText("Andén QA 1").locator("xpath=following::button[1]").click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Sin andén" }).click();
+    await page.getByRole("button", { name: "Confirmar andén" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    // El front manda el andén vacío; que el back no lo quite es 2610-1486.
+    expect(back.llamadas(GUARDAR)[0]).toMatchObject({ record_id: UNIDAD._id, seccion: "estatus", payload: { anden: "" } });
+  });
+
+  // TF-462
+  test("la flecha de programados pide los programados del día siguiente", async ({ page, back }) => {
+    const LISTA = "transportistas_sdk.py:get_bitac_transportista_records";
+    // La columna Programados solo sale si la cuenta la tiene en kanban_view.
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas"], {
+      transportistas_sdk__get_config_flujo_transportistas: (data) => { data.kanban_view = ["programados"]; },
+    });
+    await abrirControlDePatio(page, back);
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+
+    const programados = page.locator("div").filter({ has: page.getByText("Programados", { exact: true }) }).filter({ has: page.locator("svg.lucide-chevron-right") }).last();
+    await programados.locator("button:has(svg.lucide-chevron-right)").click({ timeout: 20_000 });
+
+    await expect.poll(() => back.llamadas(LISTA).some((b: any) => b.fecha === iso(manana)), { timeout: 10_000 }).toBe(true);
+  });
+
   // TF-201
   test("la paginación de la tabla muestra el rango real de la página", { tag: "@bug-1835" }, async ({ page, back }) => {
     // 60 visitas en páginas de 25; la respuesta depende del skip que manda la tabla.
