@@ -351,7 +351,7 @@ test.describe("configuracion · menús", () => {
   });
 
   // TF-529
-  test("si actualizar usuarios con configuración anterior falla no avisa que se actualizó", async ({ page, back }) => {
+  test("si actualizar usuarios con configuración anterior falla no avisa que se actualizó", { tag: "@bug-1749" }, async ({ page, back }) => {
     let consultas = 0;
     await abrirMenus(page, back, () => {
       back.simular("menus_admin.py:list_users_missing_menu_config", { success: true, response: { data: [] } });
