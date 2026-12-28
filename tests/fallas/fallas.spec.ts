@@ -394,7 +394,7 @@ test.describe("fallas", () => {
   });
 
   // TF-538
-  test("cambiar el concepto quita el subconcepto que se había elegido", async ({ page, back }) => {
+  test("cambiar el concepto quita el subconcepto que se había elegido", { tag: "@bug-1951" }, async ({ page, back }) => {
     back.simular(CREAR, CREADA);
     // Sin tipo el catálogo regresa conceptos; con tipo, los subconceptos de ese concepto.
     await page.route("**/scripts/run/", async (route) => {
@@ -422,7 +422,7 @@ test.describe("fallas", () => {
   });
 
   // TF-539
-  test("en la vista de fotos una falla resuelta no ofrece cerrarla otra vez", async ({ page, back }) => {
+  test("en la vista de fotos una falla resuelta no ofrece cerrarla otra vez", { tag: "@bug-1952" }, async ({ page, back }) => {
     await abrirFallas(page, back, undefined, {
       fallas__get_failures: (data) => (data.records[0].falla_estatus = "resuelto"),
     });
@@ -436,7 +436,7 @@ test.describe("fallas", () => {
   });
 
   // TF-540
-  test("si el seguimiento desde la fila falla el modal se queda abierto con lo capturado", async ({ page, back }) => {
+  test("si el seguimiento desde la fila falla el modal se queda abierto con lo capturado", { tag: "@bug-1953" }, async ({ page, back }) => {
     back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } });
     const modal = await seguimientoDesdeFila(page, back);
     await modal.getByRole("button", { name: "Agregar", exact: true }).click();
