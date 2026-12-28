@@ -133,6 +133,15 @@ async function llenarRecorrido(page: Page, nombre: string, recurrencia: string) 
   return modal;
 }
 
+/** La lista de recorridos regresa REC-QA-1 con `estatus` (abrirRondines la deja vacía); `total` es el total del back. */
+async function conRecorrido(page: Page, estatus = "corriendo", total = 1) {
+  await page.route("**/scripts/run/", async (route) => {
+    if (route.request().postDataJSON()?.option !== "get_recorridos") return route.fallback();
+    const records = [{ _id: ID, folio: "REC-QA-1", nombre_del_rondin: "Recorrido QA", estatus_rondin: estatus, ubicacion: UBICACION }];
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data: { records, total_records: total } } }) });
+  });
+}
+
 test.describe("rondines", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -386,6 +395,71 @@ test.describe("rondines", () => {
 
     // Hoy useFacetSection calcula las fechas, pero la página no las pasa y get_incidencias_rondines va sin date_from.
     await expect.poll(() => back.llamadas(INCIDENCIAS).some((b) => b.date_from), { timeout: 10_000 }).toBe(true);
+  });
+
+  // TF-493
+  test("si linkaform rechaza pausar desde la lista el aviso es de error", { tag: "@bug-1827" }, async ({ page, back }) => {
+    back.simular(PAUSAR, { success: true, response: { data: { status_code: 400, type: "error", msg: { status_code: 400, json: { error: "Registro QA bloqueado" } }, data: {} } } });
+    await conRecorrido(page, "Corriendo");
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Pausar Rondín").click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(PAUSAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(PAUSAR)[0]).toMatchObject({ record_id: ID, paused: true });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError usa toast.success: el error sale en verde, como éxito.
+    expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
+  });
+
+  // TF-494
+  test("reanudar un recorrido pausado desde la lista lo manda a correr", async ({ page, back }) => {
+    back.simular(PAUSAR, { success: true, response: { data: { status_code: 202, type: "success", msg: "OK", data: {} } } });
+    await conRecorrido(page, "Pausado");
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Reanudar Rondín").click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(PAUSAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(PAUSAR)[0]).toMatchObject({ record_id: ID, paused: false });
+    await expect(page.getByText("Rondín ejecutado")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-495
+  test("si linkaform rechaza eliminar desde la lista no dice que se eliminó", { tag: "@bug-1828" }, async ({ page, back }) => {
+    // delete_rondin regresa tal cual la respuesta de patch_multi_record de LinkaForm.
+    back.simular(ELIMINAR, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA bloqueado" } } } });
+    await conRecorrido(page);
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await page.getByRole("row").filter({ hasText: "REC-QA-1" }).getByTitle("Eliminar Rondin").click({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Eliminar rondín" }).click();
+
+    await expect.poll(() => back.llamadas(ELIMINAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ELIMINAR)[0]).toMatchObject({ folio: "REC-QA-1" });
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success: dice "Rondin eliminado correctamente.".
+    expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
+  });
+
+  // TF-496
+  test("siguiente en la lista de recorridos pide los que siguen", async ({ page, back }) => {
+    // 30 recorridos en páginas de 25.
+    await conRecorrido(page, "Corriendo", 30);
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+    await expect(page.getByRole("row").filter({ hasText: "REC-QA-1" })).toBeVisible({ timeout: 45_000 });
+    const pedidas: { limit: number; offset: number }[] = [];
+    // La lista se responde con page.route (conRecorrido): se leen las peticiones directo.
+    page.on("request", (r) => {
+      if (!r.url().includes("/scripts/run/")) return;
+      const body = r.postDataJSON();
+      if (body?.option === "get_recorridos") pedidas.push(body);
+    });
+
+    await page.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+    await expect.poll(() => pedidas.at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(pedidas.at(-1)?.limit).toBe(25);
   });
 
   // TF-284
