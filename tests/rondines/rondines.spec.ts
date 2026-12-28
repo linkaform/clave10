@@ -301,6 +301,23 @@ test.describe("rondines", () => {
     await expect(panel.getByText("Ver incidencia creada")).toBeVisible();
   });
 
+  // TF-525
+  test("ver la incidencia creada pide la incidencia por su id", async ({ page, back }) => {
+    const VER = "rondines_sdk.py:get_incidence_by_id";
+    back.simular(CREAR_DESDE_RONDIN, {
+      success: true,
+      response: { data: { status_code: 201, type: "success", msg: "OK", data: { url: "https://app.linkaform.com/#/records/detail/0000000000000000000000d9" } } },
+    });
+    back.simular(VER, { success: true, response: { data: {} } });
+    const panel = await abrirIncidenciaDelRondin(page, back);
+
+    await panel.getByRole("button", { name: "Crear incidencia" }).click();
+    await panel.getByText("Ver incidencia creada").click({ timeout: 10_000 });
+
+    // El id sale del final de la liga que regresó crear_incidencia_desde_rondin.
+    await expect.poll(() => back.llamadas(VER).at(-1)?.record_id, { timeout: 10_000 }).toBe("0000000000000000000000d9");
+  });
+
   // TF-195
   test("programar un recorrido mensual cada x meses manda cuántos meses", { tag: "@bug-1826" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
