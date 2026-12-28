@@ -570,6 +570,25 @@ test.describe("rondines", () => {
     expect(back.llamadas(EDITAR_AREAS)[0].areas.map((a: { rondin_area: string }) => a.rondin_area)).toEqual(["Caseta QA"]);
   });
 
+  // TF-518
+  test("asignar una inspección a un punto manda la forma y el área", async ({ page, back }) => {
+    back.simular(INSPECCION, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    // Bodega QA es el primer punto.
+    await page.getByTitle("Asignar inspección").first().click();
+    await page.locator("select").filter({ has: page.locator("option", { hasText: "Inspección QA" }) }).selectOption({ label: "Inspección QA" });
+    await page.getByPlaceholder("Escribe tu observación...").fill("Revisar candados QA");
+    await page.getByRole("button", { name: "Actualizar Área" }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    // folio es el record_id del recorrido (así lo resuelve update_inspeccion en Sanic).
+    expect(back.llamadas(INSPECCION)[0]).toMatchObject({
+      folio: ID,
+      rondin_data: { inspeccion_id: "7", areas: ["Bodega QA"], prompt_inspeccion: "Revisar candados QA" },
+    });
+  });
+
   // TF-286
   test("ver un recorrido abre su detalle", async ({ page, back }) => {
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"]);
