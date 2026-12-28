@@ -399,6 +399,17 @@ test.describe("fallas", () => {
     await expect(editor.getByPlaceholder("Texto")).toHaveValue("Descripción corregida QA");
   });
 
+  // TF-542
+  test("en el detalle el estatus abierto no se ve igual que el resuelto", async ({ page, back }) => {
+    await abrirFallas(page, back);
+    await verFalla(page);
+    const detalle = page.getByRole("dialog", { name: "Información de la Falla" });
+
+    // El verde es el color de resuelta; hoy las dos ramas del estatus usan text-green-600.
+    await expect(detalle.getByText("Abierto", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("Abierto", { exact: true })).not.toHaveClass(/text-green/);
+  });
+
   // TF-283
   test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
     await abrirFallas(page, back);
