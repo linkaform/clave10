@@ -234,6 +234,27 @@ test.describe("pases · editar", () => {
     expect(body.access_pass.fecha_desde_hasta >= body.access_pass.fecha_desde_visita).toBe(true);
   });
 
+  // TF-528
+  test("acortar el rango de un pase manda el nuevo último día hasta las 23:59", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    // Rango del 5 al 31 de enero de 2027.
+    await editarPase(page, back, conRango);
+
+    // Sin hora: elegir el día cierra el selector.
+    await page.getByRole("button", { name: /31 \/ 01 \/ 2027/ }).click();
+    // El calendario abre en el mes de hoy, no en el de la fecha guardada: se avanza a enero de 2027.
+    const enero = page.getByRole("grid", { name: "enero 2027" });
+    await expect(async () => {
+      if (!(await enero.isVisible())) await page.getByRole("button", { name: "Go to next month" }).click();
+      await expect(enero).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await enero.getByRole("gridcell", { name: "20", exact: true }).click();
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.tipo_visita_pase).toBe("rango_de_fechas");
+    expect(body.access_pass.fecha_desde_hasta).toBe("2027-01-20 23:59:59");
+  });
+
   // TF-463
   test("editar un pase de un solo día sin mover la visita conserva su vigencia", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
