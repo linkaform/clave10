@@ -271,6 +271,20 @@ test.describe("notas", () => {
     expect(back.llamadas(CREAR)[0].data_notes.note_comments ?? []).not.toContain("");
   });
 
+  // TF-571
+  test("cancelar la nueva nota y volver a abrirla la deja vacía", async ({ page, back }) => {
+    await abrirNotas(page, back);
+    const modal = await llenarNueva(page);
+    await modal.getByRole("button", { name: "Cancelar" }).click();
+    await expect(modal).toBeHidden();
+
+    await page.getByRole("button", { name: "Nueva Nota" }).click();
+
+    // Hoy el formulario solo se limpia al guardar: sigue la nota que se canceló.
+    await expect(modal.getByRole("textbox").first()).toHaveValue("");
+    await expect(modal.locator("textarea")).toHaveValue("");
+  });
+
   // TF-265
   test("entrar con action nueva_nota abre el alta", async ({ page, back }) => {
     // Sin abrirNotas: el modal se abre encima de la tabla y la deja oculta.
