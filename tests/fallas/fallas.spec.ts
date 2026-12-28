@@ -393,6 +393,34 @@ test.describe("fallas", () => {
     }
   });
 
+  // TF-538
+  test("cambiar el concepto quita el subconcepto que se había elegido", async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    // Sin tipo el catálogo regresa conceptos; con tipo, los subconceptos de ese concepto.
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "catalogo_fallas") return route.fallback();
+      const data = body.tipo === "Eléctrica QA" ? ["Lámpara QA"] : body.tipo ? ["Fuga QA"] : ["Eléctrica QA", "Plomería QA"];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+    });
+    const modal = await llenarAlta(page, back);
+
+    const concepto = modal.locator("div[class*='-control']").filter({ has: page.getByText("Concepto", { exact: true }) });
+    await concepto.click();
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Sub concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Lámpara QA", exact: true }).click();
+    // Se cambia el concepto: "Lámpara QA" ya no es un subconcepto de Plomería.
+    await modal.locator("div[class*='-control']").filter({ hasText: "Eléctrica QA" }).click();
+    await page.getByRole("option", { name: "Plomería QA", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure.falla).toBe("Plomería QA");
+    // Hoy el subconcepto anterior se queda y se manda con el concepto nuevo.
+    expect(back.llamadas(CREAR)[0].data_failure.falla_objeto_afectado).toBe("");
+  });
+
   // TF-318
   test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
     await abrirFallas(page, back, undefined, conBuscador);
