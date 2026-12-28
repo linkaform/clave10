@@ -238,7 +238,7 @@ const costo = (x: Ctx): Calc => {
     tab: [
       { id: "costo_cat", title: "Costo de reparación por categoría", short: "Categoría", cols: [{ t: "Categoría" }, { t: "Fallas con costo", r }, { t: "Costo de reparación", r }, { t: "Promedio por falla", r }, { t: "Mayor costo", r }], rows: K.map(g => [cell(g.k, B), num(g.v.length, B), mon(g.m, B), mon(g.m / g.v.length), mon(Math.max(...g.v.map(q => q.costo ?? 0)))]) },
       {
-        id: "costo_falla", title: "Fallas con costo", short: "Con costo", cols: [{ t: "Folio" }, { t: "Objeto" }, { t: "Categoría" }, { t: "Fecha" }, { t: "Área" }, ...(multi ? [{ t: "Ubicación" }] : []), { t: "Responsable" }, { t: "Estatus" }, { t: "Costo de reparación", r }],
+        id: "costo_falla", title: "Fallas con costo", short: "Falla", cols: [{ t: "Folio" }, { t: "Objeto" }, { t: "Categoría" }, { t: "Fecha" }, { t: "Área" }, ...(multi ? [{ t: "Ubicación" }] : []), { t: "Responsable" }, { t: "Estatus" }, { t: "Costo de reparación", r }],
         rows: [...A].sort((a, b) => (b.costo ?? 0) - (a.costo ?? 0)).map(q => [cell(q.folio, B), cell(q.objeto), cell(q.categoria || NADA), cell(ymdh(q.t)), cell(q.area), ...(multi ? [cell(q.ubicacion)] : []), cell(q.responsable), estPill(q, c), mon(q.costo ?? 0)]),
       },
     ],
