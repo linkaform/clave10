@@ -491,6 +491,18 @@ test.describe("articulos · paqueteria", () => {
     expect(await page.getByText("Archivo cargado con éxito").count()).toBe(0);
   });
 
+  // TF-565
+  test("si los filtros del panel no cargan avisa el error", async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.script_name !== "filters.py" || body.option !== "paqueteria") return route.fallback();
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(ERROR_RUNNER) });
+    });
+    await abrirPaqueteria(page, back);
+
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Error al cargar filtro" }).first()).toBeVisible({ timeout: 45_000 });
+  });
+
   // TF-323
   test("elegir Destinatario en el buscador filtra por quien recibe", async ({ page, back }) => {
     await abrirPaqueteria(page, back, undefined, {}, CAMPOS_BUSCADOR);
