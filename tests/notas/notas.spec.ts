@@ -272,7 +272,7 @@ test.describe("notas", () => {
   });
 
   // TF-571
-  test("cancelar la nueva nota y volver a abrirla la deja vacía", async ({ page, back }) => {
+  test("cancelar la nueva nota y volver a abrirla la deja vacía", { tag: "@bug-1970" }, async ({ page, back }) => {
     await abrirNotas(page, back);
     const modal = await llenarNueva(page);
     await modal.getByRole("button", { name: "Cancelar" }).click();
