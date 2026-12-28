@@ -2639,7 +2639,7 @@ export default function DetalleTransportistaPage() {
   // Recolección: la unidad llega vacía y sale cargada, así que el precinto se
   // coloca hasta la salida — se requiere sello completo en ambos momentos y
   // evidencia de que la caja/contenedor llegó vacía. Entrega solo lo necesita
-  // a la entrada, como ya funcionaba.
+  // a la entrada, salvo que la cuenta active el de salida (ver pideSelloSalida).
   const esRecoleccion = !!data?.tipo_operacion?.toLowerCase().includes("recolec");
   const queryClient = useQueryClient();
   const { isAuth } = useAuthStore();
@@ -3746,6 +3746,10 @@ export default function DetalleTransportistaPage() {
   // Inspecciones — valores estructurales (no vienen del API aún)
   // Misma lista que recibe el modal de sello de salida (sin solo_vehiculo).
   const unidadesConSello = unidades.filter((u) => u.config !== "solo_vehiculo");
+  // Sello de salida: siempre en Recolección; en Entrega solo si la cuenta activó
+  // "Inspeccion Sello Salida" en su configuración de flujo y hay remolque que sellar.
+  const pideSelloSalida = esRecoleccion ||
+    (etapasActivas.includes("inspeccion_sello_salida") && unidadesConSello.length > 0);
   const inspecciones = {
     entrada: { completados: 0, total: 17 },
     salida: { completados: 0, total: 17 },
@@ -4876,7 +4880,7 @@ export default function DetalleTransportistaPage() {
           {/* Terminar proceso — visible cuando inspección de salida está completa */}
           {estatus === "inspeccion_salida" && (() => {
             const inspecsSalida = (data?.inspecciones ?? []).filter(esSeccionSalida);
-            const selloSalidaCompleto = sinInspecciones || !esRecoleccion || (inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total);
+            const selloSalidaCompleto = sinInspecciones || !pideSelloSalida || (inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total);
             // Pickup sin remolque: ya no se exige lo que falta de la inspección.
             if ((!sinInspecciones && (cargandoPuntos || inspecsSalida.length < totalSecciones)) || !selloSalidaCompleto) return null;
             return (
@@ -5296,12 +5300,13 @@ export default function DetalleTransportistaPage() {
               );
             })();
 
-            // Solo Recolección: la unidad llega vacía y el precinto se coloca
-            // hasta la salida (ya cargada), así que el sello se inspecciona
-            // otra vez en ese momento — independiente del sello de entrada.
+            // Sello de salida (ver pideSelloSalida), independiente del de entrada:
+            // en Recolección el precinto se coloca hasta que la unidad ya va cargada.
             const cardSelloSalida = (() => {
               const salidaHabilitada = etapasActivas.includes("inspeccion_salida") && estatusIdx >= ORDEN_ESTATUS.indexOf("inspeccion_salida");
-              if (!esRecoleccion || !salidaHabilitada) return null;
+              if (!pideSelloSalida || !salidaHabilitada) return null;
+              // Entregas terminadas sin sello de salida (anteriores a activarlo): no hay nada que mostrar.
+              if (!esRecoleccion && estatus === "terminado" && inspecciones.selloSalida.completados === 0) return null;
               const selloSalidaTodasDone = inspecciones.selloSalida.total > 0 && inspecciones.selloSalida.completados >= inspecciones.selloSalida.total;
               const sinUnidades = unidadesConSello.length === 0;
               return (
