@@ -343,6 +343,19 @@ test.describe("fallas", () => {
     expect(back.llamadas(CREAR)[0].data_failure.falla_documento).toMatchObject([{ file_url: URL_ARCHIVO, file_name: NOMBRE }]);
   });
 
+  // TF-533
+  test("fallas pendientes desde turnos abre fallas y pide las abiertas", async ({ page, back }) => {
+    // Turnos con sus lecturas guardadas; las de Incidencias y Fallas las simula abrirFallas.
+    back.simularDesde("turnos", ["script_turnos__load_shift", "script_turnos__guardias_de_apoyo"]);
+    await abrirFallas(page, back, "turnos");
+
+    await page.getByText("Fallas Pendientes", { exact: true }).click({ timeout: 45_000 });
+
+    await expect(page).toHaveURL(/\/dashboard\/incidencias/, { timeout: 30_000 });
+    await expect.poll(() => back.llamadas(LISTA).some((b) => b.status === "abierto"), { timeout: 45_000 }).toBe(true);
+    await expect(page.getByText("FAL-QA-1").first()).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-281
   test("abiertas, cerradas y todos piden las fallas con su estatus", async ({ page, back }) => {
     test.setTimeout(150_000);
