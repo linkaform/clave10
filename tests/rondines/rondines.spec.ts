@@ -530,7 +530,7 @@ test.describe("rondines", () => {
   });
 
   // TF-513
-  test("incidencias de rondín en la vista de fotos deja pasar de página", async ({ page, back }) => {
+  test("incidencias de rondín en la vista de fotos deja pasar de página", { tag: "@bug-1771" }, async ({ page, back }) => {
     back.simular(INCIDENCIAS, incidenciasPagina());
     await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
     await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
@@ -540,7 +540,7 @@ test.describe("rondines", () => {
   });
 
   // TF-514
-  test("la bitácora de rondines en la vista de lista deja pasar de página", async ({ page, back }) => {
+  test("la bitácora de rondines en la vista de lista deja pasar de página", { tag: "@bug-1771" }, async ({ page, back }) => {
     const filas = Array.from({ length: 25 }, (_, i) => ({
       id: `0000000000000000000007${String(i).padStart(2, "0")}`,
       folio: `BIT-QA-${i + 1}`,
