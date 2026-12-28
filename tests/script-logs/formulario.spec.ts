@@ -169,6 +169,21 @@ test.describe("script-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(limit);
   });
 
+  // TF-535
+  test("copiar en el panel copia el contenido del log", async ({ page, back, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    back.simular(CONTENIDO, { success: true, response: { data: { content: "INICIO reporte_qa.py\nFIN OK" } } });
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    await expect(panel.getByText(/FIN OK/)).toBeVisible({ timeout: 10_000 });
+    await panel.getByRole("button", { name: "Copiar", exact: true }).click();
+
+    await expect(page.getByText("Log copiado")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("INICIO reporte_qa.py\nFIN OK");
+  });
+
   // TF-298
   test("el filtro estado con error pide los terminados con error", async ({ page, back }) => {
     await abrirScriptLogs(page, back);
