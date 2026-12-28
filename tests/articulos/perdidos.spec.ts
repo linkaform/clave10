@@ -411,7 +411,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-568
-  test("un artículo sin foto se muestra en la tabla", async ({ page, back }) => {
+  test("un artículo sin foto se muestra en la tabla", { tag: "@bug-1968" }, async ({ page, back }) => {
     // Si la tabla truena, la app reporta el error con log_client_error.
     back.simular("pase_de_acceso_use_api.py:log_client_error", { success: true, response: { data: {} } });
     await abrirPerdidos(page, back, undefined, {
@@ -425,7 +425,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-569
-  test("si el back rechaza la edición el modal se queda abierto", async ({ page, back }) => {
+  test("si el back rechaza la edición el modal se queda abierto", { tag: "@bug-1720" }, async ({ page, back }) => {
     await abrirPerdidos(page, back);
     // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
     await page.route("**/scripts/run/", async (route) => {
@@ -450,7 +450,7 @@ test.describe("articulos · perdidos", () => {
   });
 
   // TF-570
-  test("editar sin color no dice que falta el comentario", async ({ page, back }) => {
+  test("editar sin color no dice que falta el comentario", { tag: "@bug-1969" }, async ({ page, back }) => {
     await abrirPerdidos(page, back, undefined, {
       articulos_perdidos__get_articles: (data) => { data.records[0].color_perdido = ""; },
     });
