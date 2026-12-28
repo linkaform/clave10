@@ -83,6 +83,19 @@ async function llenarAlta(page: Page, back: Back) {
   return modal;
 }
 
+/** Abre el seguimiento de FAL-QA-1 con el icono Cerrar Falla de la fila y llena la fecha y la acción. */
+async function seguimientoDesdeFila(page: Page, back: Back) {
+  await abrirFallas(page, back);
+  await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+  await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Cerrar Falla").click();
+  const modal = page.getByRole("dialog", { name: "Seguimiento Falla" });
+  await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+  await page.getByRole("gridcell", { name: "1", exact: true }).first().click();
+  await page.keyboard.press("Escape");
+  await modal.getByPlaceholder("Acción realizada...").fill("Se cambió la lámpara QA");
+  return modal;
+}
+
 test.describe("fallas", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -245,6 +258,89 @@ test.describe("fallas", () => {
     const seguimientos = back.llamadas(EDITAR)[0].data_failure_update.falla_grupo_seguimiento;
     expect(seguimientos).toHaveLength(1);
     expect(JSON.stringify(seguimientos)).toContain("Se cambió el balastro QA");
+  });
+
+  // TF-471
+  test("editar una falla resuelta no la vuelve a abrir", { tag: "@bug-1942" }, async ({ page, back }) => {
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => (data.records[0].falla_estatus = "resuelto"),
+    });
+    await verFalla(page);
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Editar Falla" });
+    // Mientras carga los catálogos el editor muestra un spinner.
+    await editor.getByPlaceholder("Texto").fill("Lámpara cambiada, se corrige la descripción QA", { timeout: 30_000 });
+    await editor.getByRole("button", { name: "Editar falla", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    const { folio, data_failure_update } = back.llamadas(EDITAR)[0];
+    expect(folio).toBe("FAL-QA-1");
+    expect(data_failure_update.falla_comentarios).toBe("Lámpara cambiada, se corrige la descripción QA");
+    // Hoy manda falla_estatus "abierto" fijo: guardar la edición reabre la falla.
+    expect(data_failure_update.falla_estatus).toBe("resuelto");
+  });
+
+  // TF-472
+  test("cerrar la falla desde la fila manda el seguimiento con estatus resuelto", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    const modal = await seguimientoDesdeFila(page, back);
+    await modal.locator("#cerrar_falla").check();
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(SEGUIMIENTO)[0];
+    expect(body).toMatchObject({ folio: "FAL-QA-1", status: "resuelto" });
+    expect(JSON.stringify(body.falla_grupo_seguimiento)).toContain("Se cambió la lámpara QA");
+  });
+
+  // TF-473
+  test("después de agregar un seguimiento desde la fila se vuelve a pedir la lista de fallas", { tag: "@bug-1943" }, async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    const modal = await seguimientoDesdeFila(page, back);
+    const antes = back.llamadas(LISTA).length;
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    // Hoy invalida las llaves de Incidencias (getListIncidencias): la lista de fallas no se refresca.
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 10_000 }).toBeGreaterThan(antes);
+  });
+
+  // TF-474
+  test("una foto de evidencia en el alta se manda con su liga", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/falla-qa.jpg";
+    back.simular(CREAR, CREADA);
+    // La subida va directo a cloud_upload, fuera de scripts/run.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: "falla-qa.jpg" }) }),
+    );
+    const modal = await llenarAlta(page, back);
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "falla-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("img", { name: "Imagen" }).first()).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure.falla_evidencia).toMatchObject([{ file_url: URL_ARCHIVO }]);
+  });
+
+  // TF-475
+  test("un documento en el alta se manda con su liga y su nombre", async ({ page, back }) => {
+    const URL_ARCHIVO = "https://f001.backblazeb2.com/file/qa/falla-qa.pdf";
+    const NOMBRE = "falla-qa.pdf";
+    back.simular(CREAR, CREADA);
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: URL_ARCHIVO, file_name: NOMBRE }) }),
+    );
+    const modal = await llenarAlta(page, back);
+    // El de documentos es el único input de archivos que no es de imagen.
+    await modal.locator('input[type="file"]:not([accept^="image"])').first()
+      .setInputFiles({ name: NOMBRE, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 QA") });
+    await expect(modal.getByTitle(NOMBRE)).toBeVisible({ timeout: 10_000 });
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure.falla_documento).toMatchObject([{ file_url: URL_ARCHIVO, file_name: NOMBRE }]);
   });
 
   // TF-281
