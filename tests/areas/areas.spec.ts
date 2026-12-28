@@ -514,7 +514,7 @@ test.describe("areas", () => {
   });
 
   // TF-566
-  test("si las plantillas qr no cargan avisa el error", async ({ page, back }) => {
+  test("si las plantillas qr no cargan avisa el error", { tag: "@bug-1934" }, async ({ page, back }) => {
     await fallarCon(page, "get_plantillas_impresion_qr", "Plantillas QA no disponibles");
     await abrirAreas(page, back);
 
@@ -526,7 +526,7 @@ test.describe("areas", () => {
   });
 
   // TF-567
-  test("si las direcciones no cargan el alta avisa el error", async ({ page, back }) => {
+  test("si las direcciones no cargan el alta avisa el error", { tag: "@bug-1934" }, async ({ page, back }) => {
     await prepararAreas(page, back);
     back.simular("rondines_sdk.py:catalog_direcciones", { success: false, error: "Error QA" });
     await abrir(page, RUTA);
