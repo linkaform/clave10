@@ -204,6 +204,36 @@ test.describe("pases · editar", () => {
     expect(body.access_pass.habilitar_vehiculo).toBe("sí");
   });
 
+  // TF-527
+  test("mover la visita de un pase de un solo día a otro día recalcula su vigencia", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    // Visita el 5 de enero a las 09:00 con vigencia hasta las 09:15.
+    await editarPase(page, back, (pase) =>
+      Object.assign(pase, {
+        tipo_fechas_pase: "fecha_fija",
+        fecha_desde_visita: "2027-01-05 09:00:00",
+        fecha_desde_hasta: "2027-01-05 09:15:00",
+      }),
+    );
+
+    // Al cerrar el selector se queda el día elegido con la misma hora.
+    await page.getByRole("button", { name: /05 \/ 01 \/ 2027/ }).click();
+    // El calendario abre en el mes de hoy, no en el de la fecha guardada: se avanza a enero de 2027.
+    const enero = page.getByRole("grid", { name: "enero 2027" });
+    await expect(async () => {
+      if (!(await enero.isVisible())) await page.getByRole("button", { name: "Go to next month" }).click();
+      await expect(enero).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await enero.getByRole("gridcell", { name: "6", exact: true }).click();
+    await page.keyboard.press("Escape");
+
+    const body = await guardar(page, back);
+    expect(body.access_pass.fecha_desde_visita).toBe("2027-01-06 09:00:00");
+    // La vigencia se recalcula desde la nueva visita (hora + tolerancia de la ubicación), ya no es la del día 5.
+    expect(body.access_pass.fecha_desde_hasta).toMatch(/^2027-01-06 09:/);
+    expect(body.access_pass.fecha_desde_hasta >= body.access_pass.fecha_desde_visita).toBe(true);
+  });
+
   // TF-463
   test("editar un pase de un solo día sin mover la visita conserva su vigencia", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
