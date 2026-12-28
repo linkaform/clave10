@@ -438,6 +438,25 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(page.getByText("Análisis completado, sin documentos por clasificar")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-531
+  test("el tipo que detecta la ia queda pendiente y se guarda con guardar cambios", async ({ page, back }) => {
+    back.simular(GUARDAR, OK);
+    const remision = DOCUMENTOS[1].documento[0];
+    back.simular(ANALIZAR, respuestaIA([{ url: remision.file_url, tipo: "carta_porte" }]));
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "Analizar con IA" }).click();
+    await expect(page.getByText("Documentos analizados — revisa y guarda los cambios pendientes")).toBeVisible({ timeout: 10_000 });
+    // Ya no se autoguarda: el tipo queda como cambio pendiente.
+    expect(back.llamadas(GUARDAR)).toHaveLength(0);
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect.poll(() => back.llamadas(GUARDAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(GUARDAR)[0].payload.documentos_adicionales).toEqual([
+      { tipo: "carta_porte", file_url: remision.file_url, file_name: "remision-qa.pdf", index: 1 },
+    ]);
+  });
+
   // TF-200
   test("el detalle muestra la fecha y hora de descarga", { tag: "@bug-1834" }, async ({ page, back }) => {
     await abrirVisita(page, back, (visita) => {
