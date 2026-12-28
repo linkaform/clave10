@@ -240,6 +240,28 @@ test.describe("users · formulario", () => {
     await expect(page.getByText("Ana García QA")).toBeVisible();
   });
 
+  // TF-503
+  test("editar solo el email manda el email nuevo y vacío lo que no cambió", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { updated: ["email"], warnings: [] } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Editar").first().click({ timeout: 45_000 });
+    await page.getByLabel("* Email").fill("ana.nueva.qa@example.com");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    // Vacío = sin cambio para el back.
+    expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({
+      record_id: ID,
+      email: "ana.nueva.qa@example.com",
+      name: "",
+      phone: "",
+      role: "",
+      timezone: "",
+      language: "",
+    });
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
