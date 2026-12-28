@@ -435,6 +435,20 @@ test.describe("fallas", () => {
     await expect(page.getByRole("dialog", { name: "Seguimiento Falla" })).toHaveCount(0);
   });
 
+  // TF-540
+  test("si el seguimiento desde la fila falla el modal se queda abierto con lo capturado", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } });
+    const modal = await seguimientoDesdeFila(page, back);
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError también cierra el modal y se pierde la acción escrita.
+    await page.waitForTimeout(1_000);
+    await expect(modal).toBeVisible();
+    await expect(modal.getByPlaceholder("Acción realizada...")).toHaveValue("Se cambió la lámpara QA");
+  });
+
   // TF-318
   test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
     await abrirFallas(page, back, undefined, conBuscador);
