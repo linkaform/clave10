@@ -188,6 +188,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
 
     await capturarLlegada(page);
 
+    // Antes decía "Archivo cargado con éxito" aunque la nube rechazara la foto. Corregido en deb14ae4.
     await expect(page.getByText(/error al subir/i)).toBeVisible();
     await expect(page.getByText("Archivo cargado con éxito")).toBeHidden();
   });

@@ -273,7 +273,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
     if (await confirmar.isVisible()) await confirmar.click();
     await page.waitForTimeout(2_000);
 
-    // Hoy el pase sale con la factura sin archivo, sin decir que la subida falló.
+    // Antes el pase salía con la factura sin archivo, sin decir que la subida falló. Corregido en deb14ae4.
     for (const { payload } of back.llamadas(CREAR)) {
       for (const doc of payload.material.documentos) expect(doc.file_url).toBeTruthy();
     }
