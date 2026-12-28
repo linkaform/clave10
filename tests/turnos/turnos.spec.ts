@@ -358,6 +358,18 @@ test.describe("turnos", () => {
     }
   });
 
+  // TF-572
+  test("si las casetas no cargan cambiar caseta avisa el error", async ({ page, back }) => {
+    await fallarCon(page, "get_user_booths", "Casetas QA no disponibles");
+    await abrirTurnos(page, back);
+
+    await page.getByRole("button", { name: "Cambiar Caseta" }).click({ timeout: 45_000 });
+
+    // Hoy useHandleBooth regresa [] sin revisar el error: la lista sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Casetas QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-349
   test("cambiar caseta pide el turno de la caseta elegida y la guarda", async ({ page, back }) => {
     await abrirConCasetas(page, back);
