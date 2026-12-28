@@ -410,6 +410,20 @@ test.describe("articulos · perdidos", () => {
     expect(back.llamadas(CREAR)[0].data_article.foto_perdido).toEqual([{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }]);
   });
 
+  // TF-568
+  test("un artículo sin foto se muestra en la tabla", async ({ page, back }) => {
+    // Si la tabla truena, la app reporta el error con log_client_error.
+    back.simular("pase_de_acceso_use_api.py:log_client_error", { success: true, response: { data: {} } });
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => { delete data.records[0].foto_perdido; },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    // Hoy la columna Fotografía lee foto_perdido.length sin revisar que exista y la tabla truena.
+    await expect(page.getByRole("row").filter({ hasText: "100-1" })).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-327
   test("elegir Artículo en el buscador filtra por el artículo", async ({ page, back }) => {
     back.simular(CAMPOS, CAMPOS_BUSCADOR);
