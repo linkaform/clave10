@@ -129,6 +129,23 @@ test.describe("script-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.script_ids, { timeout: 10_000 }).toEqual(["101"]);
   });
 
+  // TF-557
+  test("cambiar un filtro en la página 2 no pide con el offset viejo", async ({ page, back }) => {
+    await abrirScriptLogs(page, back, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Go to next page" }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const conError = page.getByRole("button", { name: "Con error", exact: true });
+    if (!(await conError.isVisible())) await page.getByRole("button", { name: "Estado" }).click();
+    await conError.click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ run_success: false, offset: 0 });
+    // Hoy la página se reinicia en un efecto: antes sale una petición con el filtro nuevo y el offset de la página 2.
+    expect(back.llamadas(LISTA).filter((b) => b.run_success === false && b.offset > 0)).toHaveLength(0);
+  });
+
   // TF-482
   test("el filtro duración manda el rango en segundos", async ({ page, back }) => {
     await abrirScriptLogs(page, back);
