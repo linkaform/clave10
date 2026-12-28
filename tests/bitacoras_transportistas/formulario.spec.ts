@@ -372,6 +372,16 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(tarjeta).not.toContainText(/-\d+ ?(min|h)/);
   });
 
+  // TF-560
+  test("si la bitácora no carga avisa el error", async ({ page, back }) => {
+    await falloDelBack(page, "get_bitac_transportista_records", "Bitácora QA no disponible");
+    await abrirControlDePatio(page, back);
+
+    // Hoy la página no lee el error de la lista: las columnas salen vacías sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Bitácora QA no disponible/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-340
   test("elegir Placas en el buscador filtra el kanban por las placas", async ({ page, back }) => {
     back.simular(CAMPOS, CAMPOS_BUSCADOR);
