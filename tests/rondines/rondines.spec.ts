@@ -505,6 +505,21 @@ test.describe("rondines", () => {
     await expect(page).toHaveURL(new RegExp(`/dashboard/ver-recorrido/${ID}`), { timeout: 30_000 });
   });
 
+  // TF-545
+  test("si sanic falla al actualizar el recorrido no dice que se editó", async ({ page, back }) => {
+    // Así llega cuando Sanic responde con error y rondines_sdk.py lo escribe sin revisar el status.
+    back.simular(ACTUALIZAR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    await expect(page.getByRole("button", { name: "Actualizar Recorrido" })).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success y status_code: dice "Rondin editado correctamente.".
+    expect(await page.getByText("Rondin editado correctamente.").count()).toBe(0);
+  });
+
   // TF-368
   test("elegir Recorrido en el buscador de recorridos filtra por el nombre", async ({ page, back }) => {
     simularCampos(back);
