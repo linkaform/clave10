@@ -348,6 +348,30 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(page.getByText("Registro descartado")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-559
+  test("un programado de mañana no muestra tiempo negativo", async ({ page, back }) => {
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+    const dia = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, "0")}-${String(manana.getDate()).padStart(2, "0")}`;
+    // La columna Programados solo sale si la cuenta la tiene en kanban_view.
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas"], {
+      transportistas_sdk__get_config_flujo_transportistas: (data) => { data.kanban_view = ["programados"]; },
+    });
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_bitac_transportista_records: (data) => {
+        data.records.push({ ...UNIDAD, estatus: "programado", fecha_hora_ingreso: `${dia} 10:00:00` });
+        Object.assign(data, { total_records: 1, records_on_page: 1 });
+      },
+    });
+    const programados = page.locator("div").filter({ has: page.getByText("Programados", { exact: true }) }).filter({ has: page.locator("svg.lucide-chevron-right") }).last();
+    await programados.locator("button:has(svg.lucide-chevron-right)").click({ timeout: 20_000 });
+
+    const tarjeta = page.getByRole("link").filter({ hasText: UNIDAD.placas });
+    await expect(tarjeta).toBeVisible({ timeout: 10_000 });
+    // Hoy el tiempo en etapa resta la hora programada a la actual: sale en negativo.
+    await expect(tarjeta).not.toContainText(/-\d+ ?(min|h)/);
+  });
+
   // TF-340
   test("elegir Placas en el buscador filtra el kanban por las placas", async ({ page, back }) => {
     back.simular(CAMPOS, CAMPOS_BUSCADOR);
