@@ -157,7 +157,7 @@ test.describe("script-logs · formulario", () => {
   });
 
   // TF-507
-  test("la fecha personalizada manda la hora elegida", async ({ page, back }) => {
+  test("la fecha personalizada manda la hora elegida", { tag: "@bug-1947" }, async ({ page, back }) => {
     await abrirScriptLogs(page, back);
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
 
