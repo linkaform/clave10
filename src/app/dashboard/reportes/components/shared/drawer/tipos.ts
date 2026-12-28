@@ -41,4 +41,5 @@ export type Seccion<R = string, V = true> = {
 // desdeTabs: con cuántas secciones salen las pestañas internas, si no es lo normal del panel
 export type PanelSpec<R = string, V = true> = {
   id: string; tit: string; sub: string[]; desc?: string; avatar?: string; avatarCol?: string; chips: Pildora[]; secs: Seccion<R, V>[]; desdeTabs?: number;
+  unaLinea?: boolean; // el título se corta para que los chips queden a su lado
 };

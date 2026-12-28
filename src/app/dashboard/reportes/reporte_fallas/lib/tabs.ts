@@ -198,7 +198,7 @@ const responsables = (x: Ctx): Calc => {
     graf: [
       asignadas,
       {
-        kind: "h", title: T.length > 10 ? (emp ? "Las 10 empresas que más tardan en resolver" : "Los 10 responsables que más tardan en resolver") : `Tiempo promedio de resolución por ${dim}`, cap: "Cuánto tarda en resolver las fallas que tiene asignadas.", series: serie("prom", "Tiempo promedio"), fmt: dur, lw: 220, nota: nota10(T.length, quien),
+        kind: "h", title: emp ? "Las 10 empresas que más tardan en resolver" : "Los 10 responsables que más tardan en resolver", cap: "Cuánto tarda en resolver las fallas que tiene asignadas.", series: serie("prom", "Tiempo promedio"), fmt: dur, lw: 220, nota: nota10(T.length, quien),
         rows: T.slice(0, 10).map(e => ({ l: e.k, sub: e.sub, vals: [e.h!], sel: `he|${dim}|${e.k}`, tip: { h: e.k, s: plural(e.cer, "resuelta", "resueltas"), l: [tipL(`Tiempo promedio: ${dur(e.h!)}`, C.BLUE)] } })),
         empty: !T.length, emptyT: "No se resolvieron fallas en el periodo",
       },

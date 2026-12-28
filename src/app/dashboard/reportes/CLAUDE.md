@@ -48,8 +48,8 @@ reportes/
 | `graficas/useTooltip.tsx` | `useTooltip` | El tooltip de las gráficas, para otras vistas (tablero, calendario) |
 | `graficas/imprimir.tsx` | `EstiloImpresion`, `AREA_IMPRESION`, `imprimirGrafica`, `imprimirTodas` | PDF de una gráfica (`onPdf` de `ChartCard`) o de todas, con la impresión del navegador |
 | `graficas/Dona.tsx` | `Dona` | Dona con leyenda y total al centro |
-| `drawer/tipos.ts` | `PanelSpec`, `Seccion`, `Item`, `Dato`… | Datos de un panel de resumen o de detalle |
-| `drawer/PanelResumen.tsx`, `drawer/PanelesDetalle.tsx` | `PanelResumen`, `PanelesDetalle` | Resumen a la derecha de las gráficas y paneles de detalle (hasta dos, uno al lado del otro) a partir de un `PanelSpec`. `aparte`: contenido propio del reporte dentro de una sección. `PanelResumen ocultar`: se cierra con flecha y todas sus secciones se pliegan (fallas) |
+| `drawer/tipos.ts` | `PanelSpec`, `Seccion`, `Item`, `Dato`… | Datos de un panel de resumen o de detalle. `unaLinea`: título y chips en un solo renglón (fallas) |
+| `drawer/PanelResumen.tsx`, `drawer/PanelesDetalle.tsx` | `PanelResumen`, `PanelesDetalle` | Resumen a la derecha de las gráficas y paneles de detalle (hasta dos, uno al lado del otro) a partir de un `PanelSpec`. `aparte`: contenido propio del reporte dentro de una sección. `PanelResumen ocultar`: se cierra con flecha y todas sus secciones se pliegan, salvo las que traen `fija` (en fallas, todas) |
 | `drawer/Avances.tsx` | `Avances` | Línea de tiempo del seguimiento de un registro. Se usa con `avances` en una `Seccion`, no directo |
 | `drawer/piezas.tsx` | `Chip`, `Fotos`, `Adjuntos` | Piezas del panel. `Adjuntos`: fotos, notas de voz y documentos juntos (`archivos` en una `Seccion`) |
 | `drawer/RailResumen.tsx` | `RailResumen` | Riel para volver a abrir un panel de resumen minimizado. `gris`: flecha en círculo gris (fallas) |

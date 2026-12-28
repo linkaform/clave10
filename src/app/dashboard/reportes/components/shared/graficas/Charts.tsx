@@ -238,7 +238,7 @@ const Matrix = ({ card, bind, onSelect }: { card: MatrixCard; bind: ReturnType<t
             <div key={r.l} className="grid gap-[3px]" style={grid}>
               <span title={r.l} className={`self-center truncate text-[13px] font-semibold text-c10-title ${chica ? "pr-1.5 text-right" : "pr-2"}`}>{r.l}</span>
               {r.cells.map((x, i) => {
-                const sel = onSelect && x.sel, cls = `flex items-center justify-center rounded text-[11px] font-bold tabular-nums hover:shadow-[inset_0_0_0_2px_#192A4E] ${chica ? "h-[26px]" : "h-7"}`, style = { background: x.bg, color: x.fg };
+                const sel = onSelect && x.sel, cls = `flex items-center justify-center rounded font-bold tabular-nums hover:shadow-[inset_0_0_0_2px_#192A4E] ${chica ? "h-[26px] text-[10px]" : "h-7 text-xs"}`, style = { background: x.bg, color: x.fg };
                 return sel
                   ? <button key={i} type="button" aria-label={`${r.l} · ${x.tip?.s ?? card.cols[i]}${x.v === undefined ? "" : ` · ${x.v}`}`} onClick={() => onSelect!(sel)} {...bind(x.tip)} className={cls} style={style}>{x.v}</button>
                   : <div key={i} {...bind(x.tip)} className={cls} style={style}>{x.v}</div>;

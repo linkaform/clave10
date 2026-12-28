@@ -212,7 +212,7 @@ export const PanelCuerpo = <R, V>({ spec, full = false, onFull, onClose, conTabs
         <div className="flex min-w-0 items-center gap-3.5">
           {spec.avatar && <span aria-hidden="true" className="inline-flex h-14 w-14 flex-none items-center justify-center rounded-full bg-violet-600 text-lg font-bold text-white" style={spec.avatarCol ? { background: spec.avatarCol } : undefined}>{initials(spec.avatar)}</span>}
           <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <div className={`flex items-center gap-x-2 gap-y-1.5 ${spec.unaLinea ? "" : "flex-wrap"}`}>
               <h2 title={spec.tit} className="m-0 min-w-0 max-w-full truncate text-xl font-bold leading-[1.3] tracking-[-.02em] text-c10-title">{spec.tit}</h2>
               {spec.chips.map(c => <Chip key={c.t} bg={c.bg} fg={c.fg} dot={c.dot}>{c.t}</Chip>)}
             </div>

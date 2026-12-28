@@ -149,7 +149,7 @@ const ReporteFallasPage = () => {
           <h2 className="m-0 text-base font-semibold text-c10-title">Filtros</h2>
           {activos > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-button-primary px-[5px] text-[11px] font-bold text-white">{activos}</span>}
         </span>
-        <button type="button" onClick={() => setF(s => ({ ...F0, q: s.q }))} className="h-7 rounded-md px-2 text-sm font-semibold text-button-primary hover:bg-c10-blue-subtle">Limpiar</button>
+        <button type="button" onClick={() => setF(s => ({ ...F0, q: s.q }))} className="h-7 px-1 text-sm font-semibold text-button-primary hover:underline">Limpiar</button>
       </div>
       <div className="-mt-px [&>*:first-child]:border-t-0">
         {graficas && (

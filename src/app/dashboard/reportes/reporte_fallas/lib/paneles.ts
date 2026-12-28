@@ -84,7 +84,7 @@ export const resumenSpec = (x: Ctx): PanelSpec | null => {
     if (rows.length) secs.push({ k: "top", title: "Lo más destacado", rows });
   }
   const donde = ubics.length === 1 ? ubics[0] : ubics.length ? `${n(ubics.length)} ubicaciones` : "";
-  return { id: `eco|${x.tab}`, tit, sub: [donde, p.label].filter(Boolean), desc: x.tab === "costo" ? "Lo que costó reparar las fallas del periodo." : undefined, chips: [], secs };
+  return { id: `eco|${x.tab}`, tit, sub: [donde, p.label].filter(Boolean), chips: [], secs: secs.map(s => ({ ...s, fija: true })) };
 };
 
 // ───── detalle ─────
@@ -142,7 +142,7 @@ const deInspeccion = (x: Ctx, i: Inspeccion): PanelSpec => {
   const l = x.fallas.filter(r => i.folios.includes(r.folio)).sort((a, b) => b.t - a.t), c = corte(x);
   const fotos = [...l.flatMap(r => r.evidencia.map(src => ({ src, cap: r.objeto }))), ...(i.evidencia ?? []).map((src, k) => ({ src, cap: `Vista general ${k + 1}` }))], coms = l.filter(r => r.comentarios);
   return {
-    id: `insp|${i.id}`, tit: i.area + (x.multi ? ` · ${i.ubicacion}` : ""), sub: ["Inspección de área", ymdh(i.t), fallas(i.fallas)], chips: [{ t: `Calificación ${pct(i.cal)}`, ...tonoCal(i.cal) }],
+    id: `insp|${i.id}`, tit: i.area + (x.multi ? ` · ${i.ubicacion}` : ""), sub: ["Inspección de área", ymdh(i.t), fallas(i.fallas)], chips: [{ t: `Calificación ${pct(i.cal)}`, ...tonoCal(i.cal) }], unaLinea: true,
     secs: [
       { k: "res", title: "Generales", stats: [{ t: "Fecha", v: ymdh(i.t) }, { t: "Inspector", v: i.inspector }, { t: "Encargado del área", v: i.encargado }, { t: "Puntos revisados", v: n(i.puntos) }, { t: "Aciertos", v: n(i.puntos - i.fallas), col: TX.green }, { t: "Fallas", v: n(i.fallas), col: i.fallas ? TX.red : undefined }] },
       l.length
@@ -193,7 +193,7 @@ const deFalla = (x: Ctx, r: Falla): PanelSpec => {
     const avances = seguimiento(r);
     secs.push({ k: "seg", title: "Seguimiento", ic: "seguimiento", cnt: avances.length, ...(avances.length ? { avances } : { txt: "Aquí se verá lo que se va haciendo para resolver la falla." }) });
   }
-  return { id: `falla|${r.id}`, tit: r.objeto, sub: [r.categoria ?? "", ymdh(r.t)].filter(Boolean), chips: [{ t: r.folio }, e], desdeTabs: 2, secs };
+  return { id: `falla|${r.id}`, tit: r.objeto, sub: [r.categoria ?? "", ymdh(r.t)].filter(Boolean), chips: [{ t: r.folio }, e], unaLinea: true, desdeTabs: 2, secs };
 };
 
 export const panelSpec = (x: Ctx, { tipo, arg }: PanelRef): PanelSpec | null => {
