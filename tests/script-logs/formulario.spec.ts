@@ -130,7 +130,7 @@ test.describe("script-logs · formulario", () => {
   });
 
   // TF-557
-  test("cambiar un filtro en la página 2 no pide con el offset viejo", async ({ page, back }) => {
+  test("cambiar un filtro en la página 2 no pide con el offset viejo", { tag: "@bug-1962" }, async ({ page, back }) => {
     await abrirScriptLogs(page, back, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
     await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Go to next page" }).click();

@@ -90,7 +90,7 @@ test.describe("workflow-logs · formulario", () => {
   });
 
   // TF-558
-  test("cambiar un filtro en la página 2 no pide con el offset viejo", async ({ page, back }) => {
+  test("cambiar un filtro en la página 2 no pide con el offset viejo", { tag: "@bug-1962" }, async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
     back.simular(FILTROS, {
       success: true,
