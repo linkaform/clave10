@@ -566,6 +566,17 @@ test.describe("rondines", () => {
     await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
   });
 
+  // TF-555
+  test("si el detalle del recorrido no carga avisa el error", async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_rondin_by_id"], "Recorrido QA no disponible");
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook no expone el error: tras los reintentos dice "Rondín no encontrado".
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Recorrido QA no disponible/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-371
   test("elegir Sí en Con incidencias del buscador de check de áreas filtra exacto", async ({ page, back }) => {
     simularCampos(back);
