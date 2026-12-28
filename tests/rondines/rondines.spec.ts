@@ -539,6 +539,35 @@ test.describe("rondines", () => {
     await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-514
+  test("la bitácora de rondines en la vista de lista deja pasar de página", async ({ page, back }) => {
+    const filas = Array.from({ length: 25 }, (_, i) => ({
+      id: `0000000000000000000007${String(i).padStart(2, "0")}`,
+      folio: `BIT-QA-${i + 1}`,
+      nombre_recorrido: "Recorrido QA",
+      ubicacion: UBICACION,
+      asignado_a: "Ana QA",
+      tipo_rondin: "qr",
+      estatus_recorrido: "realizado",
+      fecha_hora_programada_inicio: "2026-12-09 08:00:00",
+      fecha_hora_inicio: "2026-12-09 08:02:00",
+      duracion_rondin: 20,
+      porcentaje_avance: 100,
+      cantidad_areas_inspeccionadas: 0,
+      total_checks: 0,
+      areas: [],
+      incidencias: [],
+      comentarios_generales: [],
+    }));
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`, [], { success: true, response: { data: { data: filas, total_records: 30 } } });
+    // Se elige la vista de lista a propósito (es la de inicio de la pestaña).
+    await page.locator("button:has(svg.lucide-layout-list)").click({ timeout: 45_000 });
+    await expect(page.getByText("BIT-QA-1", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+
+    // Hoy solo la tabla tiene Anterior/Siguiente.
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-284
   test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
     test.setTimeout(150_000);
