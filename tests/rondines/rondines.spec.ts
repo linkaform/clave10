@@ -318,6 +318,21 @@ test.describe("rondines", () => {
     await expect.poll(() => back.llamadas(VER).at(-1)?.record_id, { timeout: 10_000 }).toBe("0000000000000000000000d9");
   });
 
+  // TF-526
+  test("si el back no puede crear la incidencia del rondín avisa el motivo", async ({ page, back }) => {
+    back.simular(CREAR_DESDE_RONDIN, {
+      success: true,
+      response: { data: { status_code: 400, type: "error", msg: "La incidencia QA ya está vinculada", data: {} } },
+    });
+    const panel = await abrirIncidenciaDelRondin(page, back);
+
+    await panel.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect(page.getByText("La incidencia QA ya está vinculada")).toBeVisible({ timeout: 10_000 });
+    expect(await page.getByText("Incidencia creada y vinculada.").count()).toBe(0);
+    await expect(panel.getByRole("button", { name: "Crear incidencia" })).toBeVisible();
+  });
+
   // TF-195
   test("programar un recorrido mensual cada x meses manda cuántos meses", { tag: "@bug-1826" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
