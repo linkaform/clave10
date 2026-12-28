@@ -558,6 +558,42 @@ test.describe("rondines", () => {
     expect(rondin_data.en_que_mes).toEqual(["marzo", "junio"]);
   });
 
+  // TF-548
+  test("con rondines seleccionados siguiente se puede usar con el mouse", async ({ page, back }) => {
+    const rondin = (n: number) => ({
+      id: `0000000000000000000003${String(n).padStart(2, "0")}`,
+      folio: `BIT-QA-${n}`,
+      nombre_recorrido: "Recorrido QA",
+      ubicacion: UBICACION,
+      asignado_a: "Ana QA",
+      tipo_rondin: "qr",
+      estatus_recorrido: "realizado",
+      fecha_hora_programada_inicio: "2026-12-09 08:00:00",
+      fecha_hora_inicio: "2026-12-09 08:02:00",
+      duracion_rondin: 20,
+      porcentaje_avance: 100,
+      cantidad_areas_inspeccionadas: 0,
+      total_checks: 0,
+      areas: [],
+      incidencias: [],
+      comentarios_generales: [],
+    });
+    // 30 rondines: la primera página trae 25 y la segunda 5, según el offset.
+    const bitacora = (body: any) => {
+      const inicio = body.offset ?? 0;
+      const filas = Array.from({ length: inicio === 0 ? 25 : 5 }, (_, i) => rondin(inicio + i + 1));
+      return { success: true, response: { data: { data: filas, total_records: 30 } } };
+    };
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`, [], bitacora);
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: /BIT-QA-1(?!\d)/ }).getByRole("checkbox").click();
+
+    // Hoy la barra fija de "seleccionado / Imprimir" queda encima de Anterior y Siguiente.
+    await page.getByRole("button", { name: "Siguiente" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(BITACORA).some((b) => b.offset === 25), { timeout: 10_000 }).toBe(true);
+  });
+
   // TF-368
   test("elegir Recorrido en el buscador de recorridos filtra por el nombre", async ({ page, back }) => {
     simularCampos(back);
