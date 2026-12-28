@@ -195,6 +195,16 @@ test.describe("accesos/transportista · formulario", () => {
     expect(body.payload).toEqual({ estatus: "terminado" });
   });
 
+  // TF-561
+  test("la miga transportistas regresa al control de patio", async ({ page, back }) => {
+    await abrirVisita(page, back);
+
+    await page.locator("span.cursor-pointer").filter({ hasText: /^Transportistas$/ }).click();
+
+    // Hoy las migas son texto con cursor de mano: no llevan a ningún lado.
+    await expect(page).toHaveURL(/\/dashboard\/bitacoras_transportistas/, { timeout: 10_000 });
+  });
+
   // TF-064
   test("eliminar un documento manda su índice", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
