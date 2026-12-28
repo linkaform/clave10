@@ -516,6 +516,19 @@ test.describe("rondines", () => {
     expect(back.llamadas(CHECKS).at(-1)?.limit).toBe(25);
   });
 
+  // TF-512
+  test("siguiente en la tabla de incidencias de rondín pide las que siguen", async ({ page, back }) => {
+    back.simular(INCIDENCIAS, incidenciasPagina());
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    await page.getByRole("button", { name: "Siguiente" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(INCIDENCIAS).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(INCIDENCIAS).at(-1)?.limit).toBe(25);
+  });
+
   // TF-284
   test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
     test.setTimeout(150_000);
