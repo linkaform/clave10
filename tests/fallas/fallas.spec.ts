@@ -382,7 +382,7 @@ test.describe("fallas", () => {
   });
 
   // TF-541
-  test("si linkaform rechaza la edición el editor se queda abierto con lo capturado", async ({ page, back }) => {
+  test("si linkaform rechaza la edición el editor se queda abierto con lo capturado", { tag: "@bug-1954" }, async ({ page, back }) => {
     back.simular(EDITAR, { success: true, response: { data: { status_code: 400, json: { error: "Edición QA rechazada" } } } });
     await abrirFallas(page, back);
     await verFalla(page);
@@ -400,7 +400,7 @@ test.describe("fallas", () => {
   });
 
   // TF-542
-  test("en el detalle el estatus abierto no se ve igual que el resuelto", async ({ page, back }) => {
+  test("en el detalle el estatus abierto no se ve igual que el resuelto", { tag: "@bug-1955" }, async ({ page, back }) => {
     await abrirFallas(page, back);
     await verFalla(page);
     const detalle = page.getByRole("dialog", { name: "Información de la Falla" });
@@ -411,7 +411,7 @@ test.describe("fallas", () => {
   });
 
   // TF-543
-  test("la pestaña seguimiento de nueva falla muestra el concepto elegido", async ({ page, back }) => {
+  test("la pestaña seguimiento de nueva falla muestra el concepto elegido", { tag: "@bug-1956" }, async ({ page, back }) => {
     await page.route("**/scripts/run/", async (route) => {
       const body = route.request().postDataJSON() ?? {};
       if (body.option !== "catalogo_fallas") return route.fallback();
@@ -428,7 +428,7 @@ test.describe("fallas", () => {
   });
 
   // TF-544
-  test("el seguimiento desde la fila manda el tiempo desde que se reportó la falla", async ({ page, back }) => {
+  test("el seguimiento desde la fila manda el tiempo desde que se reportó la falla", { tag: "@bug-1957" }, async ({ page, back }) => {
     back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
     await abrirFallas(page, back);
     await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
