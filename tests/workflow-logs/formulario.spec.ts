@@ -111,6 +111,17 @@ test.describe("workflow-logs · formulario", () => {
     await expect(panel.getByText("Registro que disparó el workflow")).toBeVisible();
   });
 
+  // TF-509
+  test("si la lista de logs no carga avisa el error", { tag: "@bug-1819" }, async ({ page, back }) => {
+    back.simular(LISTA, ERROR_SANIC);
+    back.simular(FILTROS, { success: true, response: { data: { rule: [], event: [], workflow: [], form: [], user: [] } } });
+    await abrir(page, "workflow-logs");
+
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook no ve el error y la tabla dice "No se encontraron registros".
+    await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
+  });
+
   // TF-297
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
