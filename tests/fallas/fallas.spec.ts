@@ -421,6 +421,20 @@ test.describe("fallas", () => {
     expect(back.llamadas(CREAR)[0].data_failure.falla_objeto_afectado).toBe("");
   });
 
+  // TF-539
+  test("en la vista de fotos una falla resuelta no ofrece cerrarla otra vez", async ({ page, back }) => {
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => (data.records[0].falla_estatus = "resuelto"),
+    });
+
+    // La vista de fotos es la de inicio; en la tabla el icono de una resuelta sale deshabilitado.
+    await page.getByTitle("Cerrar falla").first().click({ timeout: 45_000 });
+
+    // Hoy el icono siempre está activo y abre el seguimiento para cerrarla de nuevo.
+    await page.waitForTimeout(1_000);
+    await expect(page.getByRole("dialog", { name: "Seguimiento Falla" })).toHaveCount(0);
+  });
+
   // TF-318
   test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
     await abrirFallas(page, back, undefined, conBuscador);
