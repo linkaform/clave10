@@ -155,6 +155,32 @@ test.describe("script-logs · formulario", () => {
     await expect(panel.getByText(/Registros procesados: 12/)).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-507
+  test("la fecha personalizada manda la hora elegida", async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: "Todos" }).click();
+    await page.getByRole("option", { name: "Personalizado" }).click();
+    // Cada selector abre un calendario con columnas de horas y minutos; la de horas va primero.
+    const elegir = async (campo: string, dia: string, hora: string) => {
+      await page.locator("div.space-y-1").filter({ hasText: campo }).getByRole("button").first().click();
+      const calendario = page.locator("[data-radix-popper-content-wrapper]").last();
+      await calendario.getByRole("gridcell", { name: dia, exact: true }).first().click();
+      await calendario.getByRole("button", { name: hora, exact: true }).first().click();
+      await page.keyboard.press("Escape");
+    };
+    await elegir("Desde", "1", "10");
+    await elegir("Hasta", "2", "18");
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.date2, { timeout: 10_000 }).toBeTruthy();
+    const { date1, date2 } = back.llamadas(LISTA).at(-1);
+    // Hoy buildDateRange pone 00:00 y 23:59 sin importar la hora elegida.
+    expect(new Date(date1).getHours()).toBe(10);
+    expect(new Date(date2).getHours()).toBe(18);
+  });
+
   // TF-296
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     await abrirScriptLogs(page, back, {
