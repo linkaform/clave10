@@ -218,6 +218,28 @@ test.describe("users · formulario", () => {
     await expect(page.getByText("Se envió un correo para restaurar la contraseña a ana.qa@example.com")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-502
+  test("ver detalle pide el usuario y muestra sus empleados ligados", async ({ page, back }) => {
+    await abrirUsuarios(page, back);
+    back.simular(DETALLE, {
+      success: true,
+      response: {
+        data: {
+          user: ANA,
+          employees: [{ id: "0000000000000000000000e7", name: "Ana García QA", status: "activo", position: "Guardia", department: "Seguridad QA" }],
+          roles: [],
+          roles_editable: false,
+        },
+      },
+    });
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(DETALLE).at(-1)?.record_id, { timeout: 10_000 }).toBe(ID);
+    await expect(page.getByText("Empleados ligados (1)")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Ana García QA")).toBeVisible();
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
