@@ -89,6 +89,28 @@ test.describe("workflow-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.rules, { timeout: 10_000 }).toEqual(["5"]);
   });
 
+  // TF-558
+  test("cambiar un filtro en la página 2 no pide con el offset viejo", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, {
+      success: true,
+      response: { data: { rule: [], workflow: [], form: [], user: [], event: [{ value: "created", label: "Creado" }, { value: "edited", label: "Editado" }] } },
+    });
+    await abrir(page, "workflow-logs");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Go to next page" }).click();
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const editado = page.getByRole("button", { name: "Editado", exact: true });
+    if (!(await editado.isVisible())) await page.getByRole("button", { name: "Evento" }).click();
+    await editado.click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1), { timeout: 10_000 }).toMatchObject({ events: ["edited"], offset: 0 });
+    // Hoy la página se reinicia en un efecto: antes sale una petición con el filtro nuevo y el offset de la página 2.
+    expect(back.llamadas(LISTA).filter((b) => b.events?.length && b.offset > 0)).toHaveLength(0);
+  });
+
   // TF-485
   test("el detalle muestra el payload que el workflow mandó al destino", async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
