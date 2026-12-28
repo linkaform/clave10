@@ -359,7 +359,7 @@ test.describe("turnos", () => {
   });
 
   // TF-572
-  test("si las casetas no cargan cambiar caseta avisa el error", async ({ page, back }) => {
+  test("si las casetas no cargan cambiar caseta avisa el error", { tag: "@bug-1971" }, async ({ page, back }) => {
     await fallarCon(page, "get_user_booths", "Casetas QA no disponibles");
     await abrirTurnos(page, back);
 
