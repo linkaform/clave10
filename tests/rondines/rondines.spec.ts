@@ -114,6 +114,47 @@ async function fallarCon(page: Page, script: string, opciones: string[], mensaje
 const selector = (page: Page, texto: string) =>
   page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
 
+const CREAR_DESDE_RONDIN = "rondines_sdk.py:crear_incidencia_desde_rondin";
+
+/** Rondín BIT-QA-1 de la bitácora con una incidencia en Bodega QA que solo quedó en el rondín. */
+const RONDIN_CON_INCIDENCIA = {
+  id: "0000000000000000000008a1",
+  folio: "BIT-QA-1",
+  nombre_recorrido: "Recorrido QA",
+  ubicacion: UBICACION,
+  asignado_a: "Ana QA",
+  tipo_rondin: "qr",
+  estatus_recorrido: "realizado",
+  fecha_hora_programada_inicio: "2026-12-09 08:00:00",
+  fecha_hora_inicio: "2026-12-09 08:02:00",
+  duracion_rondin: 20,
+  porcentaje_avance: 100,
+  cantidad_areas_inspeccionadas: 1,
+  total_checks: 1,
+  areas: [],
+  incidencias: [
+    {
+      incidente: "Puerta abierta QA",
+      area_incidente: "Bodega QA",
+      fecha_hora_incidente: "2026-12-09 08:10:00",
+      comentarios: "La puerta de la bodega quedó abierta QA",
+      evidencias: [],
+    },
+  ],
+  comentarios_generales: [],
+};
+
+/** Abre la bitácora en tabla, el panel de BIT-QA-1 y el detalle de su incidencia; regresa el panel. */
+async function abrirIncidenciaDelRondin(page: Page, back: Back) {
+  await abrirRondines(page, back, `${RUTA}?tab=rondines`, [], { success: true, response: { data: { data: [RONDIN_CON_INCIDENCIA], total_records: 1 } } });
+  await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+  await page.getByRole("row").filter({ hasText: "BIT-QA-1" }).getByTitle("Ver Rondín").click({ timeout: 10_000 });
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: /^Incidencias/ }).click();
+  await panel.getByText("Puerta abierta QA").click();
+  return panel;
+}
+
 /** Llena nombre, rol, fecha (día 15) y recurrencia del modal Crear recorrido; regresa el modal. */
 async function llenarRecorrido(page: Page, nombre: string, recurrencia: string) {
   const modal = page.getByRole("dialog", { name: "Crear recorrido" });
@@ -237,6 +278,27 @@ test.describe("rondines", () => {
 
     // La vista de fotos es la que abre por omisión: hoy solo la tabla tiene Anterior/Siguiente.
     await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-524
+  test("crear la incidencia desde el rondín manda el rondín, su posición, la fecha y el comentario", async ({ page, back }) => {
+    back.simular(CREAR_DESDE_RONDIN, {
+      success: true,
+      response: { data: { status_code: 201, type: "success", msg: "OK", data: { url: "https://app.linkaform.com/#/records/detail/0000000000000000000000d9" } } },
+    });
+    const panel = await abrirIncidenciaDelRondin(page, back);
+
+    await panel.getByRole("button", { name: "Crear incidencia" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_DESDE_RONDIN).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_DESDE_RONDIN)[0]).toMatchObject({
+      record_id: RONDIN_CON_INCIDENCIA.id,
+      index: 0,
+      fecha: "2026-12-09 08:10:00",
+      comentario: "La puerta de la bodega quedó abierta QA",
+    });
+    await expect(page.getByText("Incidencia creada y vinculada.")).toBeVisible({ timeout: 10_000 });
+    await expect(panel.getByText("Ver incidencia creada")).toBeVisible();
   });
 
   // TF-195
