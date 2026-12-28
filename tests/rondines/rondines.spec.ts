@@ -555,6 +555,17 @@ test.describe("rondines", () => {
     await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
   });
 
+  // TF-554
+  test("si la bitácora de rondines no carga avisa el error", async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_bitacora"], "Bitácora QA no disponible");
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy errorListRondines no se usa: la tabla sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Bitácora QA no disponible/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-371
   test("elegir Sí en Con incidencias del buscador de check de áreas filtra exacto", async ({ page, back }) => {
     simularCampos(back);
