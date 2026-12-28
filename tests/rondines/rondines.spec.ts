@@ -198,7 +198,7 @@ test.describe("rondines", () => {
   });
 
   // TF-521
-  test("si sanic falla al crear el recorrido no dice que se creó", async ({ page, back }) => {
+  test("si sanic falla al crear el recorrido no dice que se creó", { tag: "@bug-1950" }, async ({ page, back }) => {
     // Así llega cuando Sanic responde con error y rondines_sdk.py lo escribe sin revisar el status.
     back.simular(CREAR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
     await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
@@ -382,7 +382,7 @@ test.describe("rondines", () => {
   });
 
   // TF-523
-  test("si linkaform rechaza ejecutar ahora el aviso es de error", async ({ page, back }) => {
+  test("si linkaform rechaza ejecutar ahora el aviso es de error", { tag: "@bug-1827" }, async ({ page, back }) => {
     const EJECUTAR = "rondines_sdk.py:run_rondin";
     back.simular(EJECUTAR, { success: true, response: { data: { status_code: 400, type: "error", msg: "No se pudo lanzar el DAG QA" } } });
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
