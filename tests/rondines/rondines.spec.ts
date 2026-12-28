@@ -556,6 +556,20 @@ test.describe("rondines", () => {
     expect(areas[2]).toMatchObject({ area_tag_id: ["tag-qa-3"] });
   });
 
+  // TF-517
+  test("borrar un punto y guardar manda solo los que quedan", async ({ page, back }) => {
+    back.simular(EDITAR_AREAS, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    // Bodega QA es el primer punto: su bote es el primero.
+    await page.getByTitle("Borrar área").first().click();
+    await expect(page.getByText("Bodega QA", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_AREAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_AREAS)[0].areas.map((a: { rondin_area: string }) => a.rondin_area)).toEqual(["Caseta QA"]);
+  });
+
   // TF-286
   test("ver un recorrido abre su detalle", async ({ page, back }) => {
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"]);
