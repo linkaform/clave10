@@ -424,6 +424,31 @@ test.describe("articulos · perdidos", () => {
     await expect(page.getByRole("row").filter({ hasText: "100-1" })).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-569
+  test("si el back rechaza la edición el modal se queda abierto", async ({ page, back }) => {
+    await abrirPerdidos(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "update_article") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Edición QA rechazada"] } } }),
+      });
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Editar Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Editar Artículo Perdido" });
+    await expect(modal.getByPlaceholder("Nombre del artículo")).toHaveValue("Celular de prueba", { timeout: 15_000 });
+    await modal.getByRole("button", { name: "Editar artículo" }).click();
+
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Hoy un efecto cierra el modal en cuanto termina la llamada, aunque haya fallado.
+    await page.waitForTimeout(1_000);
+    await expect(modal).toBeVisible();
+  });
+
   // TF-327
   test("elegir Artículo en el buscador filtra por el artículo", async ({ page, back }) => {
     back.simular(CAMPOS, CAMPOS_BUSCADOR);
