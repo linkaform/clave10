@@ -197,6 +197,21 @@ test.describe("rondines", () => {
     await expect(page.getByText("Rondin creado correctamente.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-521
+  test("si sanic falla al crear el recorrido no dice que se creó", async ({ page, back }) => {
+    // Así llega cuando Sanic responde con error y rondines_sdk.py lo escribe sin revisar el status.
+    back.simular(CREAR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+
+    const modal = await llenarRecorrido(page, "Recorrido QA con error", "Por Día");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success y status_code 400: dice "Rondin creado correctamente.".
+    expect(await page.getByText("Rondin creado correctamente.").count()).toBe(0);
+  });
+
   // TF-153
   test("el filtro de fecha de la bitácora manda las fechas", { tag: "@bug-1768" }, async ({ page, back }) => {
     await abrirRondines(page, back, `${RUTA}?tab=rondines`);
