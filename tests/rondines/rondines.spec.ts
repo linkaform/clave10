@@ -562,6 +562,17 @@ test.describe("rondines", () => {
     expect(back.llamadas(ACTUALIZAR)[0].rondin_data.duracion_estimada).not.toContain("No especificada");
   });
 
+  // TF-551
+  test("si la lista de recorridos no carga avisa el error", async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_recorridos"], "Recorridos QA no disponibles");
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy errorListRecorridos no se usa: la tabla sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Recorridos QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-370
   test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
     simularCampos(back);
