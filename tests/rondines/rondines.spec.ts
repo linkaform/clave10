@@ -589,6 +589,20 @@ test.describe("rondines", () => {
     });
   });
 
+  // TF-519
+  test("agregar inspección a todas las áreas manda todas", async ({ page, back }) => {
+    back.simular(INSPECCION, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    await page.getByRole("button", { name: "+ Agregar Inspección" }).click();
+    await page.getByLabel("Todas las áreas").check();
+    await page.locator("select").filter({ has: page.locator("option", { hasText: "Inspección QA" }) }).selectOption({ label: "Inspección QA" });
+    await page.getByRole("button", { name: "Actualizar Área" }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INSPECCION)[0].rondin_data).toMatchObject({ inspeccion_id: "7", areas: ["todas"] });
+  });
+
   // TF-286
   test("ver un recorrido abre su detalle", async ({ page, back }) => {
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"]);
