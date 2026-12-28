@@ -410,6 +410,23 @@ test.describe("fallas", () => {
     await expect(detalle.getByText("Abierto", { exact: true })).not.toHaveClass(/text-green/);
   });
 
+  // TF-543
+  test("la pestaña seguimiento de nueva falla muestra el concepto elegido", async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "catalogo_fallas") return route.fallback();
+      const data = body.tipo ? ["Lámpara QA"] : ["Eléctrica QA"];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+    });
+    const modal = await llenarAlta(page, back);
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+
+    await modal.getByRole("tab", { name: "Seguimiento" }).click();
+    // Hoy selectedFalla nunca se llena: siempre dice "No se ha seleccionado una falla."
+    await expect(modal.getByRole("tabpanel")).toContainText("Eléctrica QA");
+  });
+
   // TF-283
   test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
     await abrirFallas(page, back);
