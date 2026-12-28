@@ -262,6 +262,18 @@ test.describe("users · formulario", () => {
     });
   });
 
+  // TF-504
+  test("guardar la edición sin cambios avisa y no manda nada", async ({ page, back }) => {
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Editar").first().click({ timeout: 45_000 });
+    await expect(page.getByLabel("* Email")).toHaveValue(ANA.email, { timeout: 10_000 });
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect(page.getByText("No hay cambios que guardar.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
