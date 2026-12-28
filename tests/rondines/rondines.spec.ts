@@ -176,6 +176,27 @@ test.describe("rondines", () => {
     expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [diaSemana] });
   });
 
+  // TF-520
+  test("programar un recorrido por día cada 3 horas manda la frecuencia y la duración", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+
+    const modal = await llenarRecorrido(page, "Recorrido QA diario", "Por Día");
+    await modal.getByPlaceholder("1–60").fill("45");
+    await modal.locator("div.mb-2").filter({ hasText: "Frecuencia (horas)" }).getByRole("switch").click();
+    await modal.locator('input[type="number"][max="24"]').fill("3");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].rondin_data).toMatchObject({
+      nombre_rondin: "Recorrido QA diario",
+      duracion_estimada: "45 minutos",
+      se_repite_cada: "diario",
+      cada_cuantas_horas_se_repite: "3",
+    });
+    await expect(page.getByText("Rondin creado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-153
   test("el filtro de fecha de la bitácora manda las fechas", { tag: "@bug-1768" }, async ({ page, back }) => {
     await abrirRondines(page, back, `${RUTA}?tab=rondines`);
