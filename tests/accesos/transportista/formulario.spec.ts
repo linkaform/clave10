@@ -205,6 +205,20 @@ test.describe("accesos/transportista · formulario", () => {
     await expect(page).toHaveURL(/\/dashboard\/bitacoras_transportistas/, { timeout: 10_000 });
   });
 
+  // TF-562
+  test("enviar aviso con un correo mal escrito no manda nada", async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByPlaceholder("correo1@ejemplo.com, correo2@ejemplo.com").fill("almacen.qa.test");
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    // Hoy solo revisa que haya texto: manda el correo inválido y dice "Aviso enviado".
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(AVISO)).toHaveLength(0);
+  });
+
   // TF-064
   test("eliminar un documento manda su índice", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
