@@ -577,6 +577,22 @@ test.describe("rondines", () => {
     await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
   });
 
+  // TF-556
+  test("la fecha del check de área se muestra sin microsegundos", async ({ page, back }) => {
+    // Así llega created_at de get_all_checks: el datetime de Mongo tal cual, en UTC.
+    const check = { _id: "000000000000000000000401", folio: "CHK-QA-1", rondin_area: ["Bodega QA"], foto_evidencia_area: [], created_at: "2026-12-03 16:05:12.345678" };
+    back.simular(CHECKS, { success: true, response: { data: { data: [check], total_records: 1 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // La pestaña abre en la vista de fotos: se cambia a la tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    const fila = page.getByRole("row").filter({ hasText: "Bodega QA" });
+    await expect(fila).toBeVisible({ timeout: 10_000 });
+    // Hoy la columna Fecha pinta created_at sin formato.
+    await expect(fila).not.toContainText(".345678");
+  });
+
   // TF-371
   test("elegir Sí en Con incidencias del buscador de check de áreas filtra exacto", async ({ page, back }) => {
     simularCampos(back);
