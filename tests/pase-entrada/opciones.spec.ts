@@ -126,4 +126,16 @@ test.describe("pase-entrada · opciones", () => {
     expect(body.access_pass.descripcion).toBe("Traer casco y chaleco");
     expect(body.access_pass.comentarios).toEqual([{ tipo_comentario: "pase", comentario_pase: "Traer casco y chaleco" }]);
   });
+
+  // TF-466
+  test("agregar otra ubicación de la visita manda las dos ubicaciones", async ({ page, back }) => {
+    await abrirAlta(page, back);
+    // Planta Monterrey viene por omisión; Planta Guadalajara es otra ubicación con escritura.
+    await page.locator(".searchWrapper").first().click();
+    await page.locator(".optionContainer li").filter({ hasText: /^Planta Guadalajara$/ }).click();
+    await page.getByText("Ubicaciones de la visita").click();
+
+    const body = await crearPase(page, back);
+    expect(body.access_pass.ubicaciones).toEqual(["Planta Monterrey", "Planta Guadalajara"]);
+  });
 });
