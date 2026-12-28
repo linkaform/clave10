@@ -540,6 +540,22 @@ test.describe("rondines", () => {
     await expect(page.getByText("Áreas editadas correctamente.")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-516
+  test("agregar un área de la ubicación y guardar la manda al final de los puntos", async ({ page, back }) => {
+    back.simular(EDITAR_AREAS, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await page.locator("div[class*='-control']").filter({ hasText: "Buscar área para agregar..." }).click({ timeout: 10_000 });
+    await page.getByRole("option", { name: "Patio QA", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_AREAS).length, { timeout: 10_000 }).toBe(1);
+    const { areas } = back.llamadas(EDITAR_AREAS)[0];
+    expect(areas.map((a: { rondin_area: string }) => a.rondin_area)).toEqual(["Bodega QA", "Caseta QA", "Patio QA"]);
+    expect(areas[2]).toMatchObject({ area_tag_id: ["tag-qa-3"] });
+  });
+
   // TF-286
   test("ver un recorrido abre su detalle", async ({ page, back }) => {
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"]);
