@@ -427,6 +427,25 @@ test.describe("fallas", () => {
     await expect(modal.getByRole("tabpanel")).toContainText("Eléctrica QA");
   });
 
+  // TF-544
+  test("el seguimiento desde la fila manda el tiempo desde que se reportó la falla", async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirFallas(page, back);
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Cerrar Falla").click();
+    const modal = page.getByRole("dialog", { name: "Seguimiento Falla" });
+    // FAL-QA-1 se reportó el 2026-12-01 09:00; el seguimiento va el día 2 del mes actual.
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    await page.getByRole("gridcell", { name: "2", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+    await modal.getByPlaceholder("Acción realizada...").fill("Se cambió la lámpara QA");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    // Hoy la fila pasa dateIncidencia "" y el cálculo siempre da "0 minutos".
+    expect(back.llamadas(SEGUIMIENTO)[0].falla_grupo_seguimiento.tiempo_transcurrido).toMatch(/día|hora/);
+  });
+
   // TF-283
   test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
     await abrirFallas(page, back);
