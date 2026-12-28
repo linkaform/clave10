@@ -129,6 +129,14 @@ async function subirIdentificacion(page: Page, boton: string, falla = false) {
   await (await selector).setFiles({ name: "ine-qa.png", mimeType: "image/png", buffer: FOTO_PNG });
 }
 
+const ANALIZAR = "ocr_docs_sdk.py:ocr_acceso_transportista";
+
+/** Respuesta de la IA: `detectados` son las ligas con el tipo que reconoció; sin datos para llenar el formulario. */
+const respuestaIA = (detectados: { url: string; tipo: string }[]) => ({
+  success: true,
+  response: { data: { status_code: 200, data: { documentos_detectados: detectados } } },
+});
+
 test.describe("accesos/transportista · formulario", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -413,6 +421,21 @@ test.describe("accesos/transportista · formulario", () => {
     // Antes la subida fallaba sin aviso y el espacio de la foto quedaba vacío.
     // Corregido en cf23c918.
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-530
+  test("analizar con ia manda los documentos del registro con su tipo como pista", async ({ page, back }) => {
+    back.simular(ANALIZAR, respuestaIA([]));
+    await abrirVisita(page, back, (visita) => (visita.documentos = structuredClone(DOCUMENTOS)));
+
+    await page.getByRole("button", { name: "Analizar con IA" }).click();
+
+    await expect.poll(() => back.llamadas(ANALIZAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(ANALIZAR)[0].image_source).toEqual([
+      { file_url: DOCUMENTOS[0].documento[0].file_url, file_name: "factura-qa.pdf", tipo_hint: "factura" },
+      { file_url: DOCUMENTOS[1].documento[0].file_url, file_name: "remision-qa.pdf", tipo_hint: "remision" },
+    ]);
+    await expect(page.getByText("Análisis completado, sin documentos por clasificar")).toBeVisible({ timeout: 10_000 });
   });
 
   // TF-200
