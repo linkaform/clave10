@@ -365,6 +365,22 @@ test.describe("rondines", () => {
     expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
   });
 
+  // TF-522
+  test("ejecutar ahora manda el dag del recorrido y avisa", async ({ page, back }) => {
+    const EJECUTAR = "rondines_sdk.py:run_rondin";
+    back.simular(EJECUTAR, { success: true, response: { data: { status_code: 200 } } });
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+      rondines_sdk__get_rondin_by_id: (data) => { data.dag_id = "rondin_qa_dag"; },
+    });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+
+    await page.getByRole("button", { name: "Ejecutar ahora" }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(EJECUTAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EJECUTAR)[0]).toMatchObject({ dag_id: "rondin_qa_dag" });
+    await expect(page.getByText("Rondín ejecutado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-200
   test("si el script de actualizar el recorrido falla avisa el error de sanic", async ({ page, back }) => {
     const llamadas = await fallarCon(page, "rondines_sdk.py", ["update_rondin"], "Recorrido QA no encontrado");
