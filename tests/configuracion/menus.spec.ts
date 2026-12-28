@@ -350,6 +350,30 @@ test.describe("configuracion · menús", () => {
     expect(porUsuario).toEqual({ 101: ["qa_entradas", "qa_salidas"], 102: ["qa_entradas", "qa_salidas"] });
   });
 
+  // TF-529
+  test("si actualizar usuarios con configuración anterior falla no avisa que se actualizó", async ({ page, back }) => {
+    let consultas = 0;
+    await abrirMenus(page, back, () => {
+      back.simular("menus_admin.py:list_users_missing_menu_config", { success: true, response: { data: [] } });
+      // La primera carga trae un usuario; al darle Actualizar la consulta falla.
+      back.simular("menus_admin.py:list_users_only_in_legacy_accesos", () =>
+        ++consultas === 1
+          ? { success: true, response: { data: [{ user_id: 102, nombre: "Legacy QA", username: "legacy.qa", email: "legacy.qa@ejemplo.com" }] } }
+          : { success: false, response: {}, error: { exception: { msg: ["No se pudo consultar."] } } },
+      );
+      back.simular("menus_admin.py:list_mass_share", { success: true, response: { data: [] } });
+    });
+
+    await page.getByRole("tab", { name: "Diagnóstico" }).click();
+    await expect(page.getByText("Legacy QA")).toBeVisible({ timeout: 10_000 });
+    await page.locator("div").filter({ hasText: "Usuarios con configuración anterior" }).getByRole("button", { name: "Actualizar" }).last().click();
+
+    // La consulta reintenta antes de fallar; se revisa en cuanto sale el aviso.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 30_000 });
+    // Hoy handleRefetch no revisa el error: dice "Actualizado: 1 usuario(s) encontrados." con los datos viejos.
+    expect(await page.getByText(/^Actualizado:/).count()).toBe(0);
+  });
+
   // TF-300
   test("admin menus lleva a configuración en la pestaña menús", async ({ page, back }) => {
     back.simularDesde(RUTA, RESPUESTAS);
