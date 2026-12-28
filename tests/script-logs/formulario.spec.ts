@@ -184,6 +184,19 @@ test.describe("script-logs · formulario", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("INICIO reporte_qa.py\nFIN OK");
   });
 
+  // TF-536
+  test("copiar id en el panel copia el id del log", async ({ page, back, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    back.simular(CONTENIDO, { success: true, response: { data: { content: "FIN OK" } } });
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Log del script" }).getByTitle("Copiar ID").click();
+
+    await expect(page.getByText("ID copiado")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(FILA.id);
+  });
+
   // TF-298
   test("el filtro estado con error pide los terminados con error", async ({ page, back }) => {
     await abrirScriptLogs(page, back);
