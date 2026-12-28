@@ -381,6 +381,24 @@ test.describe("fallas", () => {
     expect(back.llamadas(CREAR)[0].data_failure).toMatchObject({ falla: "Eléctrica QA", falla_objeto_afectado: "Lámpara QA" });
   });
 
+  // TF-541
+  test("si linkaform rechaza la edición el editor se queda abierto con lo capturado", async ({ page, back }) => {
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 400, json: { error: "Edición QA rechazada" } } } });
+    await abrirFallas(page, back);
+    await verFalla(page);
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Editar Falla" });
+    await editor.getByPlaceholder("Texto").fill("Descripción corregida QA", { timeout: 30_000 });
+    await editor.getByRole("button", { name: "Editar falla", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError también cierra el editor y se pierde la edición.
+    await page.waitForTimeout(1_000);
+    await expect(editor).toBeVisible();
+    await expect(editor.getByPlaceholder("Texto")).toHaveValue("Descripción corregida QA");
+  });
+
   // TF-283
   test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
     await abrirFallas(page, back);
