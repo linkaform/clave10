@@ -532,6 +532,19 @@ test.describe("rondines", () => {
     await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
   });
 
+  // TF-549
+  test("programar un recorrido sin duración no manda solo la palabra minutos", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+
+    const modal = await llenarRecorrido(page, "Recorrido QA sin duración", "Por Día");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy arma values.duracion_estimada + " minutos" aunque la duración esté vacía.
+    expect(back.llamadas(CREAR)[0].rondin_data.duracion_estimada).not.toMatch(/^\s*(undefined\s*)?minutos$/);
+  });
+
   // TF-370
   test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
     simularCampos(back);
