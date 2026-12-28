@@ -349,7 +349,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
   });
 
   // TF-559
-  test("un programado de mañana no muestra tiempo negativo", async ({ page, back }) => {
+  test("un programado de mañana no muestra tiempo negativo", { tag: "@bug-1963" }, async ({ page, back }) => {
     const manana = new Date();
     manana.setDate(manana.getDate() + 1);
     const dia = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, "0")}-${String(manana.getDate()).padStart(2, "0")}`;
@@ -373,7 +373,7 @@ test.describe("bitacoras_transportistas · formulario", () => {
   });
 
   // TF-560
-  test("si la bitácora no carga avisa el error", async ({ page, back }) => {
+  test("si la bitácora no carga avisa el error", { tag: "@bug-1964" }, async ({ page, back }) => {
     await falloDelBack(page, "get_bitac_transportista_records", "Bitácora QA no disponible");
     await abrirControlDePatio(page, back);
 

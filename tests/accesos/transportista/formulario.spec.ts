@@ -196,7 +196,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-561
-  test("la miga transportistas regresa al control de patio", async ({ page, back }) => {
+  test("la miga transportistas regresa al control de patio", { tag: "@bug-1965" }, async ({ page, back }) => {
     await abrirVisita(page, back);
 
     await page.locator("span.cursor-pointer").filter({ hasText: /^Transportistas$/ }).click();
@@ -206,7 +206,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-562
-  test("enviar aviso con un correo mal escrito no manda nada", async ({ page, back }) => {
+  test("enviar aviso con un correo mal escrito no manda nada", { tag: "@bug-1966" }, async ({ page, back }) => {
     const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
     back.simular(AVISO, OK);
     await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
@@ -220,7 +220,7 @@ test.describe("accesos/transportista · formulario", () => {
   });
 
   // TF-563
-  test("si el aviso por correo falla dice el motivo del back", async ({ page, back }) => {
+  test("si el aviso por correo falla dice el motivo del back", { tag: "@bug-1966" }, async ({ page, back }) => {
     // Así contesta el runner cuando el script lanza LKFException (HTTP 400).
     await page.route("**/scripts/run/", async (route) => {
       if (route.request().postDataJSON()?.option !== "send_aviso_correo_transportista") return route.fallback();
