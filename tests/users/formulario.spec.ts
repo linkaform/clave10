@@ -294,6 +294,33 @@ test.describe("users · formulario", () => {
     expect(back.llamadas(CREAR)[0]).toMatchObject({ empleado: "crear_empleado", empleado_nombre: "" });
   });
 
+  // TF-506
+  test("la alta masiva con crear empleado para todos lo manda en el lote", async ({ page, back }) => {
+    back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [] } } });
+    await abrirUsuarios(page, back);
+
+    const hoja = XLSX.utils.aoa_to_sheet([
+      ["Nombre", "Username", "Email", "Teléfono", "Rol"],
+      ["Carla QA", "carla.qa", "carla.qa@example.com", "8100002222", "Guardia"],
+    ]);
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Usuarios");
+    const archivo = XLSX.write(libro, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    await page.getByRole("button", { name: "Importar" }).click({ timeout: 45_000 });
+    await page.locator('input[type="file"][accept=".xlsx"]').setInputFiles({
+      name: "usuarios-qa.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: archivo,
+    });
+    await page.getByRole("checkbox", { name: "Crear empleado para todos los usuarios" }).click();
+    await page.getByRole("button", { name: /Crear 1 usuario\(s\)/ }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_VARIOS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_VARIOS)[0]).toMatchObject({ create_employee: true });
+    expect(back.llamadas(CREAR_VARIOS)[0].rows.map((r: { username: string }) => r.username)).toEqual(["carla.qa"]);
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
