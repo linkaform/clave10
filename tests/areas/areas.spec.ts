@@ -513,6 +513,18 @@ test.describe("areas", () => {
     await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-566
+  test("si las plantillas qr no cargan avisa el error", async ({ page, back }) => {
+    await fallarCon(page, "get_plantillas_impresion_qr", "Plantillas QA no disponibles");
+    await abrirAreas(page, back);
+
+    await page.getByRole("button", { name: "Imprimir plantilla QR" }).click();
+
+    // Hoy el hook regresa [] con el error: solo sale "Predeterminada" sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Plantillas QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-293
   test("entrar con action nueva_area abre el alta", async ({ page, back }) => {
     await prepararAreas(page, back);
