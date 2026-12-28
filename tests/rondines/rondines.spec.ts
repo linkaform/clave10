@@ -545,7 +545,7 @@ test.describe("rondines", () => {
   });
 
   // TF-553
-  test("si la lista de incidencias de rondines no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de incidencias de rondines no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
     const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_incidencias_rondines"], "Incidencias QA no disponibles");
     await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
 
@@ -556,7 +556,7 @@ test.describe("rondines", () => {
   });
 
   // TF-554
-  test("si la bitácora de rondines no carga avisa el error", async ({ page, back }) => {
+  test("si la bitácora de rondines no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
     const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_bitacora"], "Bitácora QA no disponible");
     await abrirRondines(page, back, `${RUTA}?tab=rondines`);
 
