@@ -538,6 +538,26 @@ test.describe("rondines", () => {
     expect(rondin_data.cron_conf).toBe("0 8 * * 1");
   });
 
+  // TF-547
+  test("actualizar el recorrido como mensual manda los meses elegidos", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const recurrencia = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona recurrencia" }) });
+    await expect(recurrencia).toHaveValue("diario", { timeout: 45_000 });
+
+    await recurrencia.selectOption("mes");
+    await page.getByRole("button", { name: "Seleccionar meses" }).click();
+    await page.getByRole("button", { name: "Marzo", exact: true }).click();
+    await page.getByRole("button", { name: "Junio", exact: true }).click();
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { rondin_data } = back.llamadas(ACTUALIZAR)[0];
+    expect(rondin_data.se_repite_cada).toBe("mes");
+    // Hoy handleActualizar no manda en_que_mes: los meses elegidos se pierden.
+    expect(rondin_data.en_que_mes).toEqual(["marzo", "junio"]);
+  });
+
   // TF-368
   test("elegir Recorrido en el buscador de recorridos filtra por el nombre", async ({ page, back }) => {
     simularCampos(back);
