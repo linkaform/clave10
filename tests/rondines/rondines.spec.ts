@@ -529,6 +529,16 @@ test.describe("rondines", () => {
     expect(back.llamadas(INCIDENCIAS).at(-1)?.limit).toBe(25);
   });
 
+  // TF-513
+  test("incidencias de rondín en la vista de fotos deja pasar de página", async ({ page, back }) => {
+    back.simular(INCIDENCIAS, incidenciasPagina());
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    // La vista de fotos es la que abre por omisión: hoy solo la tabla tiene Anterior/Siguiente.
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-284
   test("cada pestaña de rondines pide su lista", async ({ page, back }) => {
     test.setTimeout(150_000);
