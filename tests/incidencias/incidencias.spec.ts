@@ -297,6 +297,25 @@ test.describe("incidencias", () => {
     await expect(aviso).not.toContainText("Seguimiento");
   });
 
+  // TF-574
+  test("subir una foto de evidencia no vuelve a pedir la lista de incidencias", async ({ page, back }) => {
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/incidencia-qa.jpg", file_name: "incidencia-qa.jpg" }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await page.waitForTimeout(2_000);
+    const antes = back.llamadas(LISTA).length;
+
+    await modal.getByRole("button", { name: "Foto", exact: true }).click();
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "incidencia-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("button", { name: "Foto (1)" })).toBeVisible({ timeout: 10_000 });
+
+    // Hoy useUploadImage invalida getListIncidencias en cada subida y la lista de atrás se vuelve a pedir.
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(LISTA).length).toBe(antes);
+  });
+
   // TF-410
   test("usar otro manda el tipo escrito sin clasificar", async ({ page, back }) => {
     back.simular(CREAR, CREADA);
