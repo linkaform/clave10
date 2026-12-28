@@ -449,6 +449,23 @@ test.describe("articulos · perdidos", () => {
     await expect(modal).toBeVisible();
   });
 
+  // TF-570
+  test("editar sin color no dice que falta el comentario", async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => { data.records[0].color_perdido = ""; },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Editar Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Editar Artículo Perdido" });
+    await expect(modal.getByPlaceholder("Nombre del artículo")).toHaveValue("Celular de prueba", { timeout: 15_000 });
+    await modal.getByRole("button", { name: "Editar artículo" }).click();
+
+    await expect(modal.getByText(/obligatorio/).first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el esquema de Editar usa "Comentario es obligatorio" para Artículo y Color.
+    await expect(modal.getByText("Comentario es obligatorio")).toHaveCount(0);
+  });
+
   // TF-327
   test("elegir Artículo en el buscador filtra por el artículo", async ({ page, back }) => {
     back.simular(CAMPOS, CAMPOS_BUSCADOR);
