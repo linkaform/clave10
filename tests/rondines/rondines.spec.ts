@@ -545,6 +545,23 @@ test.describe("rondines", () => {
     expect(back.llamadas(CREAR)[0].rondin_data.duracion_estimada).not.toMatch(/^\s*(undefined\s*)?minutos$/);
   });
 
+  // TF-550
+  test("actualizar un recorrido sin duración no manda no especificada minutos", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // Sanic regresa "No especificada" cuando el recorrido no tiene duración.
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+      rondines_sdk__get_rondin_by_id: (data) => { data.duracion_esperada_rondin = "No especificada"; },
+    });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+    await expect(page.getByRole("button", { name: "Actualizar Recorrido" })).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy el detalle guarda "No especificada" como duración y la reenvía con " minutos".
+    expect(back.llamadas(ACTUALIZAR)[0].rondin_data.duracion_estimada).not.toContain("No especificada");
+  });
+
   // TF-370
   test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
     simularCampos(back);
