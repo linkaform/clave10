@@ -573,6 +573,17 @@ test.describe("rondines", () => {
     await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
   });
 
+  // TF-552
+  test("si la lista de check de áreas no carga avisa el error", async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_all_checks"], "Checks QA no disponibles");
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy errorListCheckUbicaciones no se usa: la lista sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Checks QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-370
   test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
     simularCampos(back);
