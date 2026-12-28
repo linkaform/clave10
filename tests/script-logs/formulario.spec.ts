@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -179,6 +180,23 @@ test.describe("script-logs · formulario", () => {
     // Hoy buildDateRange pone 00:00 y 23:59 sin importar la hora elegida.
     expect(new Date(date1).getHours()).toBe(10);
     expect(new Date(date2).getHours()).toBe(18);
+  });
+
+  // TF-508
+  test("descargar log baja el archivo con el contenido del log", async ({ page, back }) => {
+    back.simular(CONTENIDO, { success: true, response: { data: { content: "INICIO reporte_qa.py\nRegistros procesados: 12\nFIN OK" } } });
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    await expect(panel.getByText(/Registros procesados: 12/)).toBeVisible({ timeout: 10_000 });
+    const descarga = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Descargar .log" }).click();
+
+    const archivo = await descarga;
+    expect(archivo.suggestedFilename()).toBe(`reporte_qa.py_${FILA.id}.log`);
+    const ruta = await archivo.path();
+    expect(readFileSync(ruta, "utf8")).toContain("Registros procesados: 12");
   });
 
   // TF-296
