@@ -520,6 +520,24 @@ test.describe("rondines", () => {
     expect(await page.getByText("Rondin editado correctamente.").count()).toBe(0);
   });
 
+  // TF-546
+  test("actualizar el recorrido como configurable manda el cron", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const recurrencia = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona recurrencia" }) });
+    await expect(recurrencia).toHaveValue("diario", { timeout: 45_000 });
+
+    await recurrencia.selectOption("configurable");
+    await page.getByPlaceholder("* * * * *").fill("0 8 * * 1");
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { rondin_data } = back.llamadas(ACTUALIZAR)[0];
+    expect(rondin_data.se_repite_cada).toBe("configurable");
+    // Hoy handleActualizar no manda cron_conf: el recorrido queda configurable sin horario.
+    expect(rondin_data.cron_conf).toBe("0 8 * * 1");
+  });
+
   // TF-368
   test("elegir Recorrido en el buscador de recorridos filtra por el nombre", async ({ page, back }) => {
     simularCampos(back);
