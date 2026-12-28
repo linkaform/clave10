@@ -533,7 +533,7 @@ test.describe("rondines", () => {
   });
 
   // TF-549
-  test("programar un recorrido sin duración no manda solo la palabra minutos", async ({ page, back }) => {
+  test("programar un recorrido sin duración no manda solo la palabra minutos", { tag: "@bug-1959" }, async ({ page, back }) => {
     back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
     await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
 
@@ -546,7 +546,7 @@ test.describe("rondines", () => {
   });
 
   // TF-550
-  test("actualizar un recorrido sin duración no manda no especificada minutos", async ({ page, back }) => {
+  test("actualizar un recorrido sin duración no manda no especificada minutos", { tag: "@bug-1959" }, async ({ page, back }) => {
     back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
     // Sanic regresa "No especificada" cuando el recorrido no tiene duración.
     back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
@@ -563,7 +563,7 @@ test.describe("rondines", () => {
   });
 
   // TF-551
-  test("si la lista de recorridos no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de recorridos no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
     const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_recorridos"], "Recorridos QA no disponibles");
     await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
 
@@ -574,7 +574,7 @@ test.describe("rondines", () => {
   });
 
   // TF-552
-  test("si la lista de check de áreas no carga avisa el error", async ({ page, back }) => {
+  test("si la lista de check de áreas no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
     const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_all_checks"], "Checks QA no disponibles");
     await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
 
