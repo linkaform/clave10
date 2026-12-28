@@ -334,6 +334,36 @@ test.describe("bitacoras_transportistas · formulario", () => {
     await expect(columna).not.toContainText("Inspección entrada");
   });
 
+  // TF-532
+  test("terminado muestra lo que terminó hoy aunque haya entrado ayer", async ({ page, back }) => {
+    // Fechas locales como las manda el back ("AAAA-MM-DD HH:MM:SS"); la columna compara con el día de hoy.
+    const dia = (desfase: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + desfase);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const terminada = (n: number, ingreso: string, terminado: string) => ({
+      ...UNIDAD,
+      _id: `00000000000000000000009${n}`,
+      folio: `BT-QA-9${n}`,
+      placas: `QA-79${n}-T`,
+      estatus: "terminado",
+      fecha_hora_ingreso: `${ingreso} 08:00:00`,
+      fecha_hora_terminado: `${terminado} 09:00:00`,
+    });
+    back.simularDesde("accesos/transportista", ["transportistas_sdk__get_config_flujo_transportistas"]);
+    await abrirControlDePatio(page, back, {
+      transportistas_sdk__get_bitac_transportista_records: (data) => {
+        // Una entró ayer y terminó hoy; la otra entró antier y terminó ayer.
+        data.records.push(terminada(1, dia(-1), dia(0)), terminada(2, dia(-2), dia(-1)));
+        Object.assign(data, { total_records: 2, records_on_page: 2 });
+      },
+    });
+
+    await expect(page.getByRole("link").filter({ hasText: "QA-791-T" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("link").filter({ hasText: "QA-792-T" })).toHaveCount(0);
+  });
+
   // TF-254
   test("descartar una tarjeta del kanban la manda como descartada", async ({ page, back }) => {
     const GUARDAR = "transportistas_sdk.py:save_bitac_transportista_record";
