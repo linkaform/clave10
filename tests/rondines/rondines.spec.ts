@@ -220,6 +220,46 @@ async function conRecorrido(page: Page, estatus = "corriendo", total = 1) {
   });
 }
 
+/** 25 checks de Bodega QA de un total de 60, como los pagina get_all_checks. */
+const checksPagina = () => ({
+  success: true,
+  response: {
+    data: {
+      data: Array.from({ length: 25 }, (_, i) => ({
+        _id: `0000000000000000000005${String(i).padStart(2, "0")}`,
+        folio: `CHK-QA-${i + 1}`,
+        rondin_area: ["Bodega QA"],
+        foto_evidencia_area: [],
+        created_at: "2026-12-03 10:00:00",
+      })),
+      total_records: 60,
+    },
+  },
+});
+
+/** 25 incidencias de rondín de un total de 60, como las pagina get_incidencias_rondines. */
+const incidenciasPagina = () => ({
+  success: true,
+  response: {
+    data: {
+      records: Array.from({ length: 25 }, (_, i) => ({
+        _id: `0000000000000000000006${String(i).padStart(2, "0")}`,
+        folio: `RON-QA-${i + 1}`,
+        nombre_del_recorrido: "Recorrido QA",
+        fecha_hora_incidente: "2026-12-03 10:00:00",
+        ubicacion_incidente: UBICACION,
+        area_incidente: "Bodega QA",
+        incidente: "Persona sospechosa",
+        tipo_incidencia: "Persona sospechosa",
+        comentarios: "",
+        evidencias: [],
+        documentos: [],
+      })),
+      total_records: 60,
+    },
+  },
+});
+
 test.describe("rondines", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -660,6 +700,72 @@ test.describe("rondines", () => {
 
     await expect.poll(() => pedidas.at(-1)?.offset, { timeout: 10_000 }).toBe(25);
     expect(pedidas.at(-1)?.limit).toBe(25);
+  });
+
+  // TF-511
+  test("siguiente en la tabla de check de áreas pide los checks que siguen", async ({ page, back }) => {
+    back.simular(CHECKS, checksPagina());
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // La pestaña abre en la vista de fotos: se cambia a la tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    await page.getByRole("button", { name: "Siguiente" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(CHECKS).at(-1)?.skip, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(CHECKS).at(-1)?.limit).toBe(25);
+  });
+
+  // TF-512
+  test("siguiente en la tabla de incidencias de rondín pide las que siguen", async ({ page, back }) => {
+    back.simular(INCIDENCIAS, incidenciasPagina());
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    await page.getByRole("button", { name: "Siguiente" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(INCIDENCIAS).at(-1)?.offset, { timeout: 10_000 }).toBe(25);
+    expect(back.llamadas(INCIDENCIAS).at(-1)?.limit).toBe(25);
+  });
+
+  // TF-513
+  test("incidencias de rondín en la vista de fotos deja pasar de página", { tag: "@bug-1771" }, async ({ page, back }) => {
+    back.simular(INCIDENCIAS, incidenciasPagina());
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+    await expect.poll(() => back.llamadas(INCIDENCIAS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    // La vista de fotos es la que abre por omisión: hoy solo la tabla tiene Anterior/Siguiente.
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-514
+  test("la bitácora de rondines en la vista de lista deja pasar de página", { tag: "@bug-1771" }, async ({ page, back }) => {
+    const filas = Array.from({ length: 25 }, (_, i) => ({
+      id: `0000000000000000000007${String(i).padStart(2, "0")}`,
+      folio: `BIT-QA-${i + 1}`,
+      nombre_recorrido: "Recorrido QA",
+      ubicacion: UBICACION,
+      asignado_a: "Ana QA",
+      tipo_rondin: "qr",
+      estatus_recorrido: "realizado",
+      fecha_hora_programada_inicio: "2026-12-09 08:00:00",
+      fecha_hora_inicio: "2026-12-09 08:02:00",
+      duracion_rondin: 20,
+      porcentaje_avance: 100,
+      cantidad_areas_inspeccionadas: 0,
+      total_checks: 0,
+      areas: [],
+      incidencias: [],
+      comentarios_generales: [],
+    }));
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`, [], { success: true, response: { data: { data: filas, total_records: 30 } } });
+    // Se elige la vista de lista a propósito (es la de inicio de la pestaña).
+    await page.locator("button:has(svg.lucide-layout-list)").click({ timeout: 45_000 });
+    await expect(page.getByText("BIT-QA-1", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+
+    // Hoy solo la tabla tiene Anterior/Siguiente.
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible({ timeout: 10_000 });
   });
 
   // TF-284
