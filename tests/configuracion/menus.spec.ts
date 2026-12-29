@@ -30,6 +30,49 @@ async function abrirMenus(page: Page, back: Back, ajustar: () => void = () => {}
 const BORRAR = "menus_admin.py:delete_menu_item";
 const GUARDAR_CATALOGO = "menus_admin.py:save_menu_items_batch";
 
+const PLAN = "menus_admin.py:plan_mass_share";
+const TRABAJO = "menus_admin.py:get_mass_share";
+const MANDAR = "menus_admin.py:run_mass_share";
+
+/** Trabajo de compartir masivo job-qa-1 como lo regresa el back: plan listo con 3 shares en 2 ítems. */
+const trabajo = (cambios: Record<string, unknown> = {}) => ({
+  job_id: "job-qa-1",
+  estado: "listo",
+  usuarios: 2,
+  revisados: 2,
+  por_revisar: 0,
+  sin_lectura: [],
+  items: 2,
+  pendientes: 3,
+  enviados: 0,
+  saltados: 0,
+  llamadas: 0,
+  llamadas_fallidas: 0,
+  seg_por_llamada: null,
+  ok: 0,
+  faltan: 0,
+  estimado_min: 1,
+  llamadas_estimadas: 2,
+  items_pendientes: 2,
+  items_grandes: [],
+  ultimo_envio_at: null,
+  created_at: Math.floor(Date.now() / 1000) - 60,
+  detalle: [],
+  ...cambios,
+});
+
+const enData = (data: unknown) => ({ success: true, response: { data } });
+
+/** Abre la pestaña Diagnóstico; `abiertos` son los trabajos de compartir masivo que regresa list_mass_share. */
+async function abrirDiagnostico(page: Page, back: Back, abiertos: unknown[] = []) {
+  await abrirMenus(page, back, () => {
+    back.simular("menus_admin.py:list_users_missing_menu_config", enData([]));
+    back.simular("menus_admin.py:list_users_only_in_legacy_accesos", enData([]));
+    back.simular("menus_admin.py:list_mass_share", enData(abiertos));
+  });
+  await page.getByRole("tab", { name: "Diagnóstico" }).click();
+}
+
 /** En Catálogo, marca "Salidas QA" para borrar y presiona Guardar cambios. */
 async function borrarSalidasYGuardar(page: Page) {
   const fila = page.locator("div").filter({ hasText: "Salidas QA" }).filter({ has: page.getByRole("button", { name: "Eliminar menú" }) }).last();
@@ -398,6 +441,93 @@ test.describe("configuracion · menús", () => {
     const body = back.llamadas(GUARDAR_USUARIO)[0];
     expect(body.user_id).toBe(101);
     expect([...body.item_keys].sort()).toEqual(["qa_entradas", "qa_salidas"]);
+  });
+
+  // TF-497
+  test("armar plan pide el plan hasta que queda listo y avisa cuánto falta compartir", async ({ page, back }) => {
+    // La primera llamada arranca el plan; las siguientes, con su job_id, lo terminan.
+    back.simular(PLAN, (body: any) => enData(trabajo({ estado: body.job_id ? "listo" : "planeando" })));
+    back.simular(TRABAJO, enData(trabajo()));
+    await abrirDiagnostico(page, back);
+
+    await page.getByRole("button", { name: "Armar plan" }).click({ timeout: 10_000 });
+
+    await expect(page.getByText("Plan listo: 3 shares en 2 ítem(s).")).toBeVisible({ timeout: 10_000 });
+    const planes = back.llamadas(PLAN);
+    expect(planes[0].job_id).toBeUndefined();
+    expect(planes.at(-1)).toMatchObject({ job_id: "job-qa-1" });
+    expect(back.llamadas(TRABAJO).at(-1)).toMatchObject({ job_id: "job-qa-1" });
+  });
+
+  // TF-498
+  test("al abrir diagnóstico retoma el trabajo de compartir sin terminar", async ({ page, back }) => {
+    back.simular(TRABAJO, enData(trabajo({ estado: "pausado", enviados: 1, llamadas: 1, pendientes: 2 })));
+    await abrirDiagnostico(page, back, [trabajo({ estado: "pausado", enviados: 1, llamadas: 1, pendientes: 2 })]);
+
+    await expect.poll(() => back.llamadas(TRABAJO).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect(back.llamadas(TRABAJO)[0]).toMatchObject({ job_id: "job-qa-1" });
+    await expect(page.getByText("Pausado", { exact: true })).toBeVisible({ timeout: 10_000 });
+    // Ya mandó algo: el botón ofrece reanudar en lugar de iniciar.
+    await expect(page.getByRole("button", { name: "Reanudar" })).toBeVisible();
+  });
+
+  // TF-499
+  test("iniciar manda el trabajo con el intervalo y avisa cuando todo se envió", async ({ page, back }) => {
+    let lecturas = 0;
+    // Al abrir se lee el plan listo; después de mandar, el trabajo ya está enviado.
+    back.simular(TRABAJO, () =>
+      enData(++lecturas === 1 ? trabajo() : trabajo({ estado: "enviado", enviados: 3, llamadas: 2, pendientes: 0, items_pendientes: 0 })),
+    );
+    back.simular(MANDAR, enData({ ...trabajo({ estado: "corriendo", enviados: 3, llamadas: 2 }), espera_seg: 0 }));
+    await abrirDiagnostico(page, back, [trabajo()]);
+
+    await page.getByRole("button", { name: "Iniciar" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(MANDAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(MANDAR)[0]).toMatchObject({ job_id: "job-qa-1", intervalo: 30, confirmar: false });
+    await expect(page.getByText("Todo enviado. Verifica en 10 minutos.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-500
+  test("si el back pide confirmar un ítem grande lo manda solo al confirmar", async ({ page, back }) => {
+    let lecturas = 0;
+    back.simular(TRABAJO, () =>
+      enData(++lecturas === 1 ? trabajo() : trabajo({ estado: "enviado", enviados: 3, llamadas: 1, pendientes: 0, items_pendientes: 0 })),
+    );
+    // Primero pide confirmar la forma grande; ya confirmada, la manda.
+    back.simular(MANDAR, (body: any) =>
+      enData(
+        body.confirmar
+          ? { ...trabajo({ estado: "corriendo", enviados: 3, llamadas: 1 }), espera_seg: 0 }
+          : { ...trabajo(), requiere_confirmar: "form-5001", msg: "Bitácora QA tiene 40 catálogos: puede tardar ~3 min." },
+      ),
+    );
+    await abrirDiagnostico(page, back, [trabajo()]);
+
+    await page.getByRole("button", { name: "Iniciar" }).click({ timeout: 10_000 });
+    await expect(page.getByText("Bitácora QA tiene 40 catálogos: puede tardar ~3 min.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(MANDAR)).toHaveLength(1);
+    await page.getByRole("button", { name: "Confirmar y seguir" }).click();
+
+    await expect.poll(() => back.llamadas(MANDAR).length, { timeout: 10_000 }).toBe(2);
+    expect(back.llamadas(MANDAR)[1]).toMatchObject({ job_id: "job-qa-1", confirmar: true });
+  });
+
+  // TF-501
+  test("reenviar faltantes los regresa a pendientes", async ({ page, back }) => {
+    const REENVIAR = "menus_admin.py:resend_mass_share";
+    // Se mandaron 3 shares y la verificación encontró 2 sin aplicar; queda uno sin verificar,
+    // así que el trabajo sigue abierto al entrar.
+    const verificado = trabajo({ estado: "enviado", enviados: 3, llamadas: 2, pendientes: 0, items_pendientes: 0, ok: 0, faltan: 2 });
+    back.simular(TRABAJO, enData(verificado));
+    back.simular(REENVIAR, enData(trabajo({ pendientes: 2, items_pendientes: 1 })));
+    await abrirDiagnostico(page, back, [verificado]);
+
+    await page.getByRole("button", { name: "Reenviar faltantes (2)" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(REENVIAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(REENVIAR)[0]).toMatchObject({ job_id: "job-qa-1" });
+    await expect(page.getByText("Faltantes regresados a pendientes. Inicia de nuevo para mandarlos.")).toBeVisible({ timeout: 10_000 });
   });
 
   // TF-302
