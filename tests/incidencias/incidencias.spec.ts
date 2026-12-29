@@ -274,7 +274,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-573
-  test("borrar un depósito no dice que se eliminó un seguimiento", async ({ page, back }) => {
+  test("borrar un depósito no dice que se eliminó un seguimiento", { tag: "@bug-1759" }, async ({ page, back }) => {
     const modal = await llenarAlta(page, back, "Depósitos y retiros de valores");
     await modal.locator("div.cursor-pointer").filter({ hasText: /^Agregar\s*$/ }).click();
     const deposito = page.getByRole("dialog", { name: "Depositos" });
@@ -298,7 +298,7 @@ test.describe("incidencias", () => {
   });
 
   // TF-574
-  test("subir una foto de evidencia no vuelve a pedir la lista de incidencias", async ({ page, back }) => {
+  test("subir una foto de evidencia no vuelve a pedir la lista de incidencias", { tag: "@bug-1978" }, async ({ page, back }) => {
     await page.route("**/cloud_upload/**", (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/incidencia-qa.jpg", file_name: "incidencia-qa.jpg" }) }),
     );
