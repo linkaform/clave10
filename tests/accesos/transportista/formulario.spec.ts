@@ -195,6 +195,50 @@ test.describe("accesos/transportista · formulario", () => {
     expect(body.payload).toEqual({ estatus: "terminado" });
   });
 
+  // TF-561
+  test("la miga transportistas regresa al control de patio", { tag: "@bug-1965" }, async ({ page, back }) => {
+    await abrirVisita(page, back);
+
+    await page.locator("span.cursor-pointer").filter({ hasText: /^Transportistas$/ }).click();
+
+    // Hoy las migas son texto con cursor de mano: no llevan a ningún lado.
+    await expect(page).toHaveURL(/\/dashboard\/bitacoras_transportistas/, { timeout: 10_000 });
+  });
+
+  // TF-562
+  test("enviar aviso con un correo mal escrito no manda nada", { tag: "@bug-1966" }, async ({ page, back }) => {
+    const AVISO = "transportistas_sdk.py:send_aviso_correo_transportista";
+    back.simular(AVISO, OK);
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByPlaceholder("correo1@ejemplo.com, correo2@ejemplo.com").fill("almacen.qa.test");
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    // Hoy solo revisa que haya texto: manda el correo inválido y dice "Aviso enviado".
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(AVISO)).toHaveLength(0);
+  });
+
+  // TF-563
+  test("si el aviso por correo falla dice el motivo del back", { tag: "@bug-1966" }, async ({ page, back }) => {
+    // Así contesta el runner cuando el script lanza LKFException (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "send_aviso_correo_transportista") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Servidor de correo QA no disponible"] } } }),
+      });
+    });
+    await abrirVisita(page, back, (visita) => (visita.estatus = "terminado"));
+
+    await page.getByPlaceholder("correo1@ejemplo.com, correo2@ejemplo.com").fill("almacen@qa.test");
+    await page.getByRole("button", { name: "Enviar aviso", exact: true }).click();
+
+    // Hoy el catch ignora el mensaje que ya trae apiPost: dice "Error al enviar el aviso".
+    await expect(page.getByText(/Servidor de correo QA no disponible/)).toBeVisible({ timeout: 10_000 });
+  });
+
   // TF-064
   test("eliminar un documento manda su índice", async ({ page, back }) => {
     back.simular(GUARDAR, OK);
