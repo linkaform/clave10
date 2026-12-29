@@ -476,6 +476,33 @@ test.describe("articulos · paqueteria", () => {
     expect(back.llamadas(ACTUALIZAR)[0].data_paquete_actualizar.fecha_entregado_paqueteria).toMatch(/^2026-12-08 /);
   });
 
+  // TF-564
+  test("si la subida de la foto del paquete falla avisa y no dice que se cargó", async ({ page, back }) => {
+    await abrirPaqueteria(page, back, `${RUTA}?tab=paqueteria&action=nuevo_paquete`);
+    // Se registra después de abrirPaqueteria: gana a la subida exitosa que simula.
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "No se pudo guardar el archivo." }) }),
+    );
+    const modal = page.getByRole("dialog", { name: "Crear Paquetería" });
+
+    await modal.locator('input[type="file"]:not([capture])').first().setInputFiles(FOTO);
+
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 20_000 });
+    expect(await page.getByText("Archivo cargado con éxito").count()).toBe(0);
+  });
+
+  // TF-565
+  test("si los filtros del panel no cargan avisa el error", async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.script_name !== "filters.py" || body.option !== "paqueteria") return route.fallback();
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(ERROR_RUNNER) });
+    });
+    await abrirPaqueteria(page, back);
+
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Error al cargar filtro" }).first()).toBeVisible({ timeout: 45_000 });
+  });
+
   // TF-323
   test("elegir Destinatario en el buscador filtra por quien recibe", async ({ page, back }) => {
     await abrirPaqueteria(page, back, undefined, {}, CAMPOS_BUSCADOR);
