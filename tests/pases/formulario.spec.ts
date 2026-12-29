@@ -101,6 +101,17 @@ test.describe("pases · formulario", () => {
     expect(body.access_pass).toEqual({ status_pase: "cancelado" });
   });
 
+  // TF-578
+  test("con un pase cancelado no se ofrece cancelarlo otra vez", { tag: "@bug-1680" }, async ({ page, back }) => {
+    await verPase(page, back, (pase) => {
+      pase.estatus = "cancelado";
+      pase.status_pase = "cancelado";
+    });
+
+    // Hoy el botón Cancelar pase no revisa el estatus del pase.
+    await expect(page.getByRole("button", { name: "Cancelar pase" })).toHaveCount(0);
+  });
+
   // TF-036
   test("Enviar Correo de un pase activo manda el envío del pase", async ({ page, back }) => {
     back.simular(ENVIAR, OK);
