@@ -128,7 +128,7 @@ test.describe("pase-entrada · opciones", () => {
   });
 
   // TF-579
-  test("sin comentario el pase no lleva un comentario vacío", async ({ page, back }) => {
+  test("sin comentario el pase no lleva un comentario vacío", { tag: "@bug-1980" }, async ({ page, back }) => {
     await abrirAlta(page, back);
 
     const body = await crearPase(page, back);

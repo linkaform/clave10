@@ -102,7 +102,7 @@ test.describe("pases · formulario", () => {
   });
 
   // TF-578
-  test("con un pase cancelado no se ofrece cancelarlo otra vez", async ({ page, back }) => {
+  test("con un pase cancelado no se ofrece cancelarlo otra vez", { tag: "@bug-1680" }, async ({ page, back }) => {
     await verPase(page, back, (pase) => {
       pase.estatus = "cancelado";
       pase.status_pase = "cancelado";
