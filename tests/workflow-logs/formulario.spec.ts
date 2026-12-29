@@ -133,6 +133,37 @@ test.describe("workflow-logs · formulario", () => {
     await expect(panel.getByText("Registro que disparó el workflow")).toBeVisible();
   });
 
+  // TF-509
+  test("si la lista de logs no carga avisa el error", { tag: "@bug-1819" }, async ({ page, back }) => {
+    back.simular(LISTA, ERROR_SANIC);
+    back.simular(FILTROS, { success: true, response: { data: { rule: [], event: [], workflow: [], form: [], user: [] } } });
+    await abrir(page, "workflow-logs");
+
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook no ve el error y la tabla dice "No se encontraron registros".
+    await expect(page.getByText(/Linkaform no respondio a tiempo/).first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  // TF-510
+  test("el filtro formulario manda el formulario elegido", async ({ page, back }) => {
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, {
+      success: true,
+      response: { data: { rule: [], event: [], workflow: [], form: [{ value: 5001, label: "Incidencias QA" }], user: [] } },
+    });
+    await abrir(page, "workflow-logs");
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    const panel = page.locator("aside");
+    await panel.getByRole("button", { name: "Formulario", exact: true }).click();
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await panel.locator("div[class*='-control']").filter({ hasText: "Buscar formulario..." }).click();
+    await page.getByRole("option", { name: "Incidencias QA", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.form_ids, { timeout: 10_000 }).toEqual(["5001"]);
+  });
+
   // TF-297
   test("la siguiente página pide los logs que siguen", async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: true, actual_page: 1, records_on_page: 1 } } });

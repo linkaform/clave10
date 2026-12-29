@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, abrir } from "../support/fixtures";
 import type { Page } from "@playwright/test";
 import type { Back } from "../support/mock-back";
@@ -170,6 +171,49 @@ test.describe("script-logs · formulario", () => {
     await expect.poll(() => back.llamadas(CONTENIDO).length, { timeout: 10_000 }).toBe(1);
     expect(back.llamadas(CONTENIDO)[0]).toMatchObject({ log_url: FILA.log_url });
     await expect(panel.getByText(/Registros procesados: 12/)).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-507
+  test("la fecha personalizada manda la hora elegida", { tag: "@bug-1947" }, async ({ page, back }) => {
+    await abrirScriptLogs(page, back);
+    await expect.poll(() => back.llamadas(LISTA).length, { timeout: 45_000 }).toBeGreaterThan(0);
+
+    await page.locator("button:has(svg.lucide-sliders-horizontal)").click();
+    await page.getByRole("combobox").filter({ hasText: "Todos" }).click();
+    await page.getByRole("option", { name: "Personalizado" }).click();
+    // Cada selector abre un calendario con columnas de horas y minutos; la de horas va primero.
+    const elegir = async (campo: string, dia: string, hora: string) => {
+      await page.locator("div.space-y-1").filter({ hasText: campo }).getByRole("button").first().click();
+      const calendario = page.locator("[data-radix-popper-content-wrapper]").last();
+      await calendario.getByRole("gridcell", { name: dia, exact: true }).first().click();
+      await calendario.getByRole("button", { name: hora, exact: true }).first().click();
+      await page.keyboard.press("Escape");
+    };
+    await elegir("Desde", "1", "10");
+    await elegir("Hasta", "2", "18");
+
+    await expect.poll(() => back.llamadas(LISTA).at(-1)?.date2, { timeout: 10_000 }).toBeTruthy();
+    const { date1, date2 } = back.llamadas(LISTA).at(-1);
+    // Hoy buildDateRange pone 00:00 y 23:59 sin importar la hora elegida.
+    expect(new Date(date1).getHours()).toBe(10);
+    expect(new Date(date2).getHours()).toBe(18);
+  });
+
+  // TF-508
+  test("descargar log baja el archivo con el contenido del log", async ({ page, back }) => {
+    back.simular(CONTENIDO, { success: true, response: { data: { content: "INICIO reporte_qa.py\nRegistros procesados: 12\nFIN OK" } } });
+    await abrirScriptLogs(page, back);
+
+    await page.getByTitle("Ver log").first().click({ timeout: 45_000 });
+    const panel = page.getByRole("dialog", { name: "Log del script" });
+    await expect(panel.getByText(/Registros procesados: 12/)).toBeVisible({ timeout: 10_000 });
+    const descarga = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Descargar .log" }).click();
+
+    const archivo = await descarga;
+    expect(archivo.suggestedFilename()).toBe(`reporte_qa.py_${FILA.id}.log`);
+    const ruta = await archivo.path();
+    expect(readFileSync(ruta, "utf8")).toContain("Registros procesados: 12");
   });
 
   // TF-296
