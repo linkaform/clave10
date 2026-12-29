@@ -146,6 +146,21 @@ test.describe("workflow-logs · formulario", () => {
     await expect.poll(() => back.llamadas(LISTA).at(-1)?.offset, { timeout: 10_000 }).toBe(limit);
   });
 
+  // TF-537
+  test("copiar id en el detalle copia el id del log del workflow", async ({ page, back, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
+    back.simular(FILTROS, { success: true, response: { data: { rule: [], event: [], workflow: [], form: [], user: [] } } });
+    back.simular(DETALLE, { success: true, response: { data: {} } });
+    await abrir(page, "workflow-logs");
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+    await page.getByRole("dialog", { name: "Detalle del workflow" }).getByTitle("Copiar ID").click();
+
+    await expect(page.getByText("ID copiado")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(FILA.id);
+  });
+
   // TF-299
   test("el filtro evento manda el evento elegido", async ({ page, back }) => {
     back.simular(LISTA, { success: true, response: { data: { records: [FILA], has_next: false, actual_page: 1, records_on_page: 1 } } });
