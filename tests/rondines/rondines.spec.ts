@@ -544,6 +544,55 @@ test.describe("rondines", () => {
       .toContainEqual({ key: "nombre_recorrido", values: ["Ronda"], exact: false });
   });
 
+  // TF-553
+  test("si la lista de incidencias de rondines no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_incidencias_rondines"], "Incidencias QA no disponibles");
+    await abrirRondines(page, back, `${RUTA}?tab=incidencias-rondines`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook regresa data.response.data sin revisar el error: la lista sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Incidencias QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  // TF-554
+  test("si la bitácora de rondines no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_bitacora"], "Bitácora QA no disponible");
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy errorListRondines no se usa: la tabla sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Bitácora QA no disponible/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  // TF-555
+  test("si el detalle del recorrido no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_rondin_by_id"], "Recorrido QA no disponible");
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy el hook no expone el error: tras los reintentos dice "Rondín no encontrado".
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Recorrido QA no disponible/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  // TF-556
+  test("la fecha del check de área se muestra sin microsegundos", { tag: "@bug-1961" }, async ({ page, back }) => {
+    // Así llega created_at de get_all_checks: el datetime de Mongo tal cual, en UTC.
+    const check = { _id: "000000000000000000000401", folio: "CHK-QA-1", rondin_area: ["Bodega QA"], foto_evidencia_area: [], created_at: "2026-12-03 16:05:12.345678" };
+    back.simular(CHECKS, { success: true, response: { data: { data: [check], total_records: 1 } } });
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+    await expect.poll(() => back.llamadas(CHECKS).length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // La pestaña abre en la vista de fotos: se cambia a la tabla.
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    const fila = page.getByRole("row").filter({ hasText: "Bodega QA" });
+    await expect(fila).toBeVisible({ timeout: 10_000 });
+    // Hoy la columna Fecha pinta created_at sin formato.
+    await expect(fila).not.toContainText(".345678");
+  });
+
   // TF-371
   test("elegir Sí en Con incidencias del buscador de check de áreas filtra exacto", async ({ page, back }) => {
     simularCampos(back);
