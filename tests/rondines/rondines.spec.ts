@@ -217,6 +217,42 @@ test.describe("rondines", () => {
     expect(rondin_data).toMatchObject({ se_repite_cada: "semana", que_dias_de_la_semana: [diaSemana] });
   });
 
+  // TF-520
+  test("programar un recorrido por día cada 3 horas manda la frecuencia y la duración", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+
+    const modal = await llenarRecorrido(page, "Recorrido QA diario", "Por Día");
+    await modal.getByPlaceholder("1–60").fill("45");
+    await modal.locator("div.mb-2").filter({ hasText: "Frecuencia (horas)" }).getByRole("switch").click();
+    await modal.locator('input[type="number"][max="24"]').fill("3");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].rondin_data).toMatchObject({
+      nombre_rondin: "Recorrido QA diario",
+      duracion_estimada: "45 minutos",
+      se_repite_cada: "diario",
+      cada_cuantas_horas_se_repite: "3",
+    });
+    await expect(page.getByText("Rondin creado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-521
+  test("si sanic falla al crear el recorrido no dice que se creó", { tag: "@bug-1950" }, async ({ page, back }) => {
+    // Así llega cuando Sanic responde con error y rondines_sdk.py lo escribe sin revisar el status.
+    back.simular(CREAR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+
+    const modal = await llenarRecorrido(page, "Recorrido QA con error", "Por Día");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success y status_code 400: dice "Rondin creado correctamente.".
+    expect(await page.getByText("Rondin creado correctamente.").count()).toBe(0);
+  });
+
   // TF-153
   test("el filtro de fecha de la bitácora manda las fechas", { tag: "@bug-1768" }, async ({ page, back }) => {
     await abrirRondines(page, back, `${RUTA}?tab=rondines`);
@@ -421,6 +457,39 @@ test.describe("rondines", () => {
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
     // Hoy el hook solo revisa success: dice "Rondin eliminado correctamente." y regresa a la lista.
     expect(await page.getByText("Rondin eliminado correctamente.").count()).toBe(0);
+  });
+
+  // TF-522
+  test("ejecutar ahora manda el dag del recorrido y avisa", async ({ page, back }) => {
+    const EJECUTAR = "rondines_sdk.py:run_rondin";
+    back.simular(EJECUTAR, { success: true, response: { data: { status_code: 200 } } });
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+      rondines_sdk__get_rondin_by_id: (data) => { data.dag_id = "rondin_qa_dag"; },
+    });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+
+    await page.getByRole("button", { name: "Ejecutar ahora" }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(EJECUTAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EJECUTAR)[0]).toMatchObject({ dag_id: "rondin_qa_dag" });
+    await expect(page.getByText("Rondín ejecutado correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-523
+  test("si linkaform rechaza ejecutar ahora el aviso es de error", { tag: "@bug-1827" }, async ({ page, back }) => {
+    const EJECUTAR = "rondines_sdk.py:run_rondin";
+    back.simular(EJECUTAR, { success: true, response: { data: { status_code: 400, type: "error", msg: "No se pudo lanzar el DAG QA" } } });
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+      rondines_sdk__get_rondin_by_id: (data) => { data.dag_id = "rondin_qa_dag"; },
+    });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+
+    await page.getByRole("button", { name: "Ejecutar ahora" }).click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(EJECUTAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError usa toast.success: "Error al intentar ejecutare el recorrido." sale en verde.
+    expect(await page.locator('[data-sonner-toast][data-type="success"]').count()).toBe(0);
   });
 
   // TF-200
