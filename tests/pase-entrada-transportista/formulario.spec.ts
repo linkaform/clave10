@@ -323,6 +323,35 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(back.llamadas(empleados).at(-1).locations).toEqual(expect.arrayContaining([UBICACION]));
   });
 
+  // TF-575
+  test("un correo mal escrito del proveedor no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa.ejemplo.com");
+
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Hoy el esquema solo pide que el correo no esté vacío: abre la confirmación y deja mandarlo.
+    await page.waitForTimeout(1_500);
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
+
+  // TF-576
+  test("si el back no regresa folio el aviso no dice undefined", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000e1" } } } });
+    await llenarObligatorios(page);
+
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // El aviso no debe armar "Folio: undefined" cuando el back no manda folio.
+    await expect(page.getByText(/undefined/)).toHaveCount(0);
+  });
+
   // TF-260
   test("la empresa transportista y el teléfono del proveedor viajan en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
