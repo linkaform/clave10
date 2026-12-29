@@ -1,16 +1,26 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Imagen } from "@/components/upload-Image";
 import { uploadImage } from "@/lib/get-upload-image";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+const SUBIR_ARCHIVO = ["subirArchivo"];
+
+/** true si hay alguna subida en curso en la página, sin importar el componente. */
+export const useHaySubidasEnCurso = () => useIsMutating({ mutationKey: SUBIR_ARCHIVO }) > 0;
+
 export const useUploadImage = () => {
-    const[isLoading, setLoading] = useState(false);
+    // Contador y no booleano: con varios archivos, sigue cargando hasta el último.
+    const[pendientes, setPendientes] = useState(0);
+    const isLoading = pendientes > 0;
     const[response, setResponse] = useState<Imagen>();
     const queryClient = useQueryClient();
 
     const uploadImageMutation = useMutation({
+      mutationKey: SUBIR_ARCHIVO,
+      // Sin esto, sin red la subida queda en pausa y nunca avisa del error.
+      networkMode: "always",
       mutationFn: async ({ img } : { img: File | null}) => {
 
           const response = await uploadImage(img);
@@ -20,7 +30,7 @@ export const useUploadImage = () => {
           return data;
       },
       onMutate: () => {
-        setLoading(true);
+        setPendientes((n) => n + 1);
       },
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["getListIncidencias"] });
@@ -34,7 +44,7 @@ export const useUploadImage = () => {
         toast.error(mensaje,{ id: mensaje, position: "top-right" });
       },
       onSettled: () => {
-        setLoading(false);
+        setPendientes((n) => n - 1);
       },
     });
 
