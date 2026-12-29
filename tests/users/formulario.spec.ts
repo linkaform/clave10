@@ -106,7 +106,7 @@ test.describe("users · formulario", () => {
   });
 
   // TF-577
-  test("si las opciones llegan con el alta abierta no se borra lo escrito", async ({ page, back }) => {
+  test("si las opciones llegan con el alta abierta no se borra lo escrito", { tag: "@bug-1979" }, async ({ page, back }) => {
     // Se retienen las opciones de Uso horario e Idioma hasta después de escribir.
     let liberar = () => {};
     const listas = new Promise<void>((resolver) => (liberar = resolver));
