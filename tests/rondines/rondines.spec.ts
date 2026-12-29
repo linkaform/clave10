@@ -110,6 +110,43 @@ async function fallarCon(page: Page, script: string, opciones: string[], mensaje
   return llamadas;
 }
 
+const EDITAR_AREAS = "rondines_sdk.py:edit_areas_rondin";
+const INSPECCION = "rondines_sdk.py:update_inspeccion";
+
+/** Área del recorrido o del catálogo de la ubicación, con geolocalización. */
+const area = (nombre: string, tag: string) => ({
+  rondin_area: nombre,
+  area_tag_id: [tag],
+  geolocalizacion_area_ubicacion: [{ latitude: 25.67, longitude: -100.31 }],
+  foto_area: [],
+});
+
+/**
+ * Abre el detalle de REC-QA-1 con Bodega QA y Caseta QA como puntos. El catálogo de la
+ * ubicación trae Patio QA y el de inspecciones "Inspección QA" (id 7); van por page.route
+ * porque abrirRondines deja vacíos los catálogos.
+ */
+async function abrirDetalleConPuntos(page: Page, back: Back) {
+  back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+    rondines_sdk__get_rondin_by_id: (data) => {
+      data.areas = [area("Bodega QA", "tag-qa-1"), area("Caseta QA", "tag-qa-2")];
+    },
+  });
+  await page.route("**/scripts/run/", async (route) => {
+    const opcion = route.request().postDataJSON()?.option;
+    const data =
+      opcion === "get_catalog_areas_formatted"
+        ? { records: [area("Patio QA", "tag-qa-3")], total_records: 1 }
+        : opcion === "catalogo_inspecciones"
+          ? [{ id: 7, nombre: "Inspección QA" }]
+          : null;
+    if (!data) return route.fallback();
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+  });
+  await abrirRondines(page, back, `ver-recorrido/${ID}`);
+  await expect(page.getByText("Bodega QA", { exact: true }).first()).toBeVisible({ timeout: 45_000 });
+}
+
 /** Control de un react-select por el texto que muestra (el input tapa el placeholder). */
 const selector = (page: Page, texto: string) =>
   page.locator("div[class*='-control']").filter({ has: page.getByText(texto, { exact: true }) });
@@ -650,6 +687,83 @@ test.describe("rondines", () => {
     await expect
       .poll(() => back.llamadas(CHECKS).some((b) => JSON.stringify(b.facets ?? []).includes("Caseta QA")), { timeout: 45_000 })
       .toBe(true);
+  });
+
+  // TF-515
+  test("guardar los puntos del recorrido manda sus áreas con el folio", async ({ page, back }) => {
+    back.simular(EDITAR_AREAS, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_AREAS).length, { timeout: 10_000 }).toBe(1);
+    const body = back.llamadas(EDITAR_AREAS)[0];
+    expect(body).toMatchObject({ record_id: ID, folio: "REC-QA-1" });
+    expect(body.areas.map((a: { rondin_area: string }) => a.rondin_area)).toEqual(["Bodega QA", "Caseta QA"]);
+    await expect(page.getByText("Áreas editadas correctamente.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-516
+  test("agregar un área de la ubicación y guardar la manda al final de los puntos", async ({ page, back }) => {
+    back.simular(EDITAR_AREAS, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    // react-select: el input tapa el placeholder, el clic va al control.
+    await page.locator("div[class*='-control']").filter({ hasText: "Buscar área para agregar..." }).click({ timeout: 10_000 });
+    await page.getByRole("option", { name: "Patio QA", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_AREAS).length, { timeout: 10_000 }).toBe(1);
+    const { areas } = back.llamadas(EDITAR_AREAS)[0];
+    expect(areas.map((a: { rondin_area: string }) => a.rondin_area)).toEqual(["Bodega QA", "Caseta QA", "Patio QA"]);
+    expect(areas[2]).toMatchObject({ area_tag_id: ["tag-qa-3"] });
+  });
+
+  // TF-517
+  test("borrar un punto y guardar manda solo los que quedan", async ({ page, back }) => {
+    back.simular(EDITAR_AREAS, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    // Bodega QA es el primer punto: su bote es el primero.
+    await page.getByTitle("Borrar área").first().click();
+    await expect(page.getByText("Bodega QA", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR_AREAS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(EDITAR_AREAS)[0].areas.map((a: { rondin_area: string }) => a.rondin_area)).toEqual(["Caseta QA"]);
+  });
+
+  // TF-518
+  test("asignar una inspección a un punto manda la forma y el área", async ({ page, back }) => {
+    back.simular(INSPECCION, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    // Bodega QA es el primer punto.
+    await page.getByTitle("Asignar inspección").first().click();
+    await page.locator("select").filter({ has: page.locator("option", { hasText: "Inspección QA" }) }).selectOption({ label: "Inspección QA" });
+    await page.getByPlaceholder("Escribe tu observación...").fill("Revisar candados QA");
+    await page.getByRole("button", { name: "Actualizar Área" }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    // folio es el record_id del recorrido (así lo resuelve update_inspeccion en Sanic).
+    expect(back.llamadas(INSPECCION)[0]).toMatchObject({
+      folio: ID,
+      rondin_data: { inspeccion_id: "7", areas: ["Bodega QA"], prompt_inspeccion: "Revisar candados QA" },
+    });
+  });
+
+  // TF-519
+  test("agregar inspección a todas las áreas manda todas", async ({ page, back }) => {
+    back.simular(INSPECCION, { success: true, response: { data: { status_code: 202 } } });
+    await abrirDetalleConPuntos(page, back);
+
+    await page.getByRole("button", { name: "+ Agregar Inspección" }).click();
+    await page.getByLabel("Todas las áreas").check();
+    await page.locator("select").filter({ has: page.locator("option", { hasText: "Inspección QA" }) }).selectOption({ label: "Inspección QA" });
+    await page.getByRole("button", { name: "Actualizar Área" }).click();
+
+    await expect.poll(() => back.llamadas(INSPECCION).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(INSPECCION)[0].rondin_data).toMatchObject({ inspeccion_id: "7", areas: ["todas"] });
   });
 
   // TF-286
