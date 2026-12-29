@@ -240,6 +240,109 @@ test.describe("users · formulario", () => {
     await expect(page.getByText("Se envió un correo para restaurar la contraseña a ana.qa@example.com")).toBeVisible({ timeout: 10_000 });
   });
 
+  // TF-502
+  test("ver detalle pide el usuario y muestra sus empleados ligados", async ({ page, back }) => {
+    await abrirUsuarios(page, back);
+    back.simular(DETALLE, {
+      success: true,
+      response: {
+        data: {
+          user: ANA,
+          employees: [{ id: "0000000000000000000000e7", name: "Ana García QA", status: "activo", position: "Guardia", department: "Seguridad QA" }],
+          roles: [],
+          roles_editable: false,
+        },
+      },
+    });
+
+    await page.getByTitle("Ver detalle").first().click({ timeout: 45_000 });
+
+    await expect.poll(() => back.llamadas(DETALLE).at(-1)?.record_id, { timeout: 10_000 }).toBe(ID);
+    await expect(page.getByText("Empleados ligados (1)")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Ana García QA")).toBeVisible();
+  });
+
+  // TF-503
+  test("editar solo el email manda el email nuevo y vacío lo que no cambió", async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { updated: ["email"], warnings: [] } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Editar").first().click({ timeout: 45_000 });
+    await page.getByLabel("* Email").fill("ana.nueva.qa@example.com");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    // Vacío = sin cambio para el back.
+    expect(back.llamadas(ACTUALIZAR)[0]).toMatchObject({
+      record_id: ID,
+      email: "ana.nueva.qa@example.com",
+      name: "",
+      phone: "",
+      role: "",
+      timezone: "",
+      language: "",
+    });
+  });
+
+  // TF-504
+  test("guardar la edición sin cambios avisa y no manda nada", async ({ page, back }) => {
+    await abrirUsuarios(page, back);
+
+    await page.getByTitle("Editar").first().click({ timeout: 45_000 });
+    await expect(page.getByLabel("* Email")).toHaveValue(ANA.email, { timeout: 10_000 });
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect(page.getByText("No hay cambios que guardar.")).toBeVisible({ timeout: 10_000 });
+    expect(back.llamadas(ACTUALIZAR)).toHaveLength(0);
+  });
+
+  // TF-505
+  test("crear usuario con crear empleado manda la opción de empleado", async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { record_id: "0000000000000000000000e6" } } });
+    await abrirUsuarios(page, back);
+
+    await page.getByRole("button", { name: "Nuevo usuario" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Nuevo usuario" }) });
+    await modal.getByLabel("* Nombre", { exact: true }).fill("Luis QA");
+    await modal.getByLabel("* Username").fill("luis.qa");
+    await modal.getByLabel("* Email").fill("luis.qa@example.com");
+    await modal.getByLabel("* Teléfono").fill("8100001111");
+    await modal.getByLabel("* Puesto").fill("Recepción");
+    await modal.getByLabel("Empleado", { exact: true }).click();
+    await page.getByRole("option", { name: "Crear empleado" }).click();
+    await modal.getByRole("button", { name: "Crear usuario" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0]).toMatchObject({ empleado: "crear_empleado", empleado_nombre: "" });
+  });
+
+  // TF-506
+  test("la alta masiva con crear empleado para todos lo manda en el lote", async ({ page, back }) => {
+    back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [] } } });
+    await abrirUsuarios(page, back);
+
+    const hoja = XLSX.utils.aoa_to_sheet([
+      ["Nombre", "Username", "Email", "Teléfono", "Rol"],
+      ["Carla QA", "carla.qa", "carla.qa@example.com", "8100002222", "Guardia"],
+    ]);
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Usuarios");
+    const archivo = XLSX.write(libro, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    await page.getByRole("button", { name: "Importar" }).click({ timeout: 45_000 });
+    await page.locator('input[type="file"][accept=".xlsx"]').setInputFiles({
+      name: "usuarios-qa.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: archivo,
+    });
+    await page.getByRole("checkbox", { name: "Crear empleado para todos los usuarios" }).click();
+    await page.getByRole("button", { name: /Crear 1 usuario\(s\)/ }).click();
+
+    await expect.poll(() => back.llamadas(CREAR_VARIOS).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR_VARIOS)[0]).toMatchObject({ create_employee: true });
+    expect(back.llamadas(CREAR_VARIOS)[0].rows.map((r: { username: string }) => r.username)).toEqual(["carla.qa"]);
+  });
+
   // TF-187
   test("la alta masiva muestra la fila real del excel con filas vacías", { tag: "@bug-1816" }, async ({ page, back }) => {
     back.simular(CREAR_VARIOS, { success: true, response: { data: { created: 1, rejected: [{ row: 2, username: "beto.qa", msg: "El username beto.qa ya existe." }] } } });
