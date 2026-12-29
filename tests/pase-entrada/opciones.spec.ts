@@ -127,6 +127,15 @@ test.describe("pase-entrada · opciones", () => {
     expect(body.access_pass.comentarios).toEqual([{ tipo_comentario: "pase", comentario_pase: "Traer casco y chaleco" }]);
   });
 
+  // TF-579
+  test("sin comentario el pase no lleva un comentario vacío", async ({ page, back }) => {
+    await abrirAlta(page, back);
+
+    const body = await crearPase(page, back);
+    // Hoy arma comentarios con comentario_pase "" aunque no se escribió nada.
+    expect(body.access_pass.comentarios ?? []).not.toContainEqual(expect.objectContaining({ comentario_pase: "" }));
+  });
+
   // TF-466
   test("agregar otra ubicación de la visita manda las dos ubicaciones", async ({ page, back }) => {
     await abrirAlta(page, back);
