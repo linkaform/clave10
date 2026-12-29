@@ -105,6 +105,28 @@ test.describe("users · formulario", () => {
     expect(await page.getByText(aviso).count()).toBeGreaterThan(0);
   });
 
+  // TF-577
+  test("si las opciones llegan con el alta abierta no se borra lo escrito", async ({ page, back }) => {
+    // Se retienen las opciones de Uso horario e Idioma hasta después de escribir.
+    let liberar = () => {};
+    const listas = new Promise<void>((resolver) => (liberar = resolver));
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "get_user_options") return route.fallback();
+      await listas;
+      await route.fallback();
+    });
+    await abrirUsuarios(page, back);
+
+    await page.getByRole("button", { name: "Nuevo usuario" }).click({ timeout: 45_000 });
+    const modal = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Nuevo usuario" }) });
+    await modal.getByLabel("* Nombre").fill("Luis QA");
+    liberar();
+    await page.waitForTimeout(2_000);
+
+    // Hoy UserFormModal hace form.reset cada vez que cambian las opciones y borra lo capturado.
+    await expect(modal.getByLabel("* Nombre")).toHaveValue("Luis QA");
+  });
+
   // TF-186
   test("crear usuario manda sus datos y con error el modal se queda abierto", async ({ page, back }) => {
     back.simular(CREAR, errorDelRunner("El username luis.qa ya existe."));
