@@ -323,6 +323,20 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(back.llamadas(empleados).at(-1).locations).toEqual(expect.arrayContaining([UBICACION]));
   });
 
+  // TF-575
+  test("un correo mal escrito del proveedor no deja enviar el pase", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    await llenarObligatorios(page);
+    await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa.ejemplo.com");
+
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+
+    // Hoy el esquema solo pide que el correo no esté vacío: abre la confirmación y deja mandarlo.
+    await page.waitForTimeout(1_500);
+    await expect(page.getByRole("button", { name: "Confirmar y enviar" })).toHaveCount(0);
+    expect(back.llamadas(CREAR)).toHaveLength(0);
+  });
+
   // TF-260
   test("la empresa transportista y el teléfono del proveedor viajan en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
