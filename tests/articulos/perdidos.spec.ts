@@ -410,6 +410,62 @@ test.describe("articulos · perdidos", () => {
     expect(back.llamadas(CREAR)[0].data_article.foto_perdido).toEqual([{ file_url: FOTO_URL, file_name: "articulo-qa.jpg" }]);
   });
 
+  // TF-568
+  test("un artículo sin foto se muestra en la tabla", { tag: "@bug-1968" }, async ({ page, back }) => {
+    // Si la tabla truena, la app reporta el error con log_client_error.
+    back.simular("pase_de_acceso_use_api.py:log_client_error", { success: true, response: { data: {} } });
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => { delete data.records[0].foto_perdido; },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+
+    // Hoy la columna Fotografía lee foto_perdido.length sin revisar que exista y la tabla truena.
+    await expect(page.getByRole("row").filter({ hasText: "100-1" })).toBeVisible({ timeout: 10_000 });
+  });
+
+  // TF-569
+  test("si el back rechaza la edición el modal se queda abierto", { tag: "@bug-1720" }, async ({ page, back }) => {
+    await abrirPerdidos(page, back);
+    // Así contesta el runner cuando el script lanza una excepción (HTTP 400).
+    await page.route("**/scripts/run/", async (route) => {
+      if (route.request().postDataJSON()?.option !== "update_article") return route.fallback();
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 12, success: false, response: {}, error: { exception: { msg: ["Edición QA rechazada"] } } }),
+      });
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Editar Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Editar Artículo Perdido" });
+    await expect(modal.getByPlaceholder("Nombre del artículo")).toHaveValue("Celular de prueba", { timeout: 15_000 });
+    await modal.getByRole("button", { name: "Editar artículo" }).click();
+
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Hoy un efecto cierra el modal en cuanto termina la llamada, aunque haya fallado.
+    await page.waitForTimeout(1_000);
+    await expect(modal).toBeVisible();
+  });
+
+  // TF-570
+  test("editar sin color no dice que falta el comentario", { tag: "@bug-1969" }, async ({ page, back }) => {
+    await abrirPerdidos(page, back, undefined, {
+      articulos_perdidos__get_articles: (data) => { data.records[0].color_perdido = ""; },
+    });
+
+    await page.locator("button:has(svg.lucide-sheet)").click();
+    await page.getByRole("row").filter({ hasText: "100-1" }).getByTitle("Editar Artículo").click();
+    const modal = page.getByRole("dialog", { name: "Editar Artículo Perdido" });
+    await expect(modal.getByPlaceholder("Nombre del artículo")).toHaveValue("Celular de prueba", { timeout: 15_000 });
+    await modal.getByRole("button", { name: "Editar artículo" }).click();
+
+    await expect(modal.getByText(/obligatorio/).first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el esquema de Editar usa "Comentario es obligatorio" para Artículo y Color.
+    await expect(modal.getByText("Comentario es obligatorio")).toHaveCount(0);
+  });
+
   // TF-327
   test("elegir Artículo en el buscador filtra por el artículo", async ({ page, back }) => {
     back.simular(CAMPOS, CAMPOS_BUSCADOR);
