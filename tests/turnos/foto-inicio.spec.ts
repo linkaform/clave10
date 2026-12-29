@@ -41,7 +41,7 @@ test.describe("turnos · foto de inicio", () => {
     await subida;
 
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
-    // Hoy useUploadImage no revisa la respuesta: dice "Archivo cargado con éxito" y la foto queda sin archivo.
+    // Antes useUploadImage no revisaba la respuesta y decía "Archivo cargado con éxito". Corregido en deb14ae4.
     expect(await page.getByText("Archivo cargado con éxito").count()).toBe(0);
   });
 });
