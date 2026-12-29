@@ -13,6 +13,7 @@ export function useCamera(enabled = true) {
 
   useEffect(() => {
     setReady(false);
+    setError("");
     if (!enabled) return;
     const video = videoRef.current;
     let stream: MediaStream | null = null;
@@ -27,7 +28,7 @@ export function useCamera(enabled = true) {
           video.onloadeddata = () => setReady(true);
         }
       })
-      .catch((e) => setError(`No se pudo abrir la cámara: ${e?.message ?? e}`));
+      .catch((e) => !cancelled && setError(`No se pudo abrir la cámara: ${e?.message ?? e}`));
     return () => {
       cancelled = true;
       stream?.getTracks().forEach((t) => t.stop());

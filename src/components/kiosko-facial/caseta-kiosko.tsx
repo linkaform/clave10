@@ -5,8 +5,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useBoothStore } from "@/store/useBoothStore";
 import { useHandleBooth } from "@/hooks/useHandleBooth";
-import { Check, ChevronsUpDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, ChevronDown } from "lucide-react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -63,30 +62,39 @@ export function CasetaSelect({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-controls="kiosko-caseta-lista"
+          aria-labelledby="kiosko-caseta-label"
           disabled={disabled || isLoading}
-          className="h-10 w-full sm:w-[340px] justify-between font-normal"
+          className="group flex h-10 w-full items-center justify-between rounded-lg border border-c10-line bg-c10-surface px-3 text-left text-sm text-c10-title outline-none transition focus-visible:border-button-primary data-[state=open]:border-button-primary data-[state=open]:shadow-[0_0_0_3px_rgba(59,130,246,.15)] disabled:opacity-60"
         >
           {enLista ? (
             <span className="truncate">
-              {area} · <span className="text-muted-foreground">{location}</span>
+              {area} · <span className="text-c10-meta">{location}</span>
             </span>
           ) : (
-            <span className="truncate text-muted-foreground">{isLoading ? "Cargando casetas…" : "Elige la caseta"}</span>
+            <span className="truncate text-c10-faint">{isLoading ? "Cargando casetas…" : "Selecciona una caseta"}</span>
           )}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+          <ChevronDown className="ml-2 h-4 w-4 shrink-0 text-c10-faint transition-transform group-data-[state=open]:rotate-180" />
+        </button>
       </PopoverTrigger>
-      <PopoverContent className="z-[110] w-[--radix-popover-trigger-width] p-0" align="start">
+      <PopoverContent className="z-[110] w-[--radix-popover-trigger-width] rounded-xl border-c10-line p-1" align="start">
         <Command filter={filtrar}>
           <CommandInput placeholder="Buscar caseta o ubicación…" />
-          <CommandList className="max-h-80">
-            <CommandEmpty>
-              {lista.length === 0 ? "Este usuario no tiene casetas asignadas." : "Sin resultados."}
+          <CommandList id="kiosko-caseta-lista" className="max-h-80">
+            <CommandEmpty className="px-3 py-7 text-center text-sm leading-normal text-c10-meta">
+              {lista.length === 0 ? (
+                <>
+                  Este usuario no tiene casetas asignadas.
+                  <br />
+                  Pide a tu administrador que te asigne una.
+                </>
+              ) : (
+                "No encontramos casetas con ese nombre."
+              )}
             </CommandEmpty>
             <CommandGroup>
               {lista.map((b) => {
@@ -102,7 +110,7 @@ export function CasetaSelect({
                   >
                     <Check className={cn("mr-2 h-4 w-4", v === value ? "opacity-100" : "opacity-0")} />
                     <span className="truncate">
-                      {b.area} · <span className="text-muted-foreground">{b.location}</span>
+                      {b.area} · <span className="text-c10-meta">{b.location}</span>
                     </span>
                   </CommandItem>
                 );

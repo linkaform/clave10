@@ -72,6 +72,8 @@ body {
     --c10-secondary: #475569;
     --c10-meta: #64748B;
     --c10-faint: #94A3B8;        /* placeholder, íconos inactivos */
+    --c10-navy: #192A4E;         /* azul de marca: texto grande del kiosco */
+    --c10-navy-fill: #192A4E;    /* azul de marca como relleno, con texto blanco */
     --c10-grip: #CBD5E1;         /* ícono de arrastre */
 
   }
@@ -120,6 +122,8 @@ body {
     --c10-secondary: #AEB9CA;
     --c10-meta: #94A3B8;
     --c10-faint: #7C8AA0;
+    --c10-navy: #DBE6FB;
+    --c10-navy-fill: #24477F;
     --c10-grip: #475569;
     --c10-border: #26324A;
     --c10-text-primary: #E5E7EB;
