@@ -381,6 +381,71 @@ test.describe("fallas", () => {
     expect(back.llamadas(CREAR)[0].data_failure).toMatchObject({ falla: "Eléctrica QA", falla_objeto_afectado: "Lámpara QA" });
   });
 
+  // TF-541
+  test("si linkaform rechaza la edición el editor se queda abierto con lo capturado", { tag: "@bug-1954" }, async ({ page, back }) => {
+    back.simular(EDITAR, { success: true, response: { data: { status_code: 400, json: { error: "Edición QA rechazada" } } } });
+    await abrirFallas(page, back);
+    await verFalla(page);
+    await page.getByRole("button", { name: "Editar Falla", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Editar Falla" });
+    await editor.getByPlaceholder("Texto").fill("Descripción corregida QA", { timeout: 30_000 });
+    await editor.getByRole("button", { name: "Editar falla", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(EDITAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError también cierra el editor y se pierde la edición.
+    await page.waitForTimeout(1_000);
+    await expect(editor).toBeVisible();
+    await expect(editor.getByPlaceholder("Texto")).toHaveValue("Descripción corregida QA");
+  });
+
+  // TF-542
+  test("en el detalle el estatus abierto no se ve igual que el resuelto", { tag: "@bug-1955" }, async ({ page, back }) => {
+    await abrirFallas(page, back);
+    await verFalla(page);
+    const detalle = page.getByRole("dialog", { name: "Información de la Falla" });
+
+    // El verde es el color de resuelta; hoy las dos ramas del estatus usan text-green-600.
+    await expect(detalle.getByText("Abierto", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(detalle.getByText("Abierto", { exact: true })).not.toHaveClass(/text-green/);
+  });
+
+  // TF-543
+  test("la pestaña seguimiento de nueva falla muestra el concepto elegido", { tag: "@bug-1956" }, async ({ page, back }) => {
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "catalogo_fallas") return route.fallback();
+      const data = body.tipo ? ["Lámpara QA"] : ["Eléctrica QA"];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+    });
+    const modal = await llenarAlta(page, back);
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+
+    await modal.getByRole("tab", { name: "Seguimiento" }).click();
+    // Hoy selectedFalla nunca se llena: siempre dice "No se ha seleccionado una falla."
+    await expect(modal.getByRole("tabpanel")).toContainText("Eléctrica QA");
+  });
+
+  // TF-544
+  test("el seguimiento desde la fila manda el tiempo desde que se reportó la falla", { tag: "@bug-1957" }, async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirFallas(page, back);
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: "FAL-QA-1" }).getByTitle("Cerrar Falla").click();
+    const modal = page.getByRole("dialog", { name: "Seguimiento Falla" });
+    // FAL-QA-1 se reportó el 2026-12-01 09:00; el seguimiento va el día 2 del mes actual.
+    await modal.getByRole("button", { name: /mm \/ dd/ }).click();
+    await page.getByRole("gridcell", { name: "2", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+    await modal.getByPlaceholder("Acción realizada...").fill("Se cambió la lámpara QA");
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    // Hoy la fila pasa dateIncidencia "" y el cálculo siempre da "0 minutos".
+    expect(back.llamadas(SEGUIMIENTO)[0].falla_grupo_seguimiento.tiempo_transcurrido).toMatch(/día|hora/);
+  });
+
   // TF-283
   test("el detalle de la falla muestra sus datos", async ({ page, back }) => {
     await abrirFallas(page, back);
