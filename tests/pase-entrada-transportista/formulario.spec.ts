@@ -337,6 +337,21 @@ test.describe("pase-entrada-transportista · formulario", () => {
     expect(back.llamadas(CREAR)).toHaveLength(0);
   });
 
+  // TF-576
+  test("si el back no regresa folio el aviso no dice undefined", async ({ page, back }) => {
+    await abrirNuevoPase(page, back);
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: "0000000000000000000000e1" } } } });
+    await llenarObligatorios(page);
+
+    await page.getByRole("button", { name: "Enviar a proveedor" }).click();
+    await page.getByRole("button", { name: "Confirmar y enviar" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el aviso arma `Folio: ${result?.folio}` sin revisar que venga.
+    await expect(page.getByText(/undefined/)).toHaveCount(0);
+  });
+
   // TF-260
   test("la empresa transportista y el teléfono del proveedor viajan en el pase", async ({ page, back }) => {
     await abrirNuevoPase(page, back);
