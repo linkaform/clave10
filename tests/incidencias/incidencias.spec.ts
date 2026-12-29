@@ -273,6 +273,49 @@ test.describe("incidencias", () => {
     await expect(modal.getByText("$300.00")).toBeVisible();
   });
 
+  // TF-573
+  test("borrar un depósito no dice que se eliminó un seguimiento", { tag: "@bug-1759" }, async ({ page, back }) => {
+    const modal = await llenarAlta(page, back, "Depósitos y retiros de valores");
+    await modal.locator("div.cursor-pointer").filter({ hasText: /^Agregar\s*$/ }).click();
+    const deposito = page.getByRole("dialog", { name: "Depositos" });
+    await deposito.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Efectivo", exact: true }).click();
+    await deposito.getByPlaceholder("Origen...").fill("Caja QA 1");
+    await deposito.getByPlaceholder("Cantidad...").fill("100");
+    await deposito.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(deposito).toBeHidden();
+    // Se espera a que se vaya el aviso de agregar para leer solo el de borrar.
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
+
+    const fila = modal.getByRole("row").filter({ hasText: "Caja QA 1" });
+    await fila.getByTitle("Borrar").click();
+    await expect(fila).toHaveCount(0);
+
+    const aviso = page.locator('[data-sonner-toast][data-type="success"]').first();
+    await expect(aviso).toBeVisible({ timeout: 10_000 });
+    // Hoy handleDeleteDepositos copia el aviso de seguimientos.
+    await expect(aviso).not.toContainText("Seguimiento");
+  });
+
+  // TF-574
+  test("subir una foto de evidencia no vuelve a pedir la lista de incidencias", { tag: "@bug-1978" }, async ({ page, back }) => {
+    await page.route("**/cloud_upload/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: "https://f001.backblazeb2.com/file/qa/incidencia-qa.jpg", file_name: "incidencia-qa.jpg" }) }),
+    );
+    const modal = await llenarAlta(page, back, "Persona sospechosa");
+    await page.waitForTimeout(2_000);
+    const antes = back.llamadas(LISTA).length;
+
+    await modal.getByRole("button", { name: "Foto", exact: true }).click();
+    await modal.locator('input[type="file"][accept^="image"]:not([capture])').first()
+      .setInputFiles({ name: "incidencia-qa.jpg", mimeType: "image/jpeg", buffer: Buffer.from("foto de prueba") });
+    await expect(modal.getByRole("button", { name: "Foto (1)" })).toBeVisible({ timeout: 10_000 });
+
+    // Hoy useUploadImage invalida getListIncidencias en cada subida y la lista de atrás se vuelve a pedir.
+    await page.waitForTimeout(2_000);
+    expect(back.llamadas(LISTA).length).toBe(antes);
+  });
+
   // TF-410
   test("usar otro manda el tipo escrito sin clasificar", async ({ page, back }) => {
     back.simular(CREAR, CREADA);
