@@ -20,7 +20,7 @@ type Fila = { c: Cell[]; g: boolean; sub: boolean; key: string; i: number; kids?
 //   pestañas verticales) en vez de dejar espacio en blanco abajo.
 // Opcionales (sin ellos la tabla es la de siempre):
 // - sel / onSel: casillas para elegir renglones de la tabla activa (índices de TableSpec.rows, sin
-//   los encabezados de grupo).
+//   los encabezados de grupo, salvo los que no tienen detalle).
 // - sizes: opciones de "Mostrar"; la primera es la inicial. flechas: botones para recorrer las
 //   columnas. vacio: qué se enseña cuando no hay renglones.
 // - onFila: la primera columna abre el detalle del renglón (índice de TableSpec.rows).
@@ -65,9 +65,9 @@ export const ReportTable = ({ tablas, activa, onActiva, toolbar, resetKey, sel, 
     return bloques.flatMap(b => [b.h, ...(abiertos[b.h.key] ? b.hijos : [])]);
   }, [activa, orden, abiertos]);
   const pg = usePaged(rows, `${resetKey}|${activa?.id}|${orden}`, sizes?.[0]);
-  // Casillas: las de un grupo marcan o quitan todo su detalle
+  // Casillas: las de un grupo marcan o quitan todo su detalle; si no tiene, el grupo mismo
   const elegidas = useMemo(() => new Set(sel), [sel]);
-  const todas = useMemo(() => (activa?.rows ?? []).map((_, i) => i).filter(i => !activa?.grp?.[i]), [activa]);
+  const todas = useMemo(() => (activa?.rows ?? []).map((_, i) => i).filter(i => !(activa?.grp?.[i] && activa.grp[i + 1] === false)), [activa]);
   const casilla = (filas: number[], label: string) => {
     if (!onSel || !filas.length) return null;
     const k = filas.filter(i => elegidas.has(i)).length, on = k === filas.length;
@@ -141,7 +141,7 @@ export const ReportTable = ({ tablas, activa, onActiva, toolbar, resetKey, sel, 
                         className={`${td} ${f.g && activa?.grp ? "bg-c10-panel" : "bg-c10-surface"} group-hover:bg-c10-blue-subtle ${j === 0 ? `sticky left-0 z-[1] ${col0} shadow-[inset_-1px_0_0_var(--c10-line-strong)]` : ""} ${activa?.cols[j]?.r ? "text-right" : "text-left"} ${x.col ? "" : "text-c10-title"}`}
                         style={{ color: x.col, fontWeight: f.sub && j === 0 ? 400 : x.fw ?? 400 }}
                       >
-                        {j === 0 && onSel && casilla(f.kids ?? [f.i], `Seleccionar ${x.t}`)}
+                        {j === 0 && onSel && casilla(f.kids?.length ? f.kids : [f.i], `Seleccionar ${x.t}`)}
                         {j === 0 && f.g && activa?.grp ? (
                           <button
                             type="button"
