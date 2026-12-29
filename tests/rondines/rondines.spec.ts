@@ -532,6 +532,58 @@ test.describe("rondines", () => {
     await expect(sugerencia(page, /^Buscar Ronda en\s*Folio$/)).toContainText("Sin resultados");
   });
 
+  // TF-549
+  test("programar un recorrido sin duración no manda solo la palabra minutos", { tag: "@bug-1959" }, async ({ page, back }) => {
+    back.simular(CREAR, { success: true, response: { data: { status_code: 201, json: { id: ID } } } });
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos&action=programar-recorrido`);
+
+    const modal = await llenarRecorrido(page, "Recorrido QA sin duración", "Por Día");
+    await modal.getByRole("button", { name: "Crear recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy arma values.duracion_estimada + " minutos" aunque la duración esté vacía.
+    expect(back.llamadas(CREAR)[0].rondin_data.duracion_estimada).not.toMatch(/^\s*(undefined\s*)?minutos$/);
+  });
+
+  // TF-550
+  test("actualizar un recorrido sin duración no manda no especificada minutos", { tag: "@bug-1959" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    // Sanic regresa "No especificada" cuando el recorrido no tiene duración.
+    back.simularDesde(RUTA, ["rondines_sdk__get_rondin_by_id"], {
+      rondines_sdk__get_rondin_by_id: (data) => { data.duracion_esperada_rondin = "No especificada"; },
+    });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`);
+    await expect(page.getByRole("button", { name: "Actualizar Recorrido" })).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    // Hoy el detalle guarda "No especificada" como duración y la reenvía con " minutos".
+    expect(back.llamadas(ACTUALIZAR)[0].rondin_data.duracion_estimada).not.toContain("No especificada");
+  });
+
+  // TF-551
+  test("si la lista de recorridos no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_recorridos"], "Recorridos QA no disponibles");
+    await abrirRondines(page, back, `${RUTA}?tab=recorridos`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy errorListRecorridos no se usa: la tabla sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Recorridos QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  // TF-552
+  test("si la lista de check de áreas no carga avisa el error", { tag: "@bug-1960" }, async ({ page, back }) => {
+    const llamadas = await fallarCon(page, "rondines_sdk.py", ["get_all_checks"], "Checks QA no disponibles");
+    await abrirRondines(page, back, `${RUTA}?tab=check-areas`);
+
+    await expect.poll(() => llamadas.length, { timeout: 45_000 }).toBeGreaterThan(0);
+    // Hoy errorListCheckUbicaciones no se usa: la lista sale vacía sin aviso.
+    const aviso = page.locator('[data-sonner-toast][data-type="error"]').or(page.getByText(/Checks QA no disponibles/));
+    await expect(aviso.first()).toBeVisible({ timeout: 20_000 });
+  });
+
   // TF-370
   test("elegir Recorrido en el buscador de la bitácora de rondines filtra por el recorrido", async ({ page, back }) => {
     simularCampos(back);
