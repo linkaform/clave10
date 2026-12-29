@@ -505,6 +505,95 @@ test.describe("rondines", () => {
     await expect(page).toHaveURL(new RegExp(`/dashboard/ver-recorrido/${ID}`), { timeout: 30_000 });
   });
 
+  // TF-545
+  test("si sanic falla al actualizar el recorrido no dice que se editó", { tag: "@bug-1950" }, async ({ page, back }) => {
+    // Así llega cuando Sanic responde con error y rondines_sdk.py lo escribe sin revisar el status.
+    back.simular(ACTUALIZAR, { success: true, response: { error: "Linkaform no respondio a tiempo" } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    await expect(page.getByRole("button", { name: "Actualizar Recorrido" })).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
+    // Hoy el hook solo revisa success y status_code: dice "Rondin editado correctamente.".
+    expect(await page.getByText("Rondin editado correctamente.").count()).toBe(0);
+  });
+
+  // TF-546
+  test("actualizar el recorrido como configurable manda el cron", { tag: "@bug-1958" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const recurrencia = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona recurrencia" }) });
+    await expect(recurrencia).toHaveValue("diario", { timeout: 45_000 });
+
+    await recurrencia.selectOption("configurable");
+    await page.getByPlaceholder("* * * * *").fill("0 8 * * 1");
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { rondin_data } = back.llamadas(ACTUALIZAR)[0];
+    expect(rondin_data.se_repite_cada).toBe("configurable");
+    // Hoy handleActualizar no manda cron_conf: el recorrido queda configurable sin horario.
+    expect(rondin_data.cron_conf).toBe("0 8 * * 1");
+  });
+
+  // TF-547
+  test("actualizar el recorrido como mensual manda los meses elegidos", { tag: "@bug-1958" }, async ({ page, back }) => {
+    back.simular(ACTUALIZAR, { success: true, response: { data: { status_code: 202, json: {} } } });
+    await abrirRondines(page, back, `ver-recorrido/${ID}`, ["rondines_sdk__get_rondin_by_id"]);
+    const recurrencia = page.locator("select").filter({ has: page.locator("option", { hasText: "Selecciona recurrencia" }) });
+    await expect(recurrencia).toHaveValue("diario", { timeout: 45_000 });
+
+    await recurrencia.selectOption("mes");
+    await page.getByRole("button", { name: "Seleccionar meses" }).click();
+    await page.getByRole("button", { name: "Marzo", exact: true }).click();
+    await page.getByRole("button", { name: "Junio", exact: true }).click();
+    await page.getByRole("button", { name: "Actualizar Recorrido" }).click();
+
+    await expect.poll(() => back.llamadas(ACTUALIZAR).length, { timeout: 10_000 }).toBe(1);
+    const { rondin_data } = back.llamadas(ACTUALIZAR)[0];
+    expect(rondin_data.se_repite_cada).toBe("mes");
+    // Hoy handleActualizar no manda en_que_mes: los meses elegidos se pierden.
+    expect(rondin_data.en_que_mes).toEqual(["marzo", "junio"]);
+  });
+
+  // TF-548
+  test("con rondines seleccionados siguiente se puede usar con el mouse", { tag: "@bug-1830" }, async ({ page, back }) => {
+    const rondin = (n: number) => ({
+      id: `0000000000000000000003${String(n).padStart(2, "0")}`,
+      folio: `BIT-QA-${n}`,
+      nombre_recorrido: "Recorrido QA",
+      ubicacion: UBICACION,
+      asignado_a: "Ana QA",
+      tipo_rondin: "qr",
+      estatus_recorrido: "realizado",
+      fecha_hora_programada_inicio: "2026-12-09 08:00:00",
+      fecha_hora_inicio: "2026-12-09 08:02:00",
+      duracion_rondin: 20,
+      porcentaje_avance: 100,
+      cantidad_areas_inspeccionadas: 0,
+      total_checks: 0,
+      areas: [],
+      incidencias: [],
+      comentarios_generales: [],
+    });
+    // 30 rondines: la primera página trae 25 y la segunda 5, según el offset.
+    const bitacora = (body: any) => {
+      const inicio = body.offset ?? 0;
+      const filas = Array.from({ length: inicio === 0 ? 25 : 5 }, (_, i) => rondin(inicio + i + 1));
+      return { success: true, response: { data: { data: filas, total_records: 30 } } };
+    };
+    await abrirRondines(page, back, `${RUTA}?tab=rondines`, [], bitacora);
+    await page.locator("button:has(svg.lucide-sheet)").click({ timeout: 45_000 });
+    await page.getByRole("row").filter({ hasText: /BIT-QA-1(?!\d)/ }).getByRole("checkbox").click();
+
+    // Hoy la barra fija de "seleccionado / Imprimir" queda encima de Anterior y Siguiente.
+    await page.getByRole("button", { name: "Siguiente" }).click({ timeout: 10_000 });
+
+    await expect.poll(() => back.llamadas(BITACORA).some((b) => b.offset === 25), { timeout: 10_000 }).toBe(true);
+  });
+
   // TF-368
   test("elegir Recorrido en el buscador de recorridos filtra por el nombre", async ({ page, back }) => {
     simularCampos(back);
