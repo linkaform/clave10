@@ -324,7 +324,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
   });
 
   // TF-575
-  test("un correo mal escrito del proveedor no deja enviar el pase", async ({ page, back }) => {
+  test("un correo mal escrito del proveedor no deja enviar el pase", { tag: "@bug-1751" }, async ({ page, back }) => {
     await abrirNuevoPase(page, back);
     await llenarObligatorios(page);
     await page.getByPlaceholder("correo@empresa.com").nth(1).fill("proveedor.qa.ejemplo.com");
@@ -348,7 +348,7 @@ test.describe("pase-entrada-transportista · formulario", () => {
 
     await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10_000 });
-    // Hoy el aviso arma `Folio: ${result?.folio}` sin revisar que venga.
+    // El aviso no debe armar "Folio: undefined" cuando el back no manda folio.
     await expect(page.getByText(/undefined/)).toHaveCount(0);
   });
 
