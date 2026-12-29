@@ -29,7 +29,9 @@ export const useUploadImage = () => {
       },
       onError: (err) => {
         console.error("Error al subir archivo:", err);
-        toast.error(err.message || "Hubo un error al subir el archivo.",{ position: "top-right" });
+        const mensaje = err.message || "Hubo un error al subir el archivo.";
+        // Con id, varios archivos que fallan igual muestran un solo aviso.
+        toast.error(mensaje,{ id: mensaje, position: "top-right" });
       },
       onSettled: () => {
         setLoading(false);
