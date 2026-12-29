@@ -16,6 +16,7 @@ import { useGetCatalogoPaseNoJwt, PermisoCertificacion } from "@/hooks/useGetCat
 import { Equipo, Vehiculo } from "@/lib/update-pass";
 import { EntryPassModal2 } from "@/components/modals/add-pass-modal-2";
 import { useUpdateAccessPass } from "@/hooks/useUpdatePass";
+import { useHaySubidasEnCurso } from "@/hooks/useUploadImage";
 import LoadImage, { Imagen } from "@/components/upload-Image";
 import LoadFile from "@/components/upload-file";
 import { Switch } from "@/components/ui/switch";
@@ -157,6 +158,9 @@ function PermisoCertificacionCard({
   accountId?: number;
 }) {
   const [modoCarga, setModoCarga] = useState<"imagen" | "documento">("imagen");
+  // Cambiar de modo a media subida desmonta el campo y permitiría subir otra
+  // foto encima: la última en terminar borraría a la otra.
+  const haySubidas = useHaySubidasEnCurso();
   const vigenciaTexto = [permiso.vigencia_certificado, permiso.vigencia_certificado_en]
     .filter(Boolean)
     .join(" ");
@@ -186,6 +190,7 @@ function PermisoCertificacionCard({
           </span>
           <Switch
             checked={modoCarga === "documento"}
+            disabled={haySubidas}
             onCheckedChange={(checked) => setModoCarga(checked ? "documento" : "imagen")}
             className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-slate-200"
           />
@@ -227,6 +232,7 @@ const PaseUpdate = () => {
   const [enableInfo, setEnableInfo] = useState(false);
   const { data: responsePdf } = useGetPdf(account_id, id, enablePdf);
   const { updatePassMutation, isLoadingUpdate } = useUpdateAccessPass();
+  const haySubidas = useHaySubidasEnCurso();
   const {
     data: dataCatalogos,
     isLoading: loadingDataCatalogos,
@@ -1548,8 +1554,9 @@ const pasePadreBadge = (dataCatalogos?.pass_selected?.url_padre || dataCatalogos
                 <Button
                   className="bg-blue-500 hover:bg-blue-600 text-white w-full sm:w-1/2"
                   variant="secondary"
-                  type="submit">
-                  Siguiente
+                  type="submit"
+                  disabled={haySubidas}>
+                  {haySubidas ? "Subiendo archivos..." : "Siguiente"}
                 </Button>
               </div>
             </form>
@@ -1764,10 +1771,11 @@ const pasePadreBadge = (dataCatalogos?.pass_selected?.url_padre || dataCatalogos
                               type="button"
                               disabled={
                                 (vehicles.length === 0 && equipos.length === 0 && !equipoVehiculoAcompananteCambio) ||
-                                isLoadingUpdate
+                                isLoadingUpdate ||
+                                haySubidas
                               }
                               onClick={handleActualizarVehiculosEquipos}>
-                              {isLoadingUpdate ? "Actualizando..." : "Actualizar"}
+                              {haySubidas ? "Subiendo archivos..." : isLoadingUpdate ? "Actualizando..." : "Actualizar"}
                             </Button>
                             {vehicles.length === 0 && equipos.length === 0 && !equipoVehiculoAcompananteCambio && (
                               <p className="text-xs text-slate-400">

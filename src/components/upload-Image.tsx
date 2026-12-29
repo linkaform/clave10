@@ -457,7 +457,7 @@ const LoadImage: React.FC<CalendarDaysProps> = ({
           <button
             type="button"
             onClick={handleButtonClick}
-            disabled={reachedLimit}
+            disabled={reachedLimit || isLoading}
             title={reachedLimit ? `Límite de ${limit} archivos alcanzado` : "Subir archivo"}
             className="bg-violet-500 hover:bg-violet-600 text-white w-7 h-7 rounded-lg flex items-center justify-center transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
