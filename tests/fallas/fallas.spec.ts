@@ -458,6 +458,62 @@ test.describe("fallas", () => {
     }
   });
 
+  // TF-538
+  test("cambiar el concepto quita el subconcepto que se había elegido", { tag: "@bug-1951" }, async ({ page, back }) => {
+    back.simular(CREAR, CREADA);
+    // Sin tipo el catálogo regresa conceptos; con tipo, los subconceptos de ese concepto.
+    await page.route("**/scripts/run/", async (route) => {
+      const body = route.request().postDataJSON() ?? {};
+      if (body.option !== "catalogo_fallas") return route.fallback();
+      const data = body.tipo === "Eléctrica QA" ? ["Lámpara QA"] : body.tipo ? ["Fuga QA"] : ["Eléctrica QA", "Plomería QA"];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, response: { data } }) });
+    });
+    const modal = await llenarAlta(page, back);
+
+    const concepto = modal.locator("div[class*='-control']").filter({ has: page.getByText("Concepto", { exact: true }) });
+    await concepto.click();
+    await page.getByRole("option", { name: "Eléctrica QA", exact: true }).click();
+    await modal.locator("div[class*='-control']").filter({ has: page.getByText("Sub concepto", { exact: true }) }).click();
+    await page.getByRole("option", { name: "Lámpara QA", exact: true }).click();
+    // Se cambia el concepto: "Lámpara QA" ya no es un subconcepto de Plomería.
+    await modal.locator("div[class*='-control']").filter({ hasText: "Eléctrica QA" }).click();
+    await page.getByRole("option", { name: "Plomería QA", exact: true }).click();
+    await modal.getByRole("button", { name: "Crear falla" }).click();
+
+    await expect.poll(() => back.llamadas(CREAR).length, { timeout: 10_000 }).toBe(1);
+    expect(back.llamadas(CREAR)[0].data_failure.falla).toBe("Plomería QA");
+    // Hoy el subconcepto anterior se queda y se manda con el concepto nuevo.
+    expect(back.llamadas(CREAR)[0].data_failure.falla_objeto_afectado).toBe("");
+  });
+
+  // TF-539
+  test("en la vista de fotos una falla resuelta no ofrece cerrarla otra vez", { tag: "@bug-1952" }, async ({ page, back }) => {
+    await abrirFallas(page, back, undefined, {
+      fallas__get_failures: (data) => (data.records[0].falla_estatus = "resuelto"),
+    });
+
+    // La vista de fotos es la de inicio; en la tabla el icono de una resuelta sale deshabilitado.
+    await page.getByTitle("Cerrar falla").first().click({ timeout: 45_000 });
+
+    // Hoy el icono siempre está activo y abre el seguimiento para cerrarla de nuevo.
+    await page.waitForTimeout(1_000);
+    await expect(page.getByRole("dialog", { name: "Seguimiento Falla" })).toHaveCount(0);
+  });
+
+  // TF-540
+  test("si el seguimiento desde la fila falla el modal se queda abierto con lo capturado", { tag: "@bug-1953" }, async ({ page, back }) => {
+    back.simular(SEGUIMIENTO, { success: true, response: { data: { status_code: 400, json: { error: "Registro QA rechazado" } } } });
+    const modal = await seguimientoDesdeFila(page, back);
+    await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+
+    await expect.poll(() => back.llamadas(SEGUIMIENTO).length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible({ timeout: 10_000 });
+    // Hoy onError también cierra el modal y se pierde la acción escrita.
+    await page.waitForTimeout(1_000);
+    await expect(modal).toBeVisible();
+    await expect(modal.getByPlaceholder("Acción realizada...")).toHaveValue("Se cambió la lámpara QA");
+  });
+
   // TF-318
   test("el buscador aplica lo escrito como filtro de folio", async ({ page, back }) => {
     await abrirFallas(page, back, undefined, conBuscador);
